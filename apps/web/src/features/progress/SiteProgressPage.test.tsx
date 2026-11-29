@@ -18,6 +18,9 @@ vi.mock("../../api/siteProgress", async (importOriginal) => {
     saveReport: vi.fn(),
     downloadReportPdf: vi.fn(),
     downloadReportCsv: vi.fn(),
+    getHistory: vi.fn(),
+    downloadHistoryPdf: vi.fn(),
+    downloadHistoryCsv: vi.fn(),
   };
 });
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
@@ -604,5 +607,53 @@ describe("on a phone", () => {
     expect(screen.queryByRole("button", { name: /^More actions for/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /site note/ })).not.toBeInTheDocument();
     expect(screen.getByText("4 panels pending.")).toBeInTheDocument();
+  });
+});
+
+describe("Daily and monthly history", () => {
+  it("shows the month's total and what changed on each day, keeping unsaved edits behind it", async () => {
+    vi.mocked(api.getHistory).mockResolvedValue({
+      projectId: 1,
+      month: "2026-10",
+      totals: { frames: 7, glass: -1, shutters: 0, completedFloors: 1, approvedWir: 0 },
+      days: [
+        {
+          date: "2026-10-02",
+          updatedBy: "sup.omar",
+          isOpening: false,
+          change: { frames: 7, glass: -1, shutters: 0, completedFloors: 1, approvedWir: 0 },
+          kpis: api.computeKpis(PROTOTYPE),
+          floors: [{ floor: "L1", frames: 7, glass: -1, shutters: 0, alignment: null, completion: "Completed", wirStatus: null, added: false, removed: false, remarksChanged: false }],
+        },
+      ],
+    });
+    const user = await open();
+
+    await user.click(screen.getByRole("button", { name: "Daily & monthly" }));
+
+    const total = await screen.findByRole("region", { name: "Month total" });
+    expect(within(total).getByText("Frames").nextElementSibling).toHaveTextContent("+7");
+    expect(within(total).getByText("Fixed glass").nextElementSibling).toHaveTextContent("−1");
+    expect(screen.queryByRole("button", { name: "PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Installed" })).not.toBeInTheDocument();
+
+    // The month on screen is what downloads.
+    vi.mocked(api.downloadHistoryPdf).mockRejectedValue(new Error("No report was saved in this month."));
+    await user.click(screen.getByRole("button", { name: /as PDF/ }));
+    expect(api.downloadHistoryPdf).toHaveBeenCalledWith(1, expect.stringMatching(/^\d{4}-\d{2}$/));
+    expect(await screen.findByText("No report was saved in this month.")).toBeInTheDocument();
+
+    // A column in the chart opens that day's floors in the list.
+    await user.click(screen.getByRole("button", { name: "Fri 2 Oct: +7 frames" }));
+    expect(screen.getByRole("button", { name: /1 floor updated/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Frames +7 · Fixed glass −1", { selector: "li p" })).toBeInTheDocument();
+    expect(screen.getByText("Completed", { selector: "li p" })).toBeInTheDocument();
+
+    // Picking another total re-plots the chart.
+    await user.click(within(total).getByRole("button", { name: /Fixed glass/ }));
+    expect(screen.getByRole("button", { name: "Fri 2 Oct: −1 glass" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Current status" }));
+    expect(screen.getByRole("group", { name: "Installed" })).toBeInTheDocument();
   });
 });

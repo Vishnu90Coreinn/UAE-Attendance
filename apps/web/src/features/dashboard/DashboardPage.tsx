@@ -11,6 +11,7 @@ import {
   Payroll,
   type QuickAction,
   SheetHeader,
+  siteClosed,
   SiteToday,
   ReceivablesFigure,
   Waiting,
@@ -42,14 +43,14 @@ export function DashboardPage() {
     (staffLeave?.status === "ready" ? staffLeave.value.length : 0);
   const today = trend.status === "ready" ? trend.value[trend.value.length - 1] : null;
   const officeIn = staff?.status === "ready" ? staff.value.signedIn : 0;
-  const unmarked = !!today && today.total > 0 && nothingRecorded(today) && officeIn === 0;
+  const unmarked = !!today && today.total > 0 && !siteClosed(today) && nothingRecorded(today) && officeIn === 0;
   /** Everybody on the site list has a mark for today. */
   const marked = !!today && today.total > 0 && today.notRecorded === 0;
   const summary = unmarked ? (
     <>Attendance isn't marked yet today · {waitingCount > 0 ? `${plural(waitingCount, "item needs", "items need")} your decision` : "Nothing needs your decision"}</>
   ) : (
     <>
-      {today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
+      {today && siteClosed(today) ? "Sunday is the site's day off. " : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
       {staff?.status === "ready" && staff.value.total > 0 && !(staff.value.dayType && staff.value.signedIn === 0)
         ? `${staff.value.signedIn} of ${plural(staff.value.total, "office employee", "office employees")} signed in. `
         : ""}
