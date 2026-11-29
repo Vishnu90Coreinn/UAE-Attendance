@@ -153,6 +153,13 @@ uses port 8021 and deploys only from `master`.
    override a file. It stops if test and production name the same database. The signing key and seed administrator
    are stored on the pool too. Leave `Push` keys out of the test site so test data cannot notify real phones.
    Do **not** run `setup-server.ps1` for the test site: it writes machine variables and would change production.
+
+   Expense receipts go to `C:\HrPayrollData-test\receipts`, outside the site folder (another folder:
+   `-ReceiptsPath`). The script creates it, gives `IIS AppPool\hr-payroll-test` modify rights and stores
+   `Finance__ReceiptsPath` on the test pool; never set it machine-wide, or production would use the same folder. A
+   re-run keeps the stored folder unless you pass `-ReceiptsPath`, and the script stops if the folder overlaps a site
+   folder or production's receipts folder. Changing the folder does not move files already saved. On a test site set up
+   before this, run the script once again: without it, adding a receipt fails with "Access to the path ... is denied".
 2. Give a self-hosted runner on that machine the label `hr-payroll-test` (Settings > Actions > Runners). On a shared
    server, add the label to the existing runner.
 3. Open port 8022 in the EC2 security group if testers reach the site from outside.

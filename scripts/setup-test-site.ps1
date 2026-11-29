@@ -12,6 +12,9 @@
   The script stops if it names the same database as production.
   Other settings are stored on the test app pool. They override machine variables and appsettings files, so the test
   site never uses production's signing key or seed administrator. Leave notification (Push) keys out of the test site.
+  Receipts: expense receipt files go to -ReceiptsPath, outside the site folder. The script creates the folder, lets the
+  test app pool modify it and stores it on the pool. A re-run keeps the stored folder unless you pass -ReceiptsPath.
+  It stops if the folder overlaps a site folder or production's receipts folder.
   An existing site with these names
   is reused. Safe to re-run: the key is kept.
 
@@ -26,6 +29,8 @@ param(
   [string]$Database = 'HrPayrollTest',
   [string]$ProdSitePath = 'C:\inetpub\hr-payroll',
   [string]$ProdPoolName = 'hr-payroll',
+  # Where the test site keeps expense receipts. Never production's folder.
+  [string]$ReceiptsPath = 'C:\HrPayrollData-test\receipts',
   # Ignore the connection string already stored on the test pool and choose it again.
   [switch]$NewConnectionString,
   # Only when test and production use the same database NAME on two different SQL Servers.
@@ -57,11 +62,14 @@ function Get-PoolVariables([string]$Pool) {
   $values
 }
 
-function Get-FileConnection([string]$Folder) {
+function Get-FileSettings([string]$Folder) {
   $file = Join-Path $Folder 'appsettings.Production.json'
   if (-not (Test-Path $file)) { return $null }
-  $json = (Get-Content $file -Raw) -replace '(?m)^\s*//.*$', '' | ConvertFrom-Json
-  $json.ConnectionStrings.Default
+  (Get-Content $file -Raw) -replace '(?m)^\s*//.*$', '' | ConvertFrom-Json
+}
+
+function Get-FileConnection([string]$Folder) {
+  (Get-FileSettings $Folder).ConnectionStrings.Default
 }
 
 function Get-DatabaseName([string]$ConnectionString) {
@@ -94,6 +102,32 @@ if ($name -eq $prodName -and -not $AllowSameDatabaseName) {
   throw "Test and production both name '$name'. Nothing was changed. Re-run with -NewConnectionString and the test database."
 }
 
+# Test receipts folder: the one asked for, else the one already on the test pool, else the default.
+if (-not $PSBoundParameters.ContainsKey('ReceiptsPath') -and $existing['Finance__ReceiptsPath']) {
+  $ReceiptsPath = $existing['Finance__ReceiptsPath']
+}
+if ($ReceiptsPath -notmatch '^([A-Za-z]:\\|\\\\)') { throw "-ReceiptsPath must be a full path, not '$ReceiptsPath'." }
+
+# Production's receipts folder, from wherever production reads it; unset means a folder under its site.
+$prodReceipts = (Get-PoolVariables $ProdPoolName)['Finance__ReceiptsPath']
+if (-not $prodReceipts) { $prodReceipts = [Environment]::GetEnvironmentVariable('Finance__ReceiptsPath', 'Machine') }
+if (-not $prodReceipts) { $prodReceipts = (Get-FileSettings $ProdSitePath).Finance.ReceiptsPath }
+if (-not $prodReceipts) { $prodReceipts = 'App_Data\receipts' }
+$prodReceipts = [IO.Path]::Combine($ProdSitePath, $prodReceipts)
+
+# The same folder, or one inside the other.
+function Test-Overlap([string]$First, [string]$Second) {
+  $a = [IO.Path]::GetFullPath($First).TrimEnd('\') + '\'
+  $b = [IO.Path]::GetFullPath($Second).TrimEnd('\') + '\'
+  $a.StartsWith($b, 'OrdinalIgnoreCase') -or $b.StartsWith($a, 'OrdinalIgnoreCase')
+}
+foreach ($other in $SitePath, $ProdSitePath, $prodReceipts) {
+  if (Test-Overlap $ReceiptsPath $other) {
+    throw "Receipts folder '$ReceiptsPath' overlaps '$other'. Nothing was changed. Pass another folder with -ReceiptsPath."
+  }
+}
+Write-Host "Test receipts folder: '$ReceiptsPath'. Production receipts folder: '$prodReceipts'."
+
 function New-Secret([int]$bytes) { [Convert]::ToBase64String((1..$bytes | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]]) }
 
 function Grant-Modify([string]$Path, [string]$Account) {
@@ -102,9 +136,9 @@ function Grant-Modify([string]$Path, [string]$Account) {
   Set-Acl $Path $acl
 }
 
-Write-Host '1/5 Preparing the site folder' -ForegroundColor Cyan
+Write-Host '1/5 Preparing the site and receipts folders' -ForegroundColor Cyan
 $logs = Join-Path $SitePath 'logs'
-New-Item -ItemType Directory -Force $SitePath, $logs | Out-Null
+New-Item -ItemType Directory -Force $SitePath, $logs, $ReceiptsPath | Out-Null
 
 Write-Host '2/5 Creating the app pool and site' -ForegroundColor Cyan
 if (-not (Test-Path "IIS:\AppPools\$PoolName")) { New-WebAppPool $PoolName | Out-Null }
@@ -114,6 +148,7 @@ if (-not (Test-Path "IIS:\Sites\$PoolName")) {
   New-Website -Name $PoolName -PhysicalPath $SitePath -ApplicationPool $PoolName -Port $Port | Out-Null
 }
 Grant-Modify $logs "IIS AppPool\$PoolName"
+Grant-Modify $ReceiptsPath "IIS AppPool\$PoolName"
 Grant-Modify $SitePath $RunnerAccount
 
 if (-not $localSql) {
@@ -149,6 +184,8 @@ $settings = [ordered]@{
   Hosting__BehindProxy       = 'false'
   AllowedHosts               = '*'
   Jwt__Key                   = $jwtKey
+  # On the test pool only: a machine variable would also move production's receipts.
+  Finance__ReceiptsPath      = $ReceiptsPath
   # Always set, so production's seed values (machine variables or file) are never picked up.
   Seed__AdminUsername        = 'admin'
   Seed__AdminPassword        = $(if ($newSeed) { (New-Secret 18).Replace('+', 'x').Replace('/', 'y').Replace('=', '') + '#9' } else { $existing['Seed__AdminPassword'] })
