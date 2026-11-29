@@ -12,9 +12,12 @@
   The script stops if it names the same database as production.
   Other settings are stored on the test app pool. They override machine variables and appsettings files, so the test
   site never uses production's signing key or seed administrator. Leave notification (Push) keys out of the test site.
-  Receipts: expense receipt files go to -ReceiptsPath, outside the site folder. The script creates the folder, lets the
-  test app pool modify it and stores it on the pool. A re-run keeps the stored folder unless you pass -ReceiptsPath.
-  It stops if the folder overlaps a site folder or production's receipts folder.
+  Receipts: expense receipt files go to -ReceiptsPath, by default App_Data\receipts in the test site folder. The script
+  creates the folder, lets the test app pool modify it and stores it on the pool. A re-run keeps the stored folder unless
+  you pass -ReceiptsPath; the earlier default, C:\HrPayrollData-test\receipts, is replaced only if it holds no files.
+  Inside the test site only a folder under App_Data is accepted: a deploy deletes anything else (App_Data survives only
+  with a deploy-iis.ps1 that excludes it). It also stops if the folder overlaps production's site or receipts folder.
+  Deleting the test site folder deletes its receipts.
   An existing site with these names
   is reused. Safe to re-run: the key is kept.
 
@@ -30,7 +33,7 @@ param(
   [string]$ProdSitePath = 'C:\inetpub\hr-payroll',
   [string]$ProdPoolName = 'hr-payroll',
   # Where the test site keeps expense receipts. Never production's folder.
-  [string]$ReceiptsPath = 'C:\HrPayrollData-test\receipts',
+  [string]$ReceiptsPath = (Join-Path $SitePath 'App_Data\receipts'),
   # Ignore the connection string already stored on the test pool and choose it again.
   [switch]$NewConnectionString,
   # Only when test and production use the same database NAME on two different SQL Servers.
@@ -103,8 +106,15 @@ if ($name -eq $prodName -and -not $AllowSameDatabaseName) {
 }
 
 # Test receipts folder: the one asked for, else the one already on the test pool, else the default.
-if (-not $PSBoundParameters.ContainsKey('ReceiptsPath') -and $existing['Finance__ReceiptsPath']) {
-  $ReceiptsPath = $existing['Finance__ReceiptsPath']
+$stored = $existing['Finance__ReceiptsPath']
+if (-not $PSBoundParameters.ContainsKey('ReceiptsPath') -and $stored) {
+  # The earlier default moves to the new one only when no saved receipt would be left behind.
+  if ($stored.TrimEnd('\') -ne 'C:\HrPayrollData-test\receipts') {
+    $ReceiptsPath = $stored
+  } elseif ((Test-Path $stored) -and (Get-ChildItem $stored -Recurse -File -Force | Select-Object -First 1)) {
+    Write-Warning "Keeping the receipts folder '$stored': it holds files. To move, copy them to '$ReceiptsPath' and re-run with -ReceiptsPath."
+    $ReceiptsPath = $stored
+  }
 }
 if ($ReceiptsPath -notmatch '^([A-Za-z]:\\|\\\\)') { throw "-ReceiptsPath must be a full path, not '$ReceiptsPath'." }
 
@@ -115,13 +125,19 @@ if (-not $prodReceipts) { $prodReceipts = (Get-FileSettings $ProdSitePath).Finan
 if (-not $prodReceipts) { $prodReceipts = 'App_Data\receipts' }
 $prodReceipts = [IO.Path]::Combine($ProdSitePath, $prodReceipts)
 
+function Get-FolderKey([string]$Path) { [IO.Path]::GetFullPath($Path).TrimEnd('\') + '\' }
 # The same folder, or one inside the other.
 function Test-Overlap([string]$First, [string]$Second) {
-  $a = [IO.Path]::GetFullPath($First).TrimEnd('\') + '\'
-  $b = [IO.Path]::GetFullPath($Second).TrimEnd('\') + '\'
+  $a = Get-FolderKey $First
+  $b = Get-FolderKey $Second
   $a.StartsWith($b, 'OrdinalIgnoreCase') -or $b.StartsWith($a, 'OrdinalIgnoreCase')
 }
-foreach ($other in $SitePath, $ProdSitePath, $prodReceipts) {
+# The test site folder is allowed only below its App_Data, which a deploy leaves alone.
+$appData = Get-FolderKey (Join-Path $SitePath 'App_Data')
+$key = Get-FolderKey $ReceiptsPath
+$others = @($ProdSitePath, $prodReceipts)
+if (-not ($key.Length -gt $appData.Length -and $key.StartsWith($appData, 'OrdinalIgnoreCase'))) { $others += $SitePath }
+foreach ($other in $others) {
   if (Test-Overlap $ReceiptsPath $other) {
     throw "Receipts folder '$ReceiptsPath' overlaps '$other'. Nothing was changed. Pass another folder with -ReceiptsPath."
   }

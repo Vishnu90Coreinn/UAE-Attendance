@@ -154,12 +154,18 @@ uses port 8021 and deploys only from `master`.
    are stored on the pool too. Leave `Push` keys out of the test site so test data cannot notify real phones.
    Do **not** run `setup-server.ps1` for the test site: it writes machine variables and would change production.
 
-   Expense receipts go to `C:\HrPayrollData-test\receipts`, outside the site folder (another folder:
+   Expense receipts go to `C:\inetpub\hr-payroll-test\App_Data\receipts`, inside the test site (another folder:
    `-ReceiptsPath`). The script creates it, gives `IIS AppPool\hr-payroll-test` modify rights and stores
-   `Finance__ReceiptsPath` on the test pool; never set it machine-wide, or production would use the same folder. A
-   re-run keeps the stored folder unless you pass `-ReceiptsPath`, and the script stops if the folder overlaps a site
-   folder or production's receipts folder. Changing the folder does not move files already saved. On a test site set up
-   before this, run the script once again: without it, adding a receipt fails with "Access to the path ... is denied".
+   `Finance__ReceiptsPath` on the test pool, so a machine variable naming production's folder cannot apply; never set
+   it machine-wide. `App_Data` survives deploys only with the `deploy-iis.ps1` change in PR 40 (`/XD logs App_Data`):
+   **merge that first**, or the next deploy deletes the receipts. Deleting the site folder deletes the test receipts.
+   This is for the test site only; production keeps its receipts outside the site folder (section 4).
+
+   A re-run keeps the stored folder unless you pass `-ReceiptsPath`. The earlier default,
+   `C:\HrPayrollData-test\receipts`, is replaced only if it holds no files. The script stops if the folder is in the
+   test site but not under `App_Data`, or overlaps production's site or receipts folder. Changing the folder does not
+   move files already saved. On a test site set up before this, run the script once again: without it, adding a receipt
+   fails with "Access to the path ... is denied".
 2. Give a self-hosted runner on that machine the label `hr-payroll-test` (Settings > Actions > Runners). On a shared
    server, add the label to the existing runner.
 3. Open port 8022 in the EC2 security group if testers reach the site from outside.
