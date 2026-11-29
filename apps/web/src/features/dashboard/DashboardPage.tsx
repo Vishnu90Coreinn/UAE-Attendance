@@ -10,6 +10,7 @@ import {
   Payroll,
   type QuickAction,
   SheetHeader,
+  siteClosed,
   SiteToday,
   ReceivablesFigure,
   Waiting,
@@ -42,7 +43,7 @@ export function DashboardPage() {
   const today = trend.status === "ready" ? trend.value[trend.value.length - 1] : null;
   const summary = (
     <>
-      {today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
+      {today && siteClosed(today) ? "Sunday is the site's day off. " : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
       {staff?.status === "ready" && staff.value.total > 0 && !(staff.value.dayType && staff.value.signedIn === 0)
         ? `${staff.value.signedIn} of ${plural(staff.value.total, "office employee", "office employees")} signed in. `
         : ""}
