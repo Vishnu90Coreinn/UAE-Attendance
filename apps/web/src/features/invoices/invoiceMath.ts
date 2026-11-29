@@ -81,7 +81,7 @@ export function amountInWords(amount: number): string {
   const cents = Math.round(Math.abs(round2(amount)) * 100);
   const dirhams = Math.floor(cents / 100);
   const fils = cents % 100;
-  const words = `UAE Dirham ${dirhams === 0 ? "Zero" : numberWords(dirhams)}`;
+  const words = `${dirhams === 0 ? "Zero" : numberWords(dirhams)} ${dirhams === 1 ? "Dirham" : "Dirhams"}`;
   return fils > 0 ? `${words} and ${numberWords(fils)} Fils` : words;
 }
 

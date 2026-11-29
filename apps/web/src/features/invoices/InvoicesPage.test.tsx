@@ -29,7 +29,7 @@ function invoice(overrides: Partial<Invoice> = {}): Invoice {
     project: "Twilight", scope: "INSTALLATION", notes: "Thanks",
     lines: [{ lineNo: 1, description: "Aluminium works", quantity: 1, rate: 100, taxable: 100, vat: 5, amount: 105 }],
     payments: [], subTotal: 100, vatTotal: 5, total: 105, amountPaid: 0, balanceDue: 105,
-    totalInWords: "UAE Dirham One Hundred Five",
+    totalInWords: "One Hundred Five Dirhams",
     company: { companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", trn: "", bankName: "ADCB", accountName: "", accountNumber: "", iban: "", hasLogo: false, hasSeal: false },
     createdBy: "mgr", issuedUtc: null, issuedBy: null, cancelledUtc: null, cancelReason: null,
     ...overrides,
@@ -105,7 +105,7 @@ describe("invoice view", () => {
     renderPage();
     await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     expect(await screen.findByRole("article", { name: "Tax invoice INV-000185" })).toBeInTheDocument();
-    expect(screen.getByText("UAE Dirham One Hundred Five")).toBeInTheDocument();
+    expect(screen.getByText("One Hundred Five Dirhams")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record payment" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel invoice" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();

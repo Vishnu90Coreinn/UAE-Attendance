@@ -15,7 +15,7 @@ vi.mock("./voucherPdf", () => ({ downloadVoucher: vi.fn(), voucherImage: vi.fn()
 
 const voucher: FinVoucher = {
   id: 7, type: "Payment", number: 151, code: "PV-0151", date: "2026-11-29", party: "Gulf Glass", amount: 1250.5,
-  amountInWords: "UAE Dirham One Thousand Two Hundred Fifty and Fifty Fils", purpose: "Glass sheets", method: "Cheque", bankName: "Emirates NBD",
+  amountInWords: "One Thousand Two Hundred Fifty Dirhams and Fifty Fils", purpose: "Glass sheets", method: "Cheque", bankName: "Emirates NBD",
   chequeNo: "000321", chequeDate: "2026-12-15", entryId: 3, entryNo: "EXP-000003", chequeId: 2, voidKind: null, voidReason: null, createdBy: "manager1", createdUtc: "2026-11-29T08:00:00Z",
 };
 const company = { companyName: "Test Glass LLC", companyNameAr: "", companySubtitle: "", mobile: "", address1: "", address2: "", email: "", trn: "", hasLogo: false, hasSeal: false };

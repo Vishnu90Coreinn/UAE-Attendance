@@ -88,7 +88,7 @@ public class FinanceVoucherTests(ReceiptsFixture api) : IClassFixture<ReceiptsFi
         Assert.Equal("Glass works", S(payment, "purpose"));
         Assert.Equal("Royal Palm", S(payment, "party"));
         Assert.Equal(120.50m, payment.GetProperty("amount").GetDecimal());
-        Assert.StartsWith("UAE Dirham One Hundred Twenty", S(payment, "amountInWords"));
+        Assert.Equal("One Hundred Twenty Dirhams and Fifty Fils", S(payment, "amountInWords"));
         Assert.StartsWith("PV-", S(payment, "code"));
 
         var next = Assert.Single(await VouchersAsync(token, $"entryId={second}"));
