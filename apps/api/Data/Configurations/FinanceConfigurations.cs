@@ -147,6 +147,7 @@ public sealed class FinChequeConfiguration : IEntityTypeConfiguration<FinCheque>
         builder.Property(c => c.Status).HasMaxLength(10).IsRequired();
         builder.Property(c => c.StatusDate).HasColumnType("date");
         builder.Property(c => c.StatusNote).HasMaxLength(300);
+        builder.Property(c => c.DrawerBank).HasMaxLength(80);
         builder.Property(c => c.Notes).HasMaxLength(2000);
         builder.Property(c => c.CreatedBy).HasMaxLength(50).IsRequired();
         builder.Property(c => c.CreatedUtc).HasColumnType("datetime2");
@@ -427,5 +428,47 @@ public sealed class FinBillAttachmentConfiguration : IEntityTypeConfiguration<Fi
         builder.Property(a => a.UploadedUtc).HasColumnType("datetime2");
         builder.HasOne(a => a.Bill).WithMany().HasForeignKey(a => a.BillId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => a.BillId);
+    }
+}
+
+public sealed class FinVoucherConfiguration : IEntityTypeConfiguration<FinVoucher>
+{
+    public void Configure(EntityTypeBuilder<FinVoucher> builder)
+    {
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_FinVouchers_Type", "[Type] IN ('Receipt', 'Payment')");
+            t.HasCheckConstraint("CK_FinVouchers_Amount", "[Amount] > 0");
+        });
+        builder.Property(v => v.Type).HasMaxLength(10).IsRequired();
+        builder.Property(v => v.Date).HasColumnType("date");
+        builder.Property(v => v.Party).HasMaxLength(120).IsRequired();
+        builder.Property(v => v.Amount).HasPrecision(12, 2);
+        builder.Property(v => v.Purpose).HasMaxLength(300).IsRequired();
+        builder.Property(v => v.Method).HasMaxLength(20).IsRequired();
+        builder.Property(v => v.BankName).HasMaxLength(80);
+        builder.Property(v => v.ChequeNo).HasMaxLength(60);
+        builder.Property(v => v.ChequeDate).HasColumnType("date");
+        builder.Property(v => v.VoidKind).HasMaxLength(10);
+        builder.Property(v => v.VoidReason).HasMaxLength(400);
+        builder.Property(v => v.VoidedUtc).HasColumnType("datetime2");
+        builder.Property(v => v.CreatedBy).HasMaxLength(50).IsRequired();
+        builder.Property(v => v.CreatedUtc).HasColumnType("datetime2");
+        builder.HasOne<FinEntry>().WithMany().HasForeignKey(v => v.EntryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<FinCheque>().WithMany().HasForeignKey(v => v.ChequeId).OnDelete(DeleteBehavior.Restrict);
+        // Each run of numbers never repeats, and one piece of money has at most one live voucher.
+        builder.HasIndex(v => new { v.Type, v.Number }).IsUnique();
+        builder.HasIndex(v => v.EntryId).IsUnique().HasFilter("[EntryId] IS NOT NULL AND [VoidedUtc] IS NULL");
+        builder.HasIndex(v => v.ChequeId).IsUnique().HasFilter("[ChequeId] IS NOT NULL AND [VoidedUtc] IS NULL");
+        builder.HasIndex(v => v.Date);
+    }
+}
+
+public sealed class FinVoucherSettingsConfiguration : IEntityTypeConfiguration<FinVoucherSettings>
+{
+    public void Configure(EntityTypeBuilder<FinVoucherSettings> builder)
+    {
+        builder.Property(s => s.Id).ValueGeneratedNever();
+        builder.Property(s => s.StartsUtc).HasColumnType("datetime2");
     }
 }

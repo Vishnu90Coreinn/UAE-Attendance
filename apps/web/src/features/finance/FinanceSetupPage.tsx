@@ -3,6 +3,7 @@ import { buttonClass, PageHeader, sectionLinkClass, sectionNavClass } from "../.
 import { FinanceCategoriesCard } from "./FinanceCategoriesCard";
 import { FinanceMonthLocksCard } from "./FinanceMonthLocksCard";
 import { StaffEntryCard } from "./StaffEntryCard";
+import { VoucherNumberingCard } from "./VoucherNumberingCard";
 import { FinanceTaxPeriodCard } from "./FinanceTaxPeriodCard";
 
 /**
@@ -12,10 +13,10 @@ import { FinanceTaxPeriodCard } from "./FinanceTaxPeriodCard";
 export function FinanceSetupPage() {
   return (
     <section className="space-y-6">
-      <PageHeader title="Finance setup" description="The lists the finance screens use, which months are closed to changes, and which staff may enter expenses."
+      <PageHeader title="Finance setup" description="The lists the finance screens use, which months are closed to changes, which staff may enter expenses, and where voucher numbers continue from."
         actions={<Link to="/finance/books" className={buttonClass("secondary", "md")}>Chart of accounts and mapping</Link>} />
       <nav aria-label="On this page" className={sectionNavClass}>
-        {[["categories", "Categories and VAT"], ["month-lock", "Month lock"], ["staff-entry", "Staff who enter expenses"]].map(([id, label]) => (
+        {[["categories", "Categories and VAT"], ["month-lock", "Month lock"], ["staff-entry", "Staff who enter expenses"], ["vouchers", "Voucher numbers"]].map(([id, label]) => (
           <a key={id} href={`#${id}`} className={sectionLinkClass(false)}>{label}</a>
         ))}
       </nav>
@@ -26,6 +27,7 @@ export function FinanceSetupPage() {
           <div id="tax-period" className="scroll-mt-20"><FinanceTaxPeriodCard /></div>
           <div id="month-lock" className="scroll-mt-20"><FinanceMonthLocksCard /></div>
           <div id="staff-entry" className="scroll-mt-20"><StaffEntryCard /></div>
+          <div id="vouchers" className="scroll-mt-20"><VoucherNumberingCard /></div>
         </div>
       </div>
     </section>

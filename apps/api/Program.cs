@@ -101,6 +101,7 @@ builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceInvoiceBridge>(
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceBillService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceAttentionService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceSearchService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVoucherService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerExportService>();
 builder.Services.AddScoped<HrPayroll.Api.Controllers.LedgerSyncFilter>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceReportExportService>();
@@ -275,7 +276,10 @@ using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedWhenReadyAsync();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (await db.Database.CanConnectAsync() && !(await db.Database.GetPendingMigrationsAsync()).Any())
+    {
         await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceLedgerService>().SyncAsync(app.Lifetime.ApplicationStopping);
+        await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceVoucherService>().SyncAsync(app.Lifetime.ApplicationStopping);
+    }
 }
 
 // Behind a load balancer (for example an AWS ALB that terminates HTTPS) the real client IP and scheme arrive in

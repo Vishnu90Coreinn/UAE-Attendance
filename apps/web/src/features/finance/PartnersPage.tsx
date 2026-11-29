@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Ban, Landmark, Paperclip, Pencil, Plus, UserPlus, UsersRound } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   listFinAccounts, listFinCapital, listFinPartners, voidFinCapital,
   type FinAccount, type FinCapitalEntry, type FinCapitalKind, type FinCapitalList, type FinPartner, type FinPartners,
@@ -184,6 +185,7 @@ export function PartnersPage() {
   const { user } = useAuth();
   const canEdit = isManagement(user?.role);
   const desktop = useIsDesktop();
+  const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [movements, setMovements] = useState<FinCapitalList | null>(null);
@@ -324,7 +326,7 @@ export function PartnersPage() {
           onClose={() => setCapital(null)}
           onSaved={(saved) => {
             setCapital(null);
-            notify.success(`${saved.entryNo}: AED ${formatMoney(saved.amount)} ${saved.kind === "Capital" ? "added by" : "paid back to"} ${saved.party}.`);
+            notify.success(`${saved.entryNo}: AED ${formatMoney(saved.amount)} ${saved.kind === "Capital" ? "added by" : "paid back to"} ${saved.party}.`, { label: "Print voucher", onClick: () => navigate(`/finance/vouchers?entryId=${saved.id}`) });
             setProblem(null);
             void refresh();
           }}

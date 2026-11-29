@@ -91,6 +91,9 @@ const MyExpensesPage = lazy(() =>
 const ChequesPage = lazy(() =>
   import("./features/finance/ChequesPage").then((m) => ({ default: m.ChequesPage })),
 );
+const VouchersPage = lazy(() =>
+  import("./features/finance/VouchersPage").then((m) => ({ default: m.VouchersPage })),
+);
 const PayeesPage = lazy(() =>
   import("./features/finance/PayeesPage").then((m) => ({ default: m.PayeesPage })),
 );
@@ -287,6 +290,14 @@ function AppRoutes() {
               element={
                 <RequireRole roles={FINANCE_ROLES}>
                   <ChequesPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="finance/vouchers"
+              element={
+                <RequireRole roles={FINANCE_ROLES}>
+                  <VouchersPage />
                 </RequireRole>
               }
             />

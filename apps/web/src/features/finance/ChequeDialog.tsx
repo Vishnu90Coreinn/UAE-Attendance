@@ -7,8 +7,8 @@ import { TextField } from "../../components/TextField";
 import { Button, Select, Textarea } from "../../ui";
 import { formatDay, formatMoney, parseMoneyInput, todayInUae } from "./financeFormat";
 
-type FieldName = "direction" | "serial" | "amount" | "partyName" | "issueDate" | "dueDate" | "accountId" | "entryId" | "notes";
-const FIELDS: FieldName[] = ["direction", "serial", "amount", "partyName", "issueDate", "dueDate", "accountId", "entryId", "notes"];
+type FieldName = "direction" | "serial" | "amount" | "partyName" | "issueDate" | "dueDate" | "accountId" | "entryId" | "notes" | "drawerBank";
+const FIELDS: FieldName[] = ["direction", "serial", "amount", "partyName", "issueDate", "dueDate", "accountId", "entryId", "notes", "drawerBank"];
 
 interface ChequeDialogProps {
   /** Null records a new cheque; a cheque edits that one (only while it is open). */
@@ -33,6 +33,7 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
   const [accountId, setAccountId] = useState(cheque ? String(cheque.accountId) : banks.length === 1 ? String(banks[0].id) : "");
   const [entryId, setEntryId] = useState(cheque?.entryId ? String(cheque.entryId) : "");
   const [notes, setNotes] = useState(cheque?.notes ?? "");
+  const [drawerBank, setDrawerBank] = useState(cheque?.drawerBank ?? "");
   const [entries, setEntries] = useState<FinEntry[]>([]);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [general, setGeneral] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
 
     setPending(true);
     try {
-      const input = { direction: kind, serial: serial.trim(), amount: value, partyName: party.trim(), issueDate, dueDate, accountId: Number(accountId), entryId: entryId ? Number(entryId) : null, notes: notes.trim() };
+      const input = { direction: kind, serial: serial.trim(), amount: value, partyName: party.trim(), issueDate, dueDate, accountId: Number(accountId), entryId: entryId ? Number(entryId) : null, notes: notes.trim(), drawerBank: issued ? undefined : drawerBank.trim() };
       const saved = cheque ? await updateFinCheque(cheque.id, input) : await createFinCheque(input);
       onSaved(saved, cheque ? `Cheque ${saved.serial} was updated.` : `Cheque ${saved.serial} was added.`);
     } catch (error) {
@@ -102,6 +103,7 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
           <TextField label="Amount (AED)" value={amount} onChange={(e) => setAmount(e.target.value)} error={errors.amount} inputMode="decimal" autoComplete="off" placeholder="0.00" />
         </div>
         <TextField label={issued ? "Name on the cheque (payee)" : "Given by"} value={party} onChange={(e) => setParty(e.target.value)} error={errors.partyName} maxLength={120} autoComplete="off" />
+        {!issued && <TextField label="Drawn on bank (optional)" value={drawerBank} onChange={(e) => setDrawerBank(e.target.value)} error={errors.drawerBank} maxLength={80} autoComplete="off" hint="The bank printed on the cheque. It goes on the receipt voucher." />}
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Written on" type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} error={errors.issueDate} />
           <TextField label="Date on the cheque" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} error={errors.dueDate} hint={postDated ? "A later date makes this a post-dated cheque. It counts as money already committed until it clears." : undefined} />

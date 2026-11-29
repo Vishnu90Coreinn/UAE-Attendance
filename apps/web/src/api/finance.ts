@@ -598,6 +598,8 @@ export interface FinCheque {
   nextStatuses: FinChequeStatus[];
   createdBy: string;
   createdUtc: string;
+  /** Received cheques: the bank the cheque is drawn on. */
+  drawerBank?: string | null;
 }
 
 export interface FinChequeList {
@@ -642,6 +644,7 @@ export interface FinChequeInput {
   accountId: number;
   entryId: number | null;
   notes: string;
+  drawerBank?: string;
 }
 
 export function listFinCheques(filter: FinChequeFilter = {}): Promise<FinChequeList> {
@@ -1212,4 +1215,96 @@ export interface FinSearchHit {
 }
 export function searchFinance(q: string): Promise<{ hits: FinSearchHit[] }> {
   return apiGet<{ hits: FinSearchHit[] }>(`/api/finance/search?q=${encodeURIComponent(q)}`);
+}
+
+// --- receipt and payment vouchers ---------------------------------------------------------------------------
+
+export type FinVoucherType = "Receipt" | "Payment";
+export const FIN_VOUCHER_METHODS = ["Cash", "Cheque", "Bank transfer", "Card", "Other"] as const;
+
+export interface FinVoucher {
+  id: number;
+  type: FinVoucherType;
+  number: number;
+  /** "RV-0114" or "PV-0151" */
+  code: string;
+  date: string;
+  party: string;
+  amount: number;
+  amountInWords: string;
+  purpose: string;
+  method: string;
+  bankName: string | null;
+  chequeNo: string | null;
+  chequeDate: string | null;
+  entryId: number | null;
+  entryNo: string | null;
+  chequeId: number | null;
+  /** Null while the voucher counts. */
+  voidKind: "Voided" | "Bounced" | null;
+  voidReason: string | null;
+  createdBy: string;
+  createdUtc: string;
+}
+
+export interface FinVoucherList {
+  items: FinVoucher[];
+  count: number;
+  truncated: boolean;
+  /** Vouchers that count (not void) among every match, whichever type is being shown. */
+  receiptTotal: number;
+  receiptCount: number;
+  paymentTotal: number;
+  paymentCount: number;
+}
+
+export interface FinVoucherCompany {
+  companyName: string;
+  companyNameAr: string;
+  companySubtitle: string;
+  mobile: string;
+  address1: string;
+  address2: string;
+  email: string;
+  trn: string;
+  hasLogo: boolean;
+}
+
+export interface FinVoucherDocument {
+  voucher: FinVoucher;
+  company: FinVoucherCompany;
+}
+
+export interface FinVoucherDetails {
+  purpose: string;
+  method: string;
+  bankName: string;
+  chequeNo: string;
+  chequeDate: string;
+}
+
+export interface FinVoucherNumbering {
+  nextReceiptNo: number;
+  nextPaymentNo: number;
+}
+
+export function listFinVouchers(filter: { type?: FinVoucherType; from?: string; q?: string; entryId?: number; chequeId?: number } = {}): Promise<FinVoucherList> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const text = params.toString();
+  return apiGet(`/api/finance/vouchers${text ? `?${text}` : ""}`);
+}
+export function getFinVoucher(id: number): Promise<FinVoucherDocument> {
+  return apiGet(`/api/finance/vouchers/${id}`);
+}
+export function updateFinVoucher(id: number, details: FinVoucherDetails): Promise<FinVoucherDocument> {
+  return apiPut<FinVoucherDocument>(`/api/finance/vouchers/${id}`, details);
+}
+export function getFinVoucherNumbering(): Promise<FinVoucherNumbering> {
+  return apiGet("/api/finance/vouchers/settings");
+}
+export function saveFinVoucherNumbering(numbering: FinVoucherNumbering): Promise<FinVoucherNumbering> {
+  return apiPut<FinVoucherNumbering>("/api/finance/vouchers/settings", numbering);
 }

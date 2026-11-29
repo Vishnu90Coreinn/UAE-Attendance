@@ -51,6 +51,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<FinPartner> FinPartners => Set<FinPartner>();
     public DbSet<FinPayee> FinPayees => Set<FinPayee>();
     public DbSet<FinCheque> FinCheques => Set<FinCheque>();
+    public DbSet<FinVoucher> FinVouchers => Set<FinVoucher>();
+    public DbSet<FinVoucherSettings> FinVoucherSettings => Set<FinVoucherSettings>();
     public DbSet<FinBill> FinBills => Set<FinBill>();
     public DbSet<FinBillLine> FinBillLines => Set<FinBillLine>();
     public DbSet<FinBillAttachment> FinBillAttachments => Set<FinBillAttachment>();

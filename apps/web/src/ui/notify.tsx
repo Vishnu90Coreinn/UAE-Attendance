@@ -8,8 +8,9 @@ import { useIsDesktop } from "../utils/useIsDesktop";
  */
 export const notify = {
   /** Goes away by itself; the record it speaks of is on the page. */
-  success(message: string) {
-    toast.success(message, { duration: 6000 });
+  success(message: string, action?: { label: string; onClick: () => void }) {
+    // With something to click, it waits longer.
+    toast.success(message, action ? { duration: 12000, action } : { duration: 6000 });
   },
   /** A failure with no better place on the page. Stays until dismissed, and a repeat does not stack. */
   error(message: string) {
