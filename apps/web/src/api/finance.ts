@@ -1268,6 +1268,8 @@ export interface FinVoucherCompany {
   email: string;
   trn: string;
   hasLogo: boolean;
+  /** A company stamp has been uploaded. */
+  hasSeal: boolean;
 }
 
 export interface FinVoucherDocument {

@@ -18,7 +18,7 @@ const voucher: FinVoucher = {
   amountInWords: "UAE Dirham One Thousand Two Hundred Fifty and Fifty Fils", purpose: "Glass sheets", method: "Cheque", bankName: "Emirates NBD",
   chequeNo: "000321", chequeDate: "2026-12-15", entryId: 3, entryNo: "EXP-000003", chequeId: 2, voidKind: null, voidReason: null, createdBy: "manager1", createdUtc: "2026-11-29T08:00:00Z",
 };
-const company = { companyName: "Test Glass LLC", companyNameAr: "", companySubtitle: "", mobile: "", address1: "", address2: "", email: "", trn: "", hasLogo: false };
+const company = { companyName: "Test Glass LLC", companyNameAr: "", companySubtitle: "", mobile: "", address1: "", address2: "", email: "", trn: "", hasLogo: false, hasSeal: false };
 const totals = { receiptTotal: 500, receiptCount: 1, paymentTotal: 1250.5, paymentCount: 1 };
 
 const show = (url = "/finance/vouchers") => render(<MemoryRouter initialEntries={[url]}><VouchersPage /></MemoryRouter>);

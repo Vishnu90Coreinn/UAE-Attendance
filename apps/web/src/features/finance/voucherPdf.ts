@@ -77,8 +77,14 @@ function field(ctx: CanvasRenderingContext2D, en: string, ar: string, value: str
   text(ctx, value, (from + to) / 2, y, { size: 10.5, bold: true, align: "center" }, to - from - 6);
 }
 
+/** The company pictures a voucher prints: the logo in the letterhead and the stamp, as on a tax invoice. */
+export interface VoucherPictures {
+  logo: ImageBitmap | null;
+  stamp: ImageBitmap | null;
+}
+
 /** The voucher, 539 x 380 points, with its top-left corner at (x, y). */
-function slip(ctx: CanvasRenderingContext2D, v: FinVoucher, c: FinVoucherCompany, logo: ImageBitmap | null, x: number, y: number) {
+function slip(ctx: CanvasRenderingContext2D, v: FinVoucher, c: FinVoucherCompany, { logo, stamp }: VoucherPictures, x: number, y: number) {
   const words = WORDS[v.type];
   const w = 539;
   const left = x + 18;
@@ -148,6 +154,11 @@ function slip(ctx: CanvasRenderingContext2D, v: FinVoucher, c: FinVoucherCompany
     text(ctx, ar, from + width(ctx, en, style) + 10, y + 351, { size: 9.5, color: MUTED, rtl: true });
   };
   sign("Accountant Sign.", "توقيع المحاسب", left);
+  // The company stamp sits over the company's own signature line; the receiver's stays clear for them.
+  if (stamp) {
+    const fit = Math.min(68 / stamp.width, 68 / stamp.height);
+    ctx.drawImage(stamp, left + 85 - (stamp.width * fit) / 2, y + 336 - stamp.height * fit, stamp.width * fit, stamp.height * fit);
+  }
   sign("Receiver’s Sign.", "توقيع المستلم", right - 170);
   text(ctx, `${v.code}${v.entryNo ? ` · ${v.entryNo}` : ""}`, right, y + 371, { size: 7.5, color: MUTED, align: "right" });
 
@@ -165,7 +176,7 @@ function slip(ctx: CanvasRenderingContext2D, v: FinVoucher, c: FinVoucherCompany
 }
 
 /** The page: the one voucher, centred. */
-export function drawVoucherPage({ voucher, company }: FinVoucherDocument, logo: ImageBitmap | null): HTMLCanvasElement {
+export function drawVoucherPage({ voucher, company }: FinVoucherDocument, pictures: VoucherPictures): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(PAGE.width * SCALE);
   canvas.height = Math.round(PAGE.height * SCALE);
@@ -175,7 +186,7 @@ export function drawVoucherPage({ voucher, company }: FinVoucherDocument, logo: 
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, PAGE.width, PAGE.height);
   ctx.textBaseline = "alphabetic";
-  slip(ctx, voucher, company, logo, 28, 20);
+  slip(ctx, voucher, company, pictures, 28, 20);
   return canvas;
 }
 
@@ -222,21 +233,21 @@ export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: num
   return out;
 }
 
-async function loadLogo(company: FinVoucherCompany): Promise<ImageBitmap | null> {
-  if (!company.hasLogo) return null;
+async function loadPicture(kind: "logo" | "seal", present: boolean): Promise<ImageBitmap | null> {
+  if (!present) return null;
   for (const type of ["image/png", "image/jpeg"]) {
     try {
-      return await createImageBitmap(await apiGetFile("/api/documents/images/logo", type));
+      return await createImageBitmap(await apiGetFile(`/api/documents/images/${kind}`, type));
     } catch {
-      /* try the other type; a voucher without the logo is still a voucher */
+      /* try the other type; a voucher without the picture is still a voucher */
     }
   }
   return null;
 }
 
-async function render(document_: FinVoucherDocument): Promise<HTMLCanvasElement> {
-  const [logo] = await Promise.all([loadLogo(document_.company), document.fonts?.ready]);
-  return drawVoucherPage(document_, logo);
+async function render(doc: FinVoucherDocument): Promise<HTMLCanvasElement> {
+  const [logo, stamp] = await Promise.all([loadPicture("logo", doc.company.hasLogo), loadPicture("seal", doc.company.hasSeal), document.fonts?.ready]);
+  return drawVoucherPage(doc, { logo, stamp });
 }
 
 /** The page as a picture, for the preview. */
