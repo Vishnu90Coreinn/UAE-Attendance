@@ -22,6 +22,28 @@ public sealed record SiteProgressKpis(
     int AlignmentNotComplete, int AlignmentUnderProcess, int AlignmentComplete, int HandoverReadyPercent);
 
 /// <summary>
+/// One floor that changed on a day. Counts are the difference from the previous saved report (negative for a correction);
+/// a status is filled in only when it changed, with its new value.
+/// </summary>
+public sealed record SiteProgressFloorChange(
+    string Floor, int Frames, int Glass, int Shutters, string? Alignment, string? Completion, string? WirStatus,
+    bool Added, bool Removed, bool RemarksChanged);
+
+/// <summary>Work recorded between two saved reports, or the sum of it over a month.</summary>
+public sealed record SiteProgressDelta(int Frames, int Glass, int Shutters, int CompletedFloors, int ApprovedWir);
+
+/// <summary>
+/// One saved day. <c>IsOpening</c> marks the project's first report: its figures are where tracking started, not work done
+/// that day, so its <c>Change</c> is zero and it is left out of the month's totals.
+/// </summary>
+public sealed record SiteProgressDay(
+    string Date, string UpdatedBy, bool IsOpening, SiteProgressDelta Change, SiteProgressKpis Kpis,
+    IReadOnlyList<SiteProgressFloorChange> Floors);
+
+/// <summary>A month of a project's saved reports, newest day first.</summary>
+public sealed record SiteProgressHistoryResponse(int ProjectId, string Month, SiteProgressDelta Totals, IReadOnlyList<SiteProgressDay> Days);
+
+/// <summary>
 /// A report for one project and date. When none is saved yet, <c>Exists</c> is false and <c>Floors</c> is the most recent
 /// earlier report's floors (<c>CopiedFromDate</c>) as a starting point; nothing is stored until the report is saved.
 /// </summary>

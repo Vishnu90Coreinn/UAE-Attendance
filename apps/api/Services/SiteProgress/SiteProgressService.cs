@@ -76,6 +76,72 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
     }
 
     /// <summary>
+    /// What was recorded on each saved day of a month, found by comparing that day's report with the one saved before it.
+    /// With no month, the current month (Dubai).
+    /// </summary>
+    public async Task<SiteProgressResult> HistoryAsync(int projectId, string? monthText, CancellationToken ct)
+    {
+        var today = Today();
+        var first = new DateOnly(today.Year, today.Month, 1);
+        if (!string.IsNullOrWhiteSpace(monthText)
+            && !DateOnly.TryParseExact(monthText, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out first))
+            return new(400, Errors: new() { ["month"] = ["Choose a month in YYYY-MM format."] });
+        if (!await db.SiteProjects.AnyAsync(p => p.Id == projectId, ct)) return new(404);
+
+        var reports = db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Where(r => r.ProjectId == projectId);
+        var previous = await reports.Where(r => r.ReportDate < first).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct);
+        var next = first.AddMonths(1);
+        var inMonth = await reports.Where(r => r.ReportDate >= first && r.ReportDate < next).OrderBy(r => r.ReportDate).ToListAsync(ct);
+
+        var days = new List<SiteProgressDay>();
+        foreach (var report in inMonth)
+        {
+            var floors = report.Floors.OrderBy(f => f.SortOrder).Select(ToResponse).ToList();
+            var kpis = Compute(floors);
+            var change = new SiteProgressDelta(0, 0, 0, 0, 0);
+            IReadOnlyList<SiteProgressFloorChange> changed = [];
+            if (previous is not null)
+            {
+                var before = previous.Floors.OrderBy(f => f.SortOrder).Select(ToResponse).ToList();
+                var was = Compute(before);
+                change = new(kpis.TotalFrames - was.TotalFrames, kpis.TotalGlass - was.TotalGlass, kpis.TotalShutters - was.TotalShutters,
+                    kpis.CompletedFloors - was.CompletedFloors, kpis.ApprovedWir - was.ApprovedWir);
+                changed = Changes(before, floors);
+            }
+            days.Add(new(Label(report.ReportDate), report.UpdatedBy, previous is null, change, kpis, changed));
+            previous = report;
+        }
+
+        var totals = new SiteProgressDelta(days.Sum(d => d.Change.Frames), days.Sum(d => d.Change.Glass), days.Sum(d => d.Change.Shutters),
+            days.Sum(d => d.Change.CompletedFloors), days.Sum(d => d.Change.ApprovedWir));
+        days.Reverse();
+        return new(200, new SiteProgressHistoryResponse(projectId, first.ToString("yyyy-MM", CultureInfo.InvariantCulture), totals, days));
+    }
+
+    /// <summary>The floors that differ between two reports, matched by name: changed and added floors first, removed ones last.</summary>
+    private static List<SiteProgressFloorChange> Changes(List<SiteProgressFloorResponse> before, List<SiteProgressFloorResponse> after)
+    {
+        var old = before.ToDictionary(f => f.Floor, StringComparer.OrdinalIgnoreCase);
+        var result = new List<SiteProgressFloorChange>();
+        foreach (var f in after)
+        {
+            if (!old.Remove(f.Floor, out var was))
+            {
+                result.Add(new(f.Floor, f.Frames, f.Glass, f.Shutters, f.Alignment, f.Completion, f.WirStatus, true, false, f.Remarks.Length > 0));
+                continue;
+            }
+            var change = new SiteProgressFloorChange(f.Floor, f.Frames - was.Frames, f.Glass - was.Glass, f.Shutters - was.Shutters,
+                f.Alignment == was.Alignment ? null : f.Alignment, f.Completion == was.Completion ? null : f.Completion,
+                f.WirStatus == was.WirStatus ? null : f.WirStatus, false, false, f.Remarks != was.Remarks);
+            if (change is not { Frames: 0, Glass: 0, Shutters: 0, Alignment: null, Completion: null, WirStatus: null, RemarksChanged: false })
+                result.Add(change);
+        }
+        result.AddRange(before.Where(f => old.ContainsKey(f.Floor))
+            .Select(f => new SiteProgressFloorChange(f.Floor, -f.Frames, -f.Glass, -f.Shutters, null, null, null, false, true, false)));
+        return result;
+    }
+
+    /// <summary>
     /// The report for a date, or, when no date is given, the live report: the most recent one saved (empty when the
     /// project has none yet). Each day's last save is kept as that day's snapshot, so earlier dates stay readable.
     /// </summary>
@@ -196,13 +262,83 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         var report = (SiteProgressResponse)result.Body!;
         if (!report.Exists) return new(404, Message: "There is no saved report for this date.");
         var csv = new StringBuilder();
-        csv.Append("Floor,Aluminium Frames,Fixed Glass,Shutters,Alignment Status,Completion Status,WIR Status,Site Remarks\r\n");
+        Row(csv, "Site progress report - current status");
+        Row(csv, "Project", report.ProjectName);
+        Row(csv, "Report date", report.Date);
+        Row(csv, "Last saved by", report.UpdatedBy ?? "");
+        Row(csv);
+        Row(csv, "Floor", "Aluminium Frames", "Fixed Glass", "Shutters", "Alignment Status", "Completion Status", "WIR Status", "Site Remarks");
         foreach (var f in report.Floors)
-            csv.Append(Csv(f.Floor)).Append(',').Append(f.Frames).Append(',').Append(f.Glass).Append(',').Append(f.Shutters).Append(',')
-                .Append(Csv(AlignmentLabel(f.Alignment))).Append(',').Append(Csv(CompletionLabel(f.Completion))).Append(',').Append(Csv(WirLabel(f.WirStatus))).Append(',').Append(Csv(f.Remarks)).Append("\r\n");
-        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
-        return new(200, new SiteProgressFile(bytes, $"SiteProgress_{FileStem(report.ProjectName)}_{report.Date}.csv", "text/csv"));
+            Row(csv, f.Floor, f.Frames, f.Glass, f.Shutters, AlignmentLabel(f.Alignment), CompletionLabel(f.Completion), WirLabel(f.WirStatus), f.Remarks);
+        var k = report.Kpis;
+        Row(csv, "TOTAL", k.TotalFrames, k.TotalGlass, k.TotalShutters, $"{k.AlignmentComplete} of {report.Floors.Count} aligned",
+            $"{k.CompletedFloors} of {report.Floors.Count} completed", $"{k.ApprovedWir} of {report.Floors.Count} approved", $"Handover ready {k.HandoverReadyPercent}%");
+        return new(200, CsvFile(csv, $"SiteProgress_{FileStem(report.ProjectName)}_{report.Date}.csv"));
     }
+
+    /// <summary>The month's history as comma-separated text: the totals, a row per saved day, then a row per changed floor.</summary>
+    public async Task<SiteProgressResult> HistoryCsvAsync(int projectId, string? month, CancellationToken ct)
+    {
+        var (result, history, name) = await MonthForExportAsync(projectId, month, ct);
+        if (history is null) return result;
+        var csv = new StringBuilder();
+        Row(csv, "Site progress report - daily and monthly");
+        Row(csv, "Project", name);
+        Row(csv, "Month", history.Month);
+        Row(csv);
+        Row(csv, "Done this month", "Aluminium Frames", "Fixed Glass", "Shutters", "Floors Completed", "WIR Approved");
+        var t = history.Totals;
+        Row(csv, "Total", t.Frames, t.Glass, t.Shutters, t.CompletedFloors, t.ApprovedWir);
+        Row(csv);
+        Row(csv, "Day by day");
+        Row(csv, "Date", "Aluminium Frames", "Fixed Glass", "Shutters", "Floors Completed", "WIR Approved", "Saved by", "Note");
+        var oldestFirst = history.Days.Reverse().ToList();
+        foreach (var d in oldestFirst)
+            Row(csv, d.Date, d.Change.Frames, d.Change.Glass, d.Change.Shutters, d.Change.CompletedFloors, d.Change.ApprovedWir, d.UpdatedBy,
+                d.IsOpening ? $"First report (starting figures: {d.Kpis.TotalFrames} frames, {d.Kpis.TotalGlass} glass, {d.Kpis.TotalShutters} shutters)"
+                    : d.Floors.Count == 0 ? "Saved with no change" : "");
+        Row(csv);
+        Row(csv, "Floor changes");
+        Row(csv, "Date", "Floor", "Aluminium Frames", "Fixed Glass", "Shutters", "New Alignment", "New Completion", "New WIR Status", "Remark");
+        foreach (var d in oldestFirst)
+            foreach (var f in d.Floors)
+                Row(csv, d.Date, f.Floor, f.Frames, f.Glass, f.Shutters,
+                    f.Alignment is null ? "" : AlignmentLabel(f.Alignment), f.Completion is null ? "" : CompletionLabel(f.Completion),
+                    f.WirStatus is null ? "" : WirLabel(f.WirStatus),
+                    f.Added ? "Floor added" : f.Removed ? "Floor removed" : f.RemarksChanged ? "Site note updated" : "");
+        return new(200, CsvFile(csv, $"SiteProgress_{FileStem(name)}_{history.Month}.csv"));
+    }
+
+    public async Task<SiteProgressResult> HistoryPdfAsync(int projectId, string? month, SiteProgressPdf pdf, CancellationToken ct)
+    {
+        var (result, history, name) = await MonthForExportAsync(projectId, month, ct);
+        if (history is null) return result;
+        var bytes = pdf.GenerateMonth(history, name, await CompanyAsync(ct));
+        return new(200, new SiteProgressFile(bytes, $"SiteProgress_{FileStem(name)}_{history.Month}.pdf", AttendanceExportService.PdfType));
+    }
+
+    private async Task<(SiteProgressResult Result, SiteProgressHistoryResponse? History, string ProjectName)> MonthForExportAsync(int projectId, string? month, CancellationToken ct)
+    {
+        var result = await HistoryAsync(projectId, month, ct);
+        if (result.StatusCode != 200) return (result, null, "");
+        var history = (SiteProgressHistoryResponse)result.Body!;
+        if (history.Days.Count == 0) return (new(404, Message: "No report was saved in this month."), null, "");
+        var name = await db.SiteProjects.AsNoTracking().Where(p => p.Id == projectId).Select(p => p.Name).SingleAsync(ct);
+        return (result, history, name);
+    }
+
+    private async Task<PayrollCompany> CompanyAsync(CancellationToken ct)
+    {
+        var s = await db.PayrollSettings.AsNoTracking().SingleAsync(x => x.Id == PayrollSettings.SingletonId, ct);
+        return new PayrollCompany(s.CompanyName, s.Tagline, s.ContactEmail, s.PreparedByLabel, s.ApprovedByLabel);
+    }
+
+    /// <summary>Numbers go in as numbers so spreadsheets can add them; text is quoted and made safe.</summary>
+    private static void Row(StringBuilder csv, params object[] cells) =>
+        csv.Append(string.Join(',', cells.Select(c => c is int n ? n.ToString(CultureInfo.InvariantCulture) : Csv((string)c)))).Append("\r\n");
+
+    private static SiteProgressFile CsvFile(StringBuilder csv, string fileName) =>
+        new(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(), fileName, "text/csv");
 
     public async Task<SiteProgressResult> PdfAsync(int projectId, string? dateText, SiteProgressPdf pdf, CancellationToken ct)
     {
@@ -210,9 +346,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         if (result.StatusCode != 200) return result;
         var report = (SiteProgressResponse)result.Body!;
         if (!report.Exists) return new(404, Message: "There is no saved report for this date.");
-        var s = await db.PayrollSettings.AsNoTracking().SingleAsync(x => x.Id == PayrollSettings.SingletonId, ct);
-        var company = new PayrollCompany(s.CompanyName, s.Tagline, s.ContactEmail, s.PreparedByLabel, s.ApprovedByLabel);
-        var bytes = pdf.Generate(report, company);
+        var bytes = pdf.Generate(report, await CompanyAsync(ct));
         return new(200, new SiteProgressFile(bytes, $"SiteProgress_{FileStem(report.ProjectName)}_{report.Date}.pdf", AttendanceExportService.PdfType));
     }
 

@@ -99,6 +99,59 @@ public class SiteProgressTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task History_ComparesEachDayWithTheOneBefore_AndLeavesTheOpeningFiguresOutOfTheTotals()
+    {
+        var (project, _, supervisor) = await ProjectAsync();
+        await SaveAsync(project, "2026-09-29", [Floor("L1", 10, 8, "InProgress", "Pending")], supervisor);
+        await SaveAsync(project, "2026-10-02", [Floor("L1", 14, 8, "Completed", "Approved"), Floor("L2", 3, 0, "InProgress", "Pending")], supervisor);
+        await SaveAsync(project, "2026-10-05", [Floor("L1", 14, 8, "Completed", "Approved"), Floor("L2", 2, 0, "InProgress", "Pending")], supervisor);
+
+        var october = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/site-progress/{project}/history?month=2026-10", supervisor));
+        var totals = october.GetProperty("totals");
+        Assert.Equal(6, totals.GetProperty("frames").GetInt32()); // +4 and +3 on the 2nd, then a correction of -1
+        Assert.Equal(0, totals.GetProperty("glass").GetInt32());
+        Assert.Equal(1, totals.GetProperty("completedFloors").GetInt32());
+        Assert.Equal(1, totals.GetProperty("approvedWir").GetInt32());
+        var days = october.GetProperty("days").EnumerateArray().ToList();
+        Assert.Equal(["2026-10-05", "2026-10-02"], days.Select(d => d.GetProperty("date").GetString()));
+        Assert.Equal(-1, days[0].GetProperty("change").GetProperty("frames").GetInt32());
+        Assert.Equal("L2", Assert.Single(days[0].GetProperty("floors").EnumerateArray()).GetProperty("floor").GetString());
+        Assert.True(days[1].GetProperty("floors")[1].GetProperty("added").GetBoolean());
+
+        var september = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/site-progress/{project}/history?month=2026-09", supervisor));
+        Assert.True(Assert.Single(september.GetProperty("days").EnumerateArray()).GetProperty("isOpening").GetBoolean());
+        Assert.Equal(0, september.GetProperty("totals").GetProperty("frames").GetInt32());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.GetAsync($"/api/site-progress/{project}/history?month=October", supervisor)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync("/api/site-progress/999999/history", supervisor)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.GetAsync($"/api/site-progress/{project}/history")).StatusCode);
+    }
+
+    [Fact]
+    public async Task History_ExportsAMonthAsCsvAndPdf_AndRefusesAnEmptyMonth()
+    {
+        var (project, _, supervisor) = await ProjectAsync();
+        await SaveAsync(project, "2026-09-29", [Floor("L1", 10, 8, "InProgress", "Pending")], supervisor);
+        await SaveAsync(project, "2026-10-02", [Floor("=L1", 14, 8, "Completed", "Approved")], supervisor);
+
+        var csv = await api.GetAsync($"/api/site-progress/{project}/history/csv?month=2026-10", supervisor);
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        Assert.EndsWith("_2026-10.csv", csv.Content.Headers.ContentDisposition!.FileNameStar);
+        var text = await csv.Content.ReadAsStringAsync();
+        Assert.Contains("\"Total\",4,0,0,1,1", text);
+        Assert.Contains("\"2026-10-02\",4,0,0,1,1", text);
+        Assert.Contains("\"'=L1\"", text);
+
+        var pdf = await api.GetAsync($"/api/site-progress/{project}/history/pdf?month=2026-10", supervisor);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync($"/api/site-progress/{project}/history/pdf?month=2026-08", supervisor)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync($"/api/site-progress/{project}/history/csv?month=2026-08", supervisor)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await api.GetAsync($"/api/site-progress/{project}/history/csv?month=2026-10")).StatusCode);
+    }
+
+    [Fact]
     public async Task Live_CsvAndPdfUseTheLatestReport()
     {
         var (project, _, supervisor) = await ProjectAsync();
@@ -288,7 +341,8 @@ public class SiteProgressTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/csv", response.Content.Headers.ContentType!.MediaType);
         var text = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Floor,Aluminium Frames,Fixed Glass,Shutters,Alignment Status,Completion Status,WIR Status,Site Remarks", text);
+        Assert.Contains("\"Floor\",\"Aluminium Frames\",\"Fixed Glass\",\"Shutters\",\"Alignment Status\",\"Completion Status\",\"WIR Status\",\"Site Remarks\"", text);
+        Assert.Contains("\"TOTAL\",3,2,0,", text);
         Assert.Contains("\"'=HYPERLINK(\"\"x\"\")\",3,2,0,\"Alignment Not Complete\",\"In Progress\",\"Inspection Submitted\",\"say \"\"hi\"\"\"", text);
     }
 
