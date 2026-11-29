@@ -2,9 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [master]   # a merged pull request is a push to master
+    # master    -> production (IIS, after client sign-off)
+    # master-qa -> test site (deployed on every merge for client testing)
+    branches: [master, master-qa]   # a merged pull request is a push to its base branch
   pull_request:
-    branches: [master]
+    branches: [master, master-qa]
   workflow_dispatch:      # redeploy by hand from the Actions tab
 
 permissions:
@@ -58,8 +60,8 @@ jobs:
 
   package:
     name: Package for IIS
-    # Only releases from master are packaged.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    # Only pushes to master (production) or master-qa (test) are packaged.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/master-qa')
     needs: [web, api]
     runs-on: windows-latest
     steps:
@@ -101,3 +103,26 @@ jobs:
       - name: Deploy
         shell: pwsh
         run: ./scripts/deploy-iis.ps1 -Source "$env:RUNNER_TEMP/release" -SitePath "${{ vars.IIS_SITE_PATH || 'C:\inetpub\hr-payroll' }}" -HealthUrl "${{ vars.IIS_HEALTH_URL || 'http://localhost/api/health' }}"
+
+  deploy-test:
+    name: Deploy to test IIS
+    needs: package
+    # Every merge to master-qa goes to the test site. Its fallbacks are test paths, never production's.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master-qa'
+    # Separate self-hosted runner registered on the test server with the hr-payroll-test label.
+    runs-on: [self-hosted, windows, hr-payroll-test]
+    environment: test
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: hr-payroll-iis
+          path: ${{ runner.temp }}/release
+      - name: Deploy to test
+        shell: pwsh
+        run: ./scripts/deploy-iis.ps1 -Source "$env:RUNNER_TEMP/release" -SitePath "${{ vars.IIS_SITE_PATH || 'C:\inetpub\hr-payroll-test' }}" -HealthUrl "${{ vars.IIS_HEALTH_URL || 'http://localhost:8081/api/health' }}"
