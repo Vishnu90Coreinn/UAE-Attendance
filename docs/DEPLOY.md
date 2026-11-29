@@ -140,3 +140,21 @@ must be undone.
 - Back up the database daily and test a restore. The finalised payroll months live there.
 - Sign-in is limited to 10 attempts per IP per minute (`RateLimiting__LoginPerMinute`) and an account locks for 15
   minutes after five wrong passwords.
+
+## 12. Test site (port 8022)
+
+Merging a pull request into `master-qa` deploys to a second IIS site, which can share the production server. Production
+uses port 8021 and deploys only from `master`.
+
+1. On the server, in an elevated PowerShell: `./scripts/setup-test-site.ps1`. It creates (or reuses) the
+   `hr-payroll-test` app pool and site (port 8022, `C:\inetpub\hr-payroll-test`). It stores the test connection string
+   on that app pool (from the test settings file, or asked for), because a machine variable naming production would
+   override a file. It stops if test and production name the same database. The signing key and seed administrator
+   are stored on the pool too. Leave `Push` keys out of the test site so test data cannot notify real phones.
+   Do **not** run `setup-server.ps1` for the test site: it writes machine variables and would change production.
+2. Give a self-hosted runner on that machine the label `hr-payroll-test` (Settings > Actions > Runners). On a shared
+   server, add the label to the existing runner.
+3. Open port 8022 in the EC2 security group if testers reach the site from outside.
+
+The defaults need no GitHub variables. To use another folder or port, set `TEST_IIS_SITE_PATH` and
+`TEST_IIS_HEALTH_URL`; the test job deliberately ignores `IIS_SITE_PATH` and `IIS_HEALTH_URL`.

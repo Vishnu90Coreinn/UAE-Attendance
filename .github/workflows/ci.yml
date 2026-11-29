@@ -107,9 +107,11 @@ jobs:
   deploy-test:
     name: Deploy to test IIS
     needs: package
-    # Every merge to master-qa goes to the test site. Its fallbacks are test paths, never production's.
+    # Every merge to master-qa goes to the test site (port 8022, set up with scripts/setup-test-site.ps1).
+    # It reads TEST_* variables only: IIS_SITE_PATH is a repository variable holding production's path, and a
+    # variable missing from the test environment would otherwise fall back to it.
     if: github.event_name == 'push' && github.ref == 'refs/heads/master-qa'
-    # Separate self-hosted runner registered on the test server with the hr-payroll-test label.
+    # Self-hosted runner with the hr-payroll-test label, on the machine that hosts the test site.
     runs-on: [self-hosted, windows, hr-payroll-test]
     environment: test
     concurrency:
@@ -125,4 +127,4 @@ jobs:
           path: ${{ runner.temp }}/release
       - name: Deploy to test
         shell: pwsh
-        run: ./scripts/deploy-iis.ps1 -Source "$env:RUNNER_TEMP/release" -SitePath "${{ vars.IIS_SITE_PATH || 'C:\inetpub\hr-payroll-test' }}" -HealthUrl "${{ vars.IIS_HEALTH_URL || 'http://localhost:8081/api/health' }}"
+        run: ./scripts/deploy-iis.ps1 -Source "$env:RUNNER_TEMP/release" -SitePath "${{ vars.TEST_IIS_SITE_PATH || 'C:\inetpub\hr-payroll-test' }}" -HealthUrl "${{ vars.TEST_IIS_HEALTH_URL || 'http://localhost:8022/api/health' }}"
