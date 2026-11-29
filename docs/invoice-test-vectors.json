@@ -13,15 +13,15 @@
     { "name": "no lines", "lines": [], "subTotal": 0, "vatTotal": 0, "total": 0 }
   ],
   "words": [
-    { "amount": 63119.23, "words": "UAE Dirham Sixty-Three Thousand One Hundred Nineteen and Twenty-Three Fils" },
-    { "amount": 0, "words": "UAE Dirham Zero" },
-    { "amount": 1, "words": "UAE Dirham One" },
-    { "amount": 15, "words": "UAE Dirham Fifteen" },
-    { "amount": 100, "words": "UAE Dirham One Hundred" },
-    { "amount": 0.5, "words": "UAE Dirham Zero and Fifty Fils" },
-    { "amount": 21.01, "words": "UAE Dirham Twenty-One and One Fils" },
-    { "amount": 1000000, "words": "UAE Dirham One Million" },
-    { "amount": 1234567.89, "words": "UAE Dirham One Million Two Hundred Thirty-Four Thousand Five Hundred Sixty-Seven and Eighty-Nine Fils" },
-    { "amount": 2000000000, "words": "UAE Dirham Two Billion" }
+    { "amount": 63119.23, "words": "Sixty-Three Thousand One Hundred Nineteen Dirhams and Twenty-Three Fils" },
+    { "amount": 0, "words": "Zero Dirhams" },
+    { "amount": 1, "words": "One Dirham" },
+    { "amount": 15, "words": "Fifteen Dirhams" },
+    { "amount": 100, "words": "One Hundred Dirhams" },
+    { "amount": 0.5, "words": "Zero Dirhams and Fifty Fils" },
+    { "amount": 21.01, "words": "Twenty-One Dirhams and One Fils" },
+    { "amount": 1000000, "words": "One Million Dirhams" },
+    { "amount": 1234567.89, "words": "One Million Two Hundred Thirty-Four Thousand Five Hundred Sixty-Seven Dirhams and Eighty-Nine Fils" },
+    { "amount": 2000000000, "words": "Two Billion Dirhams" }
   ]
 }

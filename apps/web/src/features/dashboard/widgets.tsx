@@ -33,6 +33,15 @@ const dayMonthFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "nu
 const dayMonth = (iso: string) => dayMonthFmt.format(new Date(`${iso}T00:00:00Z`));
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
+/** Sunday is the site workers' paid day off, so nothing is expected to be recorded for it. */
+export const isSunday = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 0;
+/** A Sunday nobody worked: the site is closed rather than missing its attendance. */
+export const siteClosed = (day: TrendDay) => isSunday(day.date) && day.present === 0;
+
+function OffTag({ children }: { children: ReactNode }) {
+  return <span className="rounded-[3px] bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">{children}</span>;
+}
+
 const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
 export interface QuickAction {
@@ -116,10 +125,11 @@ export function LeadFigure({
   const office = officeAll && !(officeAll.dayType && officeAll.signedIn === 0) ? officeAll : null;
   const failed = trend.status === "error";
   const loading = trend.status === "loading" || staff.status === "loading";
+  const siteOff = !!site && siteClosed(site);
   const present = (site?.present ?? 0) + (office?.signedIn ?? 0);
-  const total = (site?.total ?? 0) + (office?.total ?? 0);
+  const total = (siteOff ? 0 : (site?.total ?? 0)) + (office?.total ?? 0);
   const rate = total > 0 ? Math.round((present / total) * 100) : 0;
-  const siteUnmarked = !!site && site.total > 0 && nothingRecorded(site);
+  const siteUnmarked = !!site && site.total > 0 && !siteOff && nothingRecorded(site);
   // Nobody marked and nobody signed in: a 0% would read as an empty site, when the day simply has not been recorded.
   if (!loading && !failed && siteUnmarked && (office?.signedIn ?? 0) === 0) {
     return (
@@ -148,7 +158,13 @@ export function LeadFigure({
       </p>
       {loading && <div className="mt-3"><Skeleton height={96} /></div>}
       {failed && <p className="mt-3 text-sm text-red-800">Could not load.</p>}
-      {!loading && !failed && (
+      {!loading && !failed && siteOff && total === 0 && (
+        <>
+          <p className="mt-1 text-4xl font-semibold leading-none text-ink-900">Sunday off</p>
+          <p className="mt-2 text-sm text-ink-700">No attendance expected today.</p>
+        </>
+      )}
+      {!loading && !failed && !(siteOff && total === 0) && (
         <Arrive>
           <p className="mt-0.5 flex items-baseline gap-2 tabular-nums">
             <Mark value={present} className="font-display text-5xl font-semibold leading-none tracking-tight text-ink-900 sm:text-6xl">{present}</Mark>
@@ -157,7 +173,13 @@ export function LeadFigure({
           </p>
           <Dimension value={rate} color={STATUS.present} />
           <p className="mt-1.5 text-sm text-ink-700">
-            <span className="font-medium text-ink-900">{site?.present ?? 0}</span> of {site?.total ?? 0} site workers
+            {siteOff ? (
+              "Site off (Sunday)"
+            ) : (
+              <>
+                <span className="font-medium text-ink-900">{site?.present ?? 0}</span> of {site?.total ?? 0} site workers
+              </>
+            )}
             {office ? (
               <>
                 {" · "}
@@ -426,20 +448,22 @@ function Panes({ days }: { days: TrendDay[] }) {
         <ol className="relative grid grid-cols-7 gap-1.5 sm:gap-2">
           {days.map((day, index) => {
             const today = index === days.length - 1;
-            const unrecorded = nothingRecorded(day);
+            const unrecorded = nothingRecorded(day) && !siteClosed(day);
             const rate = day.total > 0 ? Math.round((day.present / day.total) * 100) : 0;
+            const sunday = isSunday(day.date);
+            const closed = siteClosed(day);
             const rows = [
               ["Present", day.present, STATUS.present],
               ["On leave", day.onLeave, STATUS.leave],
               ["Absent", day.absent, STATUS.absent],
-              ["Not recorded", day.notRecorded, STATUS.open],
+              [sunday ? "Day off" : "Not recorded", day.notRecorded, STATUS.open],
             ] as const;
             const tip = index < 2 ? "left-0" : index > days.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2";
             return (
               <li key={day.date} className="group relative min-w-0">
                 <button
                   type="button"
-                  aria-label={unrecorded ? `${day.label} ${day.date}: not recorded${day.onLeave > 0 ? `, ${day.onLeave} on leave` : ""}` : `${day.label} ${day.date}: ${day.present} present, ${day.absent} absent, ${day.onLeave} on leave, ${day.notRecorded} not recorded`}
+                  aria-label={unrecorded && !sunday ? `${day.label} ${day.date}: not recorded${day.onLeave > 0 ? `, ${day.onLeave} on leave` : ""}` : `${day.label} ${day.date}: ${sunday ? "Sunday off, " : ""}${day.present} present, ${day.absent} absent, ${day.onLeave} on leave, ${day.notRecorded} ${sunday ? "off" : "not recorded"}`}
                   className={`block w-full rounded-[3px] text-center ${today ? "bg-brand-50" : "hover:bg-ink-50"} ${focusClass}`}
                 >
                   <span className="flex h-24 items-end justify-center px-1.5">
@@ -455,7 +479,9 @@ function Panes({ days }: { days: TrendDay[] }) {
                     )}
                   </span>
                   <span className={`mt-1 block text-xs ${today ? "font-semibold text-ink-900" : "text-ink-600"}`}>{today ? "Today" : day.label}</span>
-                  <span className={`block text-sm font-semibold tabular-nums ${unrecorded ? "text-ink-500" : "text-ink-900"}`}>{unrecorded ? "–" : day.present}</span>
+                  <span className={`block text-sm font-semibold tabular-nums ${unrecorded ? "text-ink-500" : "text-ink-900"}`}>
+                    {closed ? <span className="text-xs"><OffTag>Off</OffTag></span> : unrecorded ? "–" : day.present}
+                  </span>
                   <span className="flex min-h-9 flex-col items-center justify-start pb-1 text-xs leading-tight">
                     {day.absent > 0 && <span className="font-medium text-red-800">{day.absent} absent</span>}
                     {day.onLeave > 0 && <span className="font-medium text-violet-800">{day.onLeave} leave</span>}
@@ -467,7 +493,7 @@ function Panes({ days }: { days: TrendDay[] }) {
                 >
                   <p className="font-semibold text-ink-900">{shortDay(day.date)}</p>
                   <p className="mb-2 text-ink-600">
-                    {day.total} workers · {rate}% present
+                    {day.total} workers · {sunday ? "Sunday off" : `${rate}% present`}
                   </p>
                   <ul className="space-y-1">
                     {rows.map(([label, value, color]) => (
@@ -640,21 +666,25 @@ function Ruler({ total, parts, aria }: { total: number; parts: { label: string; 
 
 export function SiteToday({ state }: { state: Load<TrendDay[]> }) {
   const today = state.status === "ready" ? state.value[state.value.length - 1] : null;
+  const sunday = !!today && isSunday(today.date);
   const parts = today
     ? [
         { label: "Present", value: today.present, color: STATUS.present },
         { label: "On leave", value: today.onLeave, color: STATUS.leave },
         { label: "Absent", value: today.absent, color: STATUS.absent },
-        { label: "Not recorded", value: today.notRecorded, color: STATUS.open },
+        { label: sunday ? "Day off" : "Not recorded", value: today.notRecorded, color: STATUS.open },
       ]
     : [];
   return (
-    <Region title="Site workers today" note={today ? `${today.total} active` : undefined}>
+    <Region title="Site workers today" note={sunday ? <OffTag>Sunday off</OffTag> : today ? `${today.total} active` : undefined}>
       {state.status === "loading" && <Skeleton height={110} />}
       {state.status === "error" && <Failed />}
       {today && today.total === 0 && <p className="text-sm text-ink-600">No active site workers.</p>}
       {today && today.total > 0 && (
-        <Ruler total={today.total} parts={parts} aria={`Site workers today: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`} />
+        <>
+          {siteClosed(today) && <p className="mb-3 text-sm text-ink-700">No attendance expected today.</p>}
+          <Ruler total={today.total} parts={parts} aria={`Site workers today: ${parts.map((p) => `${p.label} ${p.value}`).join(", ")}`} />
+        </>
       )}
     </Region>
   );

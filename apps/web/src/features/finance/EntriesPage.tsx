@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, Check, Download, FileUp, Lock, Paperclip, Pencil, Plus, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Ban, Check, Download, FileUp, Lock, Paperclip, Pencil, Plus, Printer, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { approveFinExpense, listFinAccounts, listFinCategories, listFinEntries, listFinMonthLocks, rejectFinExpense, voidFinEntry, type FinAccount, type FinCategory, type FinEntry, type FinEntryFilter, type FinEntryKind, type FinEntryList } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { isManagement } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
-import { Arrive, Button, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, useSort, segmentClass, segmentGroupClass } from "../../ui";
+import { Arrive, Button, buttonClass, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, useSort, segmentClass, segmentGroupClass } from "../../ui";
 import { TextField } from "../../components/TextField";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { EntryDialog } from "./EntryDialog";
@@ -122,6 +122,12 @@ function RowTools({ entry, canAct, onOpen, onCorrect, onVoid }: { entry: FinEntr
       ) : entry.kind === "Expense" ? (
         <span className="px-2 text-[13px] text-ink-500">No receipt</span>
       ) : null}
+      {entry.status !== "Pending" && (
+        <Link to={`/finance/vouchers?entryId=${entry.id}`} aria-label={`Voucher for ${entry.entryNo}`} title="Voucher"
+          className="inline-flex size-9 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+          <Printer aria-hidden="true" size={16} />
+        </Link>
+      )}
       {canAct && (
         <>
           <IconButton icon={Pencil} label={`Correct ${entry.entryNo}`} onClick={onCorrect} />
@@ -168,6 +174,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const noun = income ? "income" : "expense";
   const { user } = useAuth();
   const canEdit = isManagement(user?.role);
+  const navigate = useNavigate();
+  const voucherFor = (entry: FinEntry) => ({ label: "Print voucher", onClick: () => navigate(`/finance/vouchers?entryId=${entry.id}`) });
   const desktop = useIsDesktop();
   const [tools, setTools] = useState(false);
   // Arriving from an account card ("?account=3&period=all") opens that account's whole history.
@@ -256,7 +264,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     setApproving(entry.id);
     try {
       await approveFinExpense(entry.id);
-      notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} to ${entry.party} was approved and now counts.`);
+      notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} to ${entry.party} was approved and now counts.`, voucherFor(entry));
       load();
     } catch (e) {
       setError(failure(e));
@@ -457,6 +465,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
                 <div className="mt-1"><EntryMeta entry={e} locked={lockedMonths.includes(e.entryDate.slice(0, 7))} /></div>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-1.5">
                   <ReceiptButton entry={e} onOpen={() => setViewing(e)} />
+                  {e.status !== "Pending" && <Link to={`/finance/vouchers?entryId=${e.id}`} aria-label={`Voucher for ${e.entryNo}`} className={buttonClass("ghost", "sm", "text-ink-600")}><Printer aria-hidden="true" size={16} /> Voucher</Link>}
                   {canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && !lockedMonths.includes(e.entryDate.slice(0, 7)) && <EntryActions entry={e} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />}
                   {canEdit && e.status === "Pending" && <ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} />}
                 </div>
@@ -477,7 +486,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           onSavedAndContinue={() => load()}
           onSaved={(entry) => {
             setAdding(false);
-            notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} ${income ? "received from" : "paid to"} ${entry.party} was recorded.`);
+            notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} ${income ? "received from" : "paid to"} ${entry.party} was recorded.`, voucherFor(entry));
             load();
           }}
         />
@@ -492,7 +501,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           onClose={() => setCorrecting(null)}
           onSaved={(entry) => {
             setCorrecting(null);
-            notify.success(`${correcting.entryNo} was voided and replaced by ${entry.entryNo}.`);
+            notify.success(`${correcting.entryNo} was voided and replaced by ${entry.entryNo}.`, voucherFor(entry));
             load();
           }}
         />

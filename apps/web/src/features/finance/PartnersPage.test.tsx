@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import * as financeApi from "../../api/finance";
 import type { FinAccount, FinCapitalEntry, FinPartners } from "../../api/finance";
 import { ApiError } from "../../api/client";
@@ -45,7 +46,7 @@ beforeEach(() => {
 });
 
 it("shows the total capital and each partner's exact share and amounts", async () => {
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   const panel = await screen.findByRole("region", { name: /total capital/i });
   expect(within(panel).getByText("100,000.00")).toBeInTheDocument();
   expect(within(panel).getByText("60.00%")).toBeInTheDocument();
@@ -58,7 +59,7 @@ it("shows the total capital and each partner's exact share and amounts", async (
 });
 
 it("lists the capital movements with a sign and a word for each, and the net total", async () => {
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   const row = (await screen.findByText("CAP-000001")).closest("li")!;
   expect(within(row).getByText("Capital added")).toBeInTheDocument();
   expect(within(row).getByText(/added capital/)).toBeInTheDocument();
@@ -66,7 +67,7 @@ it("lists the capital movements with a sign and a word for each, and the net tot
 });
 
 it("filters the movements by partner and can show voided ones", async () => {
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await screen.findByText("CAP-000001");
   await userEvent.selectOptions(screen.getByLabelText("Partner"), "2");
   await waitFor(() => expect(financeApi.listFinCapital).toHaveBeenLastCalledWith({ partnerId: 2, includeVoided: false }));
@@ -76,7 +77,7 @@ it("filters the movements by partner and can show voided ones", async () => {
 
 it("adds capital for a partner with an amount, an account and a date", async () => {
   vi.mocked(financeApi.addFinCapital).mockResolvedValue({ ...movement, id: 6, entryNo: "CAP-000002", amount: 2500.5 });
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await screen.findByText("CAP-000001");
   await userEvent.click(screen.getByRole("button", { name: "Add capital for Rafi Khan" }));
   await userEvent.type(screen.getByLabelText("Amount (AED)"), "2500.50");
@@ -87,7 +88,7 @@ it("adds capital for a partner with an amount, an account and a date", async () 
 });
 
 it("refuses an empty capital form without calling the server", async () => {
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await screen.findByText("CAP-000001");
   await userEvent.click(screen.getByRole("button", { name: "Add capital" }));
   await userEvent.click(screen.getByRole("button", { name: "Save capital" }));
@@ -97,7 +98,7 @@ it("refuses an empty capital form without calling the server", async () => {
 });
 
 it("returns capital with its own wording", async () => {
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await screen.findByText("CAP-000001");
   await userEvent.click(screen.getByRole("button", { name: "Return capital" }));
   expect(screen.getByLabelText("Paid from")).toBeInTheDocument();
@@ -106,7 +107,7 @@ it("returns capital with its own wording", async () => {
 
 it("voids a movement with a reason", async () => {
   vi.mocked(financeApi.voidFinCapital).mockResolvedValue({ ...movement, status: "Voided" });
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await userEvent.click(await screen.findByRole("button", { name: "Void CAP-000001" }));
   await userEvent.type(screen.getByLabelText(/reason/i), "Entered twice");
   await userEvent.click(screen.getByRole("button", { name: "Void" }));
@@ -115,7 +116,7 @@ it("voids a movement with a reason", async () => {
 
 it("adds a partner with an opening capital", async () => {
   vi.mocked(financeApi.createFinPartner).mockResolvedValue({ ...partners.partners[0], id: 9, name: "New Partner" });
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   await screen.findByText("CAP-000001");
   await userEvent.click(screen.getByRole("button", { name: "Add partner" }));
   await userEvent.type(screen.getByLabelText("Partner name"), "New Partner");
@@ -127,7 +128,7 @@ it("adds a partner with an opening capital", async () => {
 
 it("is read-only for a Partner (Viewer): every figure, no buttons that change anything", async () => {
   signIn("Viewer");
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   expect(await screen.findByRole("article", { name: "Rafi Khan" })).toBeInTheDocument();
   expect(screen.getByText("CAP-000001")).toBeInTheDocument();
   for (const name of [/add capital/i, /return capital/i, /add partner/i, /edit/i, /correct/i, /^void/i]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -136,12 +137,12 @@ it("is read-only for a Partner (Viewer): every figure, no buttons that change an
 
 it("shows an empty state with a first-partner button, and an error with retry", async () => {
   vi.mocked(financeApi.listFinPartners).mockResolvedValueOnce({ partners: [], totalCapital: 0 });
-  const { unmount } = render(<PartnersPage />);
+  const { unmount } = render(<PartnersPage />, { wrapper: MemoryRouter });
   expect(await screen.findByText("No partners yet")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Add the first partner" })).toBeInTheDocument();
   unmount();
 
   vi.mocked(financeApi.listFinPartners).mockRejectedValueOnce(new ApiError(500, "Server error"));
-  render(<PartnersPage />);
+  render(<PartnersPage />, { wrapper: MemoryRouter });
   expect(await screen.findByText(/server error/i)).toBeInTheDocument();
 });

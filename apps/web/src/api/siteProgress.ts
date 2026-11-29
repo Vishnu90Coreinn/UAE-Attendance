@@ -136,6 +136,56 @@ export function updateProject(id: number, name: string, isActive: boolean): Prom
 export function getReport(projectId: number): Promise<SiteReport> {
   return apiGet(`/api/site-progress/${projectId}`);
 }
+/** Differences from the previous saved report; negative numbers are corrections. */
+export interface SiteDelta {
+  frames: number;
+  glass: number;
+  shutters: number;
+  completedFloors: number;
+  approvedWir: number;
+}
+
+export interface SiteFloorChange {
+  floor: string;
+  frames: number;
+  glass: number;
+  shutters: number;
+  /** Filled in only when the status changed, with its new value. */
+  alignment: Alignment | null;
+  completion: Completion | null;
+  wirStatus: WirStatus | null;
+  added: boolean;
+  removed: boolean;
+  remarksChanged: boolean;
+}
+
+export interface SiteDay {
+  date: string;
+  updatedBy: string;
+  /** The project's first report: where tracking started, not work done that day. */
+  isOpening: boolean;
+  change: SiteDelta;
+  kpis: SiteKpis;
+  floors: SiteFloorChange[];
+}
+
+export interface SiteHistory {
+  projectId: number;
+  month: string;
+  totals: SiteDelta;
+  days: SiteDay[];
+}
+
+/** A month (yyyy-MM) of saved days, newest first. */
+export function getHistory(projectId: number, month: string): Promise<SiteHistory> {
+  return apiGet(`/api/site-progress/${projectId}/history?month=${month}`);
+}
+export function downloadHistoryPdf(projectId: number, month: string): Promise<Blob> {
+  return apiGetBlob(`/api/site-progress/${projectId}/history/pdf?month=${month}`);
+}
+export function downloadHistoryCsv(projectId: number, month: string): Promise<Blob> {
+  return apiGetFile(`/api/site-progress/${projectId}/history/csv?month=${month}`, "text/csv");
+}
 export function saveReport(projectId: number, floors: SiteFloor[]): Promise<SiteReport> {
   return apiPut<SiteReport>(`/api/site-progress/${projectId}`, { floors });
 }

@@ -31,7 +31,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
     private FinChequeResponse ToResponse(FinCheque c, string? entryNo, DateOnly today) => new(
         c.Id, c.Direction, c.Serial, c.Amount, c.PartyName, FinanceRules.Format(c.IssueDate), FinanceRules.Format(c.DueDate), c.AccountId, c.Account.Name,
         c.Status, c.StatusDate is { } d ? FinanceRules.Format(d) : null, c.StatusNote, c.EntryId, entryNo, c.Notes, FinChequeStatuses.IsOpen(c.Status),
-        c.DueDate > c.IssueDate, FinChequeStatuses.IsOpen(c.Status) && c.DueDate < today, FinChequeStatuses.Next(c.Direction, c.Status), c.CreatedBy, c.CreatedUtc);
+        c.DueDate > c.IssueDate, FinChequeStatuses.IsOpen(c.Status) && c.DueDate < today, FinChequeStatuses.Next(c.Direction, c.Status), c.CreatedBy, c.CreatedUtc, c.DrawerBank);
 
     private async Task<Dictionary<int, string>> EntryNumbersAsync(IEnumerable<FinCheque> cheques, CancellationToken ct)
     {
@@ -102,6 +102,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         if (party is null) errors["partyName"] = [direction == FinChequeDirections.Issued ? "Enter the name on the cheque." : "Enter who gave the cheque."];
         else if (party.Length > 120) errors["partyName"] = ["Use 120 characters or fewer."];
         if (FinanceRules.AmountError(r.Amount) is { } amountError) errors["amount"] = [amountError];
+        if (direction == FinChequeDirections.Received && FinanceRules.Clean(r.DrawerBank)?.Length > 80) errors["drawerBank"] = ["Use 80 characters or fewer."];
         if (FinanceRules.Clean(r.Notes)?.Length > 2000) errors["notes"] = ["Use 2,000 characters or fewer."];
 
         DateOnly issue = default, due = default;
@@ -146,7 +147,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         {
             Direction = direction, Serial = v.Serial!, Amount = request.Amount!.Value, PartyName = v.Party!, IssueDate = v.Issue, DueDate = v.Due, AccountId = v.Account!.Id,
             Status = direction == FinChequeDirections.Issued ? FinChequeStatuses.Issued : FinChequeStatuses.Received, EntryId = request.EntryId,
-            Notes = FinanceRules.Clean(request.Notes), CreatedBy = FinanceRules.Actor(http), CreatedUtc = now, UpdatedUtc = now,
+            Notes = FinanceRules.Clean(request.Notes), DrawerBank = direction == FinChequeDirections.Received ? FinanceRules.Clean(request.DrawerBank) : null, CreatedBy = FinanceRules.Actor(http), CreatedUtc = now, UpdatedUtc = now,
         };
         if (await LockedBookingAsync(request.EntryId is not null, ct, v.Issue) is { } lockedNew) return FinResult<FinChequeResponse>.Conflict(lockedNew);
         db.FinCheques.Add(cheque);
@@ -186,6 +187,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         cheque.AccountId = v.Account!.Id;
         cheque.EntryId = request.EntryId;
         cheque.Notes = FinanceRules.Clean(request.Notes);
+        cheque.DrawerBank = cheque.Direction == FinChequeDirections.Received ? FinanceRules.Clean(request.DrawerBank) : null;
         cheque.UpdatedUtc = DateTime.UtcNow;
         try
         {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileCheck2, Pencil, Plus } from "lucide-react";
+import { FileCheck2, Pencil, Plus, Printer } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   listFinAccounts, listFinCheques,
   type FinAccount, type FinCheque, type FinChequeDirection, type FinChequeList, type FinChequeStatus,
@@ -9,7 +10,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { isManagement } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
-import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
+import { Arrive, Button, buttonClass, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
 import { TextField } from "../../components/TextField";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { ChequeDialog } from "./ChequeDialog";
@@ -68,6 +69,9 @@ function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number
         </span>
         {cheque.isPostDated && cheque.isOpen && !cheque.isOverdue && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">Post-dated</span>}
       </div>
+      <Link to={`/finance/vouchers?chequeId=${cheque.id}`} aria-label={`Voucher for cheque ${cheque.serial}`} className={buttonClass("ghost", "sm", "text-ink-600 sm:order-last")}>
+        <Printer aria-hidden="true" size={16} /> Voucher
+      </Link>
       {canEdit && cheque.isOpen && (
         <div className="col-span-2 -ml-3 flex flex-wrap gap-1 sm:order-last sm:col-span-1">
           {cheque.nextStatuses.map((status) => (
@@ -86,6 +90,7 @@ function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number
 export function ChequesPage() {
   const { user } = useAuth();
   const canEdit = isManagement(user?.role);
+  const navigate = useNavigate();
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [direction, setDirection] = useState<"" | FinChequeDirection>("");
@@ -184,10 +189,10 @@ export function ChequesPage() {
           accounts={ready.accounts}
           variant={variant}
           onClose={() => setEditing(null)}
-          onSaved={(_, text) => {
+          onSaved={(saved, text) => {
             setEditing(null);
             setProblem(null);
-            notify.success(text);
+            notify.success(text, { label: "Print voucher", onClick: () => navigate(`/finance/vouchers?chequeId=${saved.id}`) });
             void refresh();
           }}
         />

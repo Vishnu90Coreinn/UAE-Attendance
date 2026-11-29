@@ -263,6 +263,9 @@ public sealed class FinCheque
 
     /// <summary>The expense (issued) or income (received) this cheque paid, when linked.</summary>
     public int? EntryId { get; set; }
+
+    /// <summary>Received cheques only: the bank the cheque is drawn on, printed on its receipt voucher.</summary>
+    public string? DrawerBank { get; set; }
     public string? Notes { get; set; }
     public string CreatedBy { get; set; } = "";
     public DateTime CreatedUtc { get; set; }

@@ -209,7 +209,7 @@ public sealed class FinPartnerRequest
 public sealed record FinChequeResponse(
     int Id, string Direction, string Serial, decimal Amount, string PartyName, string IssueDate, string DueDate, int AccountId, string AccountName,
     string Status, string? StatusDate, string? StatusNote, int? EntryId, string? EntryNo, string? Notes, bool IsOpen, bool IsPostDated, bool IsOverdue,
-    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc);
+    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null);
 
 /// <summary>Open cheques are money already committed (issued) or expected (received). Totals cover every match, not just the rows shown.</summary>
 public sealed record FinChequeList(IReadOnlyList<FinChequeResponse> Items, int Count, decimal OpenIssued, decimal OpenReceived, bool Truncated);
@@ -222,6 +222,8 @@ public sealed record FinChequeSummary(
 /// <summary>Missing fields are answered with field messages, so every property is nullable.</summary>
 public sealed class FinChequeRequest
 {
+    /// <summary>Received cheques: the bank the cheque is drawn on.</summary>
+    public string? DrawerBank { get; init; }
     public string? Direction { get; init; }
     public string? Serial { get; init; }
     public decimal? Amount { get; init; }
@@ -460,3 +462,31 @@ public sealed record FinSearchResult(IReadOnlyList<FinSearchHit> Hits);
 /// and what they still owe on issued invoices, oldest invoice first.
 /// </summary>
 public sealed record FinClientResponse(int Id, string Name, string Trn, string Address, bool IsActive, int EntryCount, decimal Total, decimal Unpaid, IReadOnlyList<string> UnpaidInvoices);
+
+public sealed record FinVoucherResponse(
+    int Id, string Type, int Number, string Code, string Date, string Party, decimal Amount, string AmountInWords, string Purpose,
+    string Method, string? BankName, string? ChequeNo, string? ChequeDate, int? EntryId, string? EntryNo, int? ChequeId,
+    string? VoidKind, string? VoidReason, string CreatedBy, DateTime CreatedUtc);
+
+/// <summary>The totals cover every voucher that counts among the matches, receipts and payments alike, whichever type is listed.</summary>
+public sealed record FinVoucherList(IReadOnlyList<FinVoucherResponse> Items, int Count, bool Truncated, decimal ReceiptTotal, int ReceiptCount, decimal PaymentTotal, int PaymentCount);
+
+/// <summary>A voucher with the company letterhead it prints on.</summary>
+public sealed record FinVoucherDocument(FinVoucherResponse Voucher, InvoiceCompany Company);
+
+public sealed class FinVoucherRequest
+{
+    public string? Purpose { get; init; }
+    public string? Method { get; init; }
+    public string? BankName { get; init; }
+    public string? ChequeNo { get; init; }
+    public string? ChequeDate { get; init; }
+}
+
+public sealed record FinVoucherSettingsResponse(int NextReceiptNo, int NextPaymentNo);
+
+public sealed class FinVoucherSettingsRequest
+{
+    public int? NextReceiptNo { get; init; }
+    public int? NextPaymentNo { get; init; }
+}

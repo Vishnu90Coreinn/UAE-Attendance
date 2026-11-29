@@ -48,7 +48,7 @@ public static class InvoiceVatLabels
     };
 }
 
-/// <summary>Writes an amount as "UAE Dirham Sixty-Three Thousand ... and Twenty-Three Fils".</summary>
+/// <summary>Writes an amount as "Sixty-Three Thousand ... Dirhams and Twenty-Three Fils": the Central Bank's currency guideline spells the unit "Dirhams" after the number.</summary>
 public static class AmountInWords
 {
     private static readonly string[] Ones =
@@ -62,7 +62,7 @@ public static class AmountInWords
         var rounded = InvoiceCalculator.Round(Math.Abs(amount));
         var dirhams = (long)decimal.Truncate(rounded);
         var fils = (int)((rounded - dirhams) * 100m);
-        var words = "UAE Dirham " + (dirhams == 0 ? "Zero" : Number(dirhams));
+        var words = (dirhams == 0 ? "Zero" : Number(dirhams)) + (dirhams == 1 ? " Dirham" : " Dirhams");
         return fils > 0 ? $"{words} and {Number(fils)} Fils" : words;
     }
 

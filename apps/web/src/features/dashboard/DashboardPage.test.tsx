@@ -99,6 +99,17 @@ describe("DashboardPage", () => {
     expect(screen.queryByRole("link", { name: "Add worker" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "New invoice" })).not.toBeInTheDocument();
   });
+
+  it("shows Sunday as the site's day off", () => {
+    // 22 Nov 2026 is a Sunday.
+    const week = Array.from({ length: 7 }, (_, i) => ({ date: `2026-11-${16 + i}`, label: `D${i}`, present: i === 6 ? 0 : 5, absent: 0, onLeave: 0, notRecorded: i === 6 ? 5 : 0, total: 5 }));
+    setup("Manager", week);
+    expect(screen.getByRole("button", { name: /2026-11-22: Sunday off, 0 present/ })).toHaveTextContent("Off");
+    expect(screen.getByRole("button", { name: /2026-11-21:/ })).not.toHaveTextContent("Off");
+    expect(screen.getAllByText("Sunday off").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Sunday is the site's day off/)).toBeInTheDocument();
+    expect(screen.getByText(/Site off \(Sunday\)/)).toBeInTheDocument();
+  });
 });
 
 describe("DashboardPage, today and what waits", () => {

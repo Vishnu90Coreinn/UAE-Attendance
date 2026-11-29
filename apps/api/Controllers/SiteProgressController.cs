@@ -37,6 +37,12 @@ public sealed class SiteProgressController(SiteProgressService progress, SitePro
     [Authorize(Policy = Policies.SiteProgressAccess)]
     public async Task<IActionResult> Dates(int projectId, CancellationToken ct) => Map(this, await progress.DatesAsync(projectId, ct));
 
+    /// <summary>What was recorded on each day of a month (yyyy-MM; the current month when omitted).</summary>
+    [HttpGet("{projectId:int}/history")]
+    [Authorize(Policy = Policies.SiteProgressAccess)]
+    public async Task<IActionResult> History(int projectId, [FromQuery] string? month, CancellationToken ct) =>
+        Map(this, await progress.HistoryAsync(projectId, month, ct));
+
     [HttpGet("{projectId:int}")]
     [Authorize(Policy = Policies.SiteProgressAccess)]
     public async Task<IActionResult> Get(int projectId, [FromQuery] string? date, CancellationToken ct) =>
@@ -86,6 +92,29 @@ public sealed class SiteProgressController(SiteProgressService progress, SitePro
         try
         {
             return Map(this, await progress.PdfAsync(projectId, date, pdf, ct));
+        }
+        catch (PdfTextNotSupportedException)
+        {
+            return Problem(statusCode: 422, title: "The PDF supports English text. Update names that use other scripts.");
+        }
+    }
+
+    [HttpGet("{projectId:int}/history/csv")]
+    [Authorize(Policy = Policies.SiteProgressAccess)]
+    public async Task<IActionResult> HistoryCsv(int projectId, [FromQuery] string? month, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Map(this, await progress.HistoryCsvAsync(projectId, month, ct));
+    }
+
+    [HttpGet("{projectId:int}/history/pdf")]
+    [Authorize(Policy = Policies.SiteProgressAccess)]
+    public async Task<IActionResult> HistoryPdf(int projectId, [FromQuery] string? month, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        try
+        {
+            return Map(this, await progress.HistoryPdfAsync(projectId, month, pdf, ct));
         }
         catch (PdfTextNotSupportedException)
         {

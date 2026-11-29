@@ -122,7 +122,7 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(60113.55m, invoice.GetProperty("subTotal").GetDecimal());
         Assert.Equal(3005.68m, invoice.GetProperty("vatTotal").GetDecimal());
         Assert.Equal(63119.23m, invoice.GetProperty("total").GetDecimal());
-        Assert.Equal("UAE Dirham Sixty-Three Thousand One Hundred Nineteen and Twenty-Three Fils", invoice.GetProperty("totalInWords").GetString());
+        Assert.Equal("Sixty-Three Thousand One Hundred Nineteen Dirhams and Twenty-Three Fils", invoice.GetProperty("totalInWords").GetString());
         var line = invoice.GetProperty("lines")[0];
         Assert.Equal(60113.55m, line.GetProperty("taxable").GetDecimal());
         Assert.Equal(63119.23m, line.GetProperty("amount").GetDecimal());

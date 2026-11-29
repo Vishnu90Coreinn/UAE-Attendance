@@ -20,6 +20,7 @@ import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
 import { FloorDialog } from "./FloorDialog";
 import { FloorList, type FloorRow } from "./FloorList";
+import { ProgressHistory, ViewSwitch, type ProgressView } from "./ProgressHistory";
 import { ProjectDialog } from "./ProjectDialog";
 import { FloorAccordion, HandoverCard, ProgressSaveBar } from "./SiteProgressPhone";
 import { Chip, ChipRow, PAGE_GAP, phoneButton, PhoneTitle } from "../../components/phoneUi";
@@ -77,6 +78,8 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const [removed, setRemoved] = useState<{ floor: SiteFloor; index: number } | null>(null);
   /** True while a site note is being typed, so the floating save bar stays clear of the keyboard. */
   const [noting, setNoting] = useState(false);
+  /** "history" is read-only; unsaved edits stay in memory behind it. */
+  const [view, setView] = useState<ProgressView>("current");
 
   const project = projects?.find((p) => p.id === projectId) ?? null;
   const dirty = useMemo(() => {
@@ -313,7 +316,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       { label: "WIR open", on: wirFilter === "pending", n: count(wirOpen), toggle: () => setWirFilter(wirFilter === "pending" ? "all" : "pending") },
     ];
     const menuItems = [
-      ...(report?.exists
+      ...(view === "current" && report?.exists
         ? [
             { label: "Download PDF", icon: FileDown, onSelect: () => void download("pdf") },
             { label: "Download CSV", icon: FileSpreadsheet, onSelect: () => void download("csv") },
@@ -390,9 +393,11 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
             )}
 
             {failure && <ActionFailure message={failure} />}
-            {loading && !report && <LoadingState label="Loading report..." rows={5} />}
+            <ViewSwitch view={view} onChange={setView} />
+            {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} />}
+            {view === "current" && loading && !report && <LoadingState label="Loading report..." rows={5} />}
 
-            {report && (
+            {view === "current" && report && (
               <>
                 <HandoverCard kpis={kpis} floorCount={floors.length} />
 
@@ -524,9 +529,9 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       <div className="payroll-controls">
         <PageHeader
           title="Site Progress"
-          description="Current installation, alignment and inspection (WIR) status for each floor."
+          description={view === "history" ? "What was recorded on each day, and the total for the month." : "Current installation, alignment and inspection (WIR) status for each floor."}
           actions={
-            report?.exists ? (
+            view === "current" && report?.exists ? (
               <>
                 <Button variant="secondary" icon={FileDown} onClick={() => void download("pdf")}>
                   PDF
@@ -597,11 +602,16 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
           <SuccessRegion message={success} />
           {failure && <ActionFailure message={failure} />}
 
-          {loading && !report && (
+          <div className="payroll-controls mb-4">
+            <ViewSwitch view={view} onChange={setView} />
+          </div>
+          {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} />}
+
+          {view === "current" && loading && !report && (
             <LoadingState label="Loading report..." rows={5} />
           )}
 
-          {report && (
+          {view === "current" && report && (
             <div className="payroll-report">
               <SummaryBar kpis={kpis} floorCount={floors.length} />
 

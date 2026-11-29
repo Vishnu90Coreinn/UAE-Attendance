@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { FileText, Paperclip, Plus, Wallet, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   getFinBillFile, listFinAccounts, listFinBills, listFinCategories, listFinPayees, listFinTaxTypes, removeFinBillFile, removeFinBillPayment, uploadFinBillFiles, voidFinBill,
   type FinAccount, type FinBill, type FinBillDisplay, type FinBillFilter, type FinCategory, type FinPayee, type FinTaxType,
@@ -125,6 +126,7 @@ export function BillsPage() {
   const { user } = useAuth();
   const canEdit = isManagement(user?.role);
   const desktop = useIsDesktop();
+  const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
   const [filter, setFilter] = useState<FinBillFilter>("unpaid");
   const [search, setSearch] = useState("");
@@ -177,7 +179,7 @@ export function BillsPage() {
       setProblem(failure(error));
     }
   }
-  const finish = (text: string) => { setAsking(null); setPaying(null); setProblem(null); notify.success(text); void refresh(); };
+  const finish = (text: string, action?: { label: string; onClick: () => void }) => { setAsking(null); setPaying(null); setProblem(null); notify.success(text, action); void refresh(); };
 
   return (
     <section className="space-y-5">
@@ -224,7 +226,7 @@ export function BillsPage() {
         </Card>
       )}
       {ready && entering && <BillDialog categories={ready.categories} payees={ready.payees} taxTypes={ready.taxTypes} variant={variant} onClose={() => setEntering(false)} onSaved={(b, note) => { setEntering(false); finish(`${b.billNo} was entered. It is owed until you pay it.`); if (note) setProblem(note); }} />}
-      {ready && paying && <BillPayDialog bill={paying} accounts={ready.accounts} variant={variant} onClose={() => setPaying(null)} onPaid={(b) => finish(`Payment saved. ${b.billNo} ${b.balance === 0 ? "is fully paid" : `still owes AED ${formatMoney(b.balance)}`}.`)} />}
+      {ready && paying && <BillPayDialog bill={paying} accounts={ready.accounts} variant={variant} onClose={() => setPaying(null)} onPaid={(b) => finish(`Payment saved. ${b.billNo} ${b.balance === 0 ? "is fully paid" : `still owes AED ${formatMoney(b.balance)}`}.`, { label: "View vouchers", onClick: () => navigate("/finance/vouchers") })} />}
       {viewing && viewing.bill.files && <ReceiptDialog title={`Supplier invoice, ${viewing.bill.billNo}`} files={viewing.bill.files} startIndex={viewing.index} variant={variant} onClose={() => setViewing(null)} fetchFile={getFinBillFile} />}
       {asking && <ReasonDialog ask={asking} variant={variant} onClose={() => setAsking(null)} onDone={finish} />}
     </section>
