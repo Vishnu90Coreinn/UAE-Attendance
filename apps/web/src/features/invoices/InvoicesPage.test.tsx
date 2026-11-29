@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("InvoicesPage list", () => {
   it("shows invoices with a status word and an overdue flag, not colour alone", async () => {
     renderPage();
-    const row = (await screen.findByRole("button", { name: /INV-000185/ })).closest("tr")!;
+    const row = (await screen.findByRole("button", { name: /^INV-000185,/ })).closest("tr")!;
     // One pill carries both facts: the status and that it is past due.
     expect(within(row).getByText(/Part-paid · Overdue/)).toBeInTheDocument();
     expect(within(row).queryByText("Part-paid")).not.toBeInTheDocument();
@@ -75,14 +75,14 @@ describe("InvoicesPage list", () => {
     unmount();
     signIn("HR");
     renderPage();
-    await screen.findByRole("button", { name: /INV-000185/ });
+    await screen.findByRole("button", { name: /^INV-000185,/ });
     expect(screen.queryByRole("button", { name: "New invoice" })).not.toBeInTheDocument();
   });
 
   it("sends the chosen status to the server", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByRole("button", { name: /INV-000185/ });
+    await screen.findByRole("button", { name: /^INV-000185,/ });
     await user.selectOptions(screen.getByLabelText("Status"), "Overdue");
     await waitFor(() => expect(invoicesApi.listInvoices).toHaveBeenLastCalledWith({ status: "Overdue" }));
   });
@@ -103,7 +103,7 @@ describe("invoice view", () => {
   it("shows the document and only the actions that fit an issued invoice", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     expect(await screen.findByRole("article", { name: "Tax invoice INV-000185" })).toBeInTheDocument();
     expect(screen.getByText("UAE Dirham One Hundred Five")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record payment" })).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("invoice view", () => {
     vi.mocked(invoicesApi.getInvoice).mockResolvedValue(invoice({ vatTreatment }));
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     const document = await screen.findByRole("article", { name });
     expect(within(document).getByRole("heading", { level: 3, name: heading })).toBeInTheDocument();
   });
@@ -129,7 +129,7 @@ describe("invoice view", () => {
     signIn("HR");
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     expect(await screen.findByRole("button", { name: "Download PDF" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
     for (const name of ["Record payment", "Cancel invoice", "Duplicate", "Edit", "Issue invoice"]) {
@@ -144,7 +144,7 @@ describe("invoice view", () => {
     renderPage();
 
     expect(screen.queryByRole("button", { name: "New invoice" })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     expect(await screen.findByRole("button", { name: "Download PDF" })).toBeInTheDocument();
     for (const name of ["Record payment", "Cancel invoice", "Duplicate", "Edit", "Issue invoice", "Delete draft"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -156,7 +156,7 @@ describe("invoice view", () => {
     vi.mocked(invoicesApi.issueInvoice).mockResolvedValue(invoice({ number: "INV-000185" }));
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     await user.click(await screen.findByRole("button", { name: "Issue invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Issue this invoice?" });
     expect(invoicesApi.issueInvoice).not.toHaveBeenCalled();
@@ -171,7 +171,7 @@ describe("invoice view", () => {
     vi.mocked(invoicesApi.issueInvoice).mockResolvedValue(invoice({ number: "MAN/045" }));
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     await user.click(await screen.findByRole("button", { name: "Issue invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Issue this invoice?" });
     const field = await within(dialog).findByLabelText("Invoice number");
@@ -191,7 +191,7 @@ describe("invoice view", () => {
     );
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     await user.click(await screen.findByRole("button", { name: "Issue invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Issue this invoice?" });
 
@@ -204,7 +204,7 @@ describe("invoice view", () => {
   it("refuses a payment above the balance without calling the server", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     await user.click(await screen.findByRole("button", { name: "Record payment" }));
     const dialog = await screen.findByRole("dialog", { name: "Record payment" });
     const amount = within(dialog).getByLabelText("Amount (AED)");
@@ -218,12 +218,85 @@ describe("invoice view", () => {
   it("needs a reason to cancel", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /INV-000185/ }));
+    await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     await user.click(await screen.findByRole("button", { name: "Cancel invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Cancel this invoice?" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel invoice" }));
     expect(await within(dialog).findByText("Enter the reason for cancelling.")).toBeInTheDocument();
     expect(invoicesApi.cancelInvoice).not.toHaveBeenCalled();
+  });
+});
+
+describe("actions in the list", () => {
+  it("previews over the list, and downloads, from the row's icons", async () => {
+    vi.mocked(invoicesApi.getInvoicePdf).mockResolvedValue(new Blob(["x"]));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Download INV-000185 as PDF" }));
+    expect(invoicesApi.getInvoicePdf).toHaveBeenCalledWith(7);
+
+    await user.click(screen.getByRole("button", { name: "Preview INV-000185" }));
+    const dialog = await screen.findByRole("dialog", { name: "INV-000185" });
+    expect(within(dialog).getByRole("article", { name: "Tax invoice INV-000185" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Invoices" })).toBeInTheDocument();   // the list is still there behind it
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("records a payment from the row without opening the invoice", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Record payment on INV-000185" }));
+    const dialog = await screen.findByRole("dialog", { name: "Record payment" });
+    expect(within(dialog).getByLabelText("Amount (AED)")).toHaveValue("55");
+    expect(invoicesApi.getInvoice).not.toHaveBeenCalled();
+  });
+
+  it("cancels from the row's menu, asking for the reason, then reloads the list", async () => {
+    vi.mocked(invoicesApi.listInvoices).mockResolvedValue([{ ...summary, displayStatus: "Issued", amountPaid: 0, balanceDue: 105 }]);
+    vi.mocked(invoicesApi.cancelInvoice).mockResolvedValue(invoice({ status: "Cancelled", displayStatus: "Cancelled" }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /^More actions for the invoice to Acme/ }));
+    expect(screen.queryByRole("menuitem", { name: "Delete draft" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel invoice" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cancel this invoice?" });
+    await user.type(within(dialog).getByLabelText("Reason"), "Wrong client");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel invoice" }));
+    await waitFor(() => expect(invoicesApi.cancelInvoice).toHaveBeenCalledWith(7, "Wrong client"));
+    expect(await screen.findByText("Invoice cancelled.")).toBeInTheDocument();
+    await waitFor(() => expect(invoicesApi.listInvoices).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers no payment on an invoice that is paid, in the row or the preview", async () => {
+    vi.mocked(invoicesApi.listInvoices).mockResolvedValue([{ ...summary, displayStatus: "Paid", isOverdue: false, amountPaid: 105, balanceDue: 0 }]);
+    vi.mocked(invoicesApi.getInvoice).mockResolvedValue(invoice({ displayStatus: "Paid", amountPaid: 105, balanceDue: 0 }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Preview INV-000185" }));
+    const dialog = await screen.findByRole("dialog", { name: "INV-000185" });
+    expect(screen.queryByRole("button", { name: /Record payment/ })).not.toBeInTheDocument();
+  });
+
+  it("blocks cancelling an invoice that has payments, and says why", async () => {
+    vi.mocked(invoicesApi.getInvoice).mockResolvedValue(invoice({ payments: [{ id: 1, paidDate: "2026-11-10", amount: 50, method: "Cash", reference: "", recordedBy: "mgr" }], amountPaid: 50, balanceDue: 55 }));
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /^More actions for the invoice to Acme/ }));
+    expect(screen.getByRole("menuitem", { name: "Cancel invoice" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Preview INV-000185" }));
+    const dialog = await screen.findByRole("dialog", { name: "INV-000185" });
+    expect(within(dialog).getByRole("button", { name: "Cancel invoice" })).toBeDisabled();
+    expect(within(dialog).getByText("This invoice has payments. Remove them before cancelling.")).toBeInTheDocument();
+  });
+
+  it("gives a reader preview and download only", async () => {
+    signIn("HR");
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Preview INV-000185" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Record payment|More actions/ })).not.toBeInTheDocument();
   });
 });
 

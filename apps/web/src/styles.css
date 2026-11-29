@@ -239,6 +239,17 @@ html [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible
     padding: 0 !important;
     margin: 0 !important;
   }
+  /* The desktop menu and its scrolling frame sit one level deeper: without these the menu is printed beside the page. */
+  #root nav {
+    display: none !important;
+  }
+  #root > div,
+  #root > div > div,
+  #root > div > div > div {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
   .payroll-report {
     padding: 0 !important;
     margin: 0 !important;

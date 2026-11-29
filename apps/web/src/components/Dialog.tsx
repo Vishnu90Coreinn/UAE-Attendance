@@ -16,8 +16,8 @@ interface DialogProps {
   descriptionId?: string;
   /** "sheet" slides up from the bottom edge of a phone screen, "drawer" is a full-height panel at the right edge; the default is a centred modal. */
   variant?: "center" | "sheet" | "drawer";
-  /** Width of the centred modal; "wide" suits long forms. */
-  size?: "default" | "wide";
+  /** Width of the centred modal; "wide" suits long forms, "xl" a document preview. */
+  size?: "default" | "wide" | "xl";
 }
 
 const CENTER_CLASS =
@@ -66,7 +66,8 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
   );
 
   function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === "Escape") {
+    // A dialog opened on top of this one has already dealt with its own Escape.
+    if (event.key === "Escape" && !event.defaultPrevented) {
       event.preventDefault();
       onClose();
     }
@@ -75,6 +76,7 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
   // The browser's own close request (for example the Android back gesture) arrives as `cancel`.
   function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
     event.preventDefault();
+    if (event.target !== event.currentTarget) return;   // it came from a dialog on top of this one
     onClose();
   }
 
@@ -92,7 +94,7 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       onClick={handleBackdropClick}
-      className={variant === "sheet" ? SHEET_CLASS : variant === "drawer" ? DRAWER_CLASS : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
+      className={variant === "sheet" ? SHEET_CLASS : variant === "drawer" ? DRAWER_CLASS : size === "xl" ? CENTER_CLASS.replace("max-w-md", "max-w-5xl") : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
     >
       {variant === "sheet" ? (
         <div className="flex items-center justify-between gap-3">

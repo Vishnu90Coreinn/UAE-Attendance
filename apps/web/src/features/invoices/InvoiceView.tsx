@@ -25,6 +25,9 @@ interface Props {
 
 type Dialogs = null | "issue" | "delete" | "cancel" | "payment";
 
+/** The server refuses to cancel an invoice that has payments; said up front instead of after the reason is typed. */
+export const CANCEL_BLOCKED = "This invoice has payments. Remove them before cancelling.";
+
 export function InvoiceView({ invoice, canWrite, onChanged, onEdit, onDeleted, onOpen }: Props) {
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [busy, setBusy] = useState(false);
@@ -60,10 +63,15 @@ export function InvoiceView({ invoice, canWrite, onChanged, onEdit, onDeleted, o
         {canWrite && draft && <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit</Button>}
         {canWrite && draft && <Button size="sm" icon={Send} onClick={() => setDialog("issue")}>Issue invoice</Button>}
         {canWrite && draft && <Button variant="danger" size="sm" icon={Trash2} onClick={() => setDialog("delete")}>Delete draft</Button>}
-        {canWrite && issued && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
+        {/* A paid invoice owes nothing, and the server refuses a payment above the balance. */}
+        {canWrite && issued && invoice.balanceDue > 0 && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
         {canWrite && <Button variant="secondary" size="sm" icon={Copy} disabled={busy} onClick={() => run(async () => { onOpen(await duplicateInvoice(invoice.id)); notify.success("Copied to a new draft."); })}>Duplicate</Button>}
-        {canWrite && issued && <Button variant="danger" size="sm" icon={Ban} onClick={() => setDialog("cancel")}>Cancel invoice</Button>}
+        {canWrite && issued && (
+          <Button variant="danger" size="sm" icon={Ban} disabled={invoice.payments.length > 0} aria-describedby={invoice.payments.length > 0 ? "cancel-blocked" : undefined} onClick={() => setDialog("cancel")}>Cancel invoice</Button>
+        )}
       </div>
+
+      {canWrite && issued && invoice.payments.length > 0 && <p id="cancel-blocked" className="invoice-controls text-right text-[13px] text-ink-600">{CANCEL_BLOCKED}</p>}
 
       {failure && (
         <p role="alert" className="invoice-controls rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -142,7 +150,7 @@ export function InvoiceView({ invoice, canWrite, onChanged, onEdit, onDeleted, o
 }
 
 /** Issuing: the manager can keep the suggested next number or type their own. The number must be unused. */
-function IssueDialog({ open, invoiceId, onClose, onDone }: { open: boolean; invoiceId: number; onClose: () => void; onDone: (i: Invoice) => void }) {
+export function IssueDialog({ open, invoiceId, onClose, onDone }: { open: boolean; invoiceId: number; onClose: () => void; onDone: (i: Invoice) => void }) {
   const [suggested, setSuggested] = useState<string | null>(null);
   const [number, setNumber] = useState("");
   const [error, setError] = useState<string | undefined>();
@@ -201,7 +209,7 @@ function IssueDialog({ open, invoiceId, onClose, onDone }: { open: boolean; invo
   );
 }
 
-function CancelDialog({ open, onClose, onDone, invoiceId }: { open: boolean; onClose: () => void; onDone: (i: Invoice) => void; invoiceId: number }) {
+export function CancelDialog({ open, onClose, onDone, invoiceId }: { open: boolean; onClose: () => void; onDone: (i: Invoice) => void; invoiceId: number }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -233,7 +241,7 @@ function CancelDialog({ open, onClose, onDone, invoiceId }: { open: boolean; onC
 /** How an invoice can be paid. The server keeps the words as text, so payments recorded before this list still show as typed. */
 const PAYMENT_METHODS = ["Bank transfer", "Cash", "Cheque", "Card", "Other"];
 
-function PaymentDialog({ open, balance, invoiceId, onClose, onDone }: { open: boolean; balance: number; invoiceId: number; onClose: () => void; onDone: (i: Invoice) => void }) {
+export function PaymentDialog({ open, balance, invoiceId, onClose, onDone }: { open: boolean; balance: number; invoiceId: number; onClose: () => void; onDone: (i: Invoice) => void }) {
   const [paidDate, setPaidDate] = useState(todayInDubai());
   const [amount, setAmount] = useState(String(balance));
   const [method, setMethod] = useState(PAYMENT_METHODS[0]);
