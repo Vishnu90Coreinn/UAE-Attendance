@@ -48,7 +48,7 @@ pool, so they never sit in a file in the site folder:
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 | `ConnectionStrings__Default` | `Server=<host>;Database=HrPayroll;User Id=<login>;Password=<password>;Encrypt=True;TrustServerCertificate=False` |
 | `Jwt__Key` | a random string of 32+ characters, kept secret (the API refuses to start without it) |
-| `Finance__ReceiptsPath` | A folder **outside the site folder**, for example `D:\HrPayrollData\receipts`. The app pool identity needs read and write on it. Expense receipts live here; if it is left unset they go under the site folder and a redeploy that replaces the folder would delete them. **Include this folder in the backup**, together with the database |
+| `Finance__ReceiptsPath` | A folder **outside the site folder**, for example `D:\HrPayrollData\receipts`. The app pool identity needs read and write on it. Expense receipts live here; if it is left unset they go under the site folder (`App_Data\receipts`), where the pool identity usually has no write access (saving an expense then fails) and replacing the folder by hand would delete them. **Include this folder in the backup**, together with the database |
 | `Hosting__BehindProxy` | `true` when an ALB sits in front (see "HTTPS and the load balancer") |
 | `Seed__AdminUsername`, `Seed__AdminPassword` | first start only; remove both once you have signed in (10-128 characters) |
 
@@ -121,7 +121,7 @@ One-time setup:
    `C:\inetpub\hr-payroll`, and `IIS_HEALTH_URL` (for example `http://localhost:8080/api/health`) if the site is not on
    port 80 or needs a host name.
 
-The job copies the release over the site (keeping `logs`), shows `app_offline.htm` meanwhile and fails the run if
+The job copies the release over the site (keeping `logs` and `App_Data`), shows `app_offline.htm` meanwhile and fails the run if
 `/api/health` does not return `database: ok`. With `Database:MigrateOnStartup` on, the site applies new migrations when it starts after the deploy. Re-run a deploy from Actions > CI > Run workflow.
 
 ## 10. Releasing an update by hand
@@ -129,7 +129,7 @@ The job copies the release over the site (keeping `logs`), shows `app_offline.ht
 1. Take a database backup (RDS snapshot or `BACKUP DATABASE`).
 2. Apply any new migrations (step 3).
 3. Put `app_offline.htm` in the site folder (IIS stops the app and releases its files), copy the new release over the
-   old one (keep the `logs` folder), then delete `app_offline.htm`.
+   old one (keep the `logs` and `App_Data` folders), then delete `app_offline.htm`.
 4. Check `/api/health` and sign in.
 
 **Rollback:** redeploy the previous release folder. Migrations are forward-only, so restore the backup if a migration
