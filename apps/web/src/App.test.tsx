@@ -298,7 +298,8 @@ describe("App", () => {
     renderAt("/");
 
     expect(await screen.findByRole("heading", { name: "Worker Directory" })).toBeInTheDocument();
-    expect(workersApi.listWorkers).toHaveBeenCalledWith(false);
+    // The heading is drawn before the page asks for the workers, so wait for the request rather than expect it already.
+    await waitFor(() => expect(workersApi.listWorkers).toHaveBeenCalledWith(false));
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
   });
 
