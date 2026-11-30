@@ -224,7 +224,7 @@ export function PartnersPage() {
     <section className="space-y-5">
       <PageHeader
         title="Partners"
-        description="The capital each partner has put into the company, as exact amounts and percentages. Capital raises an account's balance but is never income or an expense."
+        description="Capital each partner has put in. Capital is never income or an expense."
         actions={
           canEdit && ready && (
             <>

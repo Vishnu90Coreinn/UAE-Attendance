@@ -13,7 +13,7 @@ import { FinanceTaxPeriodCard } from "./FinanceTaxPeriodCard";
 export function FinanceSetupPage() {
   return (
     <section className="space-y-6">
-      <PageHeader title="Finance setup" description="The lists the finance screens use, which months are closed to changes, which staff may enter expenses, and where voucher numbers continue from."
+      <PageHeader title="Finance setup" description="Categories, month locks, who may enter expenses, and voucher numbers."
         actions={<Link to="/finance/books" className={buttonClass("secondary", "md")}>Chart of accounts and mapping</Link>} />
       <nav aria-label="On this page" className={sectionNavClass}>
         {[["categories", "Categories and VAT"], ["month-lock", "Month lock"], ["staff-entry", "Staff who enter expenses"], ["vouchers", "Voucher numbers"]].map(([id, label]) => (

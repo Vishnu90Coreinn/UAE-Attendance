@@ -411,7 +411,7 @@ export function FinanceDashboardPage() {
     <section className="space-y-5">
       <PageHeader
         title="Finance"
-        description="Income, expenses and balances for the company, worked out from every recorded entry."
+        description="Income, expenses and balances at a glance."
         actions={
           <>
             <PeriodPicker value={days} onChange={(d) => { setLoad({ status: "loading" }); setDays(d); }} />

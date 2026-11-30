@@ -160,7 +160,7 @@ export function VouchersPage() {
 
   return (
     <section className="space-y-5">
-      <PageHeader title="Vouchers" description="A numbered receipt or payment voucher is made for every payment and cheque recorded. Vouchers are never deleted: an undone payment marks its voucher void." />
+      <PageHeader title="Vouchers" description="A numbered voucher for every payment and cheque." />
       {forRecord && (
         <p className="text-sm text-ink-700">
           Showing the vouchers for one record. <button type="button" className="font-semibold underline" onClick={() => setParams({})}>Show all vouchers</button>

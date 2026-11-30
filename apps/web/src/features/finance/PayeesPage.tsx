@@ -65,7 +65,7 @@ export function PayeesPage() {
     <section className="space-y-5">
       <PageHeader
         title="Payees"
-        description="Who you pay, and who pays you. Payees are picked on expenses and bills. Your clients are the same list the tax invoices use, so each one is entered once."
+        description="Who you pay, and who pays you."
         actions={canEdit && ready && add}
       />
       {problem && <ActionFailure message={problem} />}

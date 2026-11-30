@@ -104,7 +104,14 @@ export function VatPage() {
     <section className="space-y-5">
       <PageHeader
         title="VAT"
-        description="The VAT return figures for a period, from the VAT type on each expense and income. Check them with your accountant before filing."
+        description="VAT return figures for a period. Check them with your accountant before filing."
+        actions={report && (
+          <div role="group" aria-label="Download these figures" className="flex flex-wrap gap-2">
+              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("xlsx", "xlsx")}>Excel</Button>
+              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("pdf", "pdf")}>PDF</Button>
+              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("csv", "csv")}>CSV</Button>
+          </div>
+        )}
       />
       <Card>
         <div className="flex flex-wrap items-end gap-3 p-5">
@@ -120,13 +127,6 @@ export function VatPage() {
             <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => { periodTouched.current = true; setPreset("custom"); setRange((r) => ({ ...r, from: e.target.value })); }} />
             <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => { periodTouched.current = true; setPreset("custom"); setRange((r) => ({ ...r, to: e.target.value })); }} />
           </div>
-          {report && (
-            <div role="group" aria-label="Download these figures" className="flex flex-wrap gap-2 xl:ml-auto">
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("xlsx", "xlsx")}>Excel</Button>
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("pdf", "pdf")}>PDF</Button>
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("csv", "csv")}>CSV</Button>
-            </div>
-          )}
         </div>
       </Card>
 

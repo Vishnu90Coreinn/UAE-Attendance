@@ -452,7 +452,17 @@ export function FinanceReportsPage() {
 
   return (
     <section className="space-y-5">
-      <PageHeader title="Reports" description="Where each account started and ended, and what moved it, for any period. Voided entries are never counted." />
+      <PageHeader title="Reports" description="Where each account started and ended, and what moved it. Voided entries are not counted."
+        actions={
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Download this report">
+            {FILES.map((f) => (
+              <Button key={f.format} variant="secondary" icon={f.icon} disabled={!!rangeError || busy !== null} onClick={() => void download(f.format, f.extension)}>
+                {busy === f.format ? "Preparing..." : f.label}
+              </Button>
+            ))}
+          </div>
+        }
+      />
 
       <Card>
         <div className="flex flex-wrap items-end gap-3 p-5">
@@ -473,13 +483,6 @@ export function FinanceReportsPage() {
           <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-[11rem_11rem]">
             <TextField label="From date" type="date" value={range.from} max={today} onChange={(e) => { setPreset("custom"); setRange({ ...range, from: e.target.value }); }} />
             <TextField label="To date" type="date" value={range.to} max={today} onChange={(e) => { setPreset("custom"); setRange({ ...range, to: e.target.value }); }} />
-          </div>
-          <div className="flex flex-wrap gap-2 xl:ml-auto" role="group" aria-label="Download this report">
-            {FILES.map((f) => (
-              <Button key={f.format} variant="secondary" icon={f.icon} disabled={!!rangeError || busy !== null} onClick={() => void download(f.format, f.extension)}>
-                {busy === f.format ? "Preparing..." : f.label}
-              </Button>
-            ))}
           </div>
         </div>
         {rangeError && <p role="alert" className="border-t border-line px-5 py-3 text-sm text-danger">{rangeError}</p>}

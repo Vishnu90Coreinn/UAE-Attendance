@@ -126,7 +126,7 @@ export function ChequesPage() {
     <section className="space-y-5">
       <PageHeader
         title="Cheques"
-        description="Cheques you have written or been given. A cheque changes no balance by itself; open ones show as money already committed or expected, so a post-dated cheque is never forgotten."
+        description="Cheques written and received. A cheque changes no balance by itself."
         actions={canEdit && ready && <Button icon={Plus} disabled={!hasBank} onClick={() => setEditing("new")}>Add cheque</Button>}
       />
       {problem && <ActionFailure message={problem} />}

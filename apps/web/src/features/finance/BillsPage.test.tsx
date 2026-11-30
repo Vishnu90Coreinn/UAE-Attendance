@@ -178,3 +178,13 @@ it("opens on the bill the top bar asked for, paid or not", async () => {
   await waitFor(() => expect(financeApi.listFinBills).toHaveBeenLastCalledWith("all", "BILL-000007"));
   expect(screen.getByLabelText("Search")).toHaveValue("BILL-000007");
 });
+
+it("keeps voided bills out of the list until asked for", async () => {
+  vi.mocked(financeApi.listFinBills).mockResolvedValue([bill(), bill({ id: 3, billNo: "BILL-000003", supplierName: "Cancelled Co", status: "Voided", display: "Voided" })]);
+  render(<MemoryRouter><BillsPage /></MemoryRouter>);
+
+  await screen.findByText("Gulf Aluminium Supplies");
+  expect(screen.queryByText("Cancelled Co")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText("Show voided (1)"));
+  expect(screen.getByText("Cancelled Co")).toBeInTheDocument();
+});

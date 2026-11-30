@@ -328,7 +328,7 @@ export function BooksPage() {
   const chart = ready?.chart;
   return (
     <section className="space-y-5">
-      <PageHeader title="Books" description="The double-entry view of the same records: every entry, transfer and opening balance posts a balanced journal by itself. Nothing here is typed twice." actions={
+      <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
         <>
           {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
           {canEdit && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}

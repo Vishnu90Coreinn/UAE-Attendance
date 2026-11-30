@@ -65,7 +65,7 @@ export function PettyCashPage() {
     <section className="space-y-5">
       <PageHeader
         title="Petty Cash"
-        description="Cash you give to staff to spend for the company. Giving cash is a transfer, so it is not an expense. Their approved expenses are what they have spent, and what is left they still hold."
+        description="Cash held by staff for company spending. Giving it is a transfer, not an expense."
         actions={canEdit && ready && <Button icon={Plus} onClick={() => setAdding(true)}>Add petty-cash account</Button>}
       />
       {problem && <ActionFailure message={problem} />}
