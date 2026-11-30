@@ -9,6 +9,8 @@ export type InvoiceAction = "preview" | "download" | "payment" | "issue" | "edit
 interface Props {
   row: InvoiceSummary;
   canWrite: boolean;
+  /** Recording a payment is open to more people than writing invoices (the accountant). */
+  canPay: boolean;
   downloading: boolean;
   onAction: (action: InvoiceAction, row: InvoiceSummary) => void;
 }
@@ -17,7 +19,7 @@ interface Props {
  * What can be done to one invoice, from its row: preview and download for everyone, record payment while money is still owed,
  * and the rest behind "..." so cancelling and deleting sit a deliberate click away. Only what the invoice's status allows is offered.
  */
-export function InvoiceRowActions({ row, canWrite, downloading, onAction }: Props) {
+export function InvoiceRowActions({ row, canWrite, canPay, downloading, onAction }: Props) {
   const name = row.number ?? `the draft for ${row.clientName}`;
   const draft = row.status === "Draft";
   const issued = row.status === "Issued";
@@ -38,7 +40,7 @@ export function InvoiceRowActions({ row, canWrite, downloading, onAction }: Prop
       <IconButton icon={Eye} label={`Preview ${name}`} onClick={pick("preview")} />
       <IconButton icon={downloading ? Loader2 : Download} label={`Download ${name} as PDF`} disabled={downloading} aria-busy={downloading} onClick={pick("download")} />
       {/* The slot is kept when there is nothing to pay, so the icons line up down the column. */}
-      {canWrite && (owed
+      {canPay && (owed
         ? <IconButton icon={Wallet} label={`Record payment on ${name}`} onClick={pick("payment")} />
         : <span aria-hidden="true" className="inline-block size-11 md:size-9" />)}
       {more.length > 0 && <RowMenu label={`More actions for the invoice to ${row.clientName} dated ${formatDate(row.invoiceDate)}`} items={more} />}

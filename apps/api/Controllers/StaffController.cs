@@ -13,7 +13,7 @@ namespace HrPayroll.Api.Controllers;
 [Route("api/staff")]
 public sealed class StaffController(
     StaffAttendanceService attendance, StaffLeaveService leave, StaffSettingsService settings, StaffExportService exports,
-    EmployeeLoginService logins, StaffPayslipService payslips,
+    EmployeeLoginService logins, StaffPayslipService payslips, StaffPayrollFinalisationService finalisation,
     CertificateRequestService letterRequests, LetterService letters, LetterPdf letterPdf, IPushNotifier push) : ControllerBase
 {
     private int UserId => StaffAttendanceService.UserId(User) ?? 0;
@@ -233,6 +233,14 @@ public sealed class StaffController(
     [HttpGet("payroll")]
     [Authorize(Policy = Policies.ManagerAdminOrHr)]
     public async Task<IActionResult> Payroll([FromQuery] string? month, CancellationToken ct) => Map(await attendance.PayrollSummaryAsync(month, ct));
+
+    [HttpPost("payroll/finalise")]
+    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<IActionResult> FinalisePayroll([FromQuery] string? month, CancellationToken ct) => Map(await finalisation.FinaliseAsync(month, ct));
+
+    [HttpDelete("payroll/finalise")]
+    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<IActionResult> ReopenPayroll([FromQuery] string? month, [FromBody] ReopenPayrollRequest? request, CancellationToken ct) => Map(await finalisation.ReopenAsync(month, request?.Reason, ct));
 
     /// <summary>A payslip for one office employee (or every one, without <c>workerId</c>). Only a Manager or Administrator issues them.</summary>
     [HttpGet("payroll/payslip")]

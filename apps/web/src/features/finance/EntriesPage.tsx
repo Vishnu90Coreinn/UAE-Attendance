@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { approveFinExpense, listFinAccounts, listFinCategories, listFinEntries, listFinMonthLocks, rejectFinExpense, voidFinEntry, type FinAccount, type FinCategory, type FinEntry, type FinEntryFilter, type FinEntryKind, type FinEntryList } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, buttonClass, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, useSort, segmentClass, segmentGroupClass } from "../../ui";
@@ -44,10 +44,17 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
+/** What to say when an entry has no file. Advances and salaries are made by the app: their paper is the signed voucher or the bank's report. */
+function missingFile(entry: FinEntry): string {
+  if (entry.advanceWorkerId != null) return "No signed copy";
+  if (entry.isSalary) return "No attachment";
+  return entry.kind === "Income" ? "None" : "No receipt";
+}
+
 function ReceiptButton({ entry, onOpen }: { entry: FinEntry; onOpen: () => void }) {
   const count = entry.attachments.length;
   const word = entry.kind === "Income" ? "attachment" : "receipt";
-  if (count === 0) return <span className="text-sm text-ink-500">{entry.kind === "Income" ? "None" : "No receipt"}</span>;
+  if (count === 0) return <span className="text-sm text-ink-500">{missingFile(entry)}</span>;
   return (
     <button type="button" onClick={onOpen} aria-label={`View ${count === 1 ? word : `${count} ${word}s`} for ${entry.entryNo}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9">
       <Paperclip aria-hidden="true" size={16} />
@@ -65,7 +72,7 @@ function LockNote({ months }: { months: string[] }) {
   return (
     <p className="flex items-center gap-2 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
       <Lock aria-hidden="true" size={14} className="shrink-0 text-ink-500" />
-      <span>Locked up to {MONTH_NAMES[month - 1]} {year}. Entries dated in a locked month cannot be added, corrected or voided until a Manager unlocks the month (Finance setup).</span>
+      <span>Locked up to {MONTH_NAMES[month - 1]} {year}. Nothing dated in a locked month can change until it is unlocked in Finance setup.</span>
     </p>
   );
 }
@@ -80,6 +87,8 @@ function EntryMeta({ entry, locked }: { entry: FinEntry; locked: boolean }) {
       {entry.replacedByEntryNo && <span className="text-[13px] text-ink-600">Replaced by {entry.replacedByEntryNo}</span>}
       {entry.invoiceId != null && <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" title="Change or remove it on the tax invoice">Payment on a tax invoice</span>}
       {entry.billId != null && <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" title="Take it back on the supplier bill">Payment on a supplier bill</span>}
+      {entry.advanceWorkerId != null && <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" title="Void it on the Deductions page">Salary advance</span>}
+      {entry.isSalary && <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" title="Void it on the payroll screen">Salary payment</span>}
       {locked && entry.status === "Active" && <span className="inline-flex items-center gap-1 text-[13px] text-ink-600"><Lock aria-hidden="true" size={12} /> Locked month</span>}
       {(entry.taxAmount ?? 0) > 0 && <span className="text-xs tabular-nums text-ink-500">VAT AED {formatMoney(entry.taxAmount ?? 0)}{entry.kind === "Expense" && ` · ${entry.recoverableTaxPercent ?? 100}% recoverable`}</span>}
       {entry.kind === "Expense" && <span className="text-[13px] text-ink-500">Entered by {entry.createdBy}</span>}
@@ -120,7 +129,7 @@ function RowTools({ entry, canAct, onOpen, onCorrect, onVoid }: { entry: FinEntr
           {count > 1 && <span className="text-xs">{count}</span>}
         </button>
       ) : entry.kind === "Expense" ? (
-        <span className="px-2 text-[13px] text-ink-500">No receipt</span>
+        <span className="whitespace-nowrap px-2 text-[13px] text-ink-500">{missingFile(entry)}</span>
       ) : null}
       {entry.status !== "Pending" && (
         <Link to={`/finance/vouchers?entryId=${entry.id}`} aria-label={`Voucher for ${entry.entryNo}`} title="Voucher"
@@ -173,7 +182,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const income = kind === "Income";
   const noun = income ? "income" : "expense";
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const navigate = useNavigate();
   const voucherFor = (entry: FinEntry) => ({ label: "Print voucher", onClick: () => navigate(`/finance/vouchers?entryId=${entry.id}`) });
   const desktop = useIsDesktop();
@@ -273,6 +282,10 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     }
   }
 
+  function addCategory(category: FinCategory) {
+    setLists((current) => current && { ...current, categories: [...current.categories, category].sort((a, b) => a.name.localeCompare(b.name)) });
+  }
+
   function choose(next: Preset) {
     const range = presetRange(next);
     setPreset(next);
@@ -322,7 +335,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     <section className="space-y-5">
       <PageHeader
         title={income ? "Income" : "Expenses"}
-        description={income ? "Money the company has received: entered here, or recorded as a payment on a tax invoice (those rows say so and are changed on the invoice). Correct replaces an entry with a new one, Void cancels it; nothing is ever deleted." : "Money the company has paid out, each with its receipt. Correct replaces an entry with a new one, Void cancels it; nothing is ever deleted."}
+        description={income ? "Money received, entered here or recorded as a payment on a tax invoice." : "Money paid out, each with its receipt."}
         actions={
           <>
             {/* On a phone the file tools wait behind "More tools", so the list starts higher. */}
@@ -336,10 +349,10 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
       {lockedMonths.length > 0 && <LockNote months={lockedMonths} />}
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line bg-brand-50/60 px-5 py-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line bg-brand-50/60 px-5 py-3">
           <div>
             <p className="text-sm font-medium text-ink-600">{filtered ? `Total of the matching ${noun}${income ? "" : "s"}` : income ? "Total received" : "Total spent"} · {periodLabel}</p>
-            <p className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink-900 md:text-4xl">
+            <p className="font-display text-2xl font-semibold tracking-tight text-ink-900 md:text-3xl">
               {result ? <Mark value={result.total}><Amount value={result.total} /></Mark> : <span className="text-ink-400">...</span>}
             </p>
           </div>
@@ -351,29 +364,29 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           {result && <p className="text-sm text-ink-600"><span className="font-semibold tabular-nums text-ink-900">{result.count}</span> {income ? "entries" : result.count === 1 ? "expense" : "expenses"}</p>}
         </div>
 
-        <div className="space-y-4 px-5 py-4">
-          <div role="group" aria-label="Period" className={segmentGroupClass}>
-            {PRESETS.map((p) => (
-              <button key={p.key} type="button" aria-pressed={preset === p.key} onClick={() => choose(p.key)}
-                className={segmentClass(preset === p.key)}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-end gap-2">
-            <div className="relative min-w-0 flex-1">
-              <TextField label="Search" hideLabel placeholder={income ? "Search received from, reference, notes or number" : "Search paid to, reference, notes or number"} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="space-y-3 px-5 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Period" className={cx(segmentGroupClass, "max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[&>button]:shrink-0")}>
+              {PRESETS.map((p) => (
+                <button key={p.key} type="button" aria-pressed={preset === p.key} onClick={() => choose(p.key)}
+                  className={segmentClass(preset === p.key)}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative min-w-0 flex-1 basis-56">
+              <TextField label="Search" hideLabel placeholder={income ? "Search received from or number" : "Search paid to or number"} title="Also finds references and notes" value={search} onChange={(e) => setSearch(e.target.value)} />
               <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" />
             </div>
             <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
               Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
             </Button>
+            <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm text-ink-700 md:min-h-9">
+              <input type="checkbox" className="size-5" checked={showVoided} onChange={(e) => setShowVoided(e.target.checked)} />
+              Show voided {income ? "income" : "expenses"}
+            </label>
           </div>
           {showFilters && filters}
-          <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm text-ink-700 md:min-h-9">
-            <input type="checkbox" className="size-5" checked={showVoided} onChange={(e) => setShowVoided(e.target.checked)} />
-            Show voided {income ? "income" : "expenses"}
-          </label>
           {filtered && (
             <Button variant="ghost" size="sm" icon={X} onClick={() => { setCategoryId(""); setAccountId(""); setMin(""); setMax(""); setSearch(""); }}>
               Clear filters
@@ -430,7 +443,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
                       <Td className="align-top text-ink-700"><span className="block min-w-28">{e.accountName}</span></Td>
                       <Td className={cx("whitespace-nowrap text-right align-top font-display text-base font-bold", e.status === "Voided" ? "text-ink-500 line-through" : "text-ink-900")}><Amount value={e.amount} /></Td>
                       <Td className="align-top">
-                        <RowTools entry={e} canAct={canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && !lockedMonths.includes(e.entryDate.slice(0, 7))} onOpen={() => setViewing(e)} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />
+                        <RowTools entry={e} canAct={canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7))} onOpen={() => setViewing(e)} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />
                         {canEdit && e.status === "Pending" && <div className="mt-1 flex justify-end"><ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} /></div>}
                       </Td>
                     </TRow>
@@ -466,7 +479,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-1.5">
                   <ReceiptButton entry={e} onOpen={() => setViewing(e)} />
                   {e.status !== "Pending" && <Link to={`/finance/vouchers?entryId=${e.id}`} aria-label={`Voucher for ${e.entryNo}`} className={buttonClass("ghost", "sm", "text-ink-600")}><Printer aria-hidden="true" size={16} /> Voucher</Link>}
-                  {canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && !lockedMonths.includes(e.entryDate.slice(0, 7)) && <EntryActions entry={e} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />}
+                  {canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7)) && <EntryActions entry={e} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />}
                   {canEdit && e.status === "Pending" && <ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} />}
                 </div>
               </article>
@@ -484,6 +497,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           variant={variant}
           onClose={() => setAdding(false)}
           onSavedAndContinue={() => load()}
+          onCategoryCreated={addCategory}
           onSaved={(entry) => {
             setAdding(false);
             notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} ${income ? "received from" : "paid to"} ${entry.party} was recorded.`, voucherFor(entry));
@@ -499,6 +513,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           categories={lists.categories.filter((c) => c.isActive || c.id === correcting.categoryId)}
           variant={variant}
           onClose={() => setCorrecting(null)}
+          onCategoryCreated={addCategory}
           onSaved={(entry) => {
             setCorrecting(null);
             notify.success(`${correcting.entryNo} was voided and replaced by ${entry.entryNo}.`, voucherFor(entry));

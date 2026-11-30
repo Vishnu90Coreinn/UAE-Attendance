@@ -301,6 +301,17 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
                     await UndoAsync(original);
             }
 
+            // Salary advances taken back at pay time: the money was booked as owed back by staff, and paying the smaller salary turns it into salary cost.
+            foreach (var p in await db.SalaryPayments.AsNoTracking().Include(p => p.Worker).Where(p => p.AdvanceRecovered > 0m).OrderBy(p => p.Id).ToListAsync(ct))
+            {
+                var original = Find(JournalSources.SalaryAdvance, p.Id, "Post");
+                if (p.VoidedUtc == null && original is null)
+                    await PostAsync(new Posting(JournalSources.SalaryAdvance, p.Id, 0, p.PaidDate, $"Advance recovered from the {p.Year:0000}-{p.Month:00} salary of {p.Worker.FullName}",
+                        [(categories[FinanceRules.MonthlySalaryCategoryId].LedgerAccountId!.Value, p.AdvanceRecovered, 0m, null), (categories[FinanceRules.SalaryAdvanceCategoryId].LedgerAccountId!.Value, 0m, p.AdvanceRecovered, null)]));
+                else if (p.VoidedUtc != null && original is not null && Find(JournalSources.SalaryAdvance, p.Id, "Reversal") is null)
+                    await UndoAsync(original);
+            }
+
             var transfers = await db.FinTransfers.AsNoTracking().OrderBy(t => t.Id).ToListAsync(ct);
             foreach (var t in transfers)
             {

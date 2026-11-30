@@ -162,6 +162,10 @@ export interface FinEntry {
   payeeId?: number | null;
   /** Income only: the client from the shared client list. */
   clientId?: number | null;
+  /** Set for a salary advance: it is voided on the Deductions page, not here. */
+  advanceWorkerId?: number | null;
+  /** A salary payment: it is voided on the payroll screen, not here. */
+  isSalary?: boolean;
   /** Largest first. More than one line means the entry is split between categories. */
   lines?: FinEntryLine[];
   /** VAT: the type chosen (null when none was recorded), the rate that applied, and the VAT on the entry. */

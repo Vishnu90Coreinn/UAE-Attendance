@@ -51,14 +51,15 @@ public sealed record StaffPayrollRow(
     int WorkerId, string Code, string Name, string? Department, decimal MonthlySalary, int WorkingDays, int PresentDays,
     int AbsentDays, int LeaveDays, int LateDays, int LateMinutes, int EarlyLeaveMinutes, decimal TotalHours,
     decimal AbsentDeduction, decimal LateDeduction, decimal NetSalary,
-    decimal OtherDeduction = 0m, List<StaffOtherDeduction>? OtherItems = null);
+    decimal OtherDeduction = 0m, List<StaffOtherDeduction>? OtherItems = null,
+    decimal Uncovered = 0m);
 
 /// <summary>An advance, loan or other deduction entered on the Deductions page, with its reason.</summary>
 public sealed record StaffOtherDeduction(string Type, string Reason, decimal Amount);
 
 public sealed record StaffPayrollSummary(
     string Month, string Label, List<StaffPayrollRow> Rows, decimal TotalSalary, decimal TotalDeductions, decimal TotalNet,
-    bool DeductAbsentDays, decimal LateDeductionPerMinute);
+    bool DeductAbsentDays, decimal LateDeductionPerMinute, string Status = "Draft", string? FinalisedBy = null, DateTime? FinalisedUtc = null);
 
 public sealed record MyLetterRequest(string? LetterType, string? Reason);
 

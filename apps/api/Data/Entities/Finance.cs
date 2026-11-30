@@ -123,6 +123,12 @@ public sealed class FinEntry
 
     /// <summary>Set when this expense pays a supplier bill: it clears what we owe instead of being a new cost (the cost was booked when the bill was entered).</summary>
     public int? BillId { get; set; }
+
+    /// <summary>Set when this expense is a salary advance to this worker or employee. It is recorded and voided on the Deductions page, which keeps the month's deduction in step.</summary>
+    public int? AdvanceWorkerId { get; set; }
+
+    /// <summary>An expense made by paying salaries: voided on the payroll screen, which marks those people unpaid again.</summary>
+    public bool IsSalary { get; set; }
     public int CategoryId { get; set; }
     public FinCategory Category { get; set; } = null!;
 

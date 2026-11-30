@@ -62,10 +62,10 @@ public class DeductionsAndPayslipTests(ApiFixture api) : IClassFixture<ApiFixtur
 
         Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/deductions?month=2024-01", supervisor)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SaveDeductionsAsync("2024-01",
-            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(1, 50m) } } } }, supervisor)).StatusCode);
+            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(2, 50m) } } } }, supervisor)).StatusCode);
 
         var saved = await SaveDeductionsAsync("2024-01",
-            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(1, 50m) } } } }, manager);
+            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(2, 50m) } } } }, manager);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         var row = (await TestWorkers.ReadJsonAsync(saved)).GetProperty("workers").EnumerateArray()
             .Single(w => w.GetProperty("workerId").GetInt32() == worker.Id);
@@ -85,10 +85,10 @@ public class DeductionsAndPayslipTests(ApiFixture api) : IClassFixture<ApiFixtur
         var month = case_ == "future-month" ? DateTime.UtcNow.AddMonths(3).ToString("yyyy-MM") : "2024-02";
         var entry = case_ switch
         {
-            "amount-zero" => Deduction(1, 0m),
-            "note-missing" => Deduction(1, 10m, " "),
+            "amount-zero" => Deduction(2, 0m),
+            "note-missing" => Deduction(2, 10m, " "),
             "unknown-type" => Deduction(9999, 10m),
-            _ => Deduction(1, 10m),
+            _ => Deduction(2, 10m),
         };
         var response = await SaveDeductionsAsync(month, new { workers = new[] { new { workerId = worker.Id, entries = new[] { entry } } } }, manager);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -102,15 +102,15 @@ public class DeductionsAndPayslipTests(ApiFixture api) : IClassFixture<ApiFixtur
         const string month = "2024-03";
         await PresentAsync("2024-03-04", worker.Id, 8m, manager); // salary 2400, 25 other weekdays unpaid: 2400 - 25 x 80 = 400 gross
 
-        await SaveDeductionsAsync(month, new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(1, 25m) } } } }, manager);
+        await SaveDeductionsAsync(month, new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(2, 25m) } } } }, manager);
         var report = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/payroll?month={month}", manager));
         var line = report.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("workerId").GetInt32() == worker.Id);
         Assert.Equal(400m, line.GetProperty("totalPay").GetDecimal());
         Assert.Equal(25m, line.GetProperty("totalDeductions").GetDecimal());
         Assert.Equal(375m, line.GetProperty("netPay").GetDecimal());
-        Assert.Equal("Advance / Loan", line.GetProperty("deductions").EnumerateArray().Single().GetProperty("name").GetString());
+        Assert.Equal("Other Deductions", line.GetProperty("deductions").EnumerateArray().Single().GetProperty("name").GetString());
 
-        await SaveDeductionsAsync(month, new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(1, 500m) } } } }, manager);
+        await SaveDeductionsAsync(month, new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(2, 500m) } } } }, manager);
         var refused = await FinaliseAsync(month, manager);
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
         Assert.Contains("more than the amount earned", await refused.Content.ReadAsStringAsync());

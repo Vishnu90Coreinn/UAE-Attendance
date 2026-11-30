@@ -190,8 +190,14 @@ export function drawVoucherPage({ voucher, company }: FinVoucherDocument, pictur
   return canvas;
 }
 
-/** A one-page PDF whose page is the given JPEG. */
-export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: number): Uint8Array {
+export interface PdfPage {
+  jpeg: Uint8Array;
+  pixelWidth: number;
+  pixelHeight: number;
+}
+
+/** A PDF with one page for each JPEG, in order. */
+export function jpegsToPdf(pages: PdfPage[]): Uint8Array {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -209,16 +215,20 @@ export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: num
   };
 
   const content = `q ${PAGE.width} 0 0 ${PAGE.height} 0 0 cm /Page Do Q`;
+  // Objects 1 and 2 are the catalogue and the page list; each page then takes three: the page, its picture, its drawing order.
+  const first = (index: number) => 3 + index * 3;
   push("%PDF-1.4\n");
   object(() => push("<< /Type /Catalog /Pages 2 0 R >>"));
-  object(() => push("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
-  object(() => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] /Resources << /XObject << /Page 4 0 R >> >> /Contents 5 0 R >>`));
-  object(() => {
-    push(`<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-    push(jpeg);
-    push("\nendstream");
+  object(() => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${first(i)} 0 R`).join(" ")}] /Count ${pages.length} >>`));
+  pages.forEach(({ jpeg, pixelWidth, pixelHeight }, i) => {
+    object(() => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] /Resources << /XObject << /Page ${first(i) + 1} 0 R >> >> /Contents ${first(i) + 2} 0 R >>`));
+    object(() => {
+      push(`<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+      push(jpeg);
+      push("\nendstream");
+    });
+    object(() => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
   });
-  object(() => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
 
   const xref = length;
   push(`xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
@@ -231,6 +241,11 @@ export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: num
     at += part.length;
   }
   return out;
+}
+
+/** A one-page PDF whose page is the given JPEG. */
+export function jpegToPdf(jpeg: Uint8Array, pixelWidth: number, pixelHeight: number): Uint8Array {
+  return jpegsToPdf([{ jpeg, pixelWidth, pixelHeight }]);
 }
 
 async function loadPicture(kind: "logo" | "seal", present: boolean): Promise<ImageBitmap | null> {
@@ -255,13 +270,27 @@ export async function voucherImage(doc: FinVoucherDocument): Promise<string> {
   return (await render(doc)).toDataURL("image/png");
 }
 
+async function pdfPage(doc: FinVoucherDocument): Promise<PdfPage> {
+  const canvas = await render(doc);
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The PDF could not be made."))), "image/jpeg", 0.92));
+  return { jpeg: new Uint8Array(await blob.arrayBuffer()), pixelWidth: canvas.width, pixelHeight: canvas.height };
+}
+
+function savePdf(pages: PdfPage[], name: string) {
+  saveBlob(new Blob([jpegsToPdf(pages) as BlobPart], { type: "application/pdf" }), name);
+}
+
 /** Saves the voucher as a PDF file named after its number. */
 export async function downloadVoucher(id: number): Promise<void> {
   const doc = await getFinVoucher(id);
-  const canvas = await render(doc);
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The PDF could not be made."))), "image/jpeg", 0.92));
-  const pdf = jpegToPdf(new Uint8Array(await blob.arrayBuffer()), canvas.width, canvas.height);
-  saveBlob(new Blob([pdf as BlobPart], { type: "application/pdf" }), `${doc.voucher.code}.pdf`);
+  savePdf([await pdfPage(doc)], `${doc.voucher.code}.pdf`);
+}
+
+/** Saves several vouchers as one PDF, a page each, to print and hand round for signatures. */
+export async function downloadVouchers(ids: number[], name: string): Promise<void> {
+  const pages: PdfPage[] = [];
+  for (const id of ids) pages.push(await pdfPage(await getFinVoucher(id)));   // one at a time: each page is a large canvas
+  savePdf(pages, name);
 }
 
 /** What the picture says, for a screen reader. */

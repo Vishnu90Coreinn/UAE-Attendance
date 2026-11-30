@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight, ArrowRight, Landmark, Plus, Power } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Landmark, Plus, Power, ChevronDown } from "lucide-react";
 import { listFinAccounts, listFinCheques, listFinTransfers, setFinAccountActive, voidFinTransfer, type FinAccount, type FinCheque, type FinTransfer } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -81,7 +81,9 @@ function TotalPanel({ accounts }: { accounts: FinAccount[] }) {
                 ))}
               </ul>
               <details className="mt-1 text-sm">
-                <summary className="flex min-h-11 w-fit cursor-pointer items-center font-medium text-white/80 hover:text-white">Per account</summary>
+                <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1.5 font-medium text-white/80 hover:text-white [&::-webkit-details-marker]:hidden">
+                  Per account <ChevronDown aria-hidden="true" size={16} className="transition-transform [details[open]_&]:rotate-180" />
+                </summary>
                 <ul className="grid gap-1.5">
                   {holders.map((a, index) => (
                     <li key={a.id} className="flex items-center gap-2">
@@ -156,7 +158,7 @@ function RecentTransfers({ transfers, canEdit, onVoid }: { transfers: FinTransfe
 /** Bank and cash accounts with live balances, the total, transfers between them, and who may change any of it. */
 export function AccountsPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [showOff, setShowOff] = useState(false);
@@ -212,6 +214,7 @@ export function AccountsPage() {
     { title: "Bank accounts", accounts: shownAccounts.filter((a) => a.kind === "Bank") },
     { title: "Cash & petty cash", accounts: shownAccounts.filter((a) => a.kind !== "Bank") },
   ].filter((group) => group.accounts.length > 0);
+  const beside = sections.length === 2 && sections[0].accounts.length === 1;
   // Cheques tied to an entry are the ones that make the bank differ from the books.
   const pendingCheques = (id: number) => ready?.cheques.filter((c) => c.accountId === id && c.entryId != null).length ?? 0;
   const quiet = (a: FinAccount) => a.entryCount === 0 && !(ready?.transfers.some((t) => t.status === "Active" && (t.fromAccountId === a.id || t.toAccountId === a.id)) ?? false);
@@ -263,10 +266,11 @@ export function AccountsPage() {
               Show inactive ({off.length})
             </label>
           )}
-          {sections.map((group) => (
-            <Arrive key={group.title} order={1}>
+          <div className={cx("grid items-start gap-5", beside && "xl:grid-cols-3")}>
+          {sections.map((group, at) => (
+            <Arrive key={group.title} order={1} className={cx(beside && at === 1 && "xl:col-span-2")}>
               <h3 className="mb-3 font-display text-base font-semibold text-ink-900">{group.title}</h3>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <div className={cx("grid gap-4", beside ? (at === 0 ? "md:grid-cols-2 xl:grid-cols-1" : "md:grid-cols-2") : "md:grid-cols-2 xl:grid-cols-3")}>
                 {group.accounts.map((account) => (
                   <AccountCard
                     key={account.id}
@@ -282,6 +286,7 @@ export function AccountsPage() {
               </div>
             </Arrive>
           ))}
+          </div>
           <RecentTransfers transfers={ready.transfers} canEdit={canEdit} onVoid={setVoidingTransfer} />
         </>
       )}

@@ -9,7 +9,7 @@ import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
@@ -124,13 +124,14 @@ function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, 
 /** Bills from suppliers. Entering one books the cost and the VAT now and records that the supplier is owed; paying it moves the money out of a bank or cash account. */
 export function BillsPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
-  const [filter, setFilter] = useState<FinBillFilter>("unpaid");
+  const [filter, setFilter] = useState<FinBillFilter>("all");
   const [search, setSearch] = useState("");
-  useUrlSearch((q) => { setSearch(q); setFilter("all"); });   // a bill picked in the top bar, paid or not
+  const [showVoided, setShowVoided] = useState(false);
+  useUrlSearch((q) => { setSearch(q); setFilter("all"); setShowVoided(true); });   // a bill picked in the top bar, paid or not
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [entering, setEntering] = useState(false);
   const [paying, setPaying] = useState<FinBill | null>(null);
@@ -168,7 +169,8 @@ export function BillsPage() {
   const overdue = sum(open.filter((b) => b.dueDate < today));
   const soon = sum(open.filter((b) => b.dueDate >= today && b.dueDate <= inSevenDays.toISOString().slice(0, 10)));
   // Bills are paid in the order they fall due, so that is how the unpaid list reads. Other lists keep the newest first.
-  const shown = filter === "unpaid" || filter === "overdue" ? [...(ready?.bills ?? [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate)) : (ready?.bills ?? []);
+  const shown = filter === "unpaid" || filter === "overdue" ? [...(ready?.bills ?? [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate)) : (ready?.bills ?? []).filter((b) => filter !== "all" || showVoided || b.status !== "Voided");
+  const voidedCount = (ready?.bills ?? []).filter((b) => b.status === "Voided").length;
   async function changeFiles(run: () => Promise<FinBill>, done: string) {
     setProblem(null);
     try {
@@ -185,7 +187,7 @@ export function BillsPage() {
     <section className="space-y-5">
       <PageHeader
         title="Bills"
-        description="Bills from suppliers. Entering a bill books the cost and any VAT now and records that the supplier is owed. Paying it moves the money out of a bank or cash account."
+        description="Supplier bills: what is owed, and what has been paid."
         actions={canEdit && ready && <Button icon={Plus} onClick={() => setEntering(true)}>Enter bill</Button>}
       />
       {problem && <ActionFailure message={problem} />}
@@ -196,20 +198,26 @@ export function BillsPage() {
           <div className="flex flex-wrap items-end gap-4 px-5 py-4">
             <div className="min-w-44">
               <Select label="Show" value={filter} onChange={(e) => setFilter(e.target.value as FinBillFilter)}>
-                <option value="unpaid">Not fully paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="voided">Voided</option><option value="all">Everything</option>
+                <option value="all">Everything</option><option value="unpaid">Not fully paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="voided">Voided</option>
               </Select>
             </div>
             <div className="min-w-56 flex-1"><TextField label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Supplier or number" autoComplete="off" /></div>
+            {filter === "all" && voidedCount > 0 && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink-700">
+                <input type="checkbox" className="size-5" checked={showVoided} onChange={(e) => setShowVoided(e.target.checked)} />
+                Show voided ({voidedCount})
+              </label>
+            )}
           </div>
-          {filter === "unpaid" && ready.bills.length > 0 && (
+          {(filter === "all" || filter === "unpaid") && ready.bills.length > 0 && (
             <dl className="grid grid-cols-1 gap-3 border-t border-line bg-ink-50 px-5 py-3 text-sm sm:grid-cols-3">
               <div><dt className="text-ink-600">Owed on these bills</dt><dd className="font-display text-lg font-bold tabular-nums text-ink-900"><Mark value={owed}>AED {formatMoney(owed)}</Mark></dd></div>
               <div><dt className="text-ink-600">Overdue</dt><dd className={cx("font-display text-lg font-bold tabular-nums", overdue > 0 ? "text-danger" : "text-ink-400")}><Mark value={overdue}>AED {formatMoney(overdue)}</Mark></dd></div>
               <div><dt className="text-ink-600">Due in the next 7 days</dt><dd className={cx("font-display text-lg font-bold tabular-nums", soon > 0 ? "text-ink-900" : "text-ink-400")}><Mark value={soon}>AED {formatMoney(soon)}</Mark></dd></div>
             </dl>
           )}
-          {ready.bills.length === 0 ? (
-            <EmptyState icon={FileText} title={filter === "unpaid" ? "No unpaid bills" : "No bills here"} description={canEdit ? "Enter a bill when a supplier sends one, even before you pay it." : "A Manager enters the bills. They will appear here."}
+          {shown.length === 0 ? (
+            <EmptyState icon={FileText} title={filter === "unpaid" ? "No unpaid bills" : filter === "all" && !search ? "No bills yet" : "No bills here"} description={canEdit ? "Enter a bill when a supplier sends one, even before you pay it." : "A Manager enters the bills. They will appear here."}
               action={canEdit ? <Button icon={Plus} onClick={() => setEntering(true)}>Enter a bill</Button> : undefined} />
           ) : (
             <ul className="divide-y divide-line border-t border-line">

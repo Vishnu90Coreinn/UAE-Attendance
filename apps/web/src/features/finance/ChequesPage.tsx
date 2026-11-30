@@ -7,7 +7,7 @@ import {
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, buttonClass, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
@@ -89,12 +89,12 @@ function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number
 /** Cheques written and received. A cheque is a promise, not a payment: it changes no balance until you record the expense or income. Open ones show as money already committed. */
 export function ChequesPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const navigate = useNavigate();
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [direction, setDirection] = useState<"" | FinChequeDirection>("");
-  const [view, setView] = useState<"open" | "all">("open");
+  const [view, setView] = useState<"open" | "all">("all");
   const [search, setSearch] = useState("");
   useUrlSearch((q) => { setSearch(q); setView("all"); setDirection(""); });   // a cheque picked in the top bar, cleared or not
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -126,7 +126,7 @@ export function ChequesPage() {
     <section className="space-y-5">
       <PageHeader
         title="Cheques"
-        description="Cheques you have written or been given. A cheque changes no balance by itself; open ones show as money already committed or expected, so a post-dated cheque is never forgotten."
+        description="Cheques written and received. A cheque changes no balance by itself."
         actions={canEdit && ready && <Button icon={Plus} disabled={!hasBank} onClick={() => setEditing("new")}>Add cheque</Button>}
       />
       {problem && <ActionFailure message={problem} />}
@@ -155,8 +155,8 @@ export function ChequesPage() {
               </div>
               <div className="min-w-44">
                 <Select label="Show" value={view} onChange={(e) => setView(e.target.value as "open" | "all")}>
-                  <option value="open">Not cleared yet</option>
                   <option value="all">Everything</option>
+                  <option value="open">Not cleared yet</option>
                 </Select>
               </div>
               <div className="min-w-56 flex-1">

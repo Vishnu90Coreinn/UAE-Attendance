@@ -7,7 +7,7 @@ import {
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ChartTab } from "./ChartTab";
@@ -283,7 +283,7 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
 /** The books, derived from every finance record: trial balance, ledger per account and journals, with the check that they agree with the finance screens. */
 export function BooksPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const [syncing, setSyncing] = useState(false);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
@@ -328,7 +328,7 @@ export function BooksPage() {
   const chart = ready?.chart;
   return (
     <section className="space-y-5">
-      <PageHeader title="Books" description="The double-entry view of the same records: every entry, transfer and opening balance posts a balanced journal by itself. Nothing here is typed twice." actions={
+      <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
         <>
           {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
           {canEdit && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}

@@ -3,6 +3,9 @@ namespace HrPayroll.Api.Data.Entities;
 /// <summary>A deduction the company uses (for example "Advance / Loan"). Managers add, rename or retire them in Settings.</summary>
 public sealed class DeductionType
 {
+    /// <summary>The seeded "Advance / Loan" type (it may be renamed). Salary advances fill it in.</summary>
+    public const int AdvanceId = 1;
+
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public bool IsActive { get; set; } = true;

@@ -7,6 +7,7 @@ import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { Button, Select, Textarea, cx } from "../../ui";
 import { formatMoney, isVatSettlementCategory, todayInUae, parseMoneyInput, vatOf } from "./financeFormat";
+import { NewCategory } from "./NewCategory";
 import { formatBytes, receiptProblem, RECEIPT_MAX_FILES, shrinkPhoto } from "./receiptFile";
 
 type FieldName = "recoverableTaxPercent" | "taxTypeId" | "amount" | "entryDate" | "categoryId" | "accountId" | "party" | "reference" | "notes" | "files" | "payeeId" | "clientId" | "lines";
@@ -42,10 +43,12 @@ interface EntryDialogProps {
   onSavedAndContinue?: (entry: FinEntry) => void;
   /** Staff entering an expense for approval: it is sent to the submit endpoint and the saved payees come from here. */
   submit?: { payees: FinPayee[]; taxTypes?: FinTaxType[] };
+  /** When given, the form offers "New category"; the caller adds what was made to its list. */
+  onCategoryCreated?: (category: FinCategory) => void;
 }
 
 /** Record an expense (receipt required) or an income (attachment optional). The amount comes first and the last account and category are remembered. */
-export function EntryDialog({ kind, entry, accounts, categories: allCategories, onClose, onSaved, onSavedAndContinue, variant, submit: submitMode }: EntryDialogProps) {
+export function EntryDialog({ kind, entry, accounts, categories: allCategories, onClose, onSaved, onSavedAndContinue, variant, submit: submitMode, onCategoryCreated }: EntryDialogProps) {
   const categories = useMemo(() => allCategories.filter((c) => !c.isSystem), [allCategories]);   // the app's own categories are posted by the app, never picked here
   const income = kind === "Income";
   const LAST_CATEGORY = lastCategoryKey(kind);
@@ -146,6 +149,21 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
   function pickCategory(value: string) {
     setCategoryId(value);
     if (!taxTouched) setTaxTypeId(startingTax(value));
+  }
+
+  /** A category made here is chosen straight away: for the entry, or on the first split line that has none. */
+  function takeNewCategory(category: FinCategory) {
+    onCategoryCreated?.(category);
+    setErrors((current) => ({ ...current, categoryId: undefined, lines: undefined }));
+    if (!split) {
+      setCategoryId(String(category.id));
+      if (!taxTouched) setTaxTypeId("");   // a new category has no VAT default yet, so the form asks
+      return;
+    }
+    setLines((current) => {
+      const empty = current.findIndex((l) => !l.categoryId);
+      return empty < 0 ? current : current.map((l, i) => (i === empty ? { ...l, categoryId: String(category.id) } : l));
+    });
   }
 
   function startSplit() {
@@ -330,9 +348,12 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
-              <button type="button" onClick={startSplit} className="mt-1.5 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
-                <Split aria-hidden="true" size={14} /> Split between categories
-              </button>
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <button type="button" onClick={startSplit} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline md:min-h-9">
+                  <Split aria-hidden="true" size={14} /> Split between categories
+                </button>
+                {onCategoryCreated && <NewCategory kind={kind} onCreated={takeNewCategory} />}
+              </div>
             </div>
           )}
           <Select label={income ? "Received into" : "Paid from"} value={accountId} error={errors.accountId} onChange={(e) => setAccountId(e.target.value)}>
@@ -369,6 +390,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
               <button type="button" onClick={() => setLines((cur) => [...cur, { categoryId: "", amount: "", note: "" }])} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">
                 <Plus aria-hidden="true" size={14} /> Add a line
               </button>
+              {onCategoryCreated && <NewCategory kind={kind} onCreated={takeNewCategory} />}
               <p aria-live="polite" className={leftCents === 0 && totalCents > 0 ? "text-sm font-medium text-brand-700" : "text-sm text-ink-700"}>
                 {leftCents === 0 && totalCents > 0 ? "The lines add up." : leftCents > 0 ? `AED ${formatMoney(leftCents / 100)} still to assign` : `AED ${formatMoney(-leftCents / 100)} over`}
               </p>
@@ -413,7 +435,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
         )}
         <fieldset className="rounded-lg border border-dashed border-ink-300 p-4" aria-describedby="receipt-help">
           <legend className="px-1 text-sm font-medium text-ink-800">{income ? "Attachment (optional)" : "Receipt or supplier invoice"}</legend>
-          <p id="receipt-help" className="text-sm text-ink-600">{income ? "Optional, for example a remittance advice or the cheque. A photo" : `Required. A photo, a PDF or a PNG, up to 5 MB each, at most ${RECEIPT_MAX_FILES} files.`}</p>
+          <p id="receipt-help" className="text-sm text-ink-600">{income ? "Optional, for example a remittance advice or the cheque." : "Required."} A photo, a PDF or a PNG, up to 5 MB each, at most {RECEIPT_MAX_FILES} files.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {variant === "sheet" && (
               <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ink-300 bg-white px-4 text-sm font-medium text-ink-800 hover:bg-ink-50 focus-within:outline-2 focus-within:outline-brand-500 md:min-h-10">

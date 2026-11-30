@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, HandCoins, Plus } from "lucide-react"
 import { listFinAccounts, listFinEntries, type FinAccount, type FinEntry } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -35,7 +35,7 @@ function Figure({ label, value, note }: { label: string; value: number; note: st
 
 export function PettyCashPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -65,7 +65,7 @@ export function PettyCashPage() {
     <section className="space-y-5">
       <PageHeader
         title="Petty Cash"
-        description="Cash you give to staff to spend for the company. Giving cash is a transfer, so it is not an expense. Their approved expenses are what they have spent, and what is left they still hold."
+        description="Cash held by staff for company spending. Giving it is a transfer, not an expense."
         actions={canEdit && ready && <Button icon={Plus} onClick={() => setAdding(true)}>Add petty-cash account</Button>}
       />
       {problem && <ActionFailure message={problem} />}

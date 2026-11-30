@@ -18,7 +18,7 @@ public static class Policies
     /// <summary>Any signed-in user except HR: Site Progress is not part of an HR account's access.</summary>
     public const string SiteProgressAccess = "SiteProgressAccess";
 
-    /// <summary>Manager or Administrator edit expense and income tracking; the read-only Partner (Viewer) reads. HR, Supervisor and Employee have no access.</summary>
+    /// <summary>Manager, Administrator or HR (the accountant) edit expense and income tracking; the read-only Partner (Viewer) reads. Supervisor and Employee have no access.</summary>
     public const string Finance = "Finance";
 
     /// <summary>Manager or Administrator, or office staff a Manager has allowed to submit expenses for approval. Checked against the database on every request.</summary>

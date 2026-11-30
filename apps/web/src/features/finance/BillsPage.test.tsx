@@ -39,7 +39,7 @@ it("lists bills with a status word, what is still owed, and the total on the lis
   expect(screen.getByText("Part paid")).toBeInTheDocument();
   expect(screen.getByText("1,075.00 still owed")).toBeInTheDocument();
   expect(screen.getByText("Owed on these bills").nextSibling).toHaveTextContent("AED 2,650.00");          // 1,575 + 1,075 owed
-  expect(financeApi.listFinBills).toHaveBeenCalledWith("unpaid", "");
+  expect(financeApi.listFinBills).toHaveBeenCalledWith("all", "");
 });
 
 it("only offers Void while nothing has been paid, and Take back for a payment", async () => {
@@ -162,6 +162,10 @@ it("shows what is overdue and due soon, and lists unpaid bills in the order they
   render(<MemoryRouter><BillsPage /></MemoryRouter>);
 
   await screen.findByText("Old Co");
+  // Everything is shown to begin with; the unpaid list reads in the order the bills fall due.
+  await userEvent.selectOptions(screen.getByLabelText("Show"), "unpaid");
+  await waitFor(() => expect(financeApi.listFinBills).toHaveBeenLastCalledWith("unpaid", ""));
+  await screen.findByText("Old Co");
   expect(screen.getByText("Overdue", { selector: "dt" }).nextSibling).toHaveTextContent("AED 250.00");
   expect(screen.getByText("Owed on these bills").nextSibling).toHaveTextContent("AED 350.00");
   const names = screen.getAllByText(/(Old|Later) Co/).map((e) => e.textContent);
@@ -173,4 +177,14 @@ it("opens on the bill the top bar asked for, paid or not", async () => {
 
   await waitFor(() => expect(financeApi.listFinBills).toHaveBeenLastCalledWith("all", "BILL-000007"));
   expect(screen.getByLabelText("Search")).toHaveValue("BILL-000007");
+});
+
+it("keeps voided bills out of the list until asked for", async () => {
+  vi.mocked(financeApi.listFinBills).mockResolvedValue([bill(), bill({ id: 3, billNo: "BILL-000003", supplierName: "Cancelled Co", status: "Voided", display: "Voided" })]);
+  render(<MemoryRouter><BillsPage /></MemoryRouter>);
+
+  await screen.findByText("Gulf Aluminium Supplies");
+  expect(screen.queryByText("Cancelled Co")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByLabelText("Show voided (1)"));
+  expect(screen.getByText("Cancelled Co")).toBeInTheDocument();
 });

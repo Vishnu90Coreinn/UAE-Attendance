@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut, apiDeleteJson } from "./client";
 import { EXCEL_TYPE } from "./attendance";
 
 export type StaffStatus =
@@ -343,11 +343,16 @@ export interface StaffPayrollRow {
   lateDeduction: number;
   netSalary: number;
   /** Advances, loans and other deductions from the Deductions page. */
+  /** Deductions that did not fit in the pay. The month cannot be finalised while there are any. */
+  uncovered?: number;
   otherDeduction?: number;
   otherItems?: { type: string; reason: string; amount: number }[] | null;
 }
 
 export interface StaffPayrollSummary {
+  /** "Draft" until the month is finalised. */
+  status?: "Draft" | "Finalised";
+  finalisedBy?: string | null;
   month: string;
   label: string;
   rows: StaffPayrollRow[];
@@ -401,3 +406,6 @@ export const getMyLetters = () => apiGet<import("./certificateRequests").Certifi
 export const requestMyLetter = (letterType: string, reason: string) =>
   apiPost<import("./certificateRequests").CertificateRequest>("/api/staff/me/letters", { letterType, reason });
 export const getMyLetterPdf = (id: number) => apiGetBlob(`/api/staff/me/letters/${id}/pdf`);
+
+export const finaliseStaffPayroll = (month: string) => apiPost<StaffPayrollSummary>(`/api/staff/payroll/finalise?month=${month}`, {});
+export const reopenStaffPayroll = (month: string, reason: string) => apiDeleteJson<StaffPayrollSummary>(`/api/staff/payroll/finalise?month=${month}`, { reason });

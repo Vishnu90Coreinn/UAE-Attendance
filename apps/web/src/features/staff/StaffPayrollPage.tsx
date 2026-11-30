@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download, FileText, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { isManagement } from "../../permissions";
-import { getStaffPayroll, getStaffPayrollFile, getStaffPayslip, type StaffPayrollSummary } from "../../api/staff";
+import { finaliseStaffPayroll, getStaffPayroll, getStaffPayrollFile, getStaffPayslip, reopenStaffPayroll, type StaffPayrollSummary } from "../../api/staff";
+import { Dialog } from "../../components/Dialog";
+import { useIsDesktop } from "../../utils/useIsDesktop";
+import { VoidDialog } from "../finance/VoidDialog";
+import { SalaryPaymentsPanel } from "../payroll/SalaryPaymentsPanel";
 import { Arrive, Button, Card, CardHeader, Input, LoadingState, PageHeader, Toolbar, notify } from "../../ui";
 import { formatRate } from "../../utils/money";
 import { saveBlob } from "../payroll/downloadPdf";
@@ -30,6 +34,26 @@ export function StaffPayrollPage() {
   const { user } = useAuth();
   /** Only a Manager or Administrator issues payslips. */
   const canIssue = isManagement(user?.role);
+  const [asking, setAsking] = useState<"finalise" | "reopen" | null>(null);
+  const [finalising, setFinalising] = useState(false);
+  const [finaliseError, setFinaliseError] = useState<string | null>(null);
+  const variant = useIsDesktop() ? "center" : "sheet";
+  const finalised = summary?.status === "Finalised";
+  const uncovered = summary?.rows.filter((r) => (r.uncovered ?? 0) > 0) ?? [];
+
+  async function finalise() {
+    setFinalising(true);
+    setFinaliseError(null);
+    try {
+      setSummary(await finaliseStaffPayroll(month));
+      setAsking(null);
+      notify.success("Office payroll finalised.");
+    } catch (e) {
+      setFinaliseError(errorText(e));
+    } finally {
+      setFinalising(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -83,12 +107,26 @@ export function StaffPayrollPage() {
                 All payslips
               </Button>
             )}
+            {canIssue && summary && (
+              <Button variant="secondary" icon={finalised ? UnlockKeyhole : LockKeyhole} onClick={() => { setFinaliseError(null); setAsking(finalised ? "reopen" : "finalise"); }} disabled={!finalised && summary.rows.length === 0}>
+                {finalised ? "Reopen month" : "Finalise month"}
+              </Button>
+            )}
           </div>
       </Toolbar>
       {failure && <ActionFailure message={failure} />}
       {!summary && !failure && <LoadingState label="Loading..." withCards />}
       {summary && (
         <Arrive key={summary.label}>
+          {finalised && <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">This month is finalised{summary.finalisedBy ? ` by ${summary.finalisedBy}` : ""}. Its figures no longer change.</p>}
+          {uncovered.length > 0 && (
+            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p className="font-semibold">Deductions are more than the pay. Reduce them before finalising.</p>
+              <ul className="list-disc pl-5">
+                {uncovered.map((r) => <li key={r.workerId}>{r.name}: {formatMoney(r.uncovered ?? 0)} AED does not fit</li>)}
+              </ul>
+            </div>
+          )}
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <Total label="Salaries" value={formatMoney(summary.totalSalary)} />
             <Total label="Deductions" value={formatMoney(summary.totalDeductions)} />
@@ -166,7 +204,36 @@ export function StaffPayrollPage() {
               </div>
             )}
           </Card>
+          {finalised && <div className="mt-4"><SalaryPaymentsPanel key={summary.month} month={summary.month} category="Employee" /></div>}
         </Arrive>
+      )}
+      {asking === "finalise" && summary && (
+        <Dialog open title={`Finalise ${summary.label}?`} onClose={finalising ? () => {} : () => setAsking(null)} variant={variant}>
+          <div className="mt-3 space-y-4">
+            <p className="text-sm text-ink-700">The figures for {summary.rows.length} {summary.rows.length === 1 ? "employee" : "employees"}, AED {formatMoney(summary.totalNet)} net, are frozen and their deductions locked. Then salaries can be paid.</p>
+            {finaliseError && <p role="alert" className="text-sm text-danger">{finaliseError}</p>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="secondary" onClick={() => setAsking(null)} disabled={finalising}>Cancel</Button>
+              <Button icon={LockKeyhole} onClick={() => void finalise()} disabled={finalising}>Finalise</Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {asking === "reopen" && summary && (
+        <VoidDialog
+          title={`Reopen ${summary.label}?`}
+          message="The figures will follow attendance, salaries and deductions again. Salaries already paid must be voided first."
+          confirmLabel="Reopen"
+          confirmIcon={UnlockKeyhole}
+          danger={false}
+          variant={variant}
+          onClose={() => setAsking(null)}
+          onConfirm={async (reason) => {
+            setSummary(await reopenStaffPayroll(month, reason));
+            setAsking(null);
+            notify.success("Office payroll reopened.");
+          }}
+        />
       )}
     </section>
   );

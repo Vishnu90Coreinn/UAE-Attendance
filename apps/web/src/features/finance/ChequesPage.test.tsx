@@ -46,6 +46,18 @@ it("shows what is committed, and marks post-dated and overdue cheques in words",
   expect(screen.getAllByText("EXP-000186").length).toBeGreaterThan(0);   // the expense the cheque paid
 });
 
+it("shows every cheque to begin with, and can narrow to those not cleared", async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><ChequesPage /></MemoryRouter>);
+  await screen.findByText("22,250.00");
+
+  expect(screen.getByLabelText("Show")).toHaveValue("all");
+  expect(financeApi.listFinCheques).toHaveBeenLastCalledWith(expect.objectContaining({ openOnly: false }));
+
+  await user.selectOptions(screen.getByLabelText("Show"), "open");
+  await waitFor(() => expect(financeApi.listFinCheques).toHaveBeenLastCalledWith(expect.objectContaining({ openOnly: true })));
+});
+
 it("moves a cheque to cleared on a chosen day", async () => {
   const user = userEvent.setup();
   vi.mocked(financeApi.changeFinChequeStatus).mockResolvedValue(cheque({ status: "Cleared", isOpen: false, nextStatuses: [] }));

@@ -7,7 +7,7 @@ import {
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -183,7 +183,7 @@ function MovementRow({ order, entry, canEdit, onCorrect, onVoid, onReceipts }: {
 /** Each partner's capital with exact figures and percentages, and every movement behind them. */
 export function PartnersPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
@@ -224,7 +224,7 @@ export function PartnersPage() {
     <section className="space-y-5">
       <PageHeader
         title="Partners"
-        description="The capital each partner has put into the company, as exact amounts and percentages. Capital raises an account's balance but is never income or an expense."
+        description="Capital each partner has put in. Capital is never income or an expense."
         actions={
           canEdit && ready && (
             <>

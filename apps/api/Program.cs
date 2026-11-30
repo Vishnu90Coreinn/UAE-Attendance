@@ -81,6 +81,9 @@ builder.Services.AddScoped<AttendanceExportService>();
 builder.Services.AddScoped<LeaveExportService>();
 builder.Services.AddScoped<PayslipService>();
 builder.Services.AddScoped<DeductionService>();
+builder.Services.AddScoped<SalaryAdvanceService>();
+builder.Services.AddScoped<SalaryPaymentService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Staff.StaffPayrollFinalisationService>();
 builder.Services.AddScoped<IPayrollPeriodLock, PayrollPeriodLock>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceRedactor>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceAccountService>();
@@ -186,7 +189,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.SiteProgressAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.IsInRole(Roles.HR)))
     .AddPolicy(Policies.ManagerOrAdmin,policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager))
     .AddPolicy(Policies.FinanceSubmit, policy => policy.RequireAuthenticatedUser().AddRequirements(new FinanceSubmitRequirement()))
-    .AddPolicy(Policies.Finance, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager))
+    .AddPolicy(Policies.Finance, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.HR))
     .AddPolicy(Policies.ManagerAdminOrHr,policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.HR))
     .AddPolicy(Policies.SupervisorOrAbove, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.Supervisor))
     .AddPolicy(Policies.HrOrAdmin, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.HR))

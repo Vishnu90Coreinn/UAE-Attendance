@@ -5,7 +5,7 @@ import { listFinVouchers, type FinVoucher, type FinVoucherList, type FinVoucherT
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, segmentClass, segmentGroupClass, useSort } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
@@ -93,7 +93,7 @@ function Figure({ label, total, count }: { label: string; total: number; count: 
  */
 export function VouchersPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
   const entryId = Number(params.get("entryId")) || undefined;
@@ -160,7 +160,7 @@ export function VouchersPage() {
 
   return (
     <section className="space-y-5">
-      <PageHeader title="Vouchers" description="A numbered receipt or payment voucher is made for every payment and cheque recorded. Vouchers are never deleted: an undone payment marks its voucher void." />
+      <PageHeader title="Vouchers" description="A numbered voucher for every payment and cheque." />
       {forRecord && (
         <p className="text-sm text-ink-700">
           Showing the vouchers for one record. <button type="button" className="font-semibold underline" onClick={() => setParams({})}>Show all vouchers</button>

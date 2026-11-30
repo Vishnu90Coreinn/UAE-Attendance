@@ -362,7 +362,7 @@ public class StaffTests(ApiFixture api) : IClassFixture<ApiFixture>
         var manager = (await TestWorkers.SignInAsync(api, Roles.Manager)).Token;
         var month = "2024-03";
         var types = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/deduction-types", manager));
-        var typeId = types.EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean()).GetProperty("id").GetInt32();
+        var typeId = types.EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean() && t.GetProperty("id").GetInt32() != 1).GetProperty("id").GetInt32();   // Advance / Loan is never typed
         var change = new { workers = new[] { new { workerId = worker.Id, entries = new[] { new { deductionTypeId = typeId, amount = 25m, note = "Advance" } } } } };
 
         var own = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/deductions?month={month}", hrToken));
@@ -794,7 +794,7 @@ public class StaffTests(ApiFixture api) : IClassFixture<ApiFixture>
         var listed = month.GetProperty("workers").EnumerateArray().First(w => w.GetProperty("workerId").GetInt32() == employee.Id);
         Assert.Equal("Employee", listed.GetProperty("category").GetString());
 
-        var typeId = month.GetProperty("types").EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean()).GetProperty("id").GetInt32();
+        var typeId = month.GetProperty("types").EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean() && t.GetProperty("id").GetInt32() != 1).GetProperty("id").GetInt32();
         var save = await api.SendAsync(HttpMethod.Put, $"/api/deductions/{ThisMonth}", new
         {
             workers = new[] { new { workerId = employee.Id, entries = new[] { new { deductionTypeId = typeId, amount = 250.5m, note = "Salary advance" } } } },
