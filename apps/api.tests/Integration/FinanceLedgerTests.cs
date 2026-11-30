@@ -218,7 +218,8 @@ public class FinanceLedgerTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/finance/ledger/trial-balance", partner)).Status);   // the Partner reads the books
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/sync", partner)).Status);
         var hr = (await TestWorkers.SignInAsync(api, Roles.HR)).Token;
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/finance/ledger/accounts", hr)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/finance/ledger/accounts", hr)).Status);   // HR is the accountant
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/rebuild", hr)).Status);
 
         var admin = (await TestWorkers.SignInAsync(api, Roles.Administrator)).Token;
         await SendAsync(HttpMethod.Post, "/api/finance/month-locks/2012-02/lock", manager);

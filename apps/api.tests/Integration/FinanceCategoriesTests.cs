@@ -89,6 +89,20 @@ public class FinanceCategoriesTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Create_SaysWhenTheDuplicateIsSwitchedOff()
+    {
+        var token = await ManagerAsync();
+        var name = UniqueName();
+        var created = await TestWorkers.ReadJsonAsync(await api.PostAsync("/api/finance/categories", new { kind = "Income", name }, token));
+        await api.SendAsync(HttpMethod.Put, $"/api/finance/categories/{created.GetProperty("id").GetInt32()}", new { name, isActive = false }, token);
+
+        var again = await api.PostAsync("/api/finance/categories", new { kind = "Income", name }, token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
+        Assert.Contains("switched off", (await TestWorkers.ReadJsonAsync(again)).GetProperty("errors").GetProperty("name")[0].GetString());
+    }
+
+    [Fact]
     public async Task Update_RenamesAndSwitchesOff_ButTheKindNeverChanges()
     {
         var token = await ManagerAsync();

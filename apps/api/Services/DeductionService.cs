@@ -64,10 +64,13 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
             .Where(d => d.Year == month.Year && d.Month == month.Month).ToListAsync(ct)).ToLookup(d => d.WorkerId);
         var finalised = await IsFinalisedAsync(month, ct);
         var hrUserId = HrCallerUserId();
+        var advanced = await AdvancedWorkersAsync(month, ct);
+        var officeFinalised = await db.StaffPayrollPeriods.AnyAsync(p => p.Year == month.Year && p.Month == month.Month, ct);
         var rows = workers.Where(w => w.IsActive || entries[w.Id].Any()).Select(w => new MonthDeductionWorker(w.Id, w.WorkerCode, w.FullName, w.IsActive,
             entries[w.Id].OrderBy(e => e.DeductionTypeId)
                 .Select(e => new DeductionEntry(e.DeductionTypeId, e.Amount, e.Note)).ToArray(), w.Category,
-            IsSelf: hrUserId is not null && w.UserId == hrUserId)).ToArray();
+            IsSelf: hrUserId is not null && w.UserId == hrUserId, FromAdvances: advanced.Contains(w.Id),
+            Locked: officeFinalised && w.Category == WorkerCategories.Employee)).ToArray();
         return new(200, new MonthDeductionsResponse(Label(month), finalised, types, rows));
     }
 
@@ -133,10 +136,22 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
             var actor = httpContext.HttpContext?.User.Identity?.Name ?? "";
             var now = time.GetUtcNow().UtcDateTime;
             var changed = new List<int>();
+            var advanced = await AdvancedWorkersAsync(month, ct);
             foreach (var row in rows)
             {
                 var current = existing.Where(d => d.WorkerId == row.WorkerId).ToList();
                 var wanted = (row.Entries ?? []).ToDictionary(e => e.DeductionTypeId);
+                // Advance / Loan is never typed: it is filled by giving an advance, which records the money and makes the voucher.
+                // A figure already there may be sent back unchanged, or left out to remove it (one entered before advances had vouchers).
+                var filled = current.SingleOrDefault(d => d.DeductionTypeId == DeductionType.AdvanceId);
+                if (wanted.TryGetValue(DeductionType.AdvanceId, out var sent) && (filled is null || sent.Amount != filled.Amount || Clean(sent.Note) != filled.Note))
+                    return new(400, Errors: new() { ["workers"] = ["Advance / Loan is filled by giving an advance. Use Give advances."] });
+                // A figure made of advances stays whatever is sent: only giving or voiding an advance changes it.
+                if (advanced.Contains(row.WorkerId))
+                {
+                    wanted.Remove(DeductionType.AdvanceId);
+                    if (filled is not null) current.Remove(filled);
+                }
                 foreach (var old in current.Where(d => !wanted.ContainsKey(d.DeductionTypeId)).ToList())
                 {
                     db.WorkerDeductions.Remove(old);
@@ -164,6 +179,10 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
                     record.UpdatedUtc = now;
                 }
             }
+            // A finalised office payroll keeps its deductions as they were.
+            if (changed.Count > 0 && await db.StaffPayrollPeriods.AnyAsync(p => p.Year == month.Year && p.Month == month.Month, ct)
+                && await db.Workers.AnyAsync(w => changed.Contains(w.Id) && w.Category == WorkerCategories.Employee, ct))
+                return new(409, Message: "The office payroll for this month is finalised. Office employees' deductions are locked.");
             if (changed.Count > 0)
                 audit.Write("DeductionsSaved", entityType: nameof(WorkerDeduction), entityId: Label(month),
                     details: new { month = Label(month), workersChanged = changed.Distinct().OrderBy(i => i).ToArray() });
@@ -184,6 +203,14 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
         if (user is null || !user.IsInRole(Auth.Roles.HR)) return null;
         var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         return int.TryParse(subject, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+    }
+
+    private async Task<HashSet<int>> AdvancedWorkersAsync(DateOnly month, CancellationToken ct)
+    {
+        var next = month.AddMonths(1);
+        return (await db.FinEntries.AsNoTracking()
+            .Where(e => e.AdvanceWorkerId != null && e.Status == FinStatuses.Active && e.EntryDate >= month && e.EntryDate < next)
+            .Select(e => e.AdvanceWorkerId!.Value).ToListAsync(ct)).ToHashSet();
     }
 
     private async Task<bool> IsFinalisedAsync(DateOnly month, CancellationToken ct) =>

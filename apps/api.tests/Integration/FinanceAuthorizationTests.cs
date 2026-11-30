@@ -5,8 +5,8 @@ using HrPayroll.Api.Tests.Helpers;
 namespace HrPayroll.Api.Tests.Integration;
 
 /// <summary>
-/// Role matrix for every finance route: anonymous 401; HR, Supervisor and Employee 403 even to read; the Partner
-/// (Viewer) reads but never writes; Manager and Administrator do both.
+/// Role matrix for every finance route: anonymous 401; Supervisor and Employee 403 even to read; the Partner
+/// (Viewer) reads but never writes; Manager, Administrator and HR (the accountant) do both.
 /// </summary>
 public class FinanceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
@@ -71,7 +71,6 @@ public class FinanceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixtur
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(verb, url, null)).StatusCode);
 
     [Theory]
-    [InlineData(Roles.HR)]
     [InlineData(Roles.Supervisor)]
     [InlineData(Roles.Employee)]
     public async Task OtherRoles_AreForbiddenEverywhere(string role)
@@ -100,7 +99,8 @@ public class FinanceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixtur
     [Theory]
     [InlineData(Roles.Manager)]
     [InlineData(Roles.Administrator)]
-    public async Task ManagerAndAdministrator_ReachEveryRoute(string role)
+    [InlineData(Roles.HR)]
+    public async Task ManagerAdministratorAndHr_ReachEveryRoute(string role)
     {
         var token = (await TestWorkers.SignInAsync(api, role)).Token;
         foreach (var route in Reads().Concat(Writes()))

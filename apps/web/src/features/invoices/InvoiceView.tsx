@@ -17,6 +17,8 @@ import { errorMessage, fieldErrors, formatDate, InvoiceStatusBadges, todayInDuba
 interface Props {
   invoice: Invoice;
   canWrite: boolean;
+  /** Recording a payment is open to more people than writing invoices; defaults to those who write. */
+  canPay?: boolean;
   onChanged: (invoice: Invoice) => void;
   onEdit: () => void;
   onDeleted: () => void;
@@ -28,7 +30,7 @@ type Dialogs = null | "issue" | "delete" | "cancel" | "payment";
 /** The server refuses to cancel an invoice that has payments; said up front instead of after the reason is typed. */
 export const CANCEL_BLOCKED = "This invoice has payments. Remove them before cancelling.";
 
-export function InvoiceView({ invoice, canWrite, onChanged, onEdit, onDeleted, onOpen }: Props) {
+export function InvoiceView({ invoice, canWrite, canPay = canWrite, onChanged, onEdit, onDeleted, onOpen }: Props) {
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export function InvoiceView({ invoice, canWrite, onChanged, onEdit, onDeleted, o
         {canWrite && draft && <Button size="sm" icon={Send} onClick={() => setDialog("issue")}>Issue invoice</Button>}
         {canWrite && draft && <Button variant="danger" size="sm" icon={Trash2} onClick={() => setDialog("delete")}>Delete draft</Button>}
         {/* A paid invoice owes nothing, and the server refuses a payment above the balance. */}
-        {canWrite && issued && invoice.balanceDue > 0 && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
+        {canPay && issued && invoice.balanceDue > 0 && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
         {canWrite && <Button variant="secondary" size="sm" icon={Copy} disabled={busy} onClick={() => run(async () => { onOpen(await duplicateInvoice(invoice.id)); notify.success("Copied to a new draft."); })}>Duplicate</Button>}
         {canWrite && issued && (
           <Button variant="danger" size="sm" icon={Ban} disabled={invoice.payments.length > 0} aria-describedby={invoice.payments.length > 0 ? "cancel-blocked" : undefined} onClick={() => setDialog("cancel")}>Cancel invoice</Button>

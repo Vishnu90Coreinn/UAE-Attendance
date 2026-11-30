@@ -22,7 +22,7 @@ public sealed class FinanceTaxSettingsController(AppDbContext db, IAuditLogger a
     }
 
     [HttpPut]
-    [Authorize(Roles = Roles.Administrator + "," + Roles.Manager)]
+    [Authorize(Roles = Roles.Administrator + "," + Roles.Manager + "," + Roles.HR)]
     public async Task<IActionResult> Update(FinanceTaxPeriodSettings request, CancellationToken ct)
     {
         if (request.Months is not (1 or 3) || request.StartMonth is < 1 or > 12)

@@ -39,7 +39,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         files.Select(f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes)).ToList(),
         e.VoidedBy, e.VoidedUtc, e.ReplacesEntryId, replacesNo, replacedByNo, e.PartnerId, e.PayeeId,
         e.Lines.OrderByDescending(l => l.Amount).ThenBy(l => l.Id).Select(l => new FinEntryLineResponse(l.CategoryId, l.Category.Name, l.Amount, l.Note)).ToList(),
-        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId);
+        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId, e.AdvanceWorkerId, e.IsSalary);
 
     /// <summary>EntryNo of the entry each given entry replaces, and of the entry that replaced it.</summary>
     private async Task<(Dictionary<int, string> Replaces, Dictionary<int, string> ReplacedBy)> ChainAsync(IReadOnlyCollection<FinEntry> rows, CancellationToken ct)
@@ -158,6 +158,8 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         if (await LinkedChequeMessageAsync(original.Id, original.EntryNo, ct) is { } linked) return FinResult<FinEntryResponse>.Conflict(linked);
         if (original.InvoiceId is not null) return FinResult<FinEntryResponse>.Conflict($"{original.EntryNo} is a payment on a tax invoice. Remove the payment on the invoice and record it again.");
         if (original.BillId is not null) return FinResult<FinEntryResponse>.Conflict($"{original.EntryNo} is a payment on a supplier bill. Take the payment back on the bill and pay it again.");
+        if (original.AdvanceWorkerId is not null) return FinResult<FinEntryResponse>.Conflict($"{original.EntryNo} is a salary advance. Void it on the Deductions page and give it again.");
+        if (original.IsSalary) return FinResult<FinEntryResponse>.Conflict($"{original.EntryNo} is a salary payment. Void it on the payroll screen and pay again.");
         return await SaveAsync(kind, form, original, ct);
     }
 
@@ -168,7 +170,19 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         return serial is null ? null : $"{entryNo} is linked to cheque {serial}. Cancel the cheque, or take the link off it while it is still open, before voiding or correcting this.";
     }
 
-    public async Task<FinResult<FinEntryResponse>> VoidAsync(string kind, int id, string? reason, CancellationToken ct)
+    /// <summary>A salary advance: an expense with no receipt yet (the signed voucher comes after). The caller holds the transaction and keeps the deduction in step.</summary>
+    public Task<FinResult<FinEntryResponse>> CreateAdvanceAsync(int workerId, FinExpenseForm form, CancellationToken ct) => SaveAsync(FinEntryKinds.Expense, form, null, ct, advanceWorkerId: workerId);
+
+    public Task<FinResult<FinEntryResponse>> VoidAdvanceAsync(int id, string? reason, CancellationToken ct) => VoidAsync(FinEntryKinds.Expense, id, reason, ct, advance: true);
+
+    public Task<FinResult<FinEntryResponse>> VoidAsync(string kind, int id, string? reason, CancellationToken ct) => VoidAsync(kind, id, reason, ct, advance: false);
+
+    /// <summary>A salary payment's expense: no receipt (the WPS report or signed voucher comes after). The caller holds the transaction and records who was paid.</summary>
+    public Task<FinResult<FinEntryResponse>> CreateSalaryAsync(FinExpenseForm form, CancellationToken ct) => SaveAsync(FinEntryKinds.Expense, form, null, ct, salary: true);
+
+    public Task<FinResult<FinEntryResponse>> VoidSalaryAsync(int id, string? reason, CancellationToken ct) => VoidAsync(FinEntryKinds.Expense, id, reason, ct, advance: false, salary: true);
+
+    private async Task<FinResult<FinEntryResponse>> VoidAsync(string kind, int id, string? reason, CancellationToken ct, bool advance, bool salary = false)
     {
         var text = FinanceRules.Clean(reason);
         if (text is null) return FinResult<FinEntryResponse>.Invalid("reason", $"Enter the reason for voiding this {KindWord(kind)}.");
@@ -181,6 +195,8 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         if (await LinkedChequeMessageAsync(entry.Id, entry.EntryNo, ct) is { } linked) return FinResult<FinEntryResponse>.Conflict(linked);
         if (entry.InvoiceId is not null) return FinResult<FinEntryResponse>.Conflict($"{entry.EntryNo} is a payment on a tax invoice. Remove the payment on the invoice instead.");
         if (entry.BillId is not null) return FinResult<FinEntryResponse>.Conflict($"{entry.EntryNo} is a payment on a supplier bill. Take the payment back on the bill instead.");
+        if (entry.AdvanceWorkerId is not null && !advance) return FinResult<FinEntryResponse>.Conflict($"{entry.EntryNo} is a salary advance. Void it on the Deductions page instead, so the deduction goes with it.");
+        if (entry.IsSalary && !salary) return FinResult<FinEntryResponse>.Conflict($"{entry.EntryNo} is a salary payment. Void it on the payroll screen instead, so the people are marked unpaid.");
 
         entry.Status = FinStatuses.Voided;
         entry.VoidReason = text;
@@ -192,8 +208,9 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         return await GetAsync(kind, id, ct);
     }
 
-    private async Task<FinResult<FinEntryResponse>> SaveAsync(string kind, FinExpenseForm form, FinEntry? replaces, CancellationToken ct, bool pending = false)
+    private async Task<FinResult<FinEntryResponse>> SaveAsync(string kind, FinExpenseForm form, FinEntry? replaces, CancellationToken ct, bool pending = false, int? advanceWorkerId = null, bool salary = false)
     {
+        var system = advanceWorkerId is not null || salary;   // recorded by the app from another screen: no receipt yet, and its category is used even if switched off
         var errors = new Dictionary<string, string[]>();
         if (FinanceRules.AmountError(form.Amount) is { } amountError) errors["amount"] = [amountError];
         var capital = FinEntryKinds.IsCapital(kind);
@@ -268,7 +285,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
                 var found = await db.FinCategories.Where(c => ids.Contains(c.Id) && c.Kind == kind).ToDictionaryAsync(c => c.Id, ct);
                 foreach (var input in inputs)
                 {
-                    if (input.CategoryId is null || !found.TryGetValue(input.CategoryId.Value, out var lineCategory) || !lineCategory.IsActive || lineCategory.IsSystem)   // system categories are posted by the app, never picked by hand
+                    if (input.CategoryId is null || !found.TryGetValue(input.CategoryId.Value, out var lineCategory) || (!lineCategory.IsActive && !system) || lineCategory.IsSystem)   // system categories are posted by the app, never picked by hand
                     {
                         errors[key] = [key == "lines" ? "Choose an active category on every line." : "Choose an active category."];
                         break;
@@ -374,7 +391,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             }
         }
 
-        if (kind == FinEntryKinds.Expense && incoming.Count + kept.Count == 0 && !errors.ContainsKey("files"))
+        if (kind == FinEntryKinds.Expense && !system && incoming.Count + kept.Count == 0 && !errors.ContainsKey("files"))
             errors["files"] = ["Attach the receipt or supplier invoice."];
         if (errors.Count > 0) return FinResult<FinEntryResponse>.Invalid(errors);
 
@@ -407,10 +424,12 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
                 Amount = amount, Reference = FinanceRules.Clean(form.Reference), Notes = FinanceRules.Clean(form.Notes),
                 TaxTypeId = taxType?.Id, TaxRate = taxRate, TaxAmount = taxAmount, TaxInclusive = inclusive, RecoverableTaxPercent = recovery,
                 CreatedBy = actor, CreatedUtc = now, ReplacesEntryId = replaces?.Id, PartnerId = partner?.Id, PayeeId = payee?.Id, ClientId = client?.Id, Lines = lineRows,
-                Status = pending ? FinStatuses.Pending : FinStatuses.Active,
+                Status = pending ? FinStatuses.Pending : FinStatuses.Active, AdvanceWorkerId = advanceWorkerId, IsSalary = salary,
             };
 
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            // A salary advance arrives inside its own transaction, which then also covers the deduction.
+            await using var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+            var transaction = db.Database.CurrentTransaction!;
             var (sequence, prefix) = Numbering(kind);
             await using var command = db.Database.GetDbConnection().CreateCommand();
             command.Transaction = transaction.GetDbTransaction();
@@ -447,7 +466,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             audit.Write(pending ? "FinExpenseSubmitted" : AuditName(kind, "Created"), entityType: nameof(FinEntry), entityId: entry.Id.ToString(),
                 details: new { entry.EntryNo, category = category.Name, account = account.Name, entry.Amount, date = FinanceRules.Format(date), receipts = attachments.Count, replaces = replaces?.EntryNo });
             await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+            if (own is not null) await own.CommitAsync(ct);
 
             entry.Category = category;
             entry.Account = account;
@@ -458,6 +477,53 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             foreach (var name in stored) store.Delete(name);   // no orphan files when the database refuses
             throw;
         }
+    }
+
+    /// <summary>Adds papers to an active entry after it was recorded (a signed voucher, a WPS report).</summary>
+    public async Task<FinResult<bool>> AddFilesAsync(int entryId, IReadOnlyList<IFormFile> files, CancellationToken ct)
+    {
+        var entry = await db.FinEntries.AsNoTracking().SingleOrDefaultAsync(e => e.Id == entryId, ct);
+        if (entry is null) return FinResult<bool>.NotFound("The entry was not found.");
+        if (entry.Status != FinStatuses.Active) return FinResult<bool>.Conflict($"{entry.EntryNo} is voided.");
+        if (files.Count == 0) return FinResult<bool>.Invalid("files", "Choose a file.");
+        if (await db.FinAttachments.CountAsync(a => a.EntryId == entryId, ct) + files.Count > ReceiptFile.MaxFiles)
+            return FinResult<bool>.Invalid("files", $"Attach at most {ReceiptFile.MaxFiles} files.");
+
+        var incoming = new List<(string Name, byte[] Bytes, string ContentType, string Extension)>();
+        foreach (var file in files)
+        {
+            if (file.Length == 0 || file.Length > ReceiptFile.MaxBytes) return FinResult<bool>.Invalid("files", $"{file.FileName}: each file must be larger than 0 and at most 5 MB.");
+            await using var stream = file.OpenReadStream();
+            var bytes = new byte[file.Length];
+            await stream.ReadExactlyAsync(bytes, ct);
+            if (ReceiptFile.Detect(bytes) is not { } kind) return FinResult<bool>.Invalid("files", $"{file.FileName}: attach a PDF, JPEG or PNG file.");
+            incoming.Add((ReceiptFile.CleanName(file.FileName, kind.Extension), bytes, kind.ContentType, kind.Extension));
+        }
+
+        var stored = new List<string>();
+        try
+        {
+            foreach (var (name, bytes, contentType, extension) in incoming)
+            {
+                var storedName = await store.SaveAsync(bytes, extension, ct);
+                stored.Add(storedName);
+                db.FinAttachments.Add(new FinAttachment
+                {
+                    EntryId = entryId, FileName = name, ContentType = contentType, SizeBytes = bytes.Length, StoredName = storedName,
+                    Sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(), UploadedBy = FinanceRules.Actor(http), UploadedUtc = DateTime.UtcNow,
+                });
+            }
+
+            audit.Write("FinFilesAdded", entityType: nameof(FinEntry), entityId: entryId.ToString(), details: new { entry.EntryNo, files = incoming.Count });
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            foreach (var name in stored) store.Delete(name);
+            throw;
+        }
+
+        return FinResult<bool>.Ok(true);
     }
 
     /// <summary>A receipt's details and its file, or null when either is missing.</summary>

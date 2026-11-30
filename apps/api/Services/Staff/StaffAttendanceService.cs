@@ -285,6 +285,10 @@ public sealed class StaffAttendanceService(
         if (first > today) return StaffResult<StaffPayrollSummary>.Invalid("month", "Choose this month or an earlier one.");
         if (last > today) last = today;
 
+        // A finalised month is shown as it was frozen.
+        var frozen = await db.StaffPayrollPeriods.AsNoTracking().Where(p => p.Year == first.Year && p.Month == first.Month).Select(p => p.SummaryJson).SingleOrDefaultAsync(ct);
+        if (frozen is not null) return StaffResult<StaffPayrollSummary>.Ok(System.Text.Json.JsonSerializer.Deserialize<StaffPayrollSummary>(frozen)!);
+
         var workers = await Employees(null).ToListAsync(ct);
         var rows = await RowsAsync(workers, first, last, ct);
         var settings = await settingsService.LoadAsync(ct);
@@ -312,7 +316,7 @@ public sealed class StaffAttendanceService(
                 mine.Count(d => d.Status is not (StaffStatuses.WeeklyOff or StaffStatuses.PublicHoliday)),
                 mine.Count(d => d.PunchCount > 0), absent, mine.Count(d => d.Status == StaffStatuses.OnLeave),
                 mine.Count(d => d.IsLate), lateMinutes, mine.Sum(d => d.EarlyLeaveMinutes), mine.Sum(d => d.Hours),
-                absentCut, lateCut, salary - cut - other, other, items);
+                absentCut, lateCut, salary - cut - other, other, items, items.Sum(i => i.Amount) - other);
         }).ToList();
         return StaffResult<StaffPayrollSummary>.Ok(new StaffPayrollSummary(
             first.ToString("yyyy-MM", CultureInfo.InvariantCulture), first.ToString("MMMM yyyy", CultureInfo.InvariantCulture), result,

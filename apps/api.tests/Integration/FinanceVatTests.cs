@@ -340,7 +340,7 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
         Assert.Contains("Net VAT payable", System.Text.Encoding.UTF8.GetString(await Get("csv")));
         Assert.Equal(new byte[] { 0x25, 0x50, 0x44, 0x46 }, (await Get("pdf"))[..4]);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat", (await TestWorkers.SignInAsync(api, Roles.Viewer)).Token)).Status);
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat", (await TestWorkers.SignInAsync(api, Roles.HR)).Token)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat", (await TestWorkers.SignInAsync(api, Roles.HR)).Token)).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat?from=2004-09-01&to=2004-08-01", token)).Status);
     }
 

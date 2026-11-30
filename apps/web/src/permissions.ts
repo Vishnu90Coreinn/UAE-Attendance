@@ -24,8 +24,15 @@ export function canViewAll(role: Role | undefined): boolean {
 
 export const VIEW_ALL_ROLES: readonly Role[] = ["Administrator", "Manager", "HR", "Viewer"];
 
-/** Expense and income tracking: Managers and Administrators edit; the Partner reads. HR, Supervisors and Employees have no access. */
-export const FINANCE_ROLES: readonly Role[] = ["Administrator", "Manager", "Viewer"];
+/** Expense and income tracking: Managers, Administrators and HR (the accountant) edit; the Partner reads. Supervisors and Employees have no access. */
+export const FINANCE_ROLES: readonly Role[] = ["Administrator", "Manager", "HR", "Viewer"];
+
+/** Who records and changes things in Finance, Finance setup included. */
+export const FINANCE_EDIT_ROLES: readonly Role[] = ["Administrator", "Manager", "HR"];
+
+export function canEditFinance(role: Role | undefined): boolean {
+  return role !== undefined && FINANCE_EDIT_ROLES.includes(role);
+}
 
 /** Who opens User Manager and Settings: only the two who manage them. A Partner and HR have neither. */
 export const ADMIN_SCREEN_ROLES: readonly Role[] = ["Administrator", "Manager"];

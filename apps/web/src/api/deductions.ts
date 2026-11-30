@@ -20,6 +20,10 @@ export interface MonthDeductionWorker {
   category?: string;
   /** True when this row is the signed-in HR user's own record: only a manager or administrator may change it. */
   isSelf?: boolean;
+  /** True when Advance / Loan for this month is filled from salary advances and cannot be typed. */
+  fromAdvances?: boolean;
+  /** True for an office employee whose payroll for the month is finalised. */
+  locked?: boolean;
 }
 export interface MonthDeductions {
   month: string;

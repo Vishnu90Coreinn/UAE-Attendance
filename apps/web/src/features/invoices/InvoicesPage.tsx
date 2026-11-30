@@ -6,7 +6,7 @@ import {
   type Invoice, type InvoiceClient, type InvoiceFilters, type InvoiceStatusFilter, type InvoiceSummary,
 } from "../../api/invoices";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance, isManagement } from "../../permissions";
 import { Arrive, LoadingState, Mark, notify, Button, Card, Pager, SortTh, usePaging, useSort, EmptyState, PageHeader, Select, StatCard, Table, TableScroll, THead, TRow, Td } from "../../ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
@@ -51,6 +51,7 @@ function monthRange(offset: number): { from: string; to: string } {
 export function InvoicesPage() {
   const { user } = useAuth();
   const canWrite = isManagement(user?.role);
+  const canPay = canEditFinance(user?.role);   // HR, the accountant, records payments but does not write invoices
   const [mode, setMode] = useState<Mode>(() => (canWrite && hasNewParam() ? { kind: "new" } : { kind: "list" }));
   useEffect(clearNewParam, []);
   // "?q=INV-…" is how the top bar opens the list on one invoice.
@@ -178,7 +179,7 @@ export function InvoicesPage() {
   });
   const paging = usePaging(sorted);
   const thClass = "border-b border-line px-4 py-3 font-semibold";
-  const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
+  const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
 
   if (mode.kind === "new" || mode.kind === "edit") {
     return (
@@ -351,6 +352,7 @@ export function InvoicesPage() {
               key={previewing.id}
               invoice={previewing}
               canWrite={canWrite}
+              canPay={canPay}
               onChanged={(invoice) => { setPreviewing(invoice); void load(); }}
               onEdit={() => { setPreviewing(null); setMode({ kind: "edit", invoice: previewing }); }}
               onDeleted={() => { setPreviewing(null); void load(); }}

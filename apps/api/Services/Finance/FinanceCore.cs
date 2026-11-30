@@ -31,6 +31,12 @@ public static class FinanceRules
     public const int VatPaymentCategoryId = 13;
     public const int VatRefundCategoryId = 14;
     public static decimal RecoverableVat(decimal tax, decimal percent) => decimal.Round(tax * percent / 100m, 2, MidpointRounding.AwayFromZero);
+    /// <summary>The seeded "Salary Advance" category (it may be renamed): an advance is posted to it, and the books treat it as money owed back.</summary>
+    public const int SalaryAdvanceCategoryId = 3;
+
+    /// <summary>The seeded "Monthly Salary" category (it may be renamed): salary payments are posted to it.</summary>
+    public const int MonthlySalaryCategoryId = 4;
+
     public static bool IsVatSettlement(int categoryId) => categoryId is VatPaymentCategoryId or VatRefundCategoryId;
 
     /// <summary>Today on UAE time, which is what "not in the future" means for the company.</summary>
@@ -69,8 +75,8 @@ public static class FinanceRules
 }
 
 /// <summary>
-/// Hides the middle of bank account numbers and IBANs from the read-only Partner. Administrators and Managers see them in full.
-/// Fails closed: anyone who is neither gets the masked view.
+/// Hides the middle of bank account numbers and IBANs from the read-only Partner. Administrators, Managers and HR (the accountant) see them in full.
+/// Fails closed: anyone else gets the masked view.
 /// </summary>
 public sealed class FinanceRedactor(IHttpContextAccessor httpContext)
 {
@@ -79,7 +85,7 @@ public sealed class FinanceRedactor(IHttpContextAccessor httpContext)
         get
         {
             var user = httpContext.HttpContext?.User;
-            return user is null || !(user.IsInRole(Roles.Administrator) || user.IsInRole(Roles.Manager));
+            return user is null || !(user.IsInRole(Roles.Administrator) || user.IsInRole(Roles.Manager) || user.IsInRole(Roles.HR));
         }
     }
 

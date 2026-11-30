@@ -111,6 +111,8 @@ public sealed class FinEntryConfiguration : IEntityTypeConfiguration<FinEntry>
         builder.HasIndex(e => new { e.ExternalSource, e.ExternalId }).IsUnique().HasFilter("[ExternalId] IS NOT NULL");
         builder.HasIndex(e => e.InvoiceId).HasFilter("[InvoiceId] IS NOT NULL");
         builder.HasIndex(e => e.BillId).HasFilter("[BillId] IS NOT NULL");
+        builder.HasOne<Worker>().WithMany().HasForeignKey(e => e.AdvanceWorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.AdvanceWorkerId).HasFilter("[AdvanceWorkerId] IS NOT NULL");
     }
 }
 

@@ -226,6 +226,6 @@ public class FinanceSplitAndPayeeTests(ReceiptsFixture api) : IClassFixture<Rece
         Assert.Equal(HttpStatusCode.OK, (await api.Client.SendAsync(Req(HttpMethod.Get, "/api/finance/payees", partner))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Post, "/api/finance/payees", partner, JsonContent.Create(new { kind = "Expense", name = "x" })))).StatusCode);
         var hr = (await TestWorkers.SignInAsync(api, Roles.HR)).Token;
-        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Get, "/api/finance/payees", hr))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.SendAsync(Req(HttpMethod.Get, "/api/finance/payees", hr))).StatusCode);
     }
 }

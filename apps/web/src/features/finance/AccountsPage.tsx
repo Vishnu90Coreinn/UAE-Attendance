@@ -4,7 +4,7 @@ import { listFinAccounts, listFinCheques, listFinTransfers, setFinAccountActive,
 import { ApiError } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -156,7 +156,7 @@ function RecentTransfers({ transfers, canEdit, onVoid }: { transfers: FinTransfe
 /** Bank and cash accounts with live balances, the total, transfers between them, and who may change any of it. */
 export function AccountsPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [showOff, setShowOff] = useState(false);

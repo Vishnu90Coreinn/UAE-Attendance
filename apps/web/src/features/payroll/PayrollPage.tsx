@@ -20,6 +20,7 @@ import {
   LoadError,
   primaryButtonClass,
 } from "../workers/WorkersFeedback";
+import { SalaryPaymentsPanel } from "./SalaryPaymentsPanel";
 import { PayrollReport } from "./PayrollReport";
 import { downloadPdf, saveBlob } from "./downloadPdf";
 import { PayrollFinalisationDialog } from "./PayrollFinalisationDialog";
@@ -293,6 +294,7 @@ export function PayrollPage() {
                 {report.lines.length} {report.lines.length === 1 ? "worker" : "workers"} · {report.status}
               </p>
             </div>
+            {report.status === "Finalised" && <SalaryPaymentsPanel key={report.period} month={report.period} category="Worker" />}
             <PayrollReport
               report={report}
               onPayslip={canViewAll(user?.role) ? (id) => downloadPayslips(id) : undefined}

@@ -1,5 +1,5 @@
 import type { Role } from "../api/auth";
-import { ADMIN_SCREEN_ROLES, FINANCE_ROLES, MANAGEMENT_ROLES, SITE_PROGRESS_ROLES, VIEW_ALL_ROLES } from "../permissions";
+import { ADMIN_SCREEN_ROLES, FINANCE_EDIT_ROLES, FINANCE_ROLES, SITE_PROGRESS_ROLES, VIEW_ALL_ROLES } from "../permissions";
 
 export interface NavItem {
   key: string;
@@ -49,7 +49,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "finance-vat", label: "VAT", shortLabel: "VAT", roles: FINANCE_ROLES, path: "/finance/vat" },
   { key: "finance-books", label: "Books", shortLabel: "Books", roles: FINANCE_ROLES, path: "/finance/books" },
   { key: "finance-reports", label: "Finance Reports", shortLabel: "Reports", roles: FINANCE_ROLES, path: "/finance/reports" },
-  { key: "finance-setup", label: "Finance Setup", shortLabel: "Setup", roles: MANAGEMENT_ROLES, path: "/finance/setup" },
+  { key: "finance-setup", label: "Finance Setup", shortLabel: "Setup", roles: FINANCE_EDIT_ROLES, path: "/finance/setup" },
   { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", roles: VIEW_ALL_ROLES, path: "/invoices" },
   { key: "letters", label: "HR Letters", shortLabel: "Letters", roles: ALL_ROLES, path: "/letters" },
   { key: "progress", label: "Site Progress", shortLabel: "Progress", roles: SITE_PROGRESS_ROLES, path: "/progress" },

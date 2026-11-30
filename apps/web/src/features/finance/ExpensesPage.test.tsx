@@ -280,3 +280,17 @@ it("gives the Partner no void or correct buttons", async () => {
   await screen.findByText("EXP-000001");
   expect(screen.queryByRole("button", { name: /^(Void|Correct) / })).not.toBeInTheDocument();
 });
+
+it("adds an expense category from the form and chooses it", async () => {
+  vi.mocked(financeApi.createFinCategory).mockResolvedValue({ id: 23, kind: "Expense", name: "Site transport", isActive: true, useCount: 0 });
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "Add expense" }));
+  const dialog = await screen.findByRole("dialog");
+
+  await user.click(within(dialog).getByRole("button", { name: "New category" }));
+  await user.type(within(dialog).getByLabelText("New category name"), "Site transport{Enter}");
+
+  await waitFor(() => expect(within(dialog).getByLabelText("Category")).toHaveValue("23"));
+  expect(financeApi.createFinCategory).toHaveBeenCalledWith("Expense", "Site transport");
+});

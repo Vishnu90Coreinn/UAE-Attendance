@@ -118,7 +118,7 @@ public class FinanceStatementsTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.BadRequest, (await GetAsync("/api/finance/ledger/profit-and-loss?from=nonsense")).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-04-01&to=2009-03-01")).Status);
         Assert.Equal(HttpStatusCode.OK, (await GetAsync("/api/finance/ledger/balance-sheet", await TokenAsync(Roles.Viewer))).Status);   // the Partner reads the statements
-        Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/api/finance/ledger/profit-and-loss", await TokenAsync(Roles.HR))).Status);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync("/api/finance/ledger/profit-and-loss", await TokenAsync(Roles.HR))).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync("/api/finance/ledger/balance-sheet", await TokenAsync(Roles.Supervisor))).Status);
     }
 

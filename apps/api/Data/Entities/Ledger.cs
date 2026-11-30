@@ -18,6 +18,9 @@ public static class LedgerTypes
 public static class JournalSources
 {
     public const string Entry = "Entry";
+
+    /// <summary>Salary advances taken back when the salary was paid: from "owed back by staff" to salary cost. The source id is the salary payment.</summary>
+    public const string SalaryAdvance = "SalaryAdv";
     public const string Transfer = "Transfer";
 
     /// <summary>An account's opening balance (SourceId is the account).</summary>

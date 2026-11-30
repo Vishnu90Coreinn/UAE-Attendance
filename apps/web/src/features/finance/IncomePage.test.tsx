@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
 import type { FinAccount, FinCategory, FinEntry } from "../../api/finance";
+import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { IncomePage } from "./IncomePage";
 import { AppToaster } from "../../ui";
@@ -148,4 +149,37 @@ it("marks a payment recorded on a tax invoice, and offers no Correct or Void on 
   expect(screen.queryByRole("button", { name: "Void INC-000003" })).not.toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Correct INC-000004" }).length).toBeGreaterThan(0);  // an ordinary income keeps its tools
   expect(screen.getByText(/recorded as a payment on a tax invoice/)).toBeInTheDocument();
+});
+
+it("adds a category from the form, chooses it, and keeps the entry unsaved", async () => {
+  vi.mocked(financeApi.createFinCategory).mockResolvedValue({ id: 22, kind: "Income", name: "Scrap sales", isActive: true, useCount: 0 });
+  const user = userEvent.setup();
+  render(<MemoryRouter><IncomePage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "Add income" }));
+  const dialog = await screen.findByRole("dialog");
+
+  await user.click(within(dialog).getByRole("button", { name: "New category" }));
+  await user.type(within(dialog).getByLabelText("New category name"), "  Scrap sales {Enter}");
+
+  await waitFor(() => expect(within(dialog).getByLabelText("Category")).toHaveValue("22"));
+  expect(financeApi.createFinCategory).toHaveBeenCalledWith("Income", "Scrap sales");
+  expect(financeApi.createFinEntry).not.toHaveBeenCalled();
+  expect(within(dialog).queryByLabelText("New category name")).not.toBeInTheDocument();
+});
+
+it("says why a category was not added, and Escape leaves the entry form open", async () => {
+  vi.mocked(financeApi.createFinCategory).mockRejectedValue(new ApiError(400, "Invalid", undefined, undefined, { name: ["This category already exists."] }));
+  const user = userEvent.setup();
+  render(<MemoryRouter><IncomePage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "Add income" }));
+  const dialog = await screen.findByRole("dialog");
+
+  await user.click(within(dialog).getByRole("button", { name: "New category" }));
+  await user.type(within(dialog).getByLabelText("New category name"), "Other income");
+  await user.click(within(dialog).getByRole("button", { name: "Add category" }));
+  expect(await within(dialog).findByText("This category already exists.")).toBeInTheDocument();
+
+  await user.type(within(dialog).getByLabelText("New category name"), "{Escape}");
+  expect(within(dialog).queryByLabelText("New category name")).not.toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
 });

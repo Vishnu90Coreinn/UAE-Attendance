@@ -1009,6 +1009,9 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<int>("AccountId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AdvanceWorkerId")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Amount")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -1048,6 +1051,9 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.Property<int?>("InvoiceId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsSalary")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -1115,6 +1121,9 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdvanceWorkerId")
+                        .HasFilter("[AdvanceWorkerId] IS NOT NULL");
 
                     b.HasIndex("BillId")
                         .HasFilter("[BillId] IS NOT NULL");
@@ -2645,6 +2654,79 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("RecurringJournalRuns");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SalaryPayment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AdvanceRecovered")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("FinEntryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("nvarchar(4)");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("NetPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("PaidDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("VoidedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("VoidedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WorkerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FinEntryId");
+
+                    b.HasIndex("WorkerId");
+
+                    b.HasIndex("Year", "Month", "WorkerId")
+                        .IsUnique()
+                        .HasFilter("[VoidedUtc] IS NULL");
+
+                    b.ToTable("SalaryPayments");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>
                 {
                     b.Property<int>("Id")
@@ -2925,6 +3007,40 @@ namespace HrPayroll.Api.Data.Migrations
                             RequiresDocument = false,
                             YearlyDays = 365
                         });
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.StaffPayrollPeriod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FinalisedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("FinalisedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SummaryJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("StaffPayrollPeriods");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.StaffPunch", b =>
@@ -3530,6 +3646,11 @@ namespace HrPayroll.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HrPayroll.Api.Data.Entities.Worker", null)
+                        .WithMany()
+                        .HasForeignKey("AdvanceWorkerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HrPayroll.Api.Data.Entities.FinCategory", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
@@ -3795,6 +3916,22 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasForeignKey("RecurringJournalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SalaryPayment", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.FinEntry", null)
+                        .WithMany()
+                        .HasForeignKey("FinEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HrPayroll.Api.Data.Entities.Worker", "Worker")
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Worker");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>

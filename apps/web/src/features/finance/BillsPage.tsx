@@ -9,7 +9,7 @@ import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
@@ -124,11 +124,11 @@ function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, 
 /** Bills from suppliers. Entering one books the cost and the VAT now and records that the supplier is owed; paying it moves the money out of a bank or cash account. */
 export function BillsPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
-  const [filter, setFilter] = useState<FinBillFilter>("unpaid");
+  const [filter, setFilter] = useState<FinBillFilter>("all");
   const [search, setSearch] = useState("");
   useUrlSearch((q) => { setSearch(q); setFilter("all"); });   // a bill picked in the top bar, paid or not
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -196,12 +196,12 @@ export function BillsPage() {
           <div className="flex flex-wrap items-end gap-4 px-5 py-4">
             <div className="min-w-44">
               <Select label="Show" value={filter} onChange={(e) => setFilter(e.target.value as FinBillFilter)}>
-                <option value="unpaid">Not fully paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="voided">Voided</option><option value="all">Everything</option>
+                <option value="all">Everything</option><option value="unpaid">Not fully paid</option><option value="overdue">Overdue</option><option value="paid">Paid</option><option value="voided">Voided</option>
               </Select>
             </div>
             <div className="min-w-56 flex-1"><TextField label="Search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Supplier or number" autoComplete="off" /></div>
           </div>
-          {filter === "unpaid" && ready.bills.length > 0 && (
+          {(filter === "all" || filter === "unpaid") && ready.bills.length > 0 && (
             <dl className="grid grid-cols-1 gap-3 border-t border-line bg-ink-50 px-5 py-3 text-sm sm:grid-cols-3">
               <div><dt className="text-ink-600">Owed on these bills</dt><dd className="font-display text-lg font-bold tabular-nums text-ink-900"><Mark value={owed}>AED {formatMoney(owed)}</Mark></dd></div>
               <div><dt className="text-ink-600">Overdue</dt><dd className={cx("font-display text-lg font-bold tabular-nums", overdue > 0 ? "text-danger" : "text-ink-400")}><Mark value={overdue}>AED {formatMoney(overdue)}</Mark></dd></div>
@@ -209,7 +209,7 @@ export function BillsPage() {
             </dl>
           )}
           {ready.bills.length === 0 ? (
-            <EmptyState icon={FileText} title={filter === "unpaid" ? "No unpaid bills" : "No bills here"} description={canEdit ? "Enter a bill when a supplier sends one, even before you pay it." : "A Manager enters the bills. They will appear here."}
+            <EmptyState icon={FileText} title={filter === "unpaid" ? "No unpaid bills" : filter === "all" && !search ? "No bills yet" : "No bills here"} description={canEdit ? "Enter a bill when a supplier sends one, even before you pay it." : "A Manager enters the bills. They will appear here."}
               action={canEdit ? <Button icon={Plus} onClick={() => setEntering(true)}>Enter a bill</Button> : undefined} />
           ) : (
             <ul className="divide-y divide-line border-t border-line">

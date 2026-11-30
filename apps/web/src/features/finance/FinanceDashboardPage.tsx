@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { getFinChequeSummary, getFinDashboard, listFinCategories, type FinCategory, type FinChequeSummary, type FinDashboard, type FinEntryKind, type FinWindow } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { canEditFinance } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { AttentionCard } from "./AttentionCard";
 import { GetStartedCard } from "./GetStartedCard";
@@ -379,7 +379,7 @@ function LatestCard({ data }: { data: FinDashboard }) {
 /** Where the company stands: the period's net result, where the money went, the balances now, and what was recorded last. */
 export function FinanceDashboardPage() {
   const { user } = useAuth();
-  const canEdit = isManagement(user?.role);
+  const canEdit = canEditFinance(user?.role);
   const desktop = useIsDesktop();
   const [categories, setCategories] = useState<FinCategory[]>([]);
   const [adding, setAdding] = useState<FinEntryKind | null>(null);

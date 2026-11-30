@@ -54,8 +54,8 @@ public sealed class FinanceCategoryService(AppDbContext db, IAuditLogger audit)
         var name = FinanceRules.Clean(request.Name);
         if (NameError(name) is { } nameError) errors["name"] = [nameError];
         if (request.Kind is null || !FinEntryKinds.All.Contains(request.Kind)) errors["kind"] = ["Choose Expense or Income."];
-        if (errors.Count == 0 && await db.FinCategories.AnyAsync(c => c.Kind == request.Kind && c.Name == name, ct))
-            errors["name"] = ["This category already exists."];
+        if (errors.Count == 0 && await db.FinCategories.Where(c => c.Kind == request.Kind && c.Name == name).Select(c => (bool?)c.IsActive).FirstOrDefaultAsync(ct) is { } isActive)
+            errors["name"] = [isActive ? "This category already exists." : "This category already exists but is switched off. Switch it on in Finance setup."];
         if (errors.Count > 0) return FinResult<FinCategoryResponse>.Invalid(errors);
 
         var category = new FinCategory { Kind = request.Kind!, Name = name! };

@@ -188,3 +188,11 @@ describe("activeNavItem", () => {
     expect(needsExactMatch(items, items.find((i) => i.key === "finance-expenses")!)).toBe(false);
   });
 });
+
+it("gives HR, the accountant, every Finance screen including setup", () => {
+  const hr = navItemsForRole("HR").map((item) => item.path);
+  const manager = navItemsForRole("Manager").map((item) => item.path).filter((path) => path?.startsWith("/finance"));
+  expect(hr).toEqual(expect.arrayContaining(manager));
+  expect(hr).toContain("/finance/setup");
+  expect(navItemsForRole("Supervisor").some((item) => item.path?.startsWith("/finance"))).toBe(false);
+});

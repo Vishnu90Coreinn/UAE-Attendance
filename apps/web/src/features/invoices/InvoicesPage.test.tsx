@@ -125,14 +125,15 @@ describe("invoice view", () => {
     expect(within(document).getByRole("heading", { level: 3, name: heading })).toBeInTheDocument();
   });
 
-  it("gives HR the document, print and PDF but no write actions", async () => {
+  it("gives HR the document, PDF and Record payment but no other write actions", async () => {
     signIn("HR");
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole("button", { name: /^INV-000185,/ }));
     expect(await screen.findByRole("button", { name: "Download PDF" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
-    for (const name of ["Record payment", "Cancel invoice", "Duplicate", "Edit", "Issue invoice"]) {
+    expect(screen.getByRole("button", { name: "Record payment" })).toBeInTheDocument();
+    for (const name of ["Cancel invoice", "Duplicate", "Edit", "Issue invoice"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });
@@ -292,8 +293,17 @@ describe("actions in the list", () => {
     expect(within(dialog).getByText("This invoice has payments. Remove them before cancelling.")).toBeInTheDocument();
   });
 
-  it("gives a reader preview and download only", async () => {
+  it("lets HR record a payment from the row, with no other row actions", async () => {
     signIn("HR");
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Record payment on INV-000185" }));
+    expect(await screen.findByRole("dialog", { name: "Record payment" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
+  });
+
+  it("gives a reader preview and download only", async () => {
+    signIn("Viewer");
     renderPage();
     expect(await screen.findByRole("button", { name: "Preview INV-000185" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Record payment|More actions/ })).not.toBeInTheDocument();

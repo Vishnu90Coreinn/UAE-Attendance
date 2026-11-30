@@ -39,7 +39,7 @@ it("lists bills with a status word, what is still owed, and the total on the lis
   expect(screen.getByText("Part paid")).toBeInTheDocument();
   expect(screen.getByText("1,075.00 still owed")).toBeInTheDocument();
   expect(screen.getByText("Owed on these bills").nextSibling).toHaveTextContent("AED 2,650.00");          // 1,575 + 1,075 owed
-  expect(financeApi.listFinBills).toHaveBeenCalledWith("unpaid", "");
+  expect(financeApi.listFinBills).toHaveBeenCalledWith("all", "");
 });
 
 it("only offers Void while nothing has been paid, and Take back for a payment", async () => {
@@ -161,6 +161,10 @@ it("shows what is overdue and due soon, and lists unpaid bills in the order they
   ]);
   render(<MemoryRouter><BillsPage /></MemoryRouter>);
 
+  await screen.findByText("Old Co");
+  // Everything is shown to begin with; the unpaid list reads in the order the bills fall due.
+  await userEvent.selectOptions(screen.getByLabelText("Show"), "unpaid");
+  await waitFor(() => expect(financeApi.listFinBills).toHaveBeenLastCalledWith("unpaid", ""));
   await screen.findByText("Old Co");
   expect(screen.getByText("Overdue", { selector: "dt" }).nextSibling).toHaveTextContent("AED 250.00");
   expect(screen.getByText("Owed on these bills").nextSibling).toHaveTextContent("AED 350.00");

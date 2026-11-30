@@ -93,7 +93,7 @@ public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, Pa
         if (string.IsNullOrEmpty(reason) || reason.Length > 500) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
             { ["reason"] = ["Enter a reason of 1 to 500 characters."] }));
         var result = await payroll.ReopenAsync(start, reason, ct);
-        return result.StatusCode == 200 ? Ok(result.Report) : Problem(statusCode: 409, title: "Payroll is not finalised. Reload the report.");
+        return result.StatusCode == 200 ? Ok(result.Report) : Problem(statusCode: 409, title: result.Message ?? "Payroll is not finalised. Reload the report.");
     }
 
     private int? CurrentUserId() =>

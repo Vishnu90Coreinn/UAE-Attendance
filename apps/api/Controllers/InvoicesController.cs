@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HrPayroll.Api.Controllers;
 
-/// <summary>Tax invoices. Managers and the Administrator write; HR reads; supervisors have no access.</summary>
+/// <summary>Tax invoices. Managers and the Administrator write; HR (the accountant) reads and records payments; supervisors have no access.</summary>
 [Route("api/invoices")]
 public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) : InvoiceBaseController
 {
@@ -78,7 +78,7 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) 
 
     [HttpPost("{id:int}/payments")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [Authorize(Policy = Policies.ManagerAdminOrHr)]   // a POST, so the read-only Partner is still refused
     public async Task<IActionResult> AddPayment(int id, InvoicePaymentRequest request, CancellationToken ct) => Map(await invoices.AddPaymentAsync(id, request, ct));
 
     [HttpDelete("{id:int}/payments/{paymentId:int}")]
