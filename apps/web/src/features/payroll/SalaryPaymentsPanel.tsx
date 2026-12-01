@@ -5,7 +5,7 @@ import { attachSalaryFiles, getSalaries, voidSalaryPayment, type SalaryCategory,
 import { ApiError } from "../../api/client";
 import { listFinAccounts, type FinAccount } from "../../api/finance";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Button, buttonClass, notify, StatusBadge } from "../../ui";
 import { formatDay, formatMoney } from "../finance/financeFormat";
@@ -23,7 +23,7 @@ function message(error: unknown): string {
 /** Paying a finalised month: who is still due, who was paid and how, with their vouchers and papers. */
 export function SalaryPaymentsPanel({ month, category }: { month: string; category: SalaryCategory }) {
   const { user } = useAuth();
-  const canPay = canEditFinance(user?.role);
+  const canPay = can(user, "payroll.pay");
   const variant = useIsDesktop() ? "center" : "sheet";
   const [data, setData] = useState<SalaryMonth | null>(null);
   const [accounts, setAccounts] = useState<FinAccount[]>([]);

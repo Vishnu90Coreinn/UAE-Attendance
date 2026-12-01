@@ -10,6 +10,8 @@ export interface CurrentUser {
   employeeId?: number | null;
   /** Office staff a Manager has allowed to submit expenses for approval; decides whether My Expenses shows. */
   canSubmitExpenses?: boolean;
+  /** The permission keys of the user's role, as the server holds them. Read them with `can()` from `permissions.ts`. */
+  permissions?: string[];
 }
 
 export interface LoginResponse {

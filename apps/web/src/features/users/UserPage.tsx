@@ -8,13 +8,13 @@ import {
   listUsers,
   resetUserPassword,
   updateUser,
-  assignableRoles,
+  ADMIN_ASSIGNABLE_ROLES, MANAGER_ASSIGNABLE_ROLES,
   type CreateUserInput,
   type ManagedUser,
 } from "../../api/users";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
-import { isReadOnly, roleLabel } from "../../permissions";
+import { can, roleLabel } from "../../permissions";
 import { ActionFailure, LoadError, primaryButtonClass, SuccessRegion } from "../workers/WorkersFeedback";
 import { AddUserDialog, ResetPasswordDialog } from "./UserDialogs";
 
@@ -117,14 +117,15 @@ export function UserPage() {
     { label: "Reset password", icon: KeyRound, disabled: busy, onSelect: () => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setResetUser(row); } },
     ...(self ? [] : [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => { clearFeedback(); setDeleteTarget(row); } }]),
   ];
-  const assignable = assignableRoles(current?.role);
-  const readOnly = isReadOnly(current?.role);
+  const readOnly = !can(current, "users.manage");
+  const managesRoles = can(current, "roles.manage");
+  const assignable = readOnly ? [] : managesRoles ? ADMIN_ASSIGNABLE_ROLES : MANAGER_ASSIGNABLE_ROLES;
   const busy = pending || addOpen || !!resetUser || !!deleteTarget || !!roleChange;
   return (
     <section className="min-w-0 space-y-4">
       <PageHeader
         title="User Manager"
-        description={readOnly ? "Accounts and their roles, for viewing only." : current?.role === "Administrator" ? "Manage access roles and account status." : "Manage HR, Supervisor and Partner accounts."}
+        description={readOnly ? "Accounts and their roles, for viewing only." : managesRoles ? "Manage access roles and account status." : "Manage HR, Supervisor and Partner accounts."}
         actions={
           readOnly ? undefined : <button type="button" disabled={busy} className={`${primaryButtonClass} disabled:opacity-60`}
             onClick={() => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setAddOpen(true); }}>

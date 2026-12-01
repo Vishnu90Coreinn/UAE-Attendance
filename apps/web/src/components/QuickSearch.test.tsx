@@ -3,10 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { navItemsForRole } from "./navItems";
+import { navItemsFor } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
+import type { Role } from "../api/auth";
 
-const items = navItemsForRole("Administrator");
+const asUser = (role: Role, employeeId?: number) => ({ id: 1, username: "u", role, employeeId });
+
+const items = navItemsFor(asUser("Administrator"));
 
 describe("QuickSearch", () => {
   it("jumps to the chosen screen with the keyboard", async () => {

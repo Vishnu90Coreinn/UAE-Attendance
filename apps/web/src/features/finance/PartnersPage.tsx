@@ -7,7 +7,7 @@ import {
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -183,7 +183,8 @@ function MovementRow({ order, entry, canEdit, onCorrect, onVoid, onReceipts }: {
 /** Each partner's capital with exact figures and percentages, and every movement behind them. */
 export function PartnersPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.partners.manage");
+  const canMoveCapital = can(user, "finance.partners.capital");
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
@@ -201,7 +202,7 @@ export function PartnersPage() {
     try {
       const [partners, accounts, list] = await Promise.all([
         listFinPartners(),
-        canEdit ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
+        canMoveCapital ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
         listFinCapital({ partnerId: filterPartner ? Number(filterPartner) : undefined, includeVoided: showVoided }),
       ]);
       setLoad({ status: "ready", partners, accounts });
@@ -209,7 +210,7 @@ export function PartnersPage() {
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, [canEdit, filterPartner, showVoided]);
+  }, [canMoveCapital, filterPartner, showVoided]);
 
   useEffect(() => {
     void refresh();
@@ -218,7 +219,7 @@ export function PartnersPage() {
   const ready = load.status === "ready" ? load : null;
   const activePartners = useMemo(() => ready?.partners.partners.filter((p) => p.isActive) ?? [], [ready]);
   const activeAccounts = useMemo(() => ready?.accounts.filter((a) => a.isActive) ?? [], [ready]);
-  const canRecord = canEdit && activePartners.length > 0 && activeAccounts.length > 0;
+  const canRecord = canMoveCapital && activePartners.length > 0 && activeAccounts.length > 0;
 
   return (
     <section className="space-y-5">
@@ -294,7 +295,7 @@ export function PartnersPage() {
             ) : (
               <ul className="divide-y divide-line border-t border-line">
                 {movements?.items.map((e, index) => (
-                  <MovementRow key={e.id} order={index} entry={e} canEdit={canEdit} onCorrect={() => setCapital({ kind: e.kind, entry: e })} onVoid={() => setVoiding(e)} onReceipts={() => setViewing(e)} />
+                  <MovementRow key={e.id} order={index} entry={e} canEdit={canMoveCapital} onCorrect={() => setCapital({ kind: e.kind, entry: e })} onVoid={() => setVoiding(e)} onReceipts={() => setViewing(e)} />
                 ))}
               </ul>
             )}

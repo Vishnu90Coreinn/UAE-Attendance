@@ -261,9 +261,25 @@ Still decided by role name, to settle before custom roles in step 5:
 
 To refine in step 4 or 5: where one screen reads another's data, the list of accepted keys was chosen for the built-in roles and a custom role may need more of them. Finance search returns every kind of record to anyone with one finance view key.
 
+### Step 4 status
+
+Done (branch `feat/web-permissions`): `/api/auth/me` sends the keys, and menus, routes and buttons use `can()`. Test users take their keys from `docs/role-permissions.json`, which an API test holds equal to the seeded roles. Checked in the running app as Administrator, Manager, HR and Supervisor; not as Partner.
+
+Two visible changes:
+
+- Partner now sees the office staff payslip buttons; the server already allowed the download.
+- HR no longer gets add and edit in the clients dialog on Payees (section 6).
+
+Before custom roles are offered in step 5, these still assume the built-in roles:
+
+- Export and download buttons are shown to anyone who can open the page, without checking the `.export` key. The server refuses them correctly.
+- Finance setup shows every card to anyone with any `finance.setup.*` key.
+- A role change reaches an open browser only when the page is reloaded.
+- User Manager still offers the fixed list of role names.
+
 ## 6. Found while analysing
 
-- Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser.
+- Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser. **Fixed in step 4.**
 
 ## 7. Open decisions
 

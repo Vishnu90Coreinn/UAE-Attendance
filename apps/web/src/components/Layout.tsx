@@ -4,7 +4,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COMPANY_NAME, SHORT_NAME } from "../branding";
 import { forgetDeviceOnSignOut } from "../push";
 import { getPayrollSettings, type PayrollSettings } from "../api/settings";
-import { FINANCE_ROLES, isManagement, roleLabel } from "../permissions";
+import { can, FINANCE_VIEW_KEYS, roleLabel } from "../permissions";
 import { useAuth } from "../contexts/AuthContext";
 import { ChangePasswordDialog } from "../features/auth/ChangePasswordDialog";
 import { useAttendanceSummary } from "../features/attendance/useAttendanceSummary";
@@ -12,7 +12,7 @@ import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { activeNavItem, navItemsForRole } from "./navItems";
+import { activeNavItem, navItemsFor } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
 import { PhoneShell } from "./PhoneShell";
 import { Sidebar } from "./Sidebar";
@@ -52,7 +52,7 @@ export function Layout() {
     };
   }, []);
 
-  const tabs = user ? navItemsForRole(user.role, user.employeeId, user.canSubmitExpenses) : [];
+  const tabs = user ? navItemsFor(user) : [];
   const { pathname } = useLocation();
   // Each screen names the browser tab, so tabs and history are told apart.
   useEffect(() => {
@@ -61,11 +61,11 @@ export function Layout() {
   }, [pathname, tabs]);
   const attendanceSummary = useAttendanceSummary(!!user);
   // Managers see what is waiting for them; supervisors see what was sent back to them.
-  const attendanceAttention = isManagement(user?.role)
+  const attendanceAttention = can(user, "attendance.approve")
     ? (attendanceSummary?.submittedTotal ?? 0)
     : (attendanceSummary?.rejectedTotal ?? 0);
   // Each menu entry counts its own module; the bell counts every decision waiting, the same way the dashboard does.
-  const manages = isManagement(user?.role);
+  const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve");
   const leaveWaiting = useLeaveWaiting(manages, pathname);
   const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave;
   const bell = manages
@@ -140,7 +140,7 @@ export function Layout() {
           </p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center px-2">
-          <QuickSearch items={tabs} records={!!user && FINANCE_ROLES.includes(user.role)} />
+          <QuickSearch items={tabs} records={can(user, ...FINANCE_VIEW_KEYS)} />
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1.5">

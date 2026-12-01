@@ -13,7 +13,7 @@ import {
   type SiteReport,
 } from "../../api/siteProgress";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { LoadingState, Button, Card, EmptyState, PageHeader, RowMenu, Select, cx } from "../../ui";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
@@ -54,8 +54,9 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const { user } = useAuth();
   const desktop = useIsDesktop();
   /** Supervisors, Managers and the Administrator enter progress; HR reads, prints and exports. */
-  const canEdit = user?.role !== undefined && user.role !== "HR" && user.role !== "Viewer";
-  const canManage = isManagement(user?.role);
+  const canEdit = can(user, "progress.edit");
+  const canLock = can(user, "progress.lock");
+  const canManage = can(user, "progress.projects");
 
   const [projects, setProjects] = useState<SiteProject[] | null>(null);
   const [projectId, setProjectId] = useState<number | null>(null);
@@ -280,7 +281,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
         rows={rows}
         desktop={desktop}
         canEdit={canEdit}
-        canLock={canManage}
+        canLock={canLock}
         onChange={changeFloor}
         onEdit={(index) => setEditing({ index })}
         onDelete={(index) => {
@@ -446,7 +447,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                   <FloorAccordion
                     rows={rows}
                     canEdit={canEdit}
-                    canLock={canManage}
+                    canLock={canLock}
                     onChange={changeFloor}
                     onEdit={(index) => setEditing({ index })}
                     onNoteFocus={setNoting}

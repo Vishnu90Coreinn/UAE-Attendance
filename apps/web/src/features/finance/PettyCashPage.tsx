@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, HandCoins, Plus } from "lucide-react"
 import { listFinAccounts, listFinEntries, type FinAccount, type FinEntry } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -35,7 +35,7 @@ function Figure({ label, value, note }: { label: string; value: number; note: st
 
 export function PettyCashPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.pettyCash.manage");
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [load, setLoad] = useState<Load>({ status: "loading" });

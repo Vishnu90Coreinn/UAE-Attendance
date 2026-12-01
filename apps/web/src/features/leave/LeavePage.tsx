@@ -34,6 +34,7 @@ import { LeaveReport } from "./LeaveReport";
 import { LeaveFormSheet } from "./LeaveFormSheet";
 import { Chip, ChipRow, chipClass, Fab, PAGE_GAP, PhoneTitle } from "../../components/phoneUi";
 import { LeaveList } from "./LeavePhone";
+import { can } from "../../permissions";
 
 function message(error: unknown) {
   return error instanceof ApiError
@@ -44,6 +45,7 @@ const selectClass =
   "mt-1 min-h-11 max-w-full rounded-lg border border-ink-300 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-60";
 export function LeavePage() {
   const { user } = useAuth();
+  const rights = { create: can(user, "leave.create"), decide: can(user, "leave.approve"), deleteAny: can(user, "leave.delete") };
   const desktop = useIsDesktop();
   /** Phone only: which status the chips are showing; the list is filtered here so every chip keeps its count. */
   const [chip, setChip] = useState<LeaveStatus | "">("");
@@ -60,7 +62,7 @@ export function LeavePage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(() => hasNewParam() && user?.role !== "HR" && user?.role !== "Viewer");
+  const [formOpen, setFormOpen] = useState(() => hasNewParam() && can(user, "leave.create"));
   useEffect(clearNewParam, []);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
@@ -178,7 +180,7 @@ export function LeavePage() {
   }
   const busy = pending || formOpen || !!confirmation || !!photoRow;
   if (!desktop) {
-    const canCreate = !!user && user.role !== "HR" && user.role !== "Viewer";
+    const canCreate = rights.create;
     const count = (kind: LeaveStatus) => rows.filter((r) => r.status === kind).length;
     const shown = chip ? rows.filter((r) => r.status === chip) : rows;
     const chosenWorker = workers.find((w) => String(w.id) === workerId);
@@ -232,7 +234,7 @@ export function LeavePage() {
         ) : shown.length ? (
           <LeaveList
             rows={shown}
-            role={user?.role}
+            rights={rights}
             username={user?.username}
             busy={busy}
             onApprove={(row) => act("approve", row)}
@@ -323,7 +325,7 @@ export function LeavePage() {
         title="Leave Management"
         description="Manage leave requests and decisions. Days include both start and end dates."
         actions={
-          user && user.role !== "HR" && user.role !== "Viewer" && (
+          rights.create && (
           <button
             type="button"
             disabled={busy || !workersReady || !workers.some((w) => w.isActive)}
@@ -417,7 +419,7 @@ export function LeavePage() {
       ) : rows.length ? (
         <LeaveTable
           rows={rows}
-          role={user?.role}
+          rights={rights}
           username={user?.username}
           busy={busy}
           onApprove={(row) => act("approve", row)}

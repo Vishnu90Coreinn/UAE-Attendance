@@ -14,7 +14,7 @@ import { ApiError } from "../../api/client";
 import { isLeaveStatus } from "../../utils/leaveStatuses";
 import { getPayrollSettings, type PayrollSettings } from "../../api/settings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { canViewAll, isManagement, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import {
@@ -94,9 +94,9 @@ export function AttendancePage({
   const [filter, setFilter] = useState<AttendanceFilter>("all");
   const [undo, setUndo] = useState<{ forms: AttendanceForm[]; label: string } | null>(null);
   const summary = useAttendanceSummary(!!user);
-  const isManager = isManagement(user?.role);
-  const showPay = canViewAll(user?.role);
-  const editable = !!user && user.role !== "HR" && !isReadOnly(user.role) && !day?.isFinalised;
+  const isManager = can(user, "attendance.approve");
+  const showPay = can(user, "workers.pay.view");
+  const editable = can(user, "attendance.edit") && !day?.isFinalised;
   const unsaved = day ? forms.filter((form, index) => changed(form, day.rows[index])).length : 0;
   const dirty = unsaved > 0;
   const present = forms.filter((form) => form.status === "Present").length;

@@ -6,7 +6,7 @@ import type { LayoutContext } from "../../components/LayoutContext";
 import { ApiError } from "../../api/client";
 import { getPayrollSettings, updatePayrollSettings } from "../../api/settings";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { can, FINANCE_SETUP_KEYS } from "../../permissions";
 import { TextField } from "../../components/TextField";
 import { CompanyDocumentsCard } from "./CompanyDocumentsCard";
 import { StaffSettingsCard } from "../staff/StaffSettingsCard";
@@ -93,7 +93,8 @@ function SectionNav({ showStaff }: { showStaff: boolean }) {
 export function SettingsPage() {
   const { user } = useAuth();
   /** HR can read the settings but only a Manager or Administrator can change them. */
-  const readOnly = !isManagement(user?.role);
+  const readOnly = !can(user, "settings.company");
+  const staffSettings = can(user, "settings.staff");
   const layout = useOutletContext<LayoutContext | null>();
   const [load, setLoad] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -227,7 +228,7 @@ export function SettingsPage() {
   return (
     <section>
       <PageHeader title="Settings" description="Company details, payroll rates, documents and office staff attendance." />
-      <SectionNav showStaff={!readOnly} />
+      <SectionNav showStaff={staffSettings} />
 
       {load.status === "loading" && (
         <LoadingState label="Loading settings..." rows={4} />
@@ -338,10 +339,10 @@ export function SettingsPage() {
         </>
       )}
       <div id="documents" className="max-w-4xl scroll-mt-20">
-        <CompanyDocumentsCard readOnly={readOnly} />
+        <CompanyDocumentsCard readOnly={!can(user, "settings.documents")} />
       </div>
-      {!readOnly && <StaffSettingsCard />}
-      {!readOnly && (
+      {staffSettings && <StaffSettingsCard />}
+      {can(user, ...FINANCE_SETUP_KEYS) && (
         <div id="finance" className="max-w-4xl scroll-mt-20">
           <Card>
             <CardHeader title="Finance" description="The expense and income categories with their VAT, the month lock, and who may enter expenses have moved to their own page, next to the finance screens." />

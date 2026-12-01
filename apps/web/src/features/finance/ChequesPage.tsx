@@ -7,7 +7,7 @@ import {
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, buttonClass, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
@@ -42,7 +42,7 @@ function Figure({ label, value, note, tone }: { label: string; value: number; no
   );
 }
 
-function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number; cheque: FinCheque; canEdit: boolean; onEdit: () => void; onStatus: (status: FinChequeStatus) => void }) {
+function ChequeRow({ order, cheque, canEdit, canMove, onEdit, onStatus }: { order: number; cheque: FinCheque; canEdit: boolean; canMove: boolean; onEdit: () => void; onStatus: (status: FinChequeStatus) => void }) {
   const issued = cheque.direction === "Issued";
   return (
     <Arrive as="li" order={order} className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 py-4 sm:flex sm:flex-wrap sm:items-center">
@@ -72,14 +72,14 @@ function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number
       <Link to={`/finance/vouchers?chequeId=${cheque.id}`} aria-label={`Voucher for cheque ${cheque.serial}`} className={buttonClass("ghost", "sm", "text-ink-600 sm:order-last")}>
         <Printer aria-hidden="true" size={16} /> Voucher
       </Link>
-      {canEdit && cheque.isOpen && (
+      {(canEdit || canMove) && cheque.isOpen && (
         <div className="col-span-2 -ml-3 flex flex-wrap gap-1 sm:order-last sm:col-span-1">
-          {cheque.nextStatuses.map((status) => (
+          {canMove && cheque.nextStatuses.map((status) => (
             <Button key={status} size="sm" variant="ghost" className={STATUS_ACTIONS[status].danger ? "text-red-700 hover:bg-red-50 hover:text-red-800" : "text-brand-700"} onClick={() => onStatus(status)} aria-label={`${STATUS_ACTIONS[status].label}: cheque ${cheque.serial}`}>
               {STATUS_ACTIONS[status].label}
             </Button>
           ))}
-          <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={onEdit} aria-label={`Edit cheque ${cheque.serial}`}>Edit</Button>
+          {canEdit && <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={onEdit} aria-label={`Edit cheque ${cheque.serial}`}>Edit</Button>}
         </div>
       )}
     </Arrive>
@@ -89,7 +89,8 @@ function ChequeRow({ order, cheque, canEdit, onEdit, onStatus }: { order: number
 /** Cheques written and received. A cheque is a promise, not a payment: it changes no balance until you record the expense or income. Open ones show as money already committed. */
 export function ChequesPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.cheques.edit");
+  const canMove = can(user, "finance.cheques.status");
   const navigate = useNavigate();
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
@@ -173,7 +174,7 @@ export function ChequesPage() {
             ) : (
               <ul className="divide-y divide-line border-t border-line">
                 {ready.list.items.map((c, index) => (
-                  <ChequeRow key={c.id} order={index} cheque={c} canEdit={canEdit} onEdit={() => setEditing(c)} onStatus={(status) => setMoving({ cheque: c, status })} />
+                  <ChequeRow key={c.id} order={index} cheque={c} canEdit={canEdit} canMove={canMove} onEdit={() => setEditing(c)} onStatus={(status) => setMoving({ cheque: c, status })} />
                 ))}
               </ul>
             )}

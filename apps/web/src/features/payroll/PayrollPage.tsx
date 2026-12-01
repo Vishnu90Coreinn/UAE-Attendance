@@ -24,7 +24,7 @@ import { SalaryPaymentsPanel } from "./SalaryPaymentsPanel";
 import { PayrollReport } from "./PayrollReport";
 import { downloadPdf, saveBlob } from "./downloadPdf";
 import { PayrollFinalisationDialog } from "./PayrollFinalisationDialog";
-import { canViewAll, isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { useAuth } from "../../contexts/AuthContext";
 
 function currentMonth(): string {
@@ -210,7 +210,7 @@ export function PayrollPage() {
               <Download aria-hidden="true" size={16} />
               {exporting ? "Exporting..." : "Export PDF"}
             </button>
-            {canViewAll(user?.role) && (
+            {can(user, "payroll.export") && (
               <button
                 type="button"
                 onClick={() => downloadPayslips()}
@@ -222,7 +222,7 @@ export function PayrollPage() {
                 Download all payslips
               </button>
             )}
-            {isManagement(user?.role) && (
+            {can(user, "payroll.finalise") && (
               <button
                 type="button"
                 onClick={() =>
@@ -297,7 +297,7 @@ export function PayrollPage() {
             {report.status === "Finalised" && <SalaryPaymentsPanel key={report.period} month={report.period} category="Worker" />}
             <PayrollReport
               report={report}
-              onPayslip={canViewAll(user?.role) ? (id) => downloadPayslips(id) : undefined}
+              onPayslip={can(user, "payroll.export") ? (id) => downloadPayslips(id) : undefined}
               payslipBusy={busy || !!dialog}
             />
           </Arrive>

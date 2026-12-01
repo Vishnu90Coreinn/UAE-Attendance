@@ -13,12 +13,15 @@ import { downloadFile } from "./download";
 import { InvoiceDocument } from "./InvoiceDocument";
 import { formatMoney } from "./invoiceMath";
 import { errorMessage, fieldErrors, formatDate, InvoiceStatusBadges, todayInDubai } from "./invoiceUi";
+import { rightsFor, type InvoiceRights } from "./invoiceRights";
 
 interface Props {
   invoice: Invoice;
   canWrite: boolean;
   /** Recording a payment is open to more people than writing invoices; defaults to those who write. */
   canPay?: boolean;
+  /** Finer than canWrite, which it replaces when given. */
+  rights?: InvoiceRights;
   onChanged: (invoice: Invoice) => void;
   onEdit: () => void;
   onDeleted: () => void;
@@ -30,7 +33,8 @@ type Dialogs = null | "issue" | "delete" | "cancel" | "payment";
 /** The server refuses to cancel an invoice that has payments; said up front instead of after the reason is typed. */
 export const CANCEL_BLOCKED = "This invoice has payments. Remove them before cancelling.";
 
-export function InvoiceView({ invoice, canWrite, canPay = canWrite, onChanged, onEdit, onDeleted, onOpen }: Props) {
+export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onChanged, onEdit, onDeleted, onOpen }: Props) {
+  const may = rights ?? rightsFor(canWrite);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -62,18 +66,18 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, onChanged, o
         >
           Download PDF
         </Button>
-        {canWrite && draft && <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit</Button>}
-        {canWrite && draft && <Button size="sm" icon={Send} onClick={() => setDialog("issue")}>Issue invoice</Button>}
-        {canWrite && draft && <Button variant="danger" size="sm" icon={Trash2} onClick={() => setDialog("delete")}>Delete draft</Button>}
+        {may.edit && draft && <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit</Button>}
+        {may.issue && draft && <Button size="sm" icon={Send} onClick={() => setDialog("issue")}>Issue invoice</Button>}
+        {may.remove && draft && <Button variant="danger" size="sm" icon={Trash2} onClick={() => setDialog("delete")}>Delete draft</Button>}
         {/* A paid invoice owes nothing, and the server refuses a payment above the balance. */}
         {canPay && issued && invoice.balanceDue > 0 && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
-        {canWrite && <Button variant="secondary" size="sm" icon={Copy} disabled={busy} onClick={() => run(async () => { onOpen(await duplicateInvoice(invoice.id)); notify.success("Copied to a new draft."); })}>Duplicate</Button>}
-        {canWrite && issued && (
+        {may.create && <Button variant="secondary" size="sm" icon={Copy} disabled={busy} onClick={() => run(async () => { onOpen(await duplicateInvoice(invoice.id)); notify.success("Copied to a new draft."); })}>Duplicate</Button>}
+        {may.cancel && issued && (
           <Button variant="danger" size="sm" icon={Ban} disabled={invoice.payments.length > 0} aria-describedby={invoice.payments.length > 0 ? "cancel-blocked" : undefined} onClick={() => setDialog("cancel")}>Cancel invoice</Button>
         )}
       </div>
 
-      {canWrite && issued && invoice.payments.length > 0 && <p id="cancel-blocked" className="invoice-controls text-right text-[13px] text-ink-600">{CANCEL_BLOCKED}</p>}
+      {may.cancel && issued && invoice.payments.length > 0 && <p id="cancel-blocked" className="invoice-controls text-right text-[13px] text-ink-600">{CANCEL_BLOCKED}</p>}
 
       {failure && (
         <p role="alert" className="invoice-controls rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -104,7 +108,7 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, onChanged, o
                     <Th>Method</Th>
                     <Th>Reference</Th>
                     <Th>Recorded by</Th>
-                    {canWrite && issued && <Th><span className="sr-only">Actions</span></Th>}
+                    {may.removePayment && issued && <Th><span className="sr-only">Actions</span></Th>}
                   </TRow>
                 </THead>
                 <tbody>
@@ -115,7 +119,7 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, onChanged, o
                       <Td>{p.method}{p.inBooks === false && <span className="block text-xs text-ink-500">Not in the books</span>}</Td>
                       <Td>{p.reference || "-"}</Td>
                       <Td>{p.recordedBy}</Td>
-                      {canWrite && issued && (
+                      {may.removePayment && issued && (
                         <Td>
                           <IconButton
                             icon={Trash2} tone="danger" label={`Remove payment of ${formatMoney(p.amount)} on ${formatDate(p.paidDate)}`} disabled={busy}

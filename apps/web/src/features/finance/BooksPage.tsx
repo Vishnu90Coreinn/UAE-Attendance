@@ -7,7 +7,7 @@ import {
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ChartTab } from "./ChartTab";
@@ -283,7 +283,8 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
 /** The books, derived from every finance record: trial balance, ledger per account and journals, with the check that they agree with the finance screens. */
 export function BooksPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canPost = can(user, "finance.books.journals");
+  const booksAdmin = can(user, "finance.books.admin");
   const desktop = useIsDesktop();
   const [syncing, setSyncing] = useState(false);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
@@ -331,7 +332,7 @@ export function BooksPage() {
       <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
         <>
           {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
-          {canEdit && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
+          {canPost && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
         </>
       } />
       {syncFailure && <ActionFailure message={syncFailure} />}
@@ -361,13 +362,13 @@ export function BooksPage() {
             {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setTab("ledger"); }} />}
             {(tab === "pl" || tab === "sheet") && <StatementsTab which={tab} />}
             {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} />}
-            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canEdit} onChanged={() => void refresh()} />}
-            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={canEdit} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
-            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={canEdit} onChanged={(m) => { notify.success(m); void refresh(); }} />}
-            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={user?.role === "Administrator"} onChanged={() => void refresh()} />}
+            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
+            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
+            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
+            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
             {tab === "receivables" && <ReceivablesTab />}
             {tab === "payables" && <PayablesTab />}
-            {tab === "year" && <YearEndTab canClose={canEdit} canReopen={user?.role === "Administrator"} onChanged={() => void refresh()} />}
+            {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
           </Arrive>
         </>
       )}

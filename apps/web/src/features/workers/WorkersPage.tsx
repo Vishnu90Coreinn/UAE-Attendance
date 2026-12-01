@@ -5,7 +5,7 @@ import { ApiError } from "../../api/client";
 import { activateWorker, deactivateWorker, deleteWorker, getWorkerProfilePdf, type Worker } from "../../api/workers";
 import { Button, Card, PageHeader, StatCard, cx, inputClass } from "../../ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { canViewAll, isManagement, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { useAuth } from "../../contexts/AuthContext";
 import { saveBlob } from "../payroll/downloadPdf";
 import { useIsDesktop } from "../../utils/useIsDesktop";
@@ -48,11 +48,14 @@ function failureMessage(error: unknown): string {
 
 export function WorkersPage() {
   const { user } = useAuth();
-  const canManage = isManagement(user?.role);
+  const seesPay = can(user, "workers.pay.view");
+  const canDeactivate = can(user, "workers.deactivate");
+  const canDelete = can(user, "workers.delete");
+  const canManageLogins = can(user, "workers.login.manage");
   // HR adds and edits workers but cannot deactivate or delete them.
-  const canEdit = canViewAll(user?.role) && !isReadOnly(user?.role);
+  const canEdit = can(user, "workers.edit");
   // A new worker needs a salary and rates, which HR may not set, so only management adds workers.
-  const canAdd = canManage;
+  const canAdd = can(user, "workers.create");
 
   const isDesktop = useIsDesktop();
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -179,8 +182,8 @@ export function WorkersPage() {
       {loginFor && (
         <EmployeeLoginDialog
           worker={loginFor}
-          canCreate={canManage}
-          canRemove={canManage}
+          canCreate={canManageLogins}
+          canRemove={canManageLogins}
           onClose={() => setLoginFor(null)}
           onDone={(message) => {
             setLoginFor(null);
@@ -192,7 +195,7 @@ export function WorkersPage() {
 
       {canEdit && (
         <>
-          <WorkerFormDialog open={formOpen} worker={editing} hidePay={!canManage} onClose={() => setFormOpen(false)} onSaved={handleSaved} />
+          <WorkerFormDialog open={formOpen} worker={editing} hidePay={!can(user, "workers.pay.edit")} onClose={() => setFormOpen(false)} onSaved={handleSaved} />
           <ConfirmDialog
             open={confirmation !== null}
             title={copy.title}
@@ -224,7 +227,7 @@ export function WorkersPage() {
           title="Workers"
           subtitle={
             hasWorkers
-              ? `${list.workers.length} ${list.workers.length === 1 ? "person" : "people"}${canViewAll(user?.role) && onboardingOpen > 0 ? ` · ${onboardingOpen} onboarding open` : ""}`
+              ? `${list.workers.length} ${list.workers.length === 1 ? "person" : "people"}${seesPay && onboardingOpen > 0 ? ` · ${onboardingOpen} onboarding open` : ""}`
               : undefined
           }
           actions={
@@ -321,19 +324,19 @@ export function WorkersPage() {
         {list.status === "ready" && visible.length > 0 && (
           <WorkersPhoneList
             workers={visible}
-            showOnboarding={canViewAll(user?.role)}
-            onPrint={canViewAll(user?.role) ? printProfile : undefined}
+            showOnboarding={seesPay}
+            onPrint={can(user, "workers.export") ? printProfile : undefined}
             busyId={busyId}
             actions={
               canEdit
                 ? {
                     onEdit: openForm,
                     onLogin: setLoginFor,
-                    ...(canManage && {
+                    ...(canDeactivate && {
                       onDeactivate: (worker: Worker) => ask("deactivate", worker),
                       onActivate: activate,
-                      onDelete: (worker: Worker) => ask("delete", worker),
                     }),
+                    ...(canDelete && { onDelete: (worker: Worker) => ask("delete", worker) }),
                   }
                 : undefined
             }
@@ -461,19 +464,19 @@ export function WorkersPage() {
       {list.status === "ready" && visible.length > 0 && (
         <WorkersTable
           workers={visible}
-          showRates={canViewAll(user?.role)}
-          onPrint={canViewAll(user?.role) ? printProfile : undefined}
+          showRates={seesPay}
+          onPrint={can(user, "workers.export") ? printProfile : undefined}
           busyId={busyId}
           actions={
             canEdit
               ? {
                   onEdit: openForm,
                   onLogin: setLoginFor,
-                  ...(canManage && {
+                  ...(canDeactivate && {
                     onDeactivate: (worker: Worker) => ask("deactivate", worker),
                     onActivate: activate,
-                    onDelete: (worker: Worker) => ask("delete", worker),
                   }),
+                  ...(canDelete && { onDelete: (worker: Worker) => ask("delete", worker) }),
                 }
               : undefined
           }

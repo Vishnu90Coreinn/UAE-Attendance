@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { finaliseStaffPayroll, getStaffPayroll, getStaffPayrollFile, getStaffPayslip, reopenStaffPayroll, type StaffPayrollSummary } from "../../api/staff";
 import { Dialog } from "../../components/Dialog";
 import { useIsDesktop } from "../../utils/useIsDesktop";
@@ -33,7 +33,8 @@ export function StaffPayrollPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const { user } = useAuth();
   /** Only a Manager or Administrator issues payslips. */
-  const canIssue = isManagement(user?.role);
+  const canIssue = can(user, "staffPayroll.finalise");
+  const canPayslip = can(user, "staffPayroll.payslip");
   const [asking, setAsking] = useState<"finalise" | "reopen" | null>(null);
   const [finalising, setFinalising] = useState(false);
   const [finaliseError, setFinaliseError] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export function StaffPayrollPage() {
                 All payslips
               </Button>
             )}
-            {canIssue && summary && (
+            {canPayslip && summary && (
               <Button variant="secondary" icon={finalised ? UnlockKeyhole : LockKeyhole} onClick={() => { setFinaliseError(null); setAsking(finalised ? "reopen" : "finalise"); }} disabled={!finalised && summary.rows.length === 0}>
                 {finalised ? "Reopen month" : "Finalise month"}
               </Button>
@@ -150,7 +151,7 @@ export function StaffPayrollPage() {
                       <th className="px-4 py-2.5">Absence and late</th>
                       <th className="px-4 py-2.5 text-right">Hours</th>
                       <th className="px-4 py-2.5 text-right">Net</th>
-                      {canIssue && <th className="px-4 py-2.5"><span className="sr-only">Payslip</span></th>}
+                      {canPayslip && <th className="px-4 py-2.5"><span className="sr-only">Payslip</span></th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -189,7 +190,7 @@ export function StaffPayrollPage() {
                               <div className="text-xs tabular-nums text-ink-600">after {formatMoney(r.absentDeduction + r.lateDeduction + (r.otherDeduction ?? 0))} deducted</div>
                             )}
                           </td>
-                          {canIssue && (
+                          {canPayslip && (
                             <td className="px-4 py-3 text-right">
                               <Button size="sm" variant="secondary" icon={FileText} aria-label={`Payslip for ${r.name}`} disabled={busyId !== null} onClick={() => void payslip(r.workerId, r.code)}>
                                 Payslip

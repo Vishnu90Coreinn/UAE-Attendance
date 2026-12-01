@@ -4,8 +4,9 @@ import { AppToaster, LoadingState, PageEnter } from "./ui";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
-import { RequireRole } from "./features/auth/RequireRole";
-import { ADMIN_SCREEN_ROLES, canViewAll, FINANCE_EDIT_ROLES, FINANCE_ROLES, SITE_PROGRESS_ROLES, VIEW_ALL_ROLES } from "./permissions";
+import { NoAccess, RequirePermission } from "./features/auth/RequirePermission";
+import { can, FINANCE_SETUP_KEYS } from "./permissions";
+import { navItemsFor } from "./components/navItems";
 import { useAuth } from "./contexts/AuthContext";
 import { NotFound } from "./pages/NotFound";
 
@@ -135,13 +136,22 @@ function Screens() {
 }
 
 /**
- * Managers and administrators land on the dashboard; supervisors, who have none, land on the worker directory.
- * An Employee-role login has only its own sign-in page.
+ * Whoever may see the dashboard lands there; otherwise the first screen they can open, leaving their own self-service
+ * pages to last. An Employee-role login has only those.
  */
 function Home() {
   const { user } = useAuth();
-  const target = user?.role === "Employee" ? "/my-attendance" : canViewAll(user?.role) ? "/dashboard" : "/workers";
+  const items = user ? navItemsFor(user).filter((item) => item.path) : [];
+  const first = items.find((item) => item.permissions) ?? items[0];
+  const target = can(user, "dashboard.view") ? "/dashboard" : (first?.path ?? "/my-attendance");
   return <Navigate to={target} replace />;
+}
+
+/** My Expenses belongs to office staff: Managers and Administrators use Finance, and the Partner changes nothing. */
+function MyExpensesRoute() {
+  const { user } = useAuth();
+  const office = !!user && user.role !== "Administrator" && user.role !== "Manager" && user.role !== "Viewer";
+  return office ? <MyExpensesPage /> : <NoAccess />;
 }
 
 export default function App() {
@@ -165,34 +175,34 @@ function AppRoutes() {
             <Route
               path="dashboard"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["dashboard.view"]}>
                   <DashboardPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
-            <Route path="workers" element={<WorkersPage />} />
-            <Route path="workers/:id" element={<WorkerProfilePage />} />
+            <Route path="workers" element={<RequirePermission anyOf={["workers.view"]}><WorkersPage /></RequirePermission>} />
+            <Route path="workers/:id" element={<RequirePermission anyOf={["workers.view"]}><WorkerProfilePage /></RequirePermission>} />
             <Route
               path="attendance"
-              element={<AttendancePage guardNavigation />}
+              element={<RequirePermission anyOf={["attendance.view"]}><AttendancePage guardNavigation /></RequirePermission>}
             />
             <Route
               path="payroll"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["payroll.view"]}>
                   <PayrollPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="deductions"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["deductions.view"]}>
                   <DeductionsPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
-            <Route path="leave" element={<LeavePage />} />
+            <Route path="leave" element={<RequirePermission anyOf={["leave.view"]}><LeavePage /></RequirePermission>} />
             <Route path="my-attendance" element={<MyAttendancePage />} />
             <Route path="my-leave" element={<MyLeavePage />} />
             <Route path="my-letters" element={<MyLettersPage />} />
@@ -200,178 +210,171 @@ function AppRoutes() {
             <Route
               path="staff"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["staffAttendance.view"]}>
                   <StaffAttendancePage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="staff-payroll"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["staffPayroll.view"]}>
                   <StaffPayrollPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="staff-leave"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["staffLeave.view"]}>
                   <StaffLeavePage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="invoices"
               element={
-                <RequireRole roles={VIEW_ALL_ROLES}>
+                <RequirePermission anyOf={["invoices.view"]}>
                   <InvoicesPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.overview.view"]}>
                   <FinanceDashboardPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/setup"
               element={
-                <RequireRole roles={FINANCE_EDIT_ROLES}>
+                <RequirePermission anyOf={FINANCE_SETUP_KEYS}>
                   <FinanceSetupPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/bills"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.bills.view"]}>
                   <BillsPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/vat"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.vat.view"]}>
                   <VatPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/books"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.books.view"]}>
                   <BooksPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/petty-cash"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.pettyCash.view"]}>
                   <PettyCashPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
-            <Route
-              path="my-expenses"
-              element={
-                <RequireRole roles={["Employee", "Supervisor", "HR"]}>
-                  <MyExpensesPage />
-                </RequireRole>
-              }
-            />
+            <Route path="my-expenses" element={<MyExpensesRoute />} />
             <Route
               path="finance/cheques"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.cheques.view"]}>
                   <ChequesPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/vouchers"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.vouchers.view"]}>
                   <VouchersPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/payees"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.payees.view"]}>
                   <PayeesPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/partners"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.partners.view"]}>
                   <PartnersPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/reports"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.reports.view"]}>
                   <FinanceReportsPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/accounts"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.accounts.view"]}>
                   <AccountsPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/expenses"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.expenses.view"]}>
                   <ExpensesPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="finance/income"
               element={
-                <RequireRole roles={FINANCE_ROLES}>
+                <RequirePermission anyOf={["finance.income.view"]}>
                   <IncomePage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
-            <Route path="letters" element={<LettersPage />} />
+            <Route path="letters" element={<RequirePermission anyOf={["letters.view", "letters.request"]}><LettersPage /></RequirePermission>} />
             <Route
               path="progress"
               element={
-                <RequireRole roles={SITE_PROGRESS_ROLES}>
+                <RequirePermission anyOf={["progress.view"]}>
                   <SiteProgressPage guardNavigation />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="users"
               element={
-                <RequireRole roles={ADMIN_SCREEN_ROLES}>
+                <RequirePermission anyOf={["users.view"]}>
                   <UserPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
             <Route
               path="settings"
               element={
-                <RequireRole roles={ADMIN_SCREEN_ROLES}>
+                <RequirePermission anyOf={["settings.view"]}>
                   <SettingsPage />
-                </RequireRole>
+                </RequirePermission>
               }
             />
           </Route>

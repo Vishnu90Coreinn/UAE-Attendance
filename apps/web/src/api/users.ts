@@ -25,11 +25,6 @@ export const ADMIN_ASSIGNABLE_ROLES: readonly Role[] = ["Administrator", "Manage
 /** Roles a Manager may assign: HR, Supervisors and Partners (the read-only "Viewer" role). */
 export const MANAGER_ASSIGNABLE_ROLES: readonly Role[] = ["HR", "Supervisor", "Viewer"];
 
-export function assignableRoles(role: Role | undefined): readonly Role[] {
-  if (role === "Viewer") return [];
-  return role === "Administrator" ? ADMIN_ASSIGNABLE_ROLES : MANAGER_ASSIGNABLE_ROLES;
-}
-
 export function listUsers(): Promise<ManagedUser[]> {
   return apiGet<ManagedUser[]>("/api/users");
 }

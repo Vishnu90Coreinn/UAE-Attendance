@@ -192,6 +192,20 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
+    /// <summary>The web app's tests give their users these keys, so the file has to say what the migration really inserts.</summary>
+    [Fact]
+    public async Task SharedFileForTheWebTests_MatchesTheSeededRoles()
+    {
+        var shared = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string[]>>(
+            await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "role-permissions.json")))!;
+        var roles = await RolesAsync();
+
+        Assert.Equal(Roles.All.Order(), shared.Keys.Order());
+        Assert.All(roles, role => Assert.Equal(
+            (role.Name == Roles.Administrator ? Permissions.All.Select(p => p.Key) : role.Permissions.Select(p => p.PermissionKey)).Order(StringComparer.Ordinal),
+            shared[role.Name].Order(StringComparer.Ordinal)));
+    }
+
     private async Task<List<AccessRole>> RolesAsync()
     {
         await using var db = TestUsers.NewContext(database.ConnectionString);

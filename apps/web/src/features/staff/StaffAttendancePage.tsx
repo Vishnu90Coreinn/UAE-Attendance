@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, MapPinOff, TriangleAlert, Clock, UserX, ChevronRight } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import { isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import {
   getStaffDashboard, getStaffDay, getStaffReport, getStaffReportFile,
   type StaffDashboard, type StaffDayRow, type StaffReport,
@@ -24,7 +24,7 @@ function rangeFor(period: Period, anchor: string, from: string, to: string): [st
 
 export function StaffAttendancePage() {
   const { user } = useAuth();
-  const canEdit = !isReadOnly(user?.role);
+  const canEdit = can(user, "staffAttendance.edit");
   const [dash, setDash] = useState<StaffDashboard | null>(null);
   const [rows, setRows] = useState<StaffDayRow[]>([]);
   const [date, setDate] = useState(todayInUae());

@@ -6,7 +6,7 @@ import { listFinAccounts, type FinAccount } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { canViewAll, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, Input, LoadingState, PageHeader, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, Toolbar, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { formatMoney } from "../finance/financeFormat";
@@ -86,7 +86,9 @@ const amount = (value: number) => (value > 0 ? formatMoney(value) : <span classN
 export function DeductionsPage() {
   const { user } = useAuth();
   /** HR, Managers and Administrators can add and change deductions; no other role reaches this screen. */
-  const readOnly = !canViewAll(user?.role) || isReadOnly(user?.role);
+  const canEdit = can(user, "deductions.edit");
+  const canType = can(user, "deductions.types");
+  const canAdvance = can(user, "deductions.advances");
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [month, setMonth] = useState(currentMonth);
@@ -126,7 +128,7 @@ export function DeductionsPage() {
   useEffect(() => {
     let cancelled = false;
     setAdvanceError(null);
-    Promise.all([getAdvances(month), readOnly ? Promise.resolve([] as FinAccount[]) : listFinAccounts()])
+    Promise.all([getAdvances(month), canAdvance ? listFinAccounts() : Promise.resolve([] as FinAccount[])])
       .then(([result, list]) => {
         if (cancelled) return;
         setAdvances(result);
@@ -140,7 +142,7 @@ export function DeductionsPage() {
     return () => {
       cancelled = true;
     };
-  }, [month, attempt, readOnly]);
+  }, [month, attempt, canAdvance]);
 
   const loaded = data?.month === month ? data : null;
   const monthAdvances = advances?.month === month ? advances : null;
@@ -218,9 +220,9 @@ export function DeductionsPage() {
           {vouchers.length > 0 && (
             <Button variant="secondary" icon={printing ? Loader2 : Printer} disabled={printing} onClick={() => void printVouchers(vouchers)}>Print vouchers</Button>
           )}
-          {!readOnly && <Button variant="secondary" icon={ListChecks} onClick={() => setTyping(true)}>Deduction types</Button>}
-          {!readOnly && loaded && !finalised && <Button variant="secondary" icon={ListPlus} onClick={() => setAdding(true)}>Add deductions</Button>}
-          {!readOnly && loaded && !finalised && monthAdvances && <Button icon={HandCoins} className="max-sm:order-first max-sm:col-span-2" onClick={() => setGiving({ search: "" })}>Give advances</Button>}
+          {canType && <Button variant="secondary" icon={ListChecks} onClick={() => setTyping(true)}>Deduction types</Button>}
+          {canEdit && loaded && !finalised && <Button variant="secondary" icon={ListPlus} onClick={() => setAdding(true)}>Add deductions</Button>}
+          {canAdvance && loaded && !finalised && monthAdvances && <Button icon={HandCoins} className="max-sm:order-first max-sm:col-span-2" onClick={() => setGiving({ search: "" })}>Give advances</Button>}
         </div>
       </Toolbar>
 
@@ -310,7 +312,8 @@ export function DeductionsPage() {
           salary={open.salary}
           types={types.filter((t) => t.isActive && t.id !== ADVANCE_TYPE_ID)}
           advances={(monthAdvances?.advances ?? []).filter((a) => a.workerId === open.worker.workerId)}
-          canEdit={!readOnly}
+          canEdit={canEdit}
+          canAdvance={canAdvance}
           finalised={finalised}
           variant={desktop ? "drawer" : "sheet"}
           onClose={() => setOpenId(null)}
