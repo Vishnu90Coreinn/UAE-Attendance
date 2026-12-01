@@ -240,6 +240,14 @@ Done (branch `test/endpoint-access-snapshot`):
 
 What it showed for step 3: some settings are **read** by accounts that cannot open the Settings page. HR and Partner can read document and office staff settings, and Supervisor, HR and Partner can read payroll settings, because other screens need them. Those reads must stay open to those roles, not require `settings.view`.
 
+### Step 2 status
+
+Done: the key catalogue (`apps/api/Auth/Permissions.cs`), the `Roles` and `RolePermissions` tables, and the six built-in roles (migration `AddRolesAndPermissions`). `RoleSeedTests` checks the seeded roles against the recorded access. Nothing reads these tables yet.
+
+One change from section 4: `Users` is not altered. `User.Role` already holds the role name, limited to the six values by a database constraint, so step 3 can find the role by name. The switch to `RoleId` moves to step 5, together with removing that constraint, so there are never two copies of a user's role.
+
+`Employee` is also seeded as a system role, because the app creates those logins itself.
+
 ## 6. Found while analysing
 
 - Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser.
