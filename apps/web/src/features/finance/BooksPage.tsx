@@ -51,7 +51,7 @@ function CheckBanner({ check }: { check: LedgerCheckResult }) {
         <p className="font-semibold">{check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}</p>
         <p>
           {check.allAgree
-            ? `${check.checks.length} checks passed across ${check.journals} journals. Debits and credits are both AED ${formatMoney(check.totalDebit)}.`
+            ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
             : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
         </p>
         {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
