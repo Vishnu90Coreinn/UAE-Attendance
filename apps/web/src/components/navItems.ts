@@ -39,6 +39,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "finance-expenses", label: "Expenses", shortLabel: "Expenses", permissions: ["finance.expenses.view"], path: "/finance/expenses" },
   { key: "finance-bills", label: "Bills", shortLabel: "Bills", permissions: ["finance.bills.view"], path: "/finance/bills" },
   { key: "finance-income", label: "Income", shortLabel: "Income", permissions: ["finance.income.view"], path: "/finance/income" },
+  { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", permissions: ["invoices.view"], path: "/invoices" },
   { key: "finance-petty-cash", label: "Petty Cash", shortLabel: "Petty cash", permissions: ["finance.pettyCash.view"], path: "/finance/petty-cash" },
   { key: "finance-cheques", label: "Cheques", shortLabel: "Cheques", permissions: ["finance.cheques.view"], path: "/finance/cheques" },
   { key: "finance-vouchers", label: "Vouchers", shortLabel: "Vouchers", permissions: ["finance.vouchers.view"], path: "/finance/vouchers" },
@@ -48,7 +49,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "finance-books", label: "Books", shortLabel: "Books", permissions: ["finance.books.view"], path: "/finance/books" },
   { key: "finance-reports", label: "Finance Reports", shortLabel: "Reports", permissions: ["finance.reports.view"], path: "/finance/reports" },
   { key: "finance-setup", label: "Finance Setup", shortLabel: "Setup", permissions: FINANCE_SETUP_KEYS, path: "/finance/setup" },
-  { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", permissions: ["invoices.view"], path: "/invoices" },
   { key: "letters", label: "HR Letters", shortLabel: "Letters", permissions: ["letters.view", "letters.request"], path: "/letters" },
   { key: "progress", label: "Site Progress", shortLabel: "Progress", permissions: ["progress.view"], path: "/progress" },
   { key: "users", label: "User Manager", shortLabel: "Users", permissions: ["users.view"], path: "/users" },
@@ -64,7 +64,7 @@ export function navItemsFor(user: CurrentUser): NavItem[] {
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "invoices", "letters", "users", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "invoices", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 
