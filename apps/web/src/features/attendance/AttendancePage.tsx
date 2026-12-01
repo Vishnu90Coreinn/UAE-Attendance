@@ -491,7 +491,7 @@ export function AttendancePage({
                       pending={pending}
                       maximum={settings.maxBasicHoursPerDay}
                       isManager={isManager}
-                      canDecide={editable && !dirty}
+                      canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                       filter={filter}
                       onChange={change}
                       onApprove={approveOne}
@@ -508,7 +508,7 @@ export function AttendancePage({
                       showPay={showPay}
                       companyRate={settings.overtimeRatePerHour}
                       isManager={isManager}
-                      canDecide={editable && !dirty}
+                      canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                       filter={filter}
                       onChange={change}
                       onApprove={approveOne}
@@ -720,7 +720,7 @@ export function AttendancePage({
                 showPay={showPay}
                 companyRate={settings.overtimeRatePerHour}
                 isManager={isManager}
-                canDecide={editable && !dirty}
+                canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                 onChange={change}
                 onApprove={approveOne}
                 onReject={setRejecting}

@@ -268,6 +268,28 @@ public class RoleManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.DoesNotContain(Roles.Manager, offered);
     }
 
+    [Theory]
+    [InlineData("payroll.pay")]
+    [InlineData("deductions.advances")]
+    [InlineData("invoices.payment.add")]
+    public async Task APayingRole_ChoosesAnAccountByName_WithoutSeeingWhatIsInIt(string key)
+    {
+        var account = await TestFinance.AddAccountAsync(api.ConnectionString, openingDate: new DateOnly(2020, 1, 1));
+        var admin = await SignInAsync(Roles.Administrator);
+        var name = Unique();
+        await CreateAsync(admin, name, [key]);
+        var (_, _, token) = await NewUserAsync(admin, name);
+
+        var response = await api.GetAsync("/api/finance/accounts", token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var seen = (await TestWorkers.ReadJsonAsync(response)).EnumerateArray().Single(a => a.GetProperty("id").GetInt32() == account.Id);
+        Assert.Equal(account.Name, seen.GetProperty("name").GetString());
+        Assert.Equal(0m, seen.GetProperty("balance").GetDecimal());
+        Assert.Equal(0m, seen.GetProperty("openingBalance").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, seen.GetProperty("accountNumber").ValueKind);
+    }
+
     /// <summary>Otherwise editing a built-in role and saving it unchanged would quietly add keys.</summary>
     [Fact]
     public async Task SeededRoles_AlreadyHoldEverythingTheirKeysRequire()

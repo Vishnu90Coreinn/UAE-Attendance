@@ -14,7 +14,7 @@ import { Pager, RowMenu, SortTh, usePaging, useSort, type RowMenuItem } from "..
 import { WorkerStatusBadge } from "./WorkerStatusBadge";
 
 export interface RowActions {
-  onEdit: (worker: Worker) => void;
+  onEdit?: (worker: Worker) => void;
   /** Deactivate, activate and delete are for Managers and Administrators only; HR can edit but not remove. */
   onDeactivate?: (worker: Worker) => void;
   onActivate?: (worker: Worker) => void;
@@ -279,13 +279,13 @@ function WorkerRow({
         <td className="px-4 py-2 md:sticky md:right-0 md:table-cell md:bg-white md:px-2 md:py-3 md:shadow-[-8px_0_8px_-8px_rgb(19_38_42/0.12)]">
           {/* Edit is the everyday action and stays in view; the rest sit behind the menu so Delete is never one slip away. */}
           <div className="flex items-center justify-end gap-1">
-            {actions && (
+            {actions?.onEdit && (
               <ActionButton
                 icon={Pencil}
                 label="Edit"
                 worker={worker}
                 disabled={busy}
-                onClick={actions.onEdit}
+                onClick={actions.onEdit!}
                 tone="text-ink-600 hover:bg-ink-100 hover:text-ink-900"
               />
             )}

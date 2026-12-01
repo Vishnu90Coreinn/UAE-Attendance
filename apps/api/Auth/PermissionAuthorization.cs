@@ -51,12 +51,24 @@ public class RequirePermissionAttribute : AuthorizeAttribute
 /// For lists several finance screens need (accounts, categories, payees and the like): any finance page's view key, or a
 /// setup key, is enough.
 /// </summary>
-public sealed class RequireAnyFinanceAttribute() : RequirePermissionAttribute(
-    Permissions.Finance.OverviewView, Permissions.Finance.AccountsView, Permissions.Finance.ExpensesView, Permissions.Finance.IncomeView,
-    Permissions.Finance.BillsView, Permissions.Finance.PettyCashView, Permissions.Finance.ChequesView, Permissions.Finance.VouchersView,
-    Permissions.Finance.PayeesView, Permissions.Finance.PartnersView, Permissions.Finance.VatView, Permissions.Finance.BooksView,
-    Permissions.Finance.ReportsView, Permissions.Finance.SetupCategories, Permissions.Finance.SetupTaxPeriod,
-    Permissions.Finance.SetupMonthLock, Permissions.Finance.SetupStaff, Permissions.Finance.SetupNumbering);
+public sealed class RequireAnyFinanceAttribute() : RequirePermissionAttribute(Keys)
+{
+    public static readonly string[] Keys =
+    [
+        Permissions.Finance.OverviewView, Permissions.Finance.AccountsView, Permissions.Finance.ExpensesView, Permissions.Finance.IncomeView,
+        Permissions.Finance.BillsView, Permissions.Finance.PettyCashView, Permissions.Finance.ChequesView, Permissions.Finance.VouchersView,
+        Permissions.Finance.PayeesView, Permissions.Finance.PartnersView, Permissions.Finance.VatView, Permissions.Finance.BooksView,
+        Permissions.Finance.ReportsView, Permissions.Finance.SetupCategories, Permissions.Finance.SetupTaxPeriod,
+        Permissions.Finance.SetupMonthLock, Permissions.Finance.SetupStaff, Permissions.Finance.SetupNumbering,
+    ];
+}
+
+/// <summary>
+/// For the account list: any finance page, or a payment made elsewhere (salaries, advances, invoices), which has to say
+/// which account the money moves through. Callers with no finance key get names only.
+/// </summary>
+public sealed class RequireAccountChoiceAttribute() : RequirePermissionAttribute(
+    [.. RequireAnyFinanceAttribute.Keys, Permissions.Payroll.Pay, Permissions.Deductions.Advances, Permissions.Invoices.PaymentAdd]);
 
 /// <summary>On an endpoint that answers on screen or as a file: asking for a file (<c>?format=</c>) also needs this key.</summary>
 [AttributeUsage(AttributeTargets.Method)]

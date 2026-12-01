@@ -72,6 +72,9 @@ public static class PermissionRules
         // Roles are a tab of the User Manager.
         Need(Permissions.RolesAccess.Manage, Permissions.Users.View);
 
+        // A lock is saved with the floors, which takes editing them.
+        Need(Permissions.SiteProgress.Lock, Permissions.SiteProgress.Edit);
+
         // Nobody changes pay they cannot see.
         Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);
 

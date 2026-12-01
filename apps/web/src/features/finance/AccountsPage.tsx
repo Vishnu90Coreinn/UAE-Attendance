@@ -226,16 +226,18 @@ export function AccountsPage() {
         title="Accounts"
         description="Bank and cash balances, calculated from opening balances, entries and transfers."
         actions={
-          canEdit && ready && (
+          (canEdit || canTransfer) && ready && (
             <>
-              {active.length > 1 && (
+              {canTransfer && active.length > 1 && (
                 <Button variant="secondary" icon={ArrowLeftRight} onClick={() => setTransferFrom("any")}>
                   Transfer
                 </Button>
               )}
-              <Button icon={Plus} onClick={() => setEditing("new")}>
-                Add account
-              </Button>
+              {canEdit && (
+                <Button icon={Plus} onClick={() => setEditing("new")}>
+                  Add account
+                </Button>
+              )}
             </>
           )
         }

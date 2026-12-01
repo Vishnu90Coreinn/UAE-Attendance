@@ -32,8 +32,7 @@ export function StaffPayrollPage() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const { user } = useAuth();
-  /** Only a Manager or Administrator issues payslips. */
-  const canIssue = can(user, "staffPayroll.finalise");
+  const canFinalise = can(user, "staffPayroll.finalise");
   const canPayslip = can(user, "staffPayroll.payslip");
   const [asking, setAsking] = useState<"finalise" | "reopen" | null>(null);
   const [finalising, setFinalising] = useState(false);
@@ -103,12 +102,12 @@ export function StaffPayrollPage() {
           <div className="flex flex-wrap gap-2">
             {can(user, "staffPayroll.export") && <Button variant="secondary" icon={Download} onClick={() => void download("excel")} disabled={!summary}>Excel</Button>}
             {can(user, "staffPayroll.export") && <Button variant="secondary" icon={Download} onClick={() => void download("pdf")} disabled={!summary}>PDF</Button>}
-            {canIssue && (
+            {canPayslip && (
               <Button icon={FileText} onClick={() => void payslip()} disabled={!summary || summary.rows.length === 0 || busyId !== null}>
                 All payslips
               </Button>
             )}
-            {canPayslip && summary && (
+            {canFinalise && summary && (
               <Button variant="secondary" icon={finalised ? UnlockKeyhole : LockKeyhole} onClick={() => { setFinaliseError(null); setAsking(finalised ? "reopen" : "finalise"); }} disabled={!finalised && summary.rows.length === 0}>
                 {finalised ? "Reopen month" : "Finalise month"}
               </Button>

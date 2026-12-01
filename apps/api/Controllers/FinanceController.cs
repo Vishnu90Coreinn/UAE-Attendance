@@ -223,8 +223,18 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     // --- accounts --------------------------------------------------------------------------------------------
 
     [HttpGet("accounts")]
-    [RequireAnyFinance]
-    public async Task<IActionResult> Accounts([FromQuery] bool includeInactive, CancellationToken ct) => Ok(await accounts.ListAsync(includeInactive, ct));
+    [RequireAccountChoice]
+    public async Task<IActionResult> Accounts([FromQuery] bool includeInactive, CancellationToken ct)
+    {
+        var list = await accounts.ListAsync(includeInactive, ct);
+        if (RequireAnyFinanceAttribute.Keys.Any(User.Can)) return Ok(list);
+        // Choosing where a payment comes from needs the account's name, not what is in it.
+        return Ok(list.Select(a => a with
+        {
+            BankName = null, AccountNumber = null, Iban = null, OpeningBalance = 0m, Balance = 0m, BankBalance = 0m, UnclearedCheques = 0m,
+            EntryCount = 0, HolderUserId = null, HolderName = null,
+        }));
+    }
 
     [HttpPost("accounts")]
     [RequirePermission(Permissions.Finance.AccountsManage, Permissions.Finance.PettyCashManage)]

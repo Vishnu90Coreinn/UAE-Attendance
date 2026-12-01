@@ -52,6 +52,7 @@ export function WorkersPage() {
   const canDeactivate = can(user, "workers.deactivate");
   const canDelete = can(user, "workers.delete");
   const canManageLogins = can(user, "workers.login.manage");
+  const canLinkLogin = can(user, "workers.login.link", "workers.login.manage");
   // HR adds and edits workers but cannot deactivate or delete them.
   const canEdit = can(user, "workers.edit");
   // A new worker needs a salary and rates, which HR may not set, so only management adds workers.
@@ -193,7 +194,7 @@ export function WorkersPage() {
         />
       )}
 
-      {canEdit && (
+      {(canEdit || canAdd || canDeactivate || canDelete) && (
         <>
           <WorkerFormDialog open={formOpen} worker={editing} hidePay={!can(user, "workers.pay.edit")} onClose={() => setFormOpen(false)} onSaved={handleSaved} />
           <ConfirmDialog
@@ -328,10 +329,10 @@ export function WorkersPage() {
             onPrint={can(user, "workers.export") ? printProfile : undefined}
             busyId={busyId}
             actions={
-              canEdit
+              canEdit || canLinkLogin || canDeactivate || canDelete
                 ? {
-                    onEdit: openForm,
-                    onLogin: setLoginFor,
+                    ...(canEdit && { onEdit: openForm }),
+                    ...(canLinkLogin && { onLogin: setLoginFor }),
                     ...(canDeactivate && {
                       onDeactivate: (worker: Worker) => ask("deactivate", worker),
                       onActivate: activate,
@@ -468,10 +469,10 @@ export function WorkersPage() {
           onPrint={can(user, "workers.export") ? printProfile : undefined}
           busyId={busyId}
           actions={
-            canEdit
+            canEdit || canLinkLogin || canDeactivate || canDelete
               ? {
-                  onEdit: openForm,
-                  onLogin: setLoginFor,
+                  ...(canEdit && { onEdit: openForm }),
+                  ...(canLinkLogin && { onLogin: setLoginFor }),
                   ...(canDeactivate && {
                     onDeactivate: (worker: Worker) => ask("deactivate", worker),
                     onActivate: activate,

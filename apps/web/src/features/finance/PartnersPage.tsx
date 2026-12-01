@@ -79,7 +79,7 @@ function CapitalPanel({ data }: { data: FinPartners }) {
   );
 }
 
-function PartnerCard({ partner, canEdit, onEdit, onAdd }: { partner: FinPartner; canEdit: boolean; onEdit: () => void; onAdd: () => void }) {
+function PartnerCard({ partner, canEdit, canMoveCapital, onEdit, onAdd }: { partner: FinPartner; canEdit: boolean; canMoveCapital: boolean; onEdit: () => void; onAdd: () => void }) {
   return (
     <article aria-label={partner.name} className={cx("flex flex-col rounded-card border border-line bg-white p-5 shadow-card", !partner.isActive && "bg-ink-50")}>
       <header className="flex items-start gap-3">
@@ -119,16 +119,18 @@ function PartnerCard({ partner, canEdit, onEdit, onAdd }: { partner: FinPartner;
         </div>
       </dl>
 
-      {canEdit && (
+      {(canEdit || canMoveCapital) && (
         <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
-          {partner.isActive && (
+          {canMoveCapital && partner.isActive && (
             <Button size="sm" variant="secondary" icon={Plus} onClick={onAdd} aria-label={`Add capital for ${partner.name}`}>
               Add capital
             </Button>
           )}
-          <Button size="sm" variant="ghost" icon={Pencil} onClick={onEdit} aria-label={`Edit ${partner.name}`}>
-            Edit
-          </Button>
+          {canEdit && (
+            <Button size="sm" variant="ghost" icon={Pencil} onClick={onEdit} aria-label={`Edit ${partner.name}`}>
+              Edit
+            </Button>
+          )}
         </div>
       )}
     </article>
@@ -227,17 +229,23 @@ export function PartnersPage() {
         title="Partners"
         description="Capital each partner has put in. Capital is never income or an expense."
         actions={
-          canEdit && ready && (
+          (canEdit || canMoveCapital) && ready && (
             <>
-              <Button variant="secondary" icon={UserPlus} onClick={() => setEditing("new")}>
-                Add partner
-              </Button>
-              <Button variant="secondary" icon={ArrowUpFromLine} disabled={!canRecord} onClick={() => setCapital({ kind: "CapitalOut" })}>
-                Return capital
-              </Button>
-              <Button icon={Plus} disabled={!canRecord} onClick={() => setCapital({ kind: "Capital" })}>
-                Add capital
-              </Button>
+              {canEdit && (
+                <Button variant="secondary" icon={UserPlus} onClick={() => setEditing("new")}>
+                  Add partner
+                </Button>
+              )}
+              {canMoveCapital && (
+                <>
+                  <Button variant="secondary" icon={ArrowUpFromLine} disabled={!canRecord} onClick={() => setCapital({ kind: "CapitalOut" })}>
+                    Return capital
+                  </Button>
+                  <Button icon={Plus} disabled={!canRecord} onClick={() => setCapital({ kind: "Capital" })}>
+                    Add capital
+                  </Button>
+                </>
+              )}
             </>
           )
         }
@@ -265,7 +273,7 @@ export function PartnersPage() {
           </Arrive>
           <Arrive order={1} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {ready.partners.partners.map((p) => (
-              <PartnerCard key={p.id} partner={p} canEdit={canEdit} onEdit={() => setEditing(p)} onAdd={() => setCapital({ kind: "Capital", partnerId: p.id })} />
+              <PartnerCard key={p.id} partner={p} canEdit={canEdit} canMoveCapital={canMoveCapital} onEdit={() => setEditing(p)} onAdd={() => setCapital({ kind: "Capital", partnerId: p.id })} />
             ))}
           </Arrive>
 

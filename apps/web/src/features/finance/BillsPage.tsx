@@ -107,14 +107,14 @@ function BillRow({ order, bill, canEdit, canPay, canVoid, onPay, onVoid, onTakeB
       )}
       {(canEdit || canPay || canVoid) && !voided && (
         <div className="-ml-3 flex flex-wrap gap-1">
-          {(bill.files?.length ?? 0) < 5 && (
+          {canEdit && (bill.files?.length ?? 0) < 5 && (
             <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 focus-within:outline-2 focus-within:outline-brand-500">
               <Paperclip aria-hidden="true" size={14} /> Attach invoice
               <input type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" aria-label={`Attach the supplier's invoice to ${bill.billNo}`} onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ""; if (picked.length > 0) onAddFiles(picked); }} />
             </label>
           )}
-          {bill.balance > 0 && <Button size="sm" variant="ghost" icon={Wallet} className="text-brand-700" onClick={onPay} aria-label={`Pay ${bill.billNo}`}>Pay</Button>}
-          {bill.paid === 0 && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={onVoid} aria-label={`Void ${bill.billNo}`}>Void</Button>}
+          {canPay && bill.balance > 0 && <Button size="sm" variant="ghost" icon={Wallet} className="text-brand-700" onClick={onPay} aria-label={`Pay ${bill.billNo}`}>Pay</Button>}
+          {canVoid && bill.paid === 0 && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={onVoid} aria-label={`Void ${bill.billNo}`}>Void</Button>}
         </div>
       )}
     </Arrive>

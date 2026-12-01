@@ -54,7 +54,7 @@ export function WorkersPhoneList({
         const { done, total } = onboardingProgress(worker);
         const place = [worker.department, worker.workLocation].filter(Boolean).join(" · ");
         const items: RowMenuItem[] = [
-          ...(actions ? [{ label: "Edit", icon: Pencil, disabled: busy, onSelect: () => actions.onEdit(worker) }] : []),
+          ...(actions?.onEdit ? [{ label: "Edit", icon: Pencil, disabled: busy, onSelect: () => actions.onEdit!(worker) }] : []),
           ...workerMenuItems(worker, actions, onPrint, busy),
         ];
         return (
