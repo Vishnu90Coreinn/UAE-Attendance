@@ -107,6 +107,10 @@
   }
 }
 
+/* Sign-in page: a phone on its side, and a wide screen without much height. */
+@custom-variant short (@media (max-height: 500px) and (max-width: 1023px));
+@custom-variant squat (@media (max-height: 700px) and (min-width: 1024px));
+
 /* Select: a custom chevron so every device draws the same control. */
 .select-control {
   appearance: none;
@@ -191,12 +195,17 @@ html [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible
   from { opacity: 0; transform: translateY(16px); }
   to { opacity: 1; transform: translateY(0); }
 }
-@keyframes drift {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-40px, 30px, 0); }
-}
 .anim-rise { animation: rise-in 600ms ease-out var(--delay, 0ms) both; }
-.anim-drift { animation: drift 14s ease-in-out infinite; }
+/* The tower's windows come on one after another. */
+@keyframes light-on {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.anim-light { animation: light-on 500ms ease-out var(--delay, 0ms) both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-rise,
+  .anim-light { animation-delay: 0ms; }
+}
 
 @media print {
   /* Paper never shows a half-drawn bar or a passing message. */

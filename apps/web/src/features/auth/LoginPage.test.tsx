@@ -54,6 +54,16 @@ describe("LoginPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("introduces both halves of the system, finance included", () => {
+    renderLogin();
+
+    expect(screen.getByRole("list", { name: "People" })).toHaveTextContent("Payroll");
+    const finance = screen.getByRole("list", { name: "Finance" });
+    expect(finance).toHaveTextContent("Expenses & bills");
+    expect(finance).toHaveTextContent("Income & invoices");
+    expect(finance).toHaveTextContent("Accounts & VAT");
+  });
+
   it("submits the credentials and goes to the home page", async () => {
     login.mockResolvedValue(undefined);
     renderLogin();
