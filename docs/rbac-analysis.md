@@ -1,0 +1,250 @@
+# Roles and permissions: analysis and design
+
+Date: 1 December 2026. Analysis only; no application code was changed.
+
+**Decision (1 December 2026, final):** permissions are **action-level keys** grouped by action (view, create, edit, delete, approve, export and a few special ones). This replaces the None / View / Edit / Full page levels considered earlier the same day. It is not one permission per button.
+
+## 1. How this was checked
+
+- Ran the API and web app locally and walked the screens signed in as Administrator.
+- The "My ..." self-service pages need a login linked to an employee record, so those come from the code.
+- Other roles were not clicked through. "Who today" comes from the server policies and the web role checks.
+- Dialogs were not all opened, so a few in-dialog actions come from the code.
+
+## 2. How access works today
+
+- Six fixed roles, one per user, stored as a text column `User.Role`: Administrator, Manager, Supervisor, HR, Viewer (shown as "Partner"), Employee.
+- Server: 8 named policies over 252 endpoints (129 of them write data), plus `ViewerReadOnlyMiddleware`, `EmployeeScopeMiddleware` and role checks inside services.
+- Web: `permissions.ts`, `navItems.ts`, `RequireRole` and role checks in 34 files.
+- One per-user switch exists: `CanSubmitExpenses`.
+- The user is re-read from the database on every request (`Program.cs`, `OnTokenValidated`), so permission changes can apply immediately.
+
+## 3. Permission catalogue
+
+These are also the starting values for each current role, chosen to match today exactly.
+**M** Manager, **S** Supervisor, **H** HR, **P** Partner. Administrator has every key. Employee has none (self-service only).
+
+### Dashboard, workers, attendance, leave
+
+| Key | Allows | Who today |
+|---|---|---|
+| `dashboard.view` | Dashboard figures and lists | M H P |
+| `workers.view` | List and profile | M S H P |
+| `workers.pay.view` | See pay, daily pay, bank and card details | M H P |
+| `workers.export` | Download worker record | M H P |
+| `workers.create` | Add worker | M |
+| `workers.edit` | Edit details | M H |
+| `workers.pay.edit` | Edit pay and rates | M |
+| `workers.deactivate` | Activate or deactivate | M |
+| `workers.delete` | Delete | M |
+| `workers.login.link` | Link an existing login | M H |
+| `workers.login.manage` | Create or remove a worker login | M |
+| `attendance.view` | See a day | M S H P |
+| `attendance.edit` | Mark, hours, save, clear, copy yesterday | M S |
+| `attendance.approve` | Approve or reject; lock-level changes | M |
+| `attendance.export` | PDF and Excel | M S H P |
+| `leave.view` | Requests, balances, photo | M S H P |
+| `leave.create` | New request; delete own pending | M S |
+| `leave.approve` | Approve or reject | M |
+| `leave.delete` | Delete any request | M |
+| `leave.export` | Monthly report and export | M S H P |
+
+### Payroll, deductions, office staff
+
+| Key | Allows | Who today |
+|---|---|---|
+| `payroll.view` | Monthly report | M H P |
+| `payroll.export` | PDF and payslips | M H P |
+| `payroll.pay` | Record or void salary payments, attach files | M H |
+| `payroll.finalise` | Finalise or reopen month | M |
+| `deductions.view` | See deductions and advances | M H P |
+| `deductions.edit` | Add or change deductions | M H |
+| `deductions.types` | Manage deduction types | M H |
+| `deductions.advances` | Give or void advances, attach files | M H |
+| `deductions.own` | Change one's own deductions and advances | M |
+| `staffAttendance.view` | Roll call, day, report | M H P |
+| `staffAttendance.edit` | Add or void punches | M H |
+| `staffAttendance.export` | Excel and PDF | M H P |
+| `staffLeave.view` | Requests, balances, documents | M H P |
+| `staffLeave.approve` | Approve or reject | M |
+| `staffLeave.types` | Manage leave types | M |
+| `staffLeave.export` | Export | M H P |
+| `staffPayroll.view` | Summary | M H P |
+| `staffPayroll.export` | Excel and PDF | M H P |
+| `staffPayroll.payslip` | Download payslips | M P |
+| `staffPayroll.finalise` | Finalise or reopen month | M |
+
+### Invoices, letters, site progress
+
+| Key | Allows | Who today |
+|---|---|---|
+| `invoices.view` | List and preview | M H P |
+| `invoices.export` | CSV and PDF | M H P |
+| `invoices.create` | New and duplicate | M |
+| `invoices.edit` | Edit draft | M |
+| `invoices.delete` | Delete draft | M |
+| `invoices.issue` | Issue | M |
+| `invoices.cancel` | Cancel | M |
+| `invoices.payment.add` | Record payment | M H |
+| `invoices.payment.remove` | Remove payment | M |
+| `invoices.clients` | Add or edit clients | M |
+| `letters.view` | All requests (without it, only one's own) | M H P |
+| `letters.request` | Raise a request, see own | M S |
+| `letters.prepareOwn` | Prepare requests one raised | M |
+| `letters.prepareAll` | Prepare any site worker request | H |
+| `letters.prepareEmployee` | Prepare office employees' requests | M |
+| `letters.approve` | Approve or return | M |
+| `letters.download` | Open and download approved letters | M H P |
+| `progress.view` | Status and history | M S P |
+| `progress.export` | PDF and CSV | M S P |
+| `progress.edit` | Update floors and notes, add floor | M S |
+| `progress.lock` | Lock or unlock floor | M |
+| `progress.projects` | New or edit project | M |
+| `progress.delete` | Delete a day's report | M |
+
+### Finance
+
+| Key | Allows | Who today |
+|---|---|---|
+| `finance.overview.view` | Overview and needs-attention | M H P |
+| `finance.accounts.view` | Accounts, balances, IBAN | M H P |
+| `finance.accounts.manage` | Add, edit, activate, deactivate | M H |
+| `finance.accounts.transfer` | Transfer and void transfer | M H |
+| `finance.expenses.view` | Expenses and receipts | M H P |
+| `finance.expenses.create` | Add | M H |
+| `finance.expenses.edit` | Edit | M H |
+| `finance.expenses.void` | Void | M H |
+| `finance.expenses.approve` | Approve or reject staff expenses | M H |
+| `finance.expenses.import` | Import from Excel | M H |
+| `finance.income.view` | Income | M H P |
+| `finance.income.create` | Add | M H |
+| `finance.income.edit` | Edit | M H |
+| `finance.income.void` | Void | M H |
+| `finance.income.import` | Import from Excel | M H |
+| `finance.bills.view` | Bills and files | M H P |
+| `finance.bills.create` | Enter bills, attach or remove files | M H |
+| `finance.bills.pay` | Pay and take back a payment | M H |
+| `finance.bills.void` | Void | M H |
+| `finance.pettyCash.view` | Petty cash | M H P |
+| `finance.pettyCash.manage` | Add account, give or take back cash | M H |
+| `finance.cheques.view` | Cheques | M H P |
+| `finance.cheques.edit` | Add and edit | M H |
+| `finance.cheques.status` | Change status | M H |
+| `finance.vouchers.view` | View and download | M H P |
+| `finance.vouchers.edit` | Edit voucher | M H |
+| `finance.payees.view` | Payees | M H P |
+| `finance.payees.manage` | Add and edit | M H |
+| `finance.partners.view` | Partners and capital | M H P |
+| `finance.partners.manage` | Add and edit partners | M H |
+| `finance.partners.capital` | Add, return, correct, void capital | M H |
+| `finance.vat.view` | VAT report | M H P |
+| `finance.vat.export` | Excel, PDF, CSV | M H P |
+| `finance.books.view` | Statements, owed, records | M H P |
+| `finance.books.export` | Excel, PDF, CSV | M H P |
+| `finance.books.journals` | Post and reverse journals, sync | M H |
+| `finance.books.recurring` | Recurring entries | M H |
+| `finance.books.chart` | Chart of accounts | M H |
+| `finance.books.closeYear` | Close year | M H |
+| `finance.books.admin` | Account mapping, reopen year, rebuild | Administrator only |
+| `finance.reports.view` | Reports | M H P |
+| `finance.reports.export` | Excel, PDF, CSV | M H P |
+| `finance.setup.categories` | Categories and VAT defaults | M H |
+| `finance.setup.taxPeriod` | VAT period | M H |
+| `finance.setup.monthLock` | Lock or unlock month | M H |
+| `finance.setup.staff` | Who can enter expenses | M H |
+| `finance.setup.numbering` | Voucher numbers | M H |
+
+The Finance Setup page shows when a role has any `finance.setup.*` key.
+
+### Administration
+
+| Key | Allows | Who today |
+|---|---|---|
+| `users.view` | See users | M |
+| `users.manage` | Add, change role, deactivate, delete, reset password | M (assignable roles only, see safety rule 2) |
+| `roles.manage` | **New:** create and edit roles | Administrator only |
+| `settings.view` | See settings | M |
+| `settings.company` | Company, payroll, signatures | M |
+| `settings.documents` | Letterhead, logo, seal, bank details | M |
+| `settings.staff` | Office location, hours, holidays | M |
+
+### Outside the catalogue
+
+- Self-service (sign in and out, own leave, own letters, own profile) follows whether the login is linked to an employee record.
+- Submitting own expenses keeps the existing per-user "can submit expenses" switch.
+
+## 4. Design
+
+### Principle
+
+Permission keys are fixed in code, because each one guards real code. Roles are data: the Administrator creates them by ticking keys.
+
+### Data
+
+```
+Role            Id, Name, Description, IsSystem, AssignableByUserManagers
+RolePermission  RoleId, PermissionKey
+User            RoleId   (replaces the Role text column)
+```
+
+One role per user. No per-user overrides. The six current roles are seeded with the values above.
+
+### Server
+
+- One file, `Permissions.cs`, lists every key with its label and group.
+- Each endpoint declares its key, for example `[RequirePermission(Permissions.Invoices.Issue)]`, replacing the 8 policies.
+- A role's keys are loaded in `OnTokenValidated`, not stored in the token, so changes apply on the next request.
+- Endpoints that declare nothing are refused, apart from an explicit list (sign-in, health, self-service, push). A test enforces this. This replaces both middlewares.
+- Role-name checks in services (wage hiding, letters, attendance and site locks, advances, expense submitters) become key checks.
+- Push notifications are sent by role name today (`NotifyRolesAsync`). They must select by key, or custom roles will receive nothing.
+- Where one screen needs another's data (the account list inside the expense form), the read endpoint accepts either key.
+- Some endpoints serve several actions (an update that changes both details and pay). These need a second check inside the service.
+
+### Web
+
+- `/api/auth/me` returns the key list.
+- `can("invoices.issue")` replaces `isManagement`, `canViewAll`, `isReadOnly` and `canEditFinance`.
+- Menu and routes check the page's view key. The landing page is the first page the user can open.
+
+### Roles screen
+
+A **Roles** tab in User Manager: list of roles with user counts; create, copy, rename, delete (only when unused). The editor groups keys by module in collapsible sections, with "select all" per module and search. Ticking an action also ticks that page's view key, and unticking view clears the page's actions. `letters.request` is the exception: it must not tick `letters.view`, which would show every request instead of one's own. Sensitive keys (pay, delete, finalise, users, roles) are marked. Changes are written to the audit log.
+
+### Fixed safety rules
+
+1. At least one active Administrator always exists; the Administrator role cannot be edited.
+2. Nobody can grant a key they do not hold, or edit their own role.
+   - Each role has a setting, "can be assigned by user managers". Someone with `users.manage` but not `roles.manage` can assign, and manage users in, only those roles. Seeded on for Supervisor, HR, Partner and Employee; off for Manager and Administrator.
+   - A "no more access than your own" comparison would not work: HR holds `letters.prepareAll`, which Manager does not, so Managers could no longer assign HR. It would also let a Manager create other Managers, which is not allowed today.
+3. Finalised payroll months and locked finance months stay locked for every role.
+
+## 5. Delivery
+
+| Step | Work | Result |
+|---|---|---|
+| 1 | Test that records today's allow or deny for every endpoint and role | Safety net |
+| 2 | Key catalogue, tables, migration, seeded roles | No visible change |
+| 3 | Move server checks to keys, module by module | Step 1 test still passes |
+| 4 | Move web checks to `can()` | No visible change |
+| 5 | Roles screen and assigning custom roles | Feature visible |
+| 6 | Check each role in the browser, update guides | Release |
+
+One pull request per step.
+
+### Step 1 status
+
+Done (branch `test/endpoint-access-snapshot`):
+
+- `apps/api.Tests/Integration/EndpointAccessSnapshotTests.cs` calls every endpoint as each account and compares with `endpoint-access.txt` beside it. It covers all 252 endpoints, plus one extra row for linking an existing login.
+- One record-level rule had no test (HR giving or voiding their own salary advance); added to `SalaryAdvanceTests.cs`.
+
+What it showed for step 3: some settings are **read** by accounts that cannot open the Settings page. HR and Partner can read document and office staff settings, and Supervisor, HR and Partner can read payroll settings, because other screens need them. Those reads must stay open to those roles, not require `settings.view`.
+
+## 6. Found while analysing
+
+- Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser.
+
+## 7. Open decisions
+
+1. Who manages roles: Administrator only (assumed above).
+2. Limiting a role to certain sites or departments: not in the first version (assumed above).
