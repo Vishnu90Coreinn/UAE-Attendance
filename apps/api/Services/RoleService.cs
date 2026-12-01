@@ -1,0 +1,135 @@
+using System.Data;
+using HrPayroll.Api.Auth;
+using HrPayroll.Api.Data;
+using HrPayroll.Api.Data.Entities;
+using HrPayroll.Api.Dtos;
+using Microsoft.EntityFrameworkCore;
+
+namespace HrPayroll.Api.Services;
+
+public sealed record RoleResult(int Status, RoleResponse? Role = null, string? Message = null, Dictionary<string, string[]>? Errors = null);
+
+/// <summary>Creating and changing roles. Only the Administrator reaches this (see <see cref="PermissionRules.NotGrantable"/>).</summary>
+public sealed class RoleService(AppDbContext db, IAuditLogger audit)
+{
+    /// <summary>The built-in roles in the order people know them, then the others by name.</summary>
+    private static readonly string[] BuiltInOrder =
+        [Roles.Administrator, Roles.Manager, Roles.HR, Roles.Supervisor, Roles.Viewer, Roles.Employee];
+
+    private static bool IsBuiltIn(string name) => Roles.All.Contains(name, StringComparer.OrdinalIgnoreCase);
+
+    private static int Order(string name) => Array.IndexOf(BuiltInOrder, name) is var at && at < 0 ? BuiltInOrder.Length : at;
+
+    public static List<PermissionResponse> Catalogue() =>
+        Permissions.All.Where(p => !PermissionRules.NotGrantable.Contains(p.Key))
+            .Select(p => new PermissionResponse(p.Key, p.Module, p.Label, PermissionRules.Sensitive.Contains(p.Key),
+                PermissionRules.OnlyReads(p.Key), PermissionRules.Requires.GetValueOrDefault(p.Key, [])))
+            .ToList();
+
+    public async Task<List<RoleResponse>> ListAsync(CancellationToken ct)
+    {
+        var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).ToListAsync(ct);
+        var counts = await db.Users.GroupBy(u => u.Role).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, StringComparer.OrdinalIgnoreCase, ct);
+        return roles.OrderBy(r => Order(r.Name)).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r => ToResponse(r, counts.GetValueOrDefault(r.Name))).ToList();
+    }
+
+    /// <summary>
+    /// The role names a caller may give an account. The Administrator may give any; anyone else only the roles marked for
+    /// user managers. The Employee role is given from the worker's record, not here.
+    /// </summary>
+    public async Task<List<string>> AssignableAsync(bool administrator, CancellationToken ct)
+    {
+        var names = await db.Roles.AsNoTracking().Where(r => (administrator || r.AssignableByUserManagers) && r.Name != Roles.Employee)
+            .Select(r => r.Name).ToListAsync(ct);
+        return names.OrderBy(Order).ThenBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public Task<RoleResult> CreateAsync(SaveRoleRequest request, string actor, CancellationToken ct) => SaveAsync(null, request, actor, ct);
+
+    public Task<RoleResult> UpdateAsync(int id, SaveRoleRequest request, string actor, CancellationToken ct) => SaveAsync(id, request, actor, ct);
+
+    public async Task<RoleResult> DeleteAsync(int id, string actor, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        var role = await db.Roles.SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (role is null) return new(404, Message: "The role was not found.");
+        if (IsBuiltIn(role.Name)) return new(409, Message: "A built-in role cannot be deleted.");
+        var users = await db.Users.CountAsync(u => u.Role == role.Name, ct);
+        if (users > 0)
+            return new(409, Message: $"{users} {(users == 1 ? "account has" : "accounts have")} this role. Give {(users == 1 ? "it" : "them")} another role first.");
+
+        db.Roles.Remove(role);
+        audit.Write("RoleDeleted", actor, nameof(AccessRole), role.Id.ToString(), new { role = role.Name });
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return new(204);
+    }
+
+    private async Task<RoleResult> SaveAsync(int? id, SaveRoleRequest request, string actor, CancellationToken ct)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        AccessRole? role = null;
+        if (id is not null)
+        {
+            role = await db.Roles.Include(r => r.Permissions).SingleOrDefaultAsync(r => r.Id == id, ct);
+            if (role is null) return new(404, Message: "The role was not found.");
+            if (role.IsSystem) return new(409, Message: "This role cannot be changed.");
+        }
+
+        var name = request.Name.Trim();
+        var builtIn = role is not null && IsBuiltIn(role.Name);
+        var errors = new Dictionary<string, string[]>();
+        if (name.Length < 2) errors["name"] = ["Enter a name of at least 2 characters."];
+        else if (builtIn && name != role!.Name) errors["name"] = ["A built-in role keeps its name."];
+        // "Partner" is what the screens call the Viewer role.
+        else if (!builtIn && (IsBuiltIn(name) || name.Equals("Partner", StringComparison.OrdinalIgnoreCase)))
+            errors["name"] = ["That name belongs to a built-in role."];
+        else if (await db.Roles.AnyAsync(r => r.Name == name && r.Id != (id ?? 0), ct)) errors["name"] = ["Another role has this name."];
+
+        var known = Catalogue().Select(p => p.Key).ToHashSet();
+        var unknown = request.Permissions.Where(k => !known.Contains(k)).ToList();
+        if (unknown.Count > 0) errors["permissions"] = [$"These cannot be given to a role: {string.Join(", ", unknown)}."];
+        if (errors.Count > 0) return new(400, Errors: errors);
+
+        var keys = PermissionRules.WithRequired(request.Permissions)
+            .Where(k => !request.IsReadOnly || PermissionRules.OnlyReads(k))
+            .ToHashSet();
+        var before = role?.Permissions.Select(p => p.PermissionKey).ToHashSet() ?? [];
+        if (role is null)
+        {
+            role = new AccessRole();
+            db.Roles.Add(role);
+        }
+
+        var previousName = role.Name;
+        role.Name = name;
+        role.Description = request.Description?.Trim() ?? "";
+        role.IsReadOnly = request.IsReadOnly;
+        role.AssignableByUserManagers = request.AssignableByUserManagers;
+        role.Permissions.RemoveAll(p => !keys.Contains(p.PermissionKey));
+        role.Permissions.AddRange(keys.Where(k => !before.Contains(k)).Select(k => new AccessRolePermission { PermissionKey = k }));
+        await db.SaveChangesAsync(ct);
+
+        audit.Write(id is null ? "RoleCreated" : "RoleChanged", actor, nameof(AccessRole), role.Id.ToString(), new
+        {
+            role = role.Name,
+            previousName = id is null || previousName == role.Name ? null : previousName,
+            role.IsReadOnly,
+            role.AssignableByUserManagers,
+            added = keys.Except(before).Order().ToArray(),
+            removed = before.Except(keys).Order().ToArray(),
+        });
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        var users = await db.Users.CountAsync(u => u.Role == role.Name, ct);
+        return new(id is null ? 201 : 200, ToResponse(role, users));
+    }
+
+    private static RoleResponse ToResponse(AccessRole r, int users) => new(
+        r.Id, r.Name, r.Description, IsBuiltIn(r.Name), r.IsSystem, r.IsReadOnly, r.AssignableByUserManagers, users,
+        r.Name == Roles.Administrator
+            ? Permissions.All.Select(p => p.Key).ToList()
+            : r.Permissions.Select(p => p.PermissionKey).Order(StringComparer.Ordinal).ToList());
+}

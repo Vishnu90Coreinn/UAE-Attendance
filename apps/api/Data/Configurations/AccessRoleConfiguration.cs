@@ -11,7 +11,7 @@ public class AccessRoleConfiguration : IEntityTypeConfiguration<AccessRole>
     public void Configure(EntityTypeBuilder<AccessRole> builder)
     {
         builder.ToTable("Roles");
-        builder.Property(r => r.Name).HasMaxLength(20).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
+        builder.Property(r => r.Name).HasMaxLength(50).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
         builder.HasIndex(r => r.Name).IsUnique();
         builder.Property(r => r.Description).HasMaxLength(200).IsRequired();
         builder.HasMany(r => r.Permissions).WithOne().HasForeignKey(p => p.RoleId).OnDelete(DeleteBehavior.Cascade);

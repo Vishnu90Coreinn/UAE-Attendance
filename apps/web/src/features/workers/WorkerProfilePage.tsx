@@ -156,6 +156,7 @@ export function WorkerProfilePage() {
   const showPay = can(user, "workers.pay.view");
   const editsPay = can(user, "workers.pay.edit");
   const canEdit = can(user, "workers.edit");
+  const canDownload = can(user, "workers.export");
   const workerId = Number(id);
   const desktop = useIsDesktop();
 
@@ -226,6 +227,7 @@ export function WorkerProfilePage() {
           showPay={showPay}
           showRates={editsPay}
           canEdit={canEdit}
+          canDownload={canDownload}
           onEdit={() => setEditing(true)}
           onDownload={() => void download(worker)}
           tenure={tenure(worker.joinDate)}
@@ -278,7 +280,7 @@ export function WorkerProfilePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {showPay && (
+            {canDownload && (
               <Button variant="secondary" icon={Download} onClick={() => void download(worker)}>
                 Download record
               </Button>

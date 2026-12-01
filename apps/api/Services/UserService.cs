@@ -43,7 +43,8 @@ public sealed class UserService(
     public async Task<UserResult> CreateAsync(CreateUserRequest request, string actor, bool administrator, CancellationToken ct)
     {
         var username = request.Username.Trim();
-        var errors = Validate(username, request.Password, request.Role, validatePassword: true);
+        var errors = Validate(username, request.Password, validatePassword: true);
+        if (!await IsRoleAsync(request.Role, ct)) errors["role"] = "Select a valid role.";
         if (errors.Count > 0) return Invalid(errors);
         if (!administrator && !await IsManagerAssignableAsync(request.Role, ct)) return Forbidden();
 
@@ -78,7 +79,8 @@ public sealed class UserService(
 
     public async Task<UserResult> UpdateAsync(int id, UpdateUserRequest request, int actorId, string actor, bool administrator, CancellationToken ct)
     {
-        var errors = Validate(null, null, request.Role, validatePassword: false);
+        var errors = Validate(null, null, validatePassword: false);
+        if (!await IsRoleAsync(request.Role, ct)) errors["role"] = "Select a valid role.";
         if (errors.Count > 0) return Invalid(errors);
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -86,6 +88,8 @@ public sealed class UserService(
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
         if (!administrator && (!await IsManagerAssignableAsync(user.Role, ct) || !await IsManagerAssignableAsync(request.Role, ct))) return Forbidden();
+        // Otherwise someone managing users could move themselves to a role with more access.
+        if (!administrator && id == actorId && user.Role != request.Role) return Forbidden();
         if (id == actorId && !request.Active) return new(UserOutcome.Conflict, Message: SelfMutationMessage);
         if (RemovesActiveAdministrator(user, request.Role, request.Active) &&
             !await db.Users.AnyAsync(x => x.Id != id && x.IsActive && x.Role == Roles.Administrator, ct))
@@ -156,11 +160,10 @@ public sealed class UserService(
         return new(UserOutcome.Success);
     }
 
-    private static Dictionary<string, string> Validate(string? username, string? password, string role, bool validatePassword)
+    private static Dictionary<string, string> Validate(string? username, string? password, bool validatePassword)
     {
         var errors = new Dictionary<string, string>();
         if (username is not null && username.Length == 0) errors["username"] = "Username is required.";
-        if (!Roles.All.Contains(role)) errors["role"] = "Select a valid role.";
         if (validatePassword && password is not null && username is not null)
         {
             var error = PasswordPolicy.Validate(password, username);
@@ -168,6 +171,10 @@ public sealed class UserService(
         }
         return errors;
     }
+
+    /// <summary>The name must be a role's name exactly: the database compares without case, the code does not.</summary>
+    private async Task<bool> IsRoleAsync(string role, CancellationToken ct) =>
+        await db.Roles.Where(r => r.Name == role).Select(r => r.Name).SingleOrDefaultAsync(ct) == role;
 
     private async Task LockAsync(CancellationToken ct)
     {

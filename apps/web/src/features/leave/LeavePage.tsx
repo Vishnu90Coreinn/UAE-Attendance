@@ -46,6 +46,7 @@ const selectClass =
 export function LeavePage() {
   const { user } = useAuth();
   const rights = { create: can(user, "leave.create"), decide: can(user, "leave.approve"), deleteAny: can(user, "leave.delete") };
+  const canExport = can(user, "leave.export");
   const desktop = useIsDesktop();
   /** Phone only: which status the chips are showing; the list is filtered here so every chip keeps its count. */
   const [chip, setChip] = useState<LeaveStatus | "">("");
@@ -189,7 +190,7 @@ export function LeavePage() {
       <section className={`min-w-0 ${PAGE_GAP} pb-20`}>
         <PhoneTitle
           title="Leave"
-          actions={<RowMenu label="More actions" className="shrink-0" items={[{ label: "Monthly report", icon: FileText, onSelect: () => setReportOpen(true) }]} />}
+          actions={canExport ? <RowMenu label="More actions" className="shrink-0" items={[{ label: "Monthly report", icon: FileText, onSelect: () => setReportOpen(true) }]} /> : undefined}
         />
 
         {(rows.length > 0 || chip !== "" || workerId !== "") && (
@@ -383,7 +384,7 @@ export function LeavePage() {
           </select>
         </label>
       </div>
-      <LeaveReport
+      {canExport && <LeaveReport
         workers={workers}
         workerId={workerId}
         disabled={busy || !workersReady}
@@ -395,7 +396,7 @@ export function LeavePage() {
           setSuccess(null);
           setError(message);
         }}
-      />
+      />}
       {workersError && (
         <LoadError
           message={`Worker options could not be loaded. ${workersError}`}

@@ -5,6 +5,7 @@ import * as financeApi from "../../api/finance";
 import { FinanceSetupPage } from "./FinanceSetupPage";
 
 vi.mock("../../api/finance");
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, username: "admin", role: "Administrator" } }) }));
 
 beforeEach(() => {
   vi.resetAllMocks();

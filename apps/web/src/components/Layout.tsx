@@ -59,14 +59,14 @@ export function Layout() {
     const here = activeNavItem(tabs, pathname);
     document.title = here ? `${here.label} · ${SHORT_NAME}` : `${SHORT_NAME} HR & Payroll`;
   }, [pathname, tabs]);
-  const attendanceSummary = useAttendanceSummary(!!user);
+  const attendanceSummary = useAttendanceSummary(can(user, "attendance.view", "dashboard.view"));
   // Managers see what is waiting for them; supervisors see what was sent back to them.
   const attendanceAttention = can(user, "attendance.approve")
     ? (attendanceSummary?.submittedTotal ?? 0)
     : (attendanceSummary?.rejectedTotal ?? 0);
   // Each menu entry counts its own module; the bell counts every decision waiting, the same way the dashboard does.
   const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve");
-  const leaveWaiting = useLeaveWaiting(manages, pathname);
+  const leaveWaiting = useLeaveWaiting(manages, pathname, { leave: can(user, "leave.view"), staffLeave: can(user, "staffLeave.view") });
   const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave;
   const bell = manages
     ? { count: decisions, to: "/dashboard", title: "Needs your decision", label: decisions > 0 ? `Needs your decision: ${decisions} ${decisions === 1 ? "item" : "items"}` : "Needs your decision: nothing" }

@@ -10,8 +10,9 @@ namespace HrPayroll.Api.Controllers;
 [Route("api/settings")]
 public sealed class SettingsController(SettingsService settings, WageRedactor wages) : ControllerBase
 {
+    // The company name heads every screen, so any signed-in user reads this; the overtime rate is hidden from those without pay access.
     [HttpGet("payroll")]
-    [RequirePermission(Permissions.Settings.View, Permissions.Attendance.View, Permissions.Workers.View)]
+    [Authorize(Policy = Policies.AnyUser)]
     public async Task<ActionResult<PayrollSettingsResponse>> GetPayroll(CancellationToken cancellationToken) =>
         Ok(wages.Apply(await settings.GetAsync(cancellationToken)));
 

@@ -6,6 +6,8 @@ export interface InvoiceRights {
   remove: boolean;
   cancel: boolean;
   removePayment: boolean;
+  /** Downloading the PDF; allowed when not said. */
+  download?: boolean;
 }
 
 /** All or nothing, for a caller that only says whether the user writes invoices. */

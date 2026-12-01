@@ -277,6 +277,27 @@ Before custom roles are offered in step 5, these still assume the built-in roles
 - A role change reaches an open browser only when the page is reloaded.
 - User Manager still offers the fixed list of role names.
 
+### Step 5 status
+
+Done (branch `feat/web-permissions`, which now holds all steps): **User Manager → Roles** (Administrator only) creates, copies, edits and deletes roles; custom roles can be given to accounts.
+
+How it was settled:
+
+- `roles.manage` cannot be given to any role, so only the Administrator manages roles. Someone with `users.manage` cannot change their own role.
+- Administrator and Employee are locked. Manager, HR, Supervisor and Partner can be edited but keep their names.
+- "Read only" is a role setting (on for Partner). Such a role holds only view and download keys and can save nothing.
+- `Users.Role` stays the role's **name**, now a database foreign key to `Roles.Name` with renames cascading. This replaces the `RoleId` column proposed in section 4.
+- Some keys require others (`apps/api/Auth/PermissionRules.cs`); ticking one ticks them. Dashboard requires the pages it summarises.
+- Office staff (petty cash, expense submitters) is everyone except Administrator, Manager and read-only roles.
+- Any signed-in user except Employee can read the company settings, which head every screen.
+
+Known limits:
+
+- A role change reaches an open browser's menus after a reload; the server applies it at once.
+- Managers and Administrators, by name, still need no "can submit expenses" switch.
+- Finance search returns every kind of record to anyone with any finance view key.
+- Single-key roles were checked page by page for refused requests on loading, not for every action inside dialogs.
+
 ## 6. Found while analysing
 
 - Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser. **Fixed in step 4.**

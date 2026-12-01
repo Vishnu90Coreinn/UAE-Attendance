@@ -45,12 +45,13 @@ export function PettyCashPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [accounts, list] = await Promise.all([listFinAccounts(), listFinEntries("Expense", {})]);
-      setLoad({ status: "ready", accounts, waiting: list.items.filter((e) => e.status === "Pending") });
+      // The expenses waiting for approval show only to someone who may see expenses.
+      const [accounts, list] = await Promise.all([listFinAccounts(), can(user, "finance.expenses.view") ? listFinEntries("Expense", {}) : null]);
+      setLoad({ status: "ready", accounts, waiting: list?.items.filter((e) => e.status === "Pending") ?? [] });
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void refresh();

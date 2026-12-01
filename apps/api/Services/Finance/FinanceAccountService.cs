@@ -1,3 +1,4 @@
+using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data;
 using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
@@ -109,8 +110,7 @@ public sealed class FinanceAccountService(AppDbContext db, IAuditLogger audit, F
     {
         if (request.Kind != FinAccountKinds.Custody) return null;
         if (request.HolderUserId is not { } holderId) { errors["holderUserId"] = ["Choose the staff member who holds the cash."]; return null; }
-        var staffRoles = new[] { HrPayroll.Api.Auth.Roles.Employee, HrPayroll.Api.Auth.Roles.Supervisor, HrPayroll.Api.Auth.Roles.HR };
-        if (!await db.Users.AnyAsync(u => u.Id == holderId && u.IsActive && staffRoles.Contains(u.Role), ct)) { errors["holderUserId"] = ["Choose an active office staff login."]; return null; }
+        if (!await db.OfficeStaffUsers().AnyAsync(u => u.Id == holderId, ct)) { errors["holderUserId"] = ["Choose an active office staff login."]; return null; }
         if (await db.FinAccounts.AnyAsync(a => a.HolderUserId == holderId && a.Id != ownId, ct)) { errors["holderUserId"] = ["That person already has a petty-cash account."]; return null; }
         return holderId;
     }

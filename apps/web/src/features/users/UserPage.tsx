@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { LoadingState, PageHeader, RowMenu, StatusBadge, inputClass, type RowMenuItem } from "../../ui";
+import { LoadingState, PageHeader, RowMenu, StatusBadge, inputClass, segmentClass, segmentGroupClass, type RowMenuItem } from "../../ui";
 import { KeyRound, Trash2, UserPlus } from "lucide-react";
 import { ApiError } from "../../api/client";
 import {
   createUser,
   deleteUser,
+  listAssignableRoles,
   listUsers,
   resetUserPassword,
   updateUser,
-  ADMIN_ASSIGNABLE_ROLES, MANAGER_ASSIGNABLE_ROLES,
   type CreateUserInput,
   type ManagedUser,
 } from "../../api/users";
@@ -16,7 +16,9 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { can, roleLabel } from "../../permissions";
 import { ActionFailure, LoadError, primaryButtonClass, SuccessRegion } from "../workers/WorkersFeedback";
+import { RolesPanel } from "./RolesPanel";
 import { AddUserDialog, ResetPasswordDialog } from "./UserDialogs";
+import type { Role } from "../../api/auth";
 
 const message = (reason: unknown) => reason instanceof ApiError ? reason.message : "Something went wrong. Please try again.";
 const actionClass = "inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-ink-300 bg-white px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 disabled:opacity-50 max-md:only:col-span-2";
@@ -41,6 +43,22 @@ export function UserPage() {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
+
+  const [tab, setTab] = useState<"users" | "roles">("users");
+  const [assignable, setAssignable] = useState<Role[]>([]);
+  const readOnly = !can(current, "users.manage");
+  const managesRoles = can(current, "roles.manage");
+
+  // Read again after the Roles tab, where the list may have changed.
+  useEffect(() => {
+    if (readOnly || tab !== "users") return;
+    let cancelled = false;
+    Promise.resolve().then(listAssignableRoles).then(
+      (names) => { if (!cancelled) setAssignable(names ?? []); },
+      (reason) => { if (!cancelled) setError(message(reason)); },
+    );
+    return () => { cancelled = true; };
+  }, [readOnly, tab, attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -117,22 +135,30 @@ export function UserPage() {
     { label: "Reset password", icon: KeyRound, disabled: busy, onSelect: () => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setResetUser(row); } },
     ...(self ? [] : [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => { clearFeedback(); setDeleteTarget(row); } }]),
   ];
-  const readOnly = !can(current, "users.manage");
-  const managesRoles = can(current, "roles.manage");
-  const assignable = readOnly ? [] : managesRoles ? ADMIN_ASSIGNABLE_ROLES : MANAGER_ASSIGNABLE_ROLES;
+  const offered = assignable.map(roleLabel);
+  const offeredText = offered.length > 1 ? `${offered.slice(0, -1).join(", ")} and ${offered[offered.length - 1]}` : offered[0] ?? "other";
   const busy = pending || addOpen || !!resetUser || !!deleteTarget || !!roleChange;
   return (
     <section className="min-w-0 space-y-4">
       <PageHeader
         title="User Manager"
-        description={readOnly ? "Accounts and their roles, for viewing only." : managesRoles ? "Manage access roles and account status." : "Manage HR, Supervisor and Partner accounts."}
+        description={readOnly ? "Accounts and their roles, for viewing only." : managesRoles ? "Manage access roles and account status." : `Manage ${offeredText} accounts.`}
         actions={
-          readOnly ? undefined : <button type="button" disabled={busy} className={`${primaryButtonClass} disabled:opacity-60`}
+          readOnly || tab !== "users" ? undefined : <button type="button" disabled={busy || assignable.length === 0} className={`${primaryButtonClass} disabled:opacity-60`}
             onClick={() => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setAddOpen(true); }}>
             <UserPlus aria-hidden="true" size={16} />Add User
           </button>
         }
       />
+      {managesRoles && (
+        <div className={segmentGroupClass} role="group" aria-label="User Manager view">
+          {(["users", "roles"] as const).map((value) => (
+            <button key={value} type="button" aria-pressed={tab === value} className={segmentClass(tab === value)}
+              onClick={() => { clearFeedback(); setTab(value); }}>{value === "users" ? "Users" : "Roles"}</button>
+          ))}
+        </div>
+      )}
+      {tab === "roles" ? <RolesPanel /> : <>
       <SuccessRegion message={success} />
       {error && <ActionFailure message={error} />}
       {loading ? <LoadingState label="Loading users..." />
@@ -162,10 +188,11 @@ export function UserPage() {
       {addOpen && <AddUserDialog open roles={assignable} pending={pending} error={dialogError} fieldErrors={fieldErrors} onSubmit={(input) => void add(input)} onClose={() => setAddOpen(false)} />}
       {!!resetUser && <ResetPasswordDialog user={resetUser} pending={pending} error={dialogError} fieldErrors={fieldErrors} onSubmit={(password) => void reset(password)} onClose={() => setResetUser(null)} />}
       <ConfirmDialog open={!!roleChange} title="Change role"
-        message={roleChange ? `Change ${roleChange.row.username} from ${roleLabel(roleChange.row.role)} to ${roleLabel(roleChange.role)}? Their access changes the next time they sign in.` : ""}
+        message={roleChange ? `Change ${roleChange.row.username} from ${roleLabel(roleChange.row.role)} to ${roleLabel(roleChange.role)}? Their access changes at once.` : ""}
         confirmLabel="Change role" confirmIcon={undefined} pending={pending}
         onConfirm={() => { const change = roleChange; setRoleChange(null); if (change) void mutate(() => updateUser(change.row.id, { role: change.role, active: change.row.isActive }), "User role updated."); }}
         onCancel={() => setRoleChange(null)} />
+      </>}
       <ConfirmDialog open={!!deleteTarget} title="Delete user" message={deleteTarget ? `Delete ${deleteTarget.username} permanently? This cannot be undone.` : ""}
         confirmLabel="Delete" pending={pending} onConfirm={() => void remove()} onCancel={() => setDeleteTarget(null)} />
     </section>

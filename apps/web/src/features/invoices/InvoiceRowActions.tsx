@@ -41,7 +41,7 @@ export function InvoiceRowActions({ row, canWrite, canPay, rights, downloading, 
   return (
     <span className="flex items-center justify-end gap-0.5">
       <IconButton icon={Eye} label={`Preview ${name}`} onClick={pick("preview")} />
-      <IconButton icon={downloading ? Loader2 : Download} label={`Download ${name} as PDF`} disabled={downloading} aria-busy={downloading} onClick={pick("download")} />
+      {may.download !== false && <IconButton icon={downloading ? Loader2 : Download} label={`Download ${name} as PDF`} disabled={downloading} aria-busy={downloading} onClick={pick("download")} />}
       {/* The slot is kept when there is nothing to pay, so the icons line up down the column. */}
       {canPay && (owed
         ? <IconButton icon={Wallet} label={`Record payment on ${name}`} onClick={pick("payment")} />

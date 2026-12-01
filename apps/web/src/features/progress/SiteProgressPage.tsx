@@ -55,6 +55,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const desktop = useIsDesktop();
   /** Supervisors, Managers and the Administrator enter progress; HR reads, prints and exports. */
   const canEdit = can(user, "progress.edit");
+  const canExport = can(user, "progress.export");
   const canLock = can(user, "progress.lock");
   const canManage = can(user, "progress.projects");
 
@@ -317,7 +318,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       { label: "WIR open", on: wirFilter === "pending", n: count(wirOpen), toggle: () => setWirFilter(wirFilter === "pending" ? "all" : "pending") },
     ];
     const menuItems = [
-      ...(view === "current" && report?.exists
+      ...(canExport && view === "current" && report?.exists
         ? [
             { label: "Download PDF", icon: FileDown, onSelect: () => void download("pdf") },
             { label: "Download CSV", icon: FileSpreadsheet, onSelect: () => void download("csv") },
@@ -532,7 +533,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
           title="Site Progress"
           description={view === "history" ? "What was recorded on each day, and the total for the month." : "Current installation, alignment and inspection (WIR) status for each floor."}
           actions={
-            view === "current" && report?.exists ? (
+            canExport && view === "current" && report?.exists ? (
               <>
                 <Button variant="secondary" icon={FileDown} onClick={() => void download("pdf")}>
                   PDF

@@ -13,6 +13,9 @@ public class AccessRole
     /// <summary>Someone who manages users, but not roles, may give this role and manage the accounts that hold it.</summary>
     public bool AssignableByUserManagers { get; set; }
 
+    /// <summary>Accounts with this role can look and download, and can never save anything, whatever else is ticked.</summary>
+    public bool IsReadOnly { get; set; }
+
     public List<AccessRolePermission> Permissions { get; set; } = [];
 }
 

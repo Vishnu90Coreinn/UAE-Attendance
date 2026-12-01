@@ -176,13 +176,13 @@ export function AccountsPage() {
       const [accounts, transfers, cheques] = await Promise.all([
         listFinAccounts(),
         listFinTransfers(true),
-        Promise.resolve(listFinCheques({ openOnly: true })).then((list) => list?.items ?? []).catch(() => [] as FinCheque[]),
+        Promise.resolve(can(user, "finance.cheques.view") ? listFinCheques({ openOnly: true }) : null).then((list) => list?.items ?? []).catch(() => [] as FinCheque[]),
       ]);
       setLoad({ status: "ready", accounts, transfers, cheques });
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void refresh();

@@ -101,8 +101,8 @@ export function StaffPayrollPage() {
       <Toolbar className="mb-4">
           <div className="max-sm:w-full"><Input label="Month" type="month" value={month} max={todayInUae().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon={Download} onClick={() => void download("excel")} disabled={!summary}>Excel</Button>
-            <Button variant="secondary" icon={Download} onClick={() => void download("pdf")} disabled={!summary}>PDF</Button>
+            {can(user, "staffPayroll.export") && <Button variant="secondary" icon={Download} onClick={() => void download("excel")} disabled={!summary}>Excel</Button>}
+            {can(user, "staffPayroll.export") && <Button variant="secondary" icon={Download} onClick={() => void download("pdf")} disabled={!summary}>PDF</Button>}
             {canIssue && (
               <Button icon={FileText} onClick={() => void payslip()} disabled={!summary || summary.rows.length === 0 || busyId !== null}>
                 All payslips

@@ -1,6 +1,8 @@
 import { apiGet, apiPost, renewingToken } from "./client";
 
-export type Role = "Administrator" | "Manager" | "Supervisor" | "HR" | "Viewer" | "Employee";
+export type BuiltInRole = "Administrator" | "Manager" | "Supervisor" | "HR" | "Viewer" | "Employee";
+/** A role's name: one of the built-in six, or one an Administrator made. */
+export type Role = BuiltInRole | (string & {});
 
 export interface CurrentUser {
   id: number;

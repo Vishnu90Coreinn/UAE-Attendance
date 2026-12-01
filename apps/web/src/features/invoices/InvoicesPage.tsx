@@ -53,6 +53,7 @@ export function InvoicesPage() {
   const rights = {
     create: can(user, "invoices.create"), edit: can(user, "invoices.edit"), issue: can(user, "invoices.issue"),
     remove: can(user, "invoices.delete"), cancel: can(user, "invoices.cancel"), removePayment: can(user, "invoices.payment.remove"),
+    download: can(user, "invoices.export"),
   };
   const canWrite = rights.create;
   const canPay = can(user, "invoices.payment.add");   // HR, the accountant, records payments but does not write invoices
@@ -216,7 +217,7 @@ export function InvoicesPage() {
         actions={
           <>
             <Button variant="secondary" icon={Users} onClick={() => setClientsOpen(true)}>Clients</Button>
-            <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>
+            {rights.download && <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>}
             {canWrite && <Button icon={FilePlus2} onClick={() => setMode({ kind: "new" })}>New invoice</Button>}
           </>
         }

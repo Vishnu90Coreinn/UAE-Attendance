@@ -96,6 +96,7 @@ export function AttendancePage({
   const summary = useAttendanceSummary(!!user);
   const isManager = can(user, "attendance.approve");
   const showPay = can(user, "workers.pay.view");
+  const canExport = can(user, "attendance.export");
   const editable = can(user, "attendance.edit") && !day?.isFinalised;
   const unsaved = day ? forms.filter((form, index) => changed(form, day.rows[index])).length : 0;
   const dirty = unsaved > 0;
@@ -421,8 +422,7 @@ export function AttendancePage({
                 ...(editable
                   ? [{ label: "Copy from yesterday", icon: Copy, onSelect: () => void copyFromYesterday() }]
                   : []),
-                { label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") },
-                { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") },
+                ...(canExport ? [{ label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") }, { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") }] : []),
               ]}
             />
           }
@@ -528,7 +528,7 @@ export function AttendancePage({
             </>
           )
         )}
-        <AttendanceRangeExport initialDate={todayValue} />
+        {canExport && <AttendanceRangeExport initialDate={todayValue} />}
         {showSave && (
           <PhoneSaveBar
             unsaved={unsaved}
@@ -697,7 +697,7 @@ export function AttendancePage({
                       Copy from yesterday
                     </button>
                   )}
-                  <RowMenu
+                  {canExport && <RowMenu
                     label="Export this day"
                     triggerText={exporting ? "Preparing..." : "Export"}
                     triggerIcon={Download}
@@ -706,7 +706,7 @@ export function AttendancePage({
                       { label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") },
                       { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") },
                     ]}
-                  />
+                  />}
                 </div>
               </div>
             )}
@@ -734,7 +734,7 @@ export function AttendancePage({
           </>
         )
       )}
-      <AttendanceRangeExport initialDate={today()} />
+      {canExport && <AttendanceRangeExport initialDate={today()} />}
       {showSave && (
         <div
           className={

@@ -220,12 +220,12 @@ export function StaffAttendancePage() {
         <CardHeader
           title="Report"
           description={reportFrom === reportTo ? shortDate(reportFrom) : `${shortDate(reportFrom)} to ${shortDate(reportTo)}`}
-          actions={
+          actions={can(user, "staffAttendance.export") ? (
             <>
               <Button variant="secondary" icon={Download} onClick={() => void download("excel")}>Excel</Button>
               <Button variant="secondary" icon={Download} onClick={() => void download("pdf")}>PDF</Button>
             </>
-          }
+          ) : undefined}
         />
         <div className="flex flex-wrap items-end gap-4 px-5 pt-4">
           <Segmented

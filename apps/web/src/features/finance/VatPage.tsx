@@ -9,6 +9,8 @@ import { LoadError } from "../workers/WorkersFeedback";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
 import { assignedVatPeriod, vatDueDate, vatQuarter } from "./vatPeriods";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
 
 /** VAT is filed by calendar quarter, so the shortcuts are quarters, not months. */
 type VatPreset = "quarter" | "lastQuarter" | "year";
@@ -63,6 +65,7 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
 
 /** The VAT return figures for a period, from the entries: what was charged on sales, what was paid on purchases, and the difference to pay or reclaim. */
 export function VatPage() {
+  const { user: viewer } = useAuth();
   const today = useMemo(() => todayInUae(), []);
   const [range, setRange] = useState(() => rangeFor("quarter", today));
   const periodTouched = useRef(false);
@@ -105,7 +108,7 @@ export function VatPage() {
       <PageHeader
         title="VAT"
         description="VAT return figures for a period. Check them with your accountant before filing."
-        actions={report && (
+        actions={report && can(viewer, "finance.vat.export") && (
           <div role="group" aria-label="Download these figures" className="flex flex-wrap gap-2">
               <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("xlsx", "xlsx")}>Excel</Button>
               <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("pdf", "pdf")}>PDF</Button>

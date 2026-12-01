@@ -1,0 +1,78 @@
+namespace HrPayroll.Api.Auth;
+
+/// <summary>How keys depend on each other, which ones deserve a second look, and which only read.</summary>
+public static class PermissionRules
+{
+    /// <summary>Only the Administrator manages roles, so nobody can hand themselves more access.</summary>
+    public static readonly IReadOnlySet<string> NotGrantable = new HashSet<string> { Permissions.RolesAccess.Manage };
+
+    /// <summary>Keys worth a second look before they are given: pay, money, deletion, locking and accounts.</summary>
+    public static readonly IReadOnlySet<string> Sensitive = new HashSet<string>
+    {
+        Permissions.Workers.PayView, Permissions.Workers.PayEdit, Permissions.Workers.Delete, Permissions.Workers.LoginManage,
+        Permissions.Leave.Delete, Permissions.Payroll.Pay, Permissions.Payroll.Finalise, Permissions.Deductions.Own,
+        Permissions.StaffPayroll.Finalise, Permissions.Invoices.Delete, Permissions.Invoices.Cancel, Permissions.Invoices.PaymentRemove,
+        Permissions.SiteProgress.Delete, Permissions.Finance.BooksCloseYear, Permissions.Finance.BooksAdmin,
+        Permissions.Finance.SetupMonthLock, Permissions.Users.Manage,
+    };
+
+    /// <summary>Keys that change nothing: all a read-only role can hold.</summary>
+    public static bool OnlyReads(string key) =>
+        key.EndsWith(".view", StringComparison.Ordinal) || key.EndsWith(".export", StringComparison.Ordinal)
+        || key == Permissions.Letters.Download || key == Permissions.StaffPayroll.Payslip;
+
+    /// <summary>
+    /// The keys a key cannot work without: its own page's view key, and the other pages whose records its screen reads.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> Requires = Build();
+
+    /// <summary>The given keys together with everything they require.</summary>
+    public static IReadOnlySet<string> WithRequired(IEnumerable<string> keys)
+    {
+        var held = new HashSet<string>();
+        var waiting = new Stack<string>(keys);
+        while (waiting.TryPop(out var key))
+        {
+            if (!held.Add(key)) continue;
+            foreach (var needed in Requires.GetValueOrDefault(key, [])) waiting.Push(needed);
+        }
+
+        return held;
+    }
+
+    private static Dictionary<string, string[]> Build()
+    {
+        var all = Permissions.All.Select(p => p.Key).ToHashSet();
+        var requires = new Dictionary<string, List<string>>();
+        void Need(string key, params string[] needed)
+        {
+            if (!requires.TryGetValue(key, out var list)) requires[key] = list = [];
+            list.AddRange(needed.Where(n => n != key && !list.Contains(n)));
+        }
+
+        foreach (var key in all)
+        {
+            // "finance.bills.pay" needs "finance.bills.view"; "workers.pay.edit" needs "workers.view".
+            var parts = key.Split('.');
+            var view = parts[0] == "finance" ? $"finance.{parts[1]}.view" : $"{parts[0]}.view";
+            if (all.Contains(view) && view != key) Need(key, view);
+        }
+
+        // Letters: raising a request, and preparing one's own, do not open everybody's requests.
+        requires.Remove(Permissions.Letters.Request);
+        requires.Remove(Permissions.Letters.PrepareOwn);
+        Need(Permissions.Letters.PrepareOwn, Permissions.Letters.Request);
+        Need(Permissions.Letters.Request, Permissions.Workers.View);
+
+        // The dashboard summarises these pages.
+        Need(Permissions.Dashboard.View, Permissions.Workers.View, Permissions.Attendance.View, Permissions.Leave.View,
+            Permissions.Payroll.View, Permissions.StaffAttendance.View, Permissions.StaffLeave.View, Permissions.StaffPayroll.View,
+            Permissions.Invoices.View);
+
+        // Screens that list workers.
+        Need(Permissions.Attendance.View, Permissions.Workers.View);
+        Need(Permissions.Leave.View, Permissions.Workers.View);
+
+        return requires.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+    }
+}

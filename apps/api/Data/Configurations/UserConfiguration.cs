@@ -1,4 +1,3 @@
-using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -11,14 +10,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        var allowedRoles = string.Join(", ", Roles.All.Select(r => $"'{r}'"));
-        builder.ToTable(t => t.HasCheckConstraint("CK_Users_Role", $"[Role] IN ({allowedRoles})"));
-
         builder.Property(u => u.Username).HasMaxLength(50).UseCollation(CaseInsensitiveCollation).IsRequired();
         builder.HasIndex(u => u.Username).IsUnique();
 
         builder.Property(u => u.PasswordHash).HasMaxLength(256).IsRequired();
-        builder.Property(u => u.Role).HasMaxLength(20).IsRequired();
+        // The AllowCustomRoles migration also makes this a foreign key to Roles.Name (renames cascade), which EF cannot express
+        // without making the name a key of the role.
+        builder.Property(u => u.Role).HasMaxLength(50).UseCollation(CaseInsensitiveCollation).IsRequired();
         builder.Property(u => u.IsActive).HasDefaultValue(true);
         builder.Property(u => u.CanSubmitExpenses).HasDefaultValue(false);
         builder.Property(u => u.FailedLoginCount).HasDefaultValue(0);

@@ -8,6 +8,8 @@ import { DocumentButton } from "./LeaveDocument";
 import { Avatar } from "./staffKit";
 import { leaveDates, leaveDay } from "./leaveFormat";
 import { errorText } from "./staffUi";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
 
 const STATUS_TONE: Record<StaffLeave["status"], StatusTone> = { Pending: "warning", Approved: "success", Rejected: "danger", Cancelled: "neutral" };
 const NO_FILTERS = { search: "", status: "", department: "", from: "", to: "" };
@@ -18,6 +20,7 @@ export function LeaveRequestsList({ requests, departments, pendingAbove }: {
   /** The pending requests are decided in cards above, so the list leaves them out. */
   pendingAbove: boolean;
 }) {
+  const { user: viewer } = useAuth();
   const [filters, setFilters] = useState(NO_FILTERS);
   const [failure, setFailure] = useState<string | null>(null);
   const set = (patch: Partial<typeof NO_FILTERS>) => setFilters((f) => ({ ...f, ...patch }));
@@ -67,7 +70,7 @@ export function LeaveRequestsList({ requests, departments, pendingAbove }: {
         title={pendingAbove ? "Decided and cancelled requests" : "All requests"}
         description={pendingAbove ? "The filters apply to this list only, not to the requests waiting above. Export follows them, within one year." : "The filters apply to this list. Export follows them, within one year."}
         actions={
-          <RowMenu
+          can(viewer, "staffLeave.export") ? <RowMenu
             label="Export"
             triggerText="Export"
             triggerIcon={Download}
@@ -76,7 +79,7 @@ export function LeaveRequestsList({ requests, departments, pendingAbove }: {
               { label: "Excel", icon: FileSpreadsheet, onSelect: () => void download("excel") },
               { label: "PDF", icon: FileText, onSelect: () => void download("pdf") },
             ]}
-          />
+          /> : undefined
         }
       />
       <div className="grid gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">

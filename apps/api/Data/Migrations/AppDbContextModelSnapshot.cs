@@ -48,13 +48,16 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("IsReadOnly")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
                         .UseCollation("SQL_Latin1_General_CP1_CI_AS");
 
                     b.HasKey("Id");
@@ -3278,8 +3281,9 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("SQL_Latin1_General_CP1_CI_AS");
 
                     b.Property<int>("SecurityStamp")
                         .HasColumnType("int");
@@ -3295,10 +3299,7 @@ namespace HrPayroll.Api.Data.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("Users", t =>
-                        {
-                            t.HasCheckConstraint("CK_Users_Role", "[Role] IN ('Administrator', 'Manager', 'Supervisor', 'HR', 'Viewer', 'Employee')");
-                        });
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.Worker", b =>

@@ -3,6 +3,7 @@ using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Tests.Helpers;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Tests.Integration;
@@ -10,7 +11,11 @@ namespace HrPayroll.Api.Tests.Integration;
 /// <summary>Every endpoint says who may call it, so a new one cannot be left open to any signed-in user by accident.</summary>
 public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClassFixture<AccessSnapshotFixture>
 {
-    /// <summary>Endpoints that are open on purpose without a permission key: sign-in, health, phone notifications, self-service.</summary>
+    /// <summary>Endpoints that are open on purpose without a permission key: sign-in, health, phone notifications, self-service, the company name.</summary>
+    private static bool OpenOnPurpose(ControllerActionDescriptor action) => OpenOnPurpose(action.AttributeRouteInfo!.Template!)
+        // Reading the company settings heads every screen; changing them needs a key.
+        || (action.AttributeRouteInfo.Template == "api/settings/payroll" && action.ActionName == "GetPayroll");
+
     private static bool OpenOnPurpose(string template) =>
         template.StartsWith("api/auth/", StringComparison.Ordinal)
         || template == "api/health"
@@ -24,12 +29,12 @@ public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClas
     {
         var undeclared = api.Actions
             .Where(a => !a.EndpointMetadata.OfType<RequirePermissionAttribute>().Any())
-            .Where(a => !OpenOnPurpose(a.AttributeRouteInfo!.Template!))
+            .Where(a => !OpenOnPurpose(a))
             .Select(a => a.DisplayName)
             .ToList();
 
         Assert.True(undeclared.Count == 0, "Add [RequirePermission] to:\n" + string.Join('\n', undeclared));
-        Assert.DoesNotContain(api.Actions, a => OpenOnPurpose(a.AttributeRouteInfo!.Template!)
+        Assert.DoesNotContain(api.Actions, a => OpenOnPurpose(a)
             && a.EndpointMetadata.OfType<RequirePermissionAttribute>().Any());
         Assert.All(api.Actions.SelectMany(a => a.EndpointMetadata.OfType<RequirePermissionAttribute>()), attribute =>
         {

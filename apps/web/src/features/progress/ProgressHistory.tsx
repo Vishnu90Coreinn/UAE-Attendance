@@ -4,6 +4,8 @@ import { alignmentLabel, completionLabel, downloadHistoryCsv, downloadHistoryPdf
 import { Button, EmptyState, LoadingState, cx } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
 
 export type ProgressView = "current" | "history";
 
@@ -284,6 +286,7 @@ function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: (
 
 /** What was recorded in a month: in total, across its days, and floor by floor. */
 export function ProgressHistory({ projectId, projectName }: { projectId: number; projectName: string }) {
+  const { user: viewer } = useAuth();
   const current = thisMonth();
   const [month, setMonth] = useState(current);
   const [history, setHistory] = useState<SiteHistory | null>(null);
@@ -350,14 +353,14 @@ export function ProgressHistory({ projectId, projectName }: { projectId: number;
               <p className="px-2 text-sm text-ink-600">
                 Updated on {saved} {saved === 1 ? "day" : "days"}
               </p>
-              <div className="flex gap-2">
+              {can(viewer, "progress.export") && <div className="flex gap-2">
                 <Button variant="secondary" icon={FileDown} aria-label={`Download ${monthName(month)} as PDF`} disabled={downloading} onClick={() => void download("pdf")}>
                   PDF
                 </Button>
                 <Button variant="secondary" icon={FileSpreadsheet} aria-label={`Download ${monthName(month)} as CSV`} disabled={downloading} onClick={() => void download("csv")}>
                   CSV
                 </Button>
-              </div>
+              </div>}
             </div>
           )}
         </div>

@@ -62,6 +62,7 @@ function CheckBanner({ check }: { check: LedgerCheckResult }) {
 
 /** Excel, PDF and CSV of what is on screen. */
 function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f: LedgerFile) => Promise<Blob>; formats?: LedgerFile[]; name: string }) {
+  const { user: viewer } = useAuth();
   const [busy, setBusy] = useState<LedgerFile | null>(null);
   async function run(format: LedgerFile) {
     setBusy(format);
@@ -73,6 +74,7 @@ function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f:
       setBusy(null);
     }
   }
+  if (!can(viewer, "finance.books.export")) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {formats.map((f) => (

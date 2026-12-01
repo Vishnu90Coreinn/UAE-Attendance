@@ -61,6 +61,7 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfiguration(HrPayroll.Api.Services.Push.PushOptions.SectionName);
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
@@ -177,8 +178,10 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 identity.AddClaim(new Claim("sub", userId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 identity.AddClaim(new Claim(ClaimTypes.Name, current.Username));
                 identity.AddClaim(new Claim(ClaimTypes.Role, current.Role));
-                foreach (var key in await db.KeysForRoleAsync(current.Role, context.HttpContext.RequestAborted))
+                var (keys, isReadOnly) = await db.AccessForRoleAsync(current.Role, context.HttpContext.RequestAborted);
+                foreach (var key in keys)
                     identity.AddClaim(new Claim(PermissionClaims.Type, key));
+                if (isReadOnly) identity.AddClaim(new Claim(PermissionClaims.ReadOnly, "true"));
                 context.Principal = new ClaimsPrincipal(identity);
             },
         };
@@ -324,7 +327,7 @@ app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseMiddleware<ViewerReadOnlyMiddleware>();
+app.UseMiddleware<ReadOnlyAccountMiddleware>();
 app.UseMiddleware<EmployeeScopeMiddleware>();
 app.UseAuthorization();
 

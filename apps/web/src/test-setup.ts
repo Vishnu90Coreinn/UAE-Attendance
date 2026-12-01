@@ -8,7 +8,7 @@ import type { CurrentUser } from "./api/auth";
 
 // A test user that names only its role holds what that built-in role is seeded with.
 vi.mock("./userPermissions", () => ({
-  permissionsOf: (user: CurrentUser) => user.permissions ?? rolePermissions[user.role],
+  permissionsOf: (user: CurrentUser) => user.permissions ?? (rolePermissions as Record<string, string[]>)[user.role] ?? [],
 }));
 
 // Tests look at where things end up, not at the way there.

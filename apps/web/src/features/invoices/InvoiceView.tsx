@@ -60,12 +60,12 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
       <div className="invoice-controls flex flex-wrap items-center gap-2">
         <InvoiceStatusBadges status={invoice.displayStatus} overdue={invoice.isOverdue} />
         <span className="flex-1" />
-        <Button
+        {may.download !== false && <Button
           variant="secondary" size="sm" icon={Download} disabled={busy}
           onClick={() => run(async () => downloadFile(await getInvoicePdf(invoice.id), `${invoice.number ?? `Draft-${invoice.id}`}.pdf`))}
         >
           Download PDF
-        </Button>
+        </Button>}
         {may.edit && draft && <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit</Button>}
         {may.issue && draft && <Button size="sm" icon={Send} onClick={() => setDialog("issue")}>Issue invoice</Button>}
         {may.remove && draft && <Button variant="danger" size="sm" icon={Trash2} onClick={() => setDialog("delete")}>Delete draft</Button>}

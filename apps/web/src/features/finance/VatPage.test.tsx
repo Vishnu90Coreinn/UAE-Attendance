@@ -6,6 +6,7 @@ import type { FinVatReport } from "../../api/finance";
 import { VatPage } from "./VatPage";
 
 vi.mock("../../api/finance");
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, username: "admin", role: "Administrator" } }) }));
 
 const report = (over: Partial<FinVatReport> = {}): FinVatReport => ({
   from: "2026-11-01", to: "2026-11-25", outputVat: 150, inputVat: 55, netPayable: 95,

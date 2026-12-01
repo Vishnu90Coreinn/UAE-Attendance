@@ -16,14 +16,26 @@ public static class PermissionClaims
 {
     public const string Type = "perm";
 
+    /// <summary>Present on an account whose role can never save anything.</summary>
+    public const string ReadOnly = "readonly";
+
+    public static bool IsReadOnlyAccount(this ClaimsPrincipal? user) => user?.HasClaim(c => c.Type == ReadOnly) == true;
+
     public static bool Can(this ClaimsPrincipal? user, string key) => user?.HasClaim(Type, key) == true;
 
-    /// <summary>The keys of a role, by name. The Administrator holds every key without any rows in the database.</summary>
-    public static async Task<IReadOnlyList<string>> KeysForRoleAsync(this AppDbContext db, string role, CancellationToken ct) =>
-        role == Roles.Administrator
-            ? Permissions.All.Select(p => p.Key).ToList()
-            : await db.Roles.AsNoTracking().Where(r => r.Name == role)
-                .SelectMany(r => r.Permissions.Select(p => p.PermissionKey)).ToListAsync(ct);
+    /// <summary>
+    /// What a role allows, by name. The Administrator holds every key without any rows in the database; a read-only role
+    /// holds only the keys that change nothing.
+    /// </summary>
+    public static async Task<(IReadOnlyList<string> Keys, bool IsReadOnly)> AccessForRoleAsync(this AppDbContext db, string role, CancellationToken ct)
+    {
+        if (role == Roles.Administrator) return (Permissions.All.Select(p => p.Key).ToList(), false);
+        var found = await db.Roles.AsNoTracking().Where(r => r.Name == role)
+            .Select(r => new { r.IsReadOnly, Keys = r.Permissions.Select(p => p.PermissionKey).ToList() })
+            .SingleOrDefaultAsync(ct);
+        if (found is null) return ([], false);
+        return (found.IsReadOnly ? found.Keys.Where(PermissionRules.OnlyReads).ToList() : found.Keys, found.IsReadOnly);
+    }
 }
 
 /// <summary>Lets in a signed-in user who holds at least one of the listed keys.</summary>
