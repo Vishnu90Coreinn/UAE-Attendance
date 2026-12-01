@@ -142,7 +142,7 @@ export function UserPage() {
     <section className="min-w-0 space-y-4">
       <PageHeader
         title="User Manager"
-        description={readOnly ? "Accounts and their roles, for viewing only." : managesRoles ? "Manage access roles and account status." : `Manage ${offeredText} accounts.`}
+        description={readOnly ? "Accounts and their roles, for viewing only." : current?.role === "Administrator" ? "Manage access roles and account status." : `Manage ${offeredText} accounts.`}
         actions={
           readOnly || tab !== "users" ? undefined : <button type="button" disabled={busy || assignable.length === 0} className={`${primaryButtonClass} disabled:opacity-60`}
             onClick={() => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setAddOpen(true); }}>

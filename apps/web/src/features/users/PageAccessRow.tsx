@@ -16,12 +16,14 @@ interface Props {
   catalogue: Catalogue;
   readOnly: boolean;
   disabled: boolean;
+  /** Whether the signed-in user may add or take away this key. */
+  mayChange: (key: string) => boolean;
   changed: boolean;
   onChange: (keys: Set<string>) => void;
 }
 
 /** One page of the app: a single choice for most people, the individual actions for those who want them. */
-export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, readOnly, disabled, changed, onChange }: Props) {
+export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, readOnly, disabled, mayChange, changed, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const group = useId();
   const panel = useId();
@@ -31,6 +33,8 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
   // Said in words under the name, so nobody has to open the row to know what "View" or a custom mix means.
   const summary = level === "none" ? null : level === "full" ? "Everything on this page" : mine.map((p) => p.label).join(" · ");
   const single = permissions.length === 1;
+  // A choice moves only the keys this user may change; the rest of the page stays as it is.
+  const theirs = permissions.filter((p) => mayChange(p.key));
 
   return (
     <li className={cx("px-4 py-3", changed && "bg-brand-50")}>
@@ -46,7 +50,7 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
           </div>
         </div>
         <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
-          <fieldset disabled={disabled} className="inline-flex rounded-lg border border-line bg-white p-0.5 disabled:opacity-60">
+          <fieldset disabled={disabled || theirs.length === 0} className="inline-flex rounded-lg border border-line bg-white p-0.5 disabled:opacity-60">
             <legend className="sr-only">{`Access to ${name}`}</legend>
             {levels.map((value) => (
               <label key={value} className={cx(
@@ -54,7 +58,7 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
                 level === value ? (value === "none" ? "bg-ink-200 text-ink-900" : "bg-sidebar text-white") : "text-ink-700 hover:bg-ink-50",
               )}>
                 <input type="radio" name={group} className="sr-only" checked={level === value}
-                  onChange={() => onChange(setLevel(held, permissions, value, catalogue))} />
+                  onChange={() => onChange(setLevel(held, theirs, value, catalogue))} />
                 {LEVEL_NAMES[value]}
               </label>
             ))}
@@ -69,11 +73,12 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
       {open && !single && (
         <ul id={panel} className="mt-2 grid gap-x-6 border-t border-line pt-2 sm:ml-8 md:grid-cols-2">
           {permissions.map((p) => {
-            const allowed = !readOnly || p.onlyReads;
+            const allowed = (!readOnly || p.onlyReads) && mayChange(p.key);
             return (
               <li key={p.key}>
                 <label className={cx("flex min-h-11 items-center gap-3 py-1 text-sm md:min-h-9", allowed ? "text-ink-800" : "text-ink-400")}>
                   <input type="checkbox" className={checkClass} checked={held.has(p.key)} disabled={disabled || !allowed}
+                    title={mayChange(p.key) ? undefined : "You do not have this permission yourself"}
                     onChange={(e) => onChange(e.target.checked ? tick(held, [p.key], catalogue) : untick(held, [p.key], catalogue))} />
                   <span>{p.label}{p.sensitive && <span className="ml-2 text-xs font-medium text-amber-800">Sensitive</span>}</span>
                 </label>

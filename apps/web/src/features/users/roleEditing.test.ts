@@ -45,6 +45,6 @@ describe("role editing", () => {
 
   it("puts every key on a page the sidebar knows", () => {
     const menu = new Set(NAV_GROUPS.flatMap((group) => group.keys));
-    expect(PERMISSION_KEYS.filter((key) => key !== "roles.manage" && !menu.has(pageOf(key)))).toEqual([]);
+    expect(PERMISSION_KEYS.filter((key) => !menu.has(pageOf(key)))).toEqual([]);
   });
 });

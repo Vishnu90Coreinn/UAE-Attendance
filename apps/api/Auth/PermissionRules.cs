@@ -3,8 +3,8 @@ namespace HrPayroll.Api.Auth;
 /// <summary>How keys depend on each other, which ones deserve a second look, and which only read.</summary>
 public static class PermissionRules
 {
-    /// <summary>Only the Administrator manages roles, so nobody can hand themselves more access.</summary>
-    public static readonly IReadOnlySet<string> NotGrantable = new HashSet<string> { Permissions.RolesAccess.Manage };
+    /// <summary>Only the Administrator decides who else may manage roles.</summary>
+    public static readonly IReadOnlySet<string> AdministratorGives = new HashSet<string> { Permissions.RolesAccess.Manage };
 
     /// <summary>Keys worth a second look before they are given: pay, money, deletion, locking and accounts.</summary>
     public static readonly IReadOnlySet<string> Sensitive = new HashSet<string>
@@ -13,7 +13,7 @@ public static class PermissionRules
         Permissions.Leave.Delete, Permissions.Payroll.Pay, Permissions.Payroll.Finalise, Permissions.Deductions.Own,
         Permissions.StaffPayroll.Finalise, Permissions.Invoices.Delete, Permissions.Invoices.Cancel, Permissions.Invoices.PaymentRemove,
         Permissions.SiteProgress.Delete, Permissions.Finance.BooksCloseYear, Permissions.Finance.BooksAdmin,
-        Permissions.Finance.SetupMonthLock, Permissions.Users.Manage,
+        Permissions.Finance.SetupMonthLock, Permissions.Users.Manage, Permissions.RolesAccess.Manage,
     };
 
     /// <summary>Keys that change nothing: all a read-only role can hold.</summary>
@@ -68,6 +68,9 @@ public static class PermissionRules
         Need(Permissions.Dashboard.View, Permissions.Workers.View, Permissions.Attendance.View, Permissions.Leave.View,
             Permissions.Payroll.View, Permissions.StaffAttendance.View, Permissions.StaffLeave.View, Permissions.StaffPayroll.View,
             Permissions.Invoices.View);
+
+        // Roles are a tab of the User Manager.
+        Need(Permissions.RolesAccess.Manage, Permissions.Users.View);
 
         // Nobody changes pay they cannot see.
         Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);

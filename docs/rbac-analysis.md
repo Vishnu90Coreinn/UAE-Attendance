@@ -162,7 +162,7 @@ The Finance Setup page shows when a role has any `finance.setup.*` key.
 |---|---|---|
 | `users.view` | See users | M |
 | `users.manage` | Add, change role, deactivate, delete, reset password | M (assignable roles only, see safety rule 2) |
-| `roles.manage` | **New:** create and edit roles | Administrator only |
+| `roles.manage` | **New:** create and edit roles | M (within the limits in the step 5 notes) |
 | `settings.view` | See settings | M |
 | `settings.company` | Company, payroll, signatures | M |
 | `settings.documents` | Letterhead, logo, seal, bank details | M |
@@ -279,11 +279,11 @@ Before custom roles are offered in step 5, these still assume the built-in roles
 
 ### Step 5 status
 
-Done (branch `feat/web-permissions`, which now holds all steps): **User Manager → Roles** (Administrator only) creates, copies, edits and deletes roles; custom roles can be given to accounts.
+Done (branch `feat/web-permissions`, which now holds all steps): **User Manager → Roles** creates, copies, edits and deletes roles; custom roles can be given to accounts.
 
 How it was settled:
 
-- `roles.manage` cannot be given to any role, so only the Administrator manages roles. Someone with `users.manage` cannot change their own role.
+- **Managers manage roles too** (`roles.manage`, added to Manager). Anyone other than the Administrator: changes roles marked "Managers can give and change this role" and their own role (not a locked one); removing something from their own role is confirmed first, since only the Administrator can restore it; adds or removes only permissions they hold; cannot give or take `roles.manage`; makes new roles that are marked automatically; and cannot change that mark. Only the Administrator gives `roles.manage`. User management still treats only the Administrator role as unrestricted. Someone with `users.manage` cannot change their own role.
 - Administrator and Employee are locked. Manager, HR, Supervisor and Partner can be edited but keep their names.
 - "Read only" is a role setting (on for Partner). Such a role holds only view and download keys and can save nothing.
 - `Users.Role` stays the role's **name**, now a database foreign key to `Roles.Name` with renames cascading. This replaces the `RoleId` column proposed in section 4.

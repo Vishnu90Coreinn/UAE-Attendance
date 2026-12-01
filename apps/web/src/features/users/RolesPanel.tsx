@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Lock, Plus } from "lucide-react";
+import { ChevronRight, Lock, Plus, ShieldMinus } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { createRole, deleteRole, getPermissionCatalogue, listRoles, updateRole, type PermissionInfo, type RoleDetail, type SaveRoleInput } from "../../api/roles";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useAuth } from "../../contexts/AuthContext";
 import { roleLabel } from "../../permissions";
+import { permissionsOf } from "../../userPermissions";
 import { Button, Card, LoadingState, cx, notify } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
 import { RoleEditor } from "./RoleEditor";
@@ -21,6 +23,7 @@ const inputOf = (role: RoleDetail): SaveRoleInput => ({
 
 /** The roles and what each may do. Only the Administrator sees this. */
 export function RolesPanel() {
+  const { user } = useAuth();
   const [roles, setRoles] = useState<RoleDetail[]>([]);
   const [catalogue, setCatalogue] = useState<PermissionInfo[]>([]);
   const [status, setStatus] = useState<{ loading: boolean; error: string | null }>({ loading: true, error: null });
@@ -33,6 +36,8 @@ export function RolesPanel() {
   const [dirty, setDirty] = useState(false);
   const [leavingFor, setLeavingFor] = useState<Selection | null>(null);
   const [deleting, setDeleting] = useState<RoleDetail | null>(null);
+  /** A change that takes permissions from the user's own role, waiting to be confirmed. */
+  const [losing, setLosing] = useState<SaveRoleInput | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +62,13 @@ export function RolesPanel() {
     setRevision((v) => v + 1);
   }
   const go = (next: Selection) => (dirty ? setLeavingFor(next) : open(next));
+
+  /** Anyone but the Administrator cannot give themselves back what they take from their own role, so it is asked first. */
+  function requestSave(input: SaveRoleInput) {
+    const own = !!selected && user?.role !== "Administrator" && selected.name === user?.role;
+    if (own && selected.permissions.some((key) => !input.permissions.includes(key))) setLosing(input);
+    else void save(input);
+  }
 
   async function save(input: SaveRoleInput) {
     if (pending) return;
@@ -113,7 +125,7 @@ export function RolesPanel() {
                         {!role.isBuiltIn && " · your role"}
                       </span>
                     </span>
-                    {role.isLocked && <Lock aria-label="Cannot be changed" size={14} className="shrink-0 text-ink-400" />}
+                    {!role.canEdit && <Lock aria-label="You cannot change this role" size={14} className="shrink-0 text-ink-400" />}
                     <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-ink-400" />
                   </button>
                 </li>
@@ -128,18 +140,20 @@ export function RolesPanel() {
           key={`${selected?.id ?? "new"}-${revision}`}
           role={selected}
           start={selected ? inputOf(selected) : (selection as Extract<Selection, { kind: "new" }>).start}
-          templates={roles.filter((r) => !r.isLocked)}
+          templates={roles.filter((r) => !r.isLocked && r.name !== "Administrator")}
           catalogue={catalogue}
+          isAdministrator={user?.role === "Administrator"}
+          own={new Set(user ? permissionsOf(user) : [])}
           pending={pending}
           errors={errors}
           onDirty={setDirty}
-          onSave={(input) => void save(input)}
+          onSave={requestSave}
           onCopy={() => selected && go({
             kind: "new",
             start: {
               ...inputOf(selected), name: `${roleLabel(selected.name)} copy`.slice(0, 50), assignableByUserManagers: false,
               // Only keys on offer: a copy of the Administrator leaves managing roles behind.
-              permissions: selected.permissions.filter((k) => catalogue.some((p) => p.key === k)),
+              permissions: selected.permissions.filter((k) => catalogue.some((p) => p.key === k) && (user?.role === "Administrator" || (k !== "roles.manage" && !!user && permissionsOf(user).includes(k)))),
             },
           })}
           onDelete={() => selected && setDeleting(selected)}
@@ -154,6 +168,10 @@ export function RolesPanel() {
       <ConfirmDialog open={!!leavingFor} title="Discard unsaved changes?" message="Your role changes have not been saved."
         confirmLabel="Discard changes" onCancel={() => setLeavingFor(null)}
         onConfirm={() => { const next = leavingFor; setLeavingFor(null); if (next) open(next); }} />
+      <ConfirmDialog open={!!losing} title="Remove access from your own role?"
+        message="You and everyone else with this role will lose what you unticked. You cannot give it back yourself; only the Administrator can."
+        confirmLabel="Remove access" confirmIcon={ShieldMinus} onCancel={() => setLosing(null)}
+        onConfirm={() => { const input = losing; setLosing(null); if (input) void save(input); }} />
       <ConfirmDialog open={!!deleting} title="Delete role" pending={pending}
         message={deleting ? `Delete the role ${deleting.name}? This cannot be undone.` : ""}
         confirmLabel="Delete" onCancel={() => setDeleting(null)} onConfirm={() => void remove()} />

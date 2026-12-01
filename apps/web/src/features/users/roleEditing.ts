@@ -40,6 +40,8 @@ export function pageOf(key: string): string {
   const [area, part] = key.split(".");
   const dashed = (word: string) => word.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
   if (area === "finance") return `finance-${dashed(part)}`;
+  // Roles are a tab of the User Manager.
+  if (area === "roles") return "users";
   return area === "staffAttendance" ? "staff" : dashed(area);
 }
 

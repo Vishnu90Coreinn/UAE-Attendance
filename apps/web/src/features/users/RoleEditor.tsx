@@ -17,6 +17,9 @@ interface Props {
   /** Roles a new one can be started from. */
   templates: readonly RoleDetail[];
   catalogue: readonly PermissionInfo[];
+  /** The signed-in user. Anyone but the Administrator changes only what they hold themselves. */
+  isAdministrator: boolean;
+  own: ReadonlySet<string>;
   pending: boolean;
   errors?: Record<string, string[]>;
   onSave: (input: SaveRoleInput) => void;
@@ -29,7 +32,7 @@ interface Props {
 
 const PAGE_NAMES = new Map(NAV_ITEMS.map((item) => [item.key, item.label]));
 
-export function RoleEditor({ role, start, templates, catalogue, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
+export function RoleEditor({ role, start, templates, catalogue, isAdministrator, own, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
   const [draft, setDraft] = useState<SaveRoleInput>(start);
   const [from, setFrom] = useState("");
   /** Pages that changed along with the last choice, because they depend on it. */
@@ -39,7 +42,8 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
   const pages = useMemo(() => byPage(catalogue), [catalogue]);
   const held = useMemo(() => new Set(draft.permissions), [draft.permissions]);
   const before = useMemo(() => new Set(start.permissions), [start.permissions]);
-  const locked = role?.isLocked ?? false;
+  const locked = !!role && !role.canEdit;
+  const mayChange = (key: string) => isAdministrator || (own.has(key) && key !== "roles.manage");
   const builtIn = role?.isBuiltIn ?? false;
   const disabled = pending || locked;
 
@@ -59,7 +63,9 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
   }
 
   /** Applies a choice made on one page and says which other pages moved with it. */
-  function setKeys(next: Set<string>, madeOn: string) {
+  function setKeys(chosen: Set<string>, madeOn: string) {
+    // What this user may not change stays, with whatever it needs.
+    const next = tick(chosen, [...held].filter((key) => !mayChange(key)), byKey);
     const moved = [...pages].filter(([page, items]) => page !== madeOn && differs(items, next, held));
     const names = (gained: boolean) => moved
       .filter(([, items]) => items.some((p) => next.has(p.key) !== held.has(p.key) && next.has(p.key) === gained))
@@ -74,7 +80,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
     const template = templates.find((t) => String(t.id) === id);
     setAlsoChanged({ on: [], off: [] });
     change({
-      ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k)),
+      ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k) && mayChange(k)),
       hiddenOnPhone: template?.hiddenOnPhone ?? [],
     });
   }
@@ -85,7 +91,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
     for (const page of keys) {
       const items = pages.get(page)!;
       const offered = levelsFor(items, draft.isReadOnly);
-      next = setLevel(next, items, offered.includes(level) ? level : offered[offered.length - 1], byKey);
+      next = setLevel(next, items.filter((p) => mayChange(p.key)), offered.includes(level) ? level : offered[offered.length - 1], byKey);
     }
     setKeys(next, "");
   }
@@ -104,14 +110,16 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
           {role && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" icon={Copy} disabled={pending} onClick={onCopy}>Copy</Button>
-              {!builtIn && <Button variant="secondary" size="sm" icon={Trash2} disabled={pending} onClick={onDelete}>Delete</Button>}
+              {!builtIn && !locked && <Button variant="secondary" size="sm" icon={Trash2} disabled={pending} onClick={onDelete}>Delete</Button>}
             </div>
           )}
         </div>
         {locked && (
           <p className="flex items-start gap-2 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
             <Lock aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
-            {role!.name === "Administrator" ? "The Administrator can always do everything. This cannot be changed." : "This role covers only a person's own attendance, leave and letters. It cannot be changed."}
+            {role!.name === "Administrator" ? "The Administrator can always do everything. This cannot be changed."
+              : role!.isLocked ? "This role covers only a person's own attendance, leave and letters. It cannot be changed."
+                : "Only the Administrator can change this role. You can copy it to make your own."}
           </p>
         )}
         {!locked && (
@@ -129,6 +137,9 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
             )}
           </div>
         )}
+        {!locked && !isAdministrator && (
+          <p className="text-sm text-ink-600">You can add or remove only what you can do yourself. Anything greyed out stays as it is.</p>
+        )}
         {errors?.permissions && <p role="alert" className="text-sm text-danger">{errors.permissions[0]}</p>}
       </Card>
 
@@ -136,7 +147,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
         <>
           <Card className="p-4">
             <label className="flex items-start gap-3">
-              <input type="checkbox" className={checkClass} checked={held.has(PAY_KEY)} disabled={disabled}
+              <input type="checkbox" className={checkClass} checked={held.has(PAY_KEY)} disabled={disabled || !mayChange(PAY_KEY)}
                 onChange={(e) => setKeys(e.target.checked ? tick(held, [PAY_KEY], byKey) : untick(held, [PAY_KEY], byKey), PAY_KEY)} />
               <span className="min-w-0 flex-1 text-sm">
                 <span className="block font-semibold text-ink-900">Can see salaries and bank details</span>
@@ -190,7 +201,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
                   <ul className="divide-y divide-line">
                     {group.keys.map((key) => (
                       <PageAccessRow key={key} name={PAGE_NAMES.get(key) ?? key} icon={NAV_ICONS[key]} permissions={pages.get(key)!} held={held}
-                        catalogue={byKey} readOnly={draft.isReadOnly} disabled={disabled} changed={!!role && differs(pages.get(key)!, held, before)}
+                        catalogue={byKey} readOnly={draft.isReadOnly} disabled={disabled} mayChange={mayChange} changed={!!role && differs(pages.get(key)!, held, before)}
                         onChange={(next) => setKeys(next, key)} />
                     ))}
                   </ul>
@@ -235,18 +246,18 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
             <fieldset className="space-y-2 pb-4" disabled={disabled}>
               <legend className="sr-only">More options</legend>
               <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
-                <input type="checkbox" className={checkClass} checked={draft.isReadOnly}
+                <input type="checkbox" className={checkClass} checked={draft.isReadOnly} disabled={!isAdministrator && builtIn}
                   onChange={(e) => change({
                     ...draft, isReadOnly: e.target.checked,
                     permissions: e.target.checked ? draft.permissions.filter((k) => byKey.get(k)?.onlyReads) : draft.permissions,
                   })} />
                 <span><span className="font-semibold">Read only</span><span className="block text-ink-600">Can look and download, never save anything.</span></span>
               </label>
-              <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
+              {isAdministrator && <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
                 <input type="checkbox" className={checkClass} checked={draft.assignableByUserManagers}
                   onChange={(e) => change({ ...draft, assignableByUserManagers: e.target.checked })} />
-                <span><span className="font-semibold">Managers can give this role</span><span className="block text-ink-600">Anyone who manages users, not only the Administrator.</span></span>
-              </label>
+                <span><span className="font-semibold">Managers can give and change this role</span><span className="block text-ink-600">Otherwise only the Administrator can.</span></span>
+              </label>}
             </fieldset>
           </details>
         </>

@@ -175,12 +175,12 @@ GET /api/payroll/{month}/payslips/{workerId}/pdf            -           yes     
 GET /api/push/config                                        -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/push/subscribe                                    -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/push/unsubscribe                                  -           yes         yes         yes         yes         yes         yes         yes         yes         yes
-GET /api/roles                                              -           yes         -           -           -           -           -           -           -           -
-POST /api/roles                                             -           yes         -           -           -           -           -           -           -           -
+GET /api/roles                                              -           yes         yes         -           -           -           -           -           -           -
+POST /api/roles                                             -           yes         yes         -           -           -           -           -           -           -
 GET /api/roles/assignable                                   -           yes         yes         -           -           -           -           -           -           -
-GET /api/roles/catalogue                                    -           yes         -           -           -           -           -           -           -           -
-DELETE /api/roles/{id}                                      -           yes         -           -           -           -           -           -           -           -
-PUT /api/roles/{id}                                         -           yes         -           -           -           -           -           -           -           -
+GET /api/roles/catalogue                                    -           yes         yes         -           -           -           -           -           -           -
+DELETE /api/roles/{id}                                      -           yes         yes         -           -           -           -           -           -           -
+PUT /api/roles/{id}                                         -           yes         yes         -           -           -           -           -           -           -
 GET /api/salaries                                           -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/salaries                                          -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/salaries/{paymentId}/files                        -           yes         yes         -           yes         -           -           -           yes         -

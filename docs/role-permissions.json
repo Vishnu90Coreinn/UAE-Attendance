@@ -229,6 +229,7 @@
     "finance.setup.numbering",
     "users.view",
     "users.manage",
+    "roles.manage",
     "settings.view",
     "settings.company",
     "settings.documents",

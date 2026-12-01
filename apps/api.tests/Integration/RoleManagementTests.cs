@@ -35,10 +35,10 @@ public class RoleManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Theory]
-    [InlineData(Roles.Manager)]
     [InlineData(Roles.HR)]
+    [InlineData(Roles.Supervisor)]
     [InlineData(Roles.Viewer)]
-    public async Task OnlyTheAdministrator_ReachesRoles(string role)
+    public async Task RolesWithoutTheKey_CannotReachRoles(string role)
     {
         var token = await SignInAsync(role);
 
@@ -130,7 +130,6 @@ public class RoleManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Theory]
-    [InlineData("roles.manage")]
     [InlineData("no.such.key")]
     public async Task KeysThatCannotBeGiven_AreRefused(string key)
     {
@@ -189,6 +188,84 @@ public class RoleManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         Assert.Equal(HttpStatusCode.BadRequest,
             (await api.PostAsync("/api/roles", new { name = Unique(), permissions = Array.Empty<string>(), hiddenOnPhone = new[] { "Not a page!" } }, admin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AManager_MakesAndChangesRoles_WithinWhatTheyHold()
+    {
+        var admin = await SignInAsync(Roles.Administrator);
+        var manager = await SignInAsync(Roles.Manager);
+
+        // Their own new role is one they can give.
+        var name = Unique();
+        var made = await CreateAsync(manager, name, [Permissions.Invoices.View]);
+        Assert.True(made.GetProperty("assignableByUserManagers").GetBoolean());
+        Assert.True(made.GetProperty("canEdit").GetBoolean());
+        await NewUserAsync(manager, name);
+
+        // Nothing they lack, and not the right to manage roles.
+        foreach (var key in new[] { Permissions.Finance.BooksAdmin, Permissions.Letters.PrepareAll, Permissions.RolesAccess.Manage })
+            Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync("/api/roles", Body(Unique(), [key]), manager)).StatusCode);
+
+        // A role the Administrator kept for themselves, and the locked ones, stay out of reach.
+        var kept = await CreateAsync(admin, Unique(), [Permissions.Invoices.View]);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await api.SendAsync(HttpMethod.Put, $"/api/roles/{kept.GetProperty("id").GetInt32()}", Body(Unique(), []), manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/roles/{kept.GetProperty("id").GetInt32()}", token: manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await api.SendAsync(HttpMethod.Put, $"/api/roles/{await RoleIdAsync(Roles.Administrator)}", Body(Roles.Administrator, []), manager)).StatusCode);
+
+        // HR holds a key the Manager lacks: it can be neither taken away nor lost while changing something else.
+        var listed = (await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/roles", manager))).EnumerateArray()
+            .Single(r => r.GetProperty("name").GetString() == Roles.HR);
+        var hr = listed.GetProperty("id").GetInt32();
+        var keys = Keys(listed);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Put, $"/api/roles/{hr}",
+            Body(Roles.HR, keys.Where(k => k != Permissions.Letters.PrepareAll).ToArray(), assignable: true), manager)).StatusCode);
+        var changed = await api.SendAsync(HttpMethod.Put, $"/api/roles/{hr}", Body(Roles.HR, [.. keys, Permissions.SiteProgress.View], assignable: false), manager);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        // The Manager cannot take a role out of their own reach, or put one into it.
+        Assert.True((await TestWorkers.ReadJsonAsync(changed)).GetProperty("assignableByUserManagers").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/roles/{hr}", Body(Roles.HR, keys, assignable: true), admin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AManager_MayTrimTheirOwnRole_ButNotAddToIt_NorTakeItBack()
+    {
+        var admin = await SignInAsync(Roles.Administrator);
+        var manager = await SignInAsync(Roles.Manager);
+        var listed = (await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/roles", manager))).EnumerateArray()
+            .Single(r => r.GetProperty("name").GetString() == Roles.Manager);
+        Assert.True(listed.GetProperty("canEdit").GetBoolean());
+        var path = $"/api/roles/{listed.GetProperty("id").GetInt32()}";
+        var keys = Keys(listed);
+        Task<HttpResponseMessage> Save(string token, IEnumerable<string> permissions) =>
+            api.SendAsync(HttpMethod.Put, path, Body(Roles.Manager, permissions.ToArray()), token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await Save(manager, [.. keys, Permissions.Finance.BooksAdmin])).StatusCode);
+        var trimmed = await Save(manager, keys.Where(k => k != Permissions.SiteProgress.Delete));
+        Assert.Equal(HttpStatusCode.OK, trimmed.StatusCode);
+        Assert.False((await TestWorkers.ReadJsonAsync(trimmed)).GetProperty("assignableByUserManagers").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Save(manager, keys)).StatusCode);
+        // Managing roles stays, whatever is sent: only the Administrator gives or takes it.
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await Save(manager, keys.Where(k => k != Permissions.RolesAccess.Manage && k != Permissions.SiteProgress.Delete))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await Save(admin, keys)).StatusCode);
+    }
+
+    /// <summary>Managing roles must never be mistaken for being the Administrator.</summary>
+    [Fact]
+    public async Task AManager_StillCannotCreateAdministratorsOrManagers()
+    {
+        var manager = await SignInAsync(Roles.Manager);
+
+        foreach (var role in new[] { Roles.Administrator, Roles.Manager })
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await api.PostAsync("/api/users", new { username = TestUsers.UniqueName(), password = TestUsers.DefaultPassword, role }, manager)).StatusCode);
+        var offered = (await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/roles/assignable", manager))).EnumerateArray().Select(r => r.GetString());
+        Assert.DoesNotContain(Roles.Administrator, offered);
+        Assert.DoesNotContain(Roles.Manager, offered);
     }
 
     /// <summary>Otherwise editing a built-in role and saving it unchanged would quietly add keys.</summary>

@@ -48,7 +48,7 @@ public sealed class UsersController(UserService users) : ControllerBase
         return result.Succeeded ? NoContent() : Problem(result);
     }
 
-    private bool IsAdministrator() => User.Can(Permissions.RolesAccess.Manage);
+    private bool IsAdministrator() => User.IsInRole(Roles.Administrator);
 
     private int CurrentUserId() => int.Parse(
         User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? User.FindFirstValue(ClaimTypes.NameIdentifier)!,

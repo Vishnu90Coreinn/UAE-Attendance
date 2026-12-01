@@ -15,6 +15,8 @@ export interface RoleDetail {
   permissions: string[];
   /** Menu entries a phone leaves out for this role. */
   hiddenOnPhone: string[];
+  /** Whether the signed-in user may change this role. */
+  canEdit: boolean;
 }
 
 export interface PermissionInfo {

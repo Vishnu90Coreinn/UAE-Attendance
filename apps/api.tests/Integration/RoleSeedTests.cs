@@ -122,6 +122,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["finance.setup.numbering"] = "PUT /api/finance/vouchers/settings",
         ["users.view"] = "GET /api/users",
         ["users.manage"] = "POST /api/users",
+        ["roles.manage"] = "POST /api/roles",
         ["settings.company"] = "PUT /api/settings/payroll",
         ["settings.documents"] = "PUT /api/documents/settings",
         ["settings.staff"] = "PUT /api/staff/settings",
@@ -134,7 +135,6 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         "leave.delete", "deductions.own", "progress.lock",                        // depend on the record
         "letters.prepareOwn", "letters.prepareAll", "letters.prepareEmployee",    // depend on whose request it is
         "settings.view",                                                          // settings reads are open to other screens
-        "roles.manage",                                                           // new
     ];
 
     [Fact]
