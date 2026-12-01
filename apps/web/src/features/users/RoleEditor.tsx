@@ -1,16 +1,21 @@
-import { useId, useMemo, useState } from "react";
-import { ArrowLeft, Copy, Lock, Save, Search, ShieldAlert, Trash2, Undo2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, ChevronDown, Copy, Info, Lock, Save, Trash2, Undo2, Wallet } from "lucide-react";
 import type { PermissionInfo, RoleDetail, SaveRoleInput } from "../../api/roles";
+import { NAV_GROUPS, NAV_ICONS } from "../../components/navIcons";
+import { NAV_ITEMS } from "../../components/navItems";
 import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { roleLabel } from "../../permissions";
-import { Button, Card, Input, Textarea, cx, inputClass } from "../../ui";
-import { tick, untick, type Catalogue } from "./roleEditing";
+import { Button, Card, Input, Select, cx } from "../../ui";
+import { PageAccessRow, checkClass } from "./PageAccessRow";
+import { PAY_KEY, byPage, levelOf, levelsFor, setLevel, tick, untick, type Catalogue, type Level } from "./roleEditing";
 
 interface Props {
   /** The stored role, or null while a new one is being written. */
   role: RoleDetail | null;
   /** Where a new role starts from. */
   start: SaveRoleInput;
+  /** Roles a new one can be started from. */
+  templates: readonly RoleDetail[];
   catalogue: readonly PermissionInfo[];
   pending: boolean;
   errors?: Record<string, string[]>;
@@ -22,57 +27,72 @@ interface Props {
   onDirty: (dirty: boolean) => void;
 }
 
-const checkClass = "size-5 shrink-0 rounded border-ink-400 accent-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:opacity-50";
+const PAGE_NAMES = new Map(NAV_ITEMS.map((item) => [item.key, item.label]));
 
-export function RoleEditor({ role, start, catalogue, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
+export function RoleEditor({ role, start, templates, catalogue, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
   const [draft, setDraft] = useState<SaveRoleInput>(start);
-  const [search, setSearch] = useState("");
-  const [sensitiveOnly, setSensitiveOnly] = useState(false);
-  const listId = useId();
+  const [from, setFrom] = useState("");
+  /** Pages that changed along with the last choice, because they depend on it. */
+  const [alsoChanged, setAlsoChanged] = useState<{ on: string[]; off: string[] }>({ on: [], off: [] });
+  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set(["Finance"]));
   const byKey: Catalogue = useMemo(() => new Map(catalogue.map((p) => [p.key, p])), [catalogue]);
+  const pages = useMemo(() => byPage(catalogue), [catalogue]);
   const held = useMemo(() => new Set(draft.permissions), [draft.permissions]);
   const before = useMemo(() => new Set(start.permissions), [start.permissions]);
   const locked = role?.isLocked ?? false;
   const builtIn = role?.isBuiltIn ?? false;
+  const disabled = pending || locked;
 
-  const added = draft.permissions.filter((k) => !before.has(k));
-  const removed = start.permissions.filter((k) => !held.has(k));
-  const dirty = !locked && (!role || added.length > 0 || removed.length > 0 || draft.name !== start.name || draft.description !== start.description
+  const differs = (page: readonly PermissionInfo[], a: ReadonlySet<string>, b: ReadonlySet<string>) => page.some((p) => a.has(p.key) !== b.has(p.key));
+  const changedPages = [...pages.values()].filter((page) => differs(page, held, before)).length;
+  const payChanged = held.has(PAY_KEY) !== before.has(PAY_KEY);
+  const dirty = !locked && (!role || changedPages > 0 || payChanged || draft.name !== start.name || draft.description !== start.description
     || draft.isReadOnly !== start.isReadOnly || draft.assignableByUserManagers !== start.assignableByUserManagers);
 
   function change(next: SaveRoleInput) {
     setDraft(next);
     onDirty(true);
   }
-  const setKeys = (keys: Set<string>) => change({ ...draft, permissions: [...keys].sort() });
-  const allowed = (p: PermissionInfo) => !draft.isReadOnly || p.onlyReads;
 
-  const query = search.trim().toLowerCase();
-  const modules = useMemo(() => {
-    const groups = new Map<string, PermissionInfo[]>();
-    for (const p of catalogue) groups.set(p.module, [...(groups.get(p.module) ?? []), p]);
-    return [...groups];
-  }, [catalogue]);
-  const shown = modules
-    .map(([module, items]) => [module, items, items.filter((p) =>
-      (!sensitiveOnly || p.sensitive) && (!query || `${module} ${p.label} ${p.key}`.toLowerCase().includes(query)))] as const)
-    .filter(([, , visible]) => visible.length > 0);
-  const name = (key: string) => {
-    const p = byKey.get(key);
-    return p ? `${p.module}: ${p.label}` : key;
-  };
+  /** Applies a choice made on one page and says which other pages moved with it. */
+  function setKeys(next: Set<string>, madeOn: string) {
+    const moved = [...pages].filter(([page, items]) => page !== madeOn && differs(items, next, held));
+    const names = (gained: boolean) => moved
+      .filter(([, items]) => items.some((p) => next.has(p.key) !== held.has(p.key) && next.has(p.key) === gained))
+      .map(([page]) => PAGE_NAMES.get(page) ?? page);
+    const payOn = madeOn !== PAY_KEY && next.has(PAY_KEY) && !held.has(PAY_KEY) ? ["Salaries and bank details"] : [];
+    setAlsoChanged({ on: [...names(true), ...payOn], off: names(false) });
+    change({ ...draft, permissions: [...next].sort() });
+  }
+
+  function startFrom(id: string) {
+    setFrom(id);
+    const template = templates.find((t) => String(t.id) === id);
+    setAlsoChanged({ on: [], off: [] });
+    change({ ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k)) });
+  }
+
+  /** Every page of a menu group at once. */
+  function setGroup(keys: readonly string[], level: Exclude<Level, "custom">) {
+    let next: Set<string> = new Set(held);
+    for (const page of keys) {
+      const items = pages.get(page)!;
+      const offered = levelsFor(items, draft.isReadOnly);
+      next = setLevel(next, items, offered.includes(level) ? level : offered[offered.length - 1], byKey);
+    }
+    setKeys(next, "");
+  }
+
+  const groups = NAV_GROUPS.map((group) => ({ label: group.label, keys: group.keys.filter((key) => pages.has(key)) })).filter((group) => group.keys.length > 0);
 
   return (
-    <form
-      className="min-w-0 space-y-4"
-      aria-label={role ? `Role ${roleLabel(role.name)}` : "New role"}
-      onSubmit={(event) => { event.preventDefault(); onSave(draft); }}
-    >
+    <form className="min-w-0 space-y-4" aria-label={role ? `Role ${roleLabel(role.name)}` : "New role"}
+      onSubmit={(event) => { event.preventDefault(); onSave(draft); }}>
       <UnsavedChangesGuard dirty={dirty} pending={pending} subject="role changes" />
       <Button variant="ghost" size="sm" icon={ArrowLeft} className="lg:hidden" onClick={onBack}>All roles</Button>
 
       <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-display text-lg font-semibold text-ink-900">{role ? roleLabel(role.name) : "New role"}</h3>
           {role && (
             <div className="flex flex-wrap gap-2">
@@ -84,105 +104,126 @@ export function RoleEditor({ role, start, catalogue, pending, errors, onSave, on
         {locked && (
           <p className="flex items-start gap-2 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-700">
             <Lock aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
-            {role!.name === "Administrator" ? "The Administrator always has every permission and cannot be changed." : "The app relies on this role as it is: it covers only a person's own attendance, leave and letters."}
+            {role!.name === "Administrator" ? "The Administrator can always do everything. This cannot be changed." : "This role covers only a person's own attendance, leave and letters. It cannot be changed."}
           </p>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
-          <Input label="Role name" value={builtIn ? roleLabel(draft.name) : draft.name} maxLength={50} required disabled={pending || builtIn}
-            error={errors?.name?.[0]} hint={builtIn && !locked ? "A built-in role keeps its name." : undefined}
-            onChange={(e) => change({ ...draft, name: e.target.value })} />
-          <Textarea label="Description" rows={2} maxLength={200} value={draft.description} disabled={pending || locked}
-            onChange={(e) => change({ ...draft, description: e.target.value })} />
-        </div>
-        <fieldset className="grid gap-2 md:grid-cols-2" disabled={pending || locked}>
-          <legend className="sr-only">Role settings</legend>
-          <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
-            <input type="checkbox" className={checkClass} checked={draft.isReadOnly}
-              onChange={(e) => change({
-                ...draft, isReadOnly: e.target.checked,
-                permissions: e.target.checked ? draft.permissions.filter((k) => byKey.get(k)?.onlyReads) : draft.permissions,
-              })} />
-            <span><span className="font-semibold">Read only</span><span className="block text-ink-600">Can look and download, never save anything.</span></span>
-          </label>
-          <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
-            <input type="checkbox" className={checkClass} checked={draft.assignableByUserManagers}
-              onChange={(e) => change({ ...draft, assignableByUserManagers: e.target.checked })} />
-            <span><span className="font-semibold">User managers can assign it</span><span className="block text-ink-600">Not only the Administrator.</span></span>
-          </label>
-        </fieldset>
+        {!locked && (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Input label="Role name" value={builtIn ? roleLabel(draft.name) : draft.name} maxLength={50} required disabled={pending || builtIn}
+              error={errors?.name?.[0]} placeholder="For example, Billing clerk"
+              onChange={(e) => change({ ...draft, name: e.target.value })} />
+            <Input label="What is this role for?" value={draft.description} maxLength={200} disabled={pending}
+              onChange={(e) => change({ ...draft, description: e.target.value })} />
+            {!role && (
+              <Select label="Start from" value={from} disabled={pending} onChange={(e) => startFrom(e.target.value)}>
+                <option value="">Nothing ticked</option>
+                {templates.map((t) => <option key={t.id} value={t.id}>{`The same access as ${roleLabel(t.name)}`}</option>)}
+              </Select>
+            )}
+          </div>
+        )}
         {errors?.permissions && <p role="alert" className="text-sm text-danger">{errors.permissions[0]}</p>}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 flex-1 basis-56">
-          <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-          <input type="search" aria-label="Search permissions" aria-controls={listId} placeholder="Search permissions" value={search}
-            onChange={(e) => setSearch(e.target.value)} className={cx(inputClass, "w-full pl-9")} />
-        </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-800">
-          <input type="checkbox" className={checkClass} checked={sensitiveOnly} onChange={(e) => setSensitiveOnly(e.target.checked)} />
-          Sensitive only
-        </label>
-        <p className="ml-auto text-sm tabular-nums text-ink-600" role="status">{held.size} of {catalogue.length} permissions</p>
-      </div>
+      {!locked && (
+        <>
+          <Card className="p-4">
+            <label className="flex items-start gap-3">
+              <input type="checkbox" className={checkClass} checked={held.has(PAY_KEY)} disabled={disabled}
+                onChange={(e) => setKeys(e.target.checked ? tick(held, [PAY_KEY], byKey) : untick(held, [PAY_KEY], byKey), PAY_KEY)} />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block font-semibold text-ink-900">Can see salaries and bank details</span>
+                <span className="text-ink-600">Rates, daily pay, bank accounts and card numbers of workers.</span>
+              </span>
+              <Wallet aria-hidden="true" size={18} className="shrink-0 text-ink-400" />
+            </label>
+          </Card>
 
-      <div id={listId} className="grid items-start gap-3 xl:grid-cols-2">
-        {shown.length === 0 && <p className="rounded-card border border-line bg-white p-6 text-center text-sm text-ink-600">No permission matches.</p>}
-        {shown.map(([module, items, visible]) => {
-          const count = items.filter((p) => held.has(p.key)).length;
-          const possible = items.filter(allowed);
-          const all = possible.length > 0 && possible.every((p) => held.has(p.key));
-          return (
-            <Card key={module} className="overflow-hidden">
-              <label className="flex min-h-12 items-center gap-3 border-b border-line bg-ink-50 px-4">
-                <input type="checkbox" className={checkClass} aria-label={`All of ${module}`} checked={all} disabled={pending || locked || possible.length === 0}
-                  ref={(box) => { if (box) box.indeterminate = !all && count > 0; }}
-                  onChange={(e) => setKeys(e.target.checked ? tick(held, possible.map((p) => p.key), byKey) : untick(held, items.map((p) => p.key), byKey))} />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-900">{module}</span>
-                <span className="text-xs tabular-nums text-ink-600">{count}/{items.length}</span>
+          <div role="status" aria-live="polite">
+            {(alsoChanged.on.length > 0 || alsoChanged.off.length > 0) && (
+              <p className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                <Info aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+                <span>
+                  {alsoChanged.on.length > 0 && `Also turned on, because they are needed: ${alsoChanged.on.join(", ")}. `}
+                  {alsoChanged.off.length > 0 && `Also reduced, because they depend on it: ${alsoChanged.off.join(", ")}.`}
+                </span>
+              </p>
+            )}
+          </div>
+
+          {groups.map((group) => {
+            const open = !closed.has(group.label);
+            const used = group.keys.filter((key) => levelOf(held, pages.get(key)!) !== "none").length;
+            return (
+              <Card key={group.label} className="overflow-hidden">
+                <div className={cx("flex flex-wrap items-center gap-2 bg-ink-50 px-4 py-1.5", open && "border-b border-line")}>
+                  <button type="button" aria-expanded={open}
+                    onClick={() => setClosed((c) => { const next = new Set(c); if (!next.delete(group.label)) next.add(group.label); return next; })}
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                    <ChevronDown aria-hidden="true" size={16} className={cx("shrink-0 text-ink-500 transition-transform duration-150", !open && "-rotate-90")} />
+                    <span className="min-w-0">
+                    <span className="mr-2 text-sm font-semibold text-ink-900">{group.label}</span>
+                    <span className="inline-block whitespace-nowrap text-[13px] text-ink-600">
+                      {used === 0 ? "No access" : group.keys.length === 1 ? "Has access" : `${used} of ${group.keys.length} pages`}
+                    </span>
+                    </span>
+                  </button>
+                  {group.keys.length > 1 && (
+                    <select aria-label={`Set all ${group.label} pages`} value="" disabled={disabled}
+                      onChange={(e) => e.target.value && setGroup(group.keys, e.target.value as Exclude<Level, "custom">)}
+                      className="select-control min-h-11 rounded-lg border border-ink-300 bg-white pl-3 pr-8 text-sm font-medium text-ink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:min-h-9">
+                      <option value="">Set all…</option>
+                      <option value="none">No access</option>
+                      <option value="view">View</option>
+                      {!draft.isReadOnly && <option value="full">Full</option>}
+                    </select>
+                  )}
+                </div>
+                {open && (
+                  <ul className="divide-y divide-line">
+                    {group.keys.map((key) => (
+                      <PageAccessRow key={key} name={PAGE_NAMES.get(key) ?? key} icon={NAV_ICONS[key]} permissions={pages.get(key)!} held={held}
+                        catalogue={byKey} readOnly={draft.isReadOnly} disabled={disabled} changed={!!role && differs(pages.get(key)!, held, before)}
+                        onChange={(next) => setKeys(next, key)} />
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            );
+          })}
+
+          <details className="rounded-card border border-line bg-white px-4 shadow-card">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-ink-900">More options</summary>
+            <fieldset className="space-y-2 pb-4" disabled={disabled}>
+              <legend className="sr-only">More options</legend>
+              <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
+                <input type="checkbox" className={checkClass} checked={draft.isReadOnly}
+                  onChange={(e) => change({
+                    ...draft, isReadOnly: e.target.checked,
+                    permissions: e.target.checked ? draft.permissions.filter((k) => byKey.get(k)?.onlyReads) : draft.permissions,
+                  })} />
+                <span><span className="font-semibold">Read only</span><span className="block text-ink-600">Can look and download, never save anything.</span></span>
               </label>
-              <ul className="divide-y divide-line">
-                {visible.map((p) => {
-                  const changed = held.has(p.key) !== before.has(p.key);
-                  return (
-                    <li key={p.key} className={cx(changed && role && "bg-brand-50")}>
-                      <label className={cx("flex min-h-11 items-center gap-3 px-4 py-2 text-sm", allowed(p) ? "text-ink-800" : "text-ink-400")}>
-                        <input type="checkbox" className={checkClass} checked={held.has(p.key)} disabled={pending || locked || !allowed(p)}
-                          onChange={(e) => setKeys(e.target.checked ? tick(held, [p.key], byKey) : untick(held, [p.key], byKey))} />
-                        <span className="min-w-0 flex-1">{p.label}</span>
-                        {p.sensitive && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
-                            <ShieldAlert aria-hidden="true" size={12} />Sensitive
-                          </span>
-                        )}
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-          );
-        })}
-      </div>
+              <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
+                <input type="checkbox" className={checkClass} checked={draft.assignableByUserManagers}
+                  onChange={(e) => change({ ...draft, assignableByUserManagers: e.target.checked })} />
+                <span><span className="font-semibold">Managers can give this role</span><span className="block text-ink-600">Anyone who manages users, not only the Administrator.</span></span>
+              </label>
+            </fieldset>
+          </details>
+        </>
+      )}
 
       {dirty && (
-        <div className="sticky bottom-3 z-10 space-y-2 rounded-card border border-line bg-white/95 px-4 py-3 shadow-pop backdrop-blur max-md:bottom-20">
-          {role && (added.length > 0 || removed.length > 0) && (
-            <details className="text-sm text-ink-700">
-              <summary className="min-h-9 cursor-pointer font-semibold tabular-nums">
-                <span className="text-green-800">+{added.length} added</span>, <span className="text-red-800">−{removed.length} removed</span>
-                {role.userCount > 0 && <span className="font-normal text-ink-600"> · affects {role.userCount} {role.userCount === 1 ? "account" : "accounts"}</span>}
-              </summary>
-              <ul className="mt-1 max-h-40 overflow-y-auto">
-                {added.map((k) => <li key={k} className="text-green-800">+ {name(k)}</li>)}
-                {removed.map((k) => <li key={k} className="text-red-800">− {name(k)}</li>)}
-              </ul>
-            </details>
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-white/95 px-4 py-3 shadow-pop backdrop-blur max-md:bottom-20">
+          {role && (
+            <p className="mr-auto text-sm text-ink-700">
+              {changedPages > 0 ? `${changedPages} ${changedPages === 1 ? "page" : "pages"} changed` : "Unsaved changes"}
+              {role.userCount > 0 && ` · applies to ${role.userCount} ${role.userCount === 1 ? "person" : "people"}`}
+            </p>
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {role && <Button variant="secondary" icon={Undo2} disabled={pending} onClick={() => { setDraft(start); onDirty(false); }}>Discard</Button>}
-            <Button type="submit" icon={Save} disabled={pending || draft.name.trim().length < 2}>{role ? "Save role" : "Create role"}</Button>
-          </div>
+          {role && <Button variant="secondary" icon={Undo2} disabled={pending} onClick={() => { setDraft(start); setAlsoChanged({ on: [], off: [] }); onDirty(false); }}>Discard</Button>}
+          <Button type="submit" icon={Save} disabled={pending || draft.name.trim().length < 2}>{role ? "Save changes" : "Create role"}</Button>
         </div>
       )}
     </form>

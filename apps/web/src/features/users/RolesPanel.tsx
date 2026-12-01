@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronRight, Lock, Plus } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { createRole, deleteRole, getPermissionCatalogue, listRoles, updateRole, type PermissionInfo, type RoleDetail, type SaveRoleInput } from "../../api/roles";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -92,36 +92,29 @@ export function RolesPanel() {
   if (status.loading) return <LoadingState label="Loading roles..." />;
   if (status.error) return <LoadError message={status.error} onRetry={() => setAttempt((v) => v + 1)} />;
 
-  const total = catalogue.length;
   const editing = selection.kind !== "none" && (selection.kind === "new" || !!selected);
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <div className={cx("space-y-3", editing && "max-lg:hidden")}>
+      <div className={cx("space-y-3 lg:sticky lg:top-4", editing && "max-lg:hidden")}>
         <Button icon={Plus} className="w-full" onClick={() => go({ kind: "new", start: blank })}>New role</Button>
         <Card className="overflow-hidden">
           <ul className="divide-y divide-line" aria-label="Roles">
             {roles.map((role) => {
               const current = selected?.id === role.id;
-              // The Administrator's list includes managing roles, which is not one of the keys on offer.
-              const held = Math.min(role.permissions.length, total);
-              const tags = [role.isLocked ? "Locked" : role.isBuiltIn ? "Built-in" : null, role.isReadOnly ? "Read only" : null].filter(Boolean).join(" · ");
               return (
                 <li key={role.id}>
                   <button type="button" aria-current={current ? "true" : undefined} onClick={() => go({ kind: "role", id: role.id })}
-                    className={cx("block w-full px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600",
+                    className={cx("flex w-full items-center gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600",
                       current ? "bg-brand-50" : "hover:bg-ink-50")}>
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-sm font-semibold text-ink-900">{roleLabel(role.name)}</span>
-                      <span className="shrink-0 text-xs tabular-nums text-ink-600">{role.userCount} {role.userCount === 1 ? "account" : "accounts"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-ink-900">{roleLabel(role.name)}</span>
+                      <span className="block text-[13px] text-ink-600">
+                        {role.userCount === 0 ? "No one yet" : `${role.userCount} ${role.userCount === 1 ? "person" : "people"}`}
+                        {!role.isBuiltIn && " · your role"}
+                      </span>
                     </span>
-                    {/* How much of the app the role reaches, said in words beside the bar. */}
-                    <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-ink-100">
-                      <span className="block h-full rounded-full bg-brand-600" style={{ width: `${total ? (held / total) * 100 : 0}%` }} />
-                    </span>
-                    <span className="mt-1 flex justify-between gap-2 text-xs text-ink-600">
-                      <span className="tabular-nums">{held} of {total}</span>
-                      {tags && <span>{tags}</span>}
-                    </span>
+                    {role.isLocked && <Lock aria-label="Cannot be changed" size={14} className="shrink-0 text-ink-400" />}
+                    <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-ink-400" />
                   </button>
                 </li>
               );
@@ -135,6 +128,7 @@ export function RolesPanel() {
           key={`${selected?.id ?? "new"}-${revision}`}
           role={selected}
           start={selected ? inputOf(selected) : (selection as Extract<Selection, { kind: "new" }>).start}
+          templates={roles.filter((r) => !r.isLocked)}
           catalogue={catalogue}
           pending={pending}
           errors={errors}
@@ -153,7 +147,7 @@ export function RolesPanel() {
         />
       ) : (
         <p className="rounded-card border border-dashed border-ink-300 p-8 text-center text-sm text-ink-600 max-lg:hidden">
-          Choose a role to see what it can do, or create a new one.
+          Choose a role to see which pages it can use, or create a new one.
         </p>
       )}
 

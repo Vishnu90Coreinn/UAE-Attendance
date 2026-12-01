@@ -291,6 +291,8 @@ How it was settled:
 - Office staff (petty cash, expense submitters) is everyone except Administrator, Manager and read-only roles.
 - Any signed-in user except Employee can read the company settings, which head every screen.
 
+The role editor shows one row per page (named and grouped as in the menu) with **No access / View / Full**; opening a row gives the individual actions, and a mix shows as "Custom". Seeing pay is a single switch. This is only a way of presenting the action keys, which stay the permission model. `workers.pay.edit` now requires `workers.pay.view`.
+
 Known limits:
 
 - A role change reaches an open browser's menus after a reload; the server applies it at once.

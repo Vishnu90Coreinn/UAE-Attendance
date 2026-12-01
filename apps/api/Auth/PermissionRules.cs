@@ -69,6 +69,9 @@ public static class PermissionRules
             Permissions.Payroll.View, Permissions.StaffAttendance.View, Permissions.StaffLeave.View, Permissions.StaffPayroll.View,
             Permissions.Invoices.View);
 
+        // Nobody changes pay they cannot see.
+        Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);
+
         // Screens that list workers.
         Need(Permissions.Attendance.View, Permissions.Workers.View);
         Need(Permissions.Leave.View, Permissions.Workers.View);
