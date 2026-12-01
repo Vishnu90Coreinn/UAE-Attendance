@@ -6,7 +6,8 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { NoAccess, RequirePermission } from "./features/auth/RequirePermission";
 import { can, FINANCE_SETUP_KEYS } from "./permissions";
-import { navItemsFor } from "./components/navItems";
+import { isHiddenOnPhone, navItemsFor } from "./components/navItems";
+import { useIsDesktop } from "./utils/useIsDesktop";
 import { useAuth } from "./contexts/AuthContext";
 import { NotFound } from "./pages/NotFound";
 
@@ -141,9 +142,11 @@ function Screens() {
  */
 function Home() {
   const { user } = useAuth();
-  const items = user ? navItemsFor(user).filter((item) => item.path) : [];
+  const desktop = useIsDesktop();
+  const shown = (path: string) => desktop || !user || !isHiddenOnPhone(user, path);
+  const items = user ? navItemsFor(user).filter((item) => item.path && shown(item.path)) : [];
   const first = items.find((item) => item.permissions) ?? items[0];
-  const target = can(user, "dashboard.view") ? "/dashboard" : (first?.path ?? "/my-attendance");
+  const target = can(user, "dashboard.view") && shown("/dashboard") ? "/dashboard" : (first?.path ?? "/my-attendance");
   return <Navigate to={target} replace />;
 }
 

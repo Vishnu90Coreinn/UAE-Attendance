@@ -8,7 +8,7 @@ namespace HrPayroll.Api.Dtos;
 /// </summary>
 public sealed record RoleResponse(
     int Id, string Name, string Description, bool IsBuiltIn, bool IsLocked, bool IsReadOnly, bool AssignableByUserManagers,
-    int UserCount, IReadOnlyList<string> Permissions);
+    int UserCount, IReadOnlyList<string> Permissions, IReadOnlyList<string> HiddenOnPhone);
 
 /// <summary>One key a role may be given, with what it needs and whether it deserves a second look.</summary>
 public sealed record PermissionResponse(string Key, string Module, string Label, bool Sensitive, bool OnlyReads, IReadOnlyList<string> Requires);
@@ -18,4 +18,5 @@ public sealed record SaveRoleRequest(
     [StringLength(200)] string? Description,
     bool IsReadOnly,
     bool AssignableByUserManagers,
-    [Required] IReadOnlyList<string> Permissions);
+    [Required] IReadOnlyList<string> Permissions,
+    IReadOnlyList<string>? HiddenOnPhone = null);

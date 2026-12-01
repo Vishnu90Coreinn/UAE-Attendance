@@ -293,6 +293,8 @@ How it was settled:
 
 The role editor shows one row per page (named and grouped as in the menu) with **No access / View / Full**; opening a row gives the individual actions, and a mix shows as "Custom". Seeing pay is a single switch. This is only a way of presenting the action keys, which stay the permission model. `workers.pay.edit` now requires `workers.pay.view`.
 
+A role can also leave menus out **on phones** (below 768px wide): `Roles.HiddenOnPhone`, set under "On phones" in the role editor. It hides the menu entry and shows "Open this on a computer" at its address. It is a convenience, not security: the server does not check it, and only the dashboard's quick actions are removed, not every link inside pages.
+
 Known limits:
 
 - A role change reaches an open browser's menus after a reload; the server applies it at once.

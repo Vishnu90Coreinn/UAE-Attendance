@@ -48,6 +48,10 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.PrimitiveCollection<string>("HiddenOnPhone")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("IsReadOnly")
                         .HasColumnType("bit");
 

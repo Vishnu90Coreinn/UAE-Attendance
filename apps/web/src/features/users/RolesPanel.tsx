@@ -12,11 +12,11 @@ const message = (reason: unknown) => reason instanceof ApiError ? reason.message
 
 type Selection = { kind: "none" } | { kind: "role"; id: number } | { kind: "new"; start: SaveRoleInput };
 
-const blank: SaveRoleInput = { name: "", description: "", isReadOnly: false, assignableByUserManagers: false, permissions: [] };
+const blank: SaveRoleInput = { name: "", description: "", isReadOnly: false, assignableByUserManagers: false, permissions: [], hiddenOnPhone: [] };
 
 const inputOf = (role: RoleDetail): SaveRoleInput => ({
   name: role.name, description: role.description, isReadOnly: role.isReadOnly,
-  assignableByUserManagers: role.assignableByUserManagers, permissions: role.permissions,
+  assignableByUserManagers: role.assignableByUserManagers, permissions: role.permissions, hiddenOnPhone: role.hiddenOnPhone,
 });
 
 /** The roles and what each may do. Only the Administrator sees this. */

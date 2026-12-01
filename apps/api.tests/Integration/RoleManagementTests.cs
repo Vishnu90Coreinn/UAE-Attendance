@@ -173,6 +173,24 @@ public class RoleManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
                 (await api.PostAsync("/api/users", new { username = TestUsers.UniqueName(), password = TestUsers.DefaultPassword, role }, admin)).StatusCode);
     }
 
+    [Fact]
+    public async Task PagesHiddenOnPhones_ReachTheRolesAccounts_AndTakeNoAccessAway()
+    {
+        var admin = await SignInAsync(Roles.Administrator);
+        var name = Unique();
+        var response = await api.PostAsync("/api/roles",
+            new { name, permissions = new[] { Permissions.SiteProgress.View }, hiddenOnPhone = new[] { "progress", "progress" } }, admin);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var (_, _, token) = await NewUserAsync(admin, name);
+
+        var me = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/auth/me", token));
+        Assert.Equal(["progress"], me.GetProperty("hiddenOnPhone").EnumerateArray().Select(p => p.GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/api/site-projects", token)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await api.PostAsync("/api/roles", new { name = Unique(), permissions = Array.Empty<string>(), hiddenOnPhone = new[] { "Not a page!" } }, admin)).StatusCode);
+    }
+
     /// <summary>Otherwise editing a built-in role and saving it unchanged would quietly add keys.</summary>
     [Fact]
     public async Task SeededRoles_AlreadyHoldEverythingTheirKeysRequire()

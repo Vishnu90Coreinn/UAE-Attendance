@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ChevronDown, Copy, Info, Lock, Save, Trash2, Undo2, Wallet } from "lucide-react";
+import { ArrowLeft, ChevronDown, Copy, Info, Lock, Save, Smartphone, Trash2, Undo2, Wallet } from "lucide-react";
 import type { PermissionInfo, RoleDetail, SaveRoleInput } from "../../api/roles";
 import { NAV_GROUPS, NAV_ICONS } from "../../components/navIcons";
 import { NAV_ITEMS } from "../../components/navItems";
@@ -46,7 +46,11 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
   const differs = (page: readonly PermissionInfo[], a: ReadonlySet<string>, b: ReadonlySet<string>) => page.some((p) => a.has(p.key) !== b.has(p.key));
   const changedPages = [...pages.values()].filter((page) => differs(page, held, before)).length;
   const payChanged = held.has(PAY_KEY) !== before.has(PAY_KEY);
-  const dirty = !locked && (!role || changedPages > 0 || payChanged || draft.name !== start.name || draft.description !== start.description
+  // Only pages the role can open are offered: the rest are not shown anywhere.
+  const openable = NAV_GROUPS.flatMap((group) => group.keys).filter((key) => pages.has(key) && levelOf(held, pages.get(key)!) !== "none");
+  const hidden = new Set(draft.hiddenOnPhone);
+  const phoneChanged = openable.some((key) => hidden.has(key) !== start.hiddenOnPhone.includes(key));
+  const dirty = !locked && (!role || changedPages > 0 || payChanged || phoneChanged || draft.name !== start.name || draft.description !== start.description
     || draft.isReadOnly !== start.isReadOnly || draft.assignableByUserManagers !== start.assignableByUserManagers);
 
   function change(next: SaveRoleInput) {
@@ -69,7 +73,10 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
     setFrom(id);
     const template = templates.find((t) => String(t.id) === id);
     setAlsoChanged({ on: [], off: [] });
-    change({ ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k)) });
+    change({
+      ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k)),
+      hiddenOnPhone: template?.hiddenOnPhone ?? [],
+    });
   }
 
   /** Every page of a menu group at once. */
@@ -87,7 +94,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
 
   return (
     <form className="min-w-0 space-y-4" aria-label={role ? `Role ${roleLabel(role.name)}` : "New role"}
-      onSubmit={(event) => { event.preventDefault(); onSave(draft); }}>
+      onSubmit={(event) => { event.preventDefault(); onSave({ ...draft, hiddenOnPhone: draft.hiddenOnPhone.filter((key) => openable.includes(key)) }); }}>
       <UnsavedChangesGuard dirty={dirty} pending={pending} subject="role changes" />
       <Button variant="ghost" size="sm" icon={ArrowLeft} className="lg:hidden" onClick={onBack}>All roles</Button>
 
@@ -192,6 +199,37 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
             );
           })}
 
+          <Card className="p-4">
+            <fieldset disabled={disabled}>
+              <legend className="float-left flex w-full items-center gap-2 text-sm font-semibold text-ink-900">
+                <Smartphone aria-hidden="true" size={18} className="text-ink-500" />On phones
+              </legend>
+              <p className="clear-both pt-1 text-sm text-ink-600">
+                Untick a page to leave it out on phones. This tidies the phone's menu; to stop someone using a page at all, choose No access above.
+              </p>
+              {openable.length === 0 ? (
+                <p className="mt-2 text-sm text-ink-600">Give this role access to a page first.</p>
+              ) : (
+                <ul className="mt-2 grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
+                  {openable.map((key) => {
+                    const Icon = NAV_ICONS[key];
+                    return (
+                      <li key={key}>
+                        <label className="flex min-h-11 items-center gap-3 text-sm text-ink-800 md:min-h-9">
+                          <input type="checkbox" className={checkClass} checked={!hidden.has(key)}
+                            onChange={(e) => change({ ...draft, hiddenOnPhone: e.target.checked ? draft.hiddenOnPhone.filter((k) => k !== key) : [...draft.hiddenOnPhone, key] })} />
+                          <Icon aria-hidden="true" size={16} className="shrink-0 text-ink-500" />
+                          <span className={cx("min-w-0 flex-1", hidden.has(key) && "text-ink-500")}>{PAGE_NAMES.get(key) ?? key}</span>
+                          {hidden.has(key) && <span className="text-xs text-ink-600">Hidden</span>}
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </fieldset>
+          </Card>
+
           <details className="rounded-card border border-line bg-white px-4 shadow-card">
             <summary className="flex min-h-12 cursor-pointer items-center text-sm font-semibold text-ink-900">More options</summary>
             <fieldset className="space-y-2 pb-4" disabled={disabled}>
@@ -218,7 +256,7 @@ export function RoleEditor({ role, start, templates, catalogue, pending, errors,
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-card border border-line bg-white/95 px-4 py-3 shadow-pop backdrop-blur max-md:bottom-20">
           {role && (
             <p className="mr-auto text-sm text-ink-700">
-              {changedPages > 0 ? `${changedPages} ${changedPages === 1 ? "page" : "pages"} changed` : "Unsaved changes"}
+              {changedPages > 0 ? `${changedPages} ${changedPages === 1 ? "page" : "pages"} changed` : phoneChanged ? "Phone menu changed" : "Unsaved changes"}
               {role.userCount > 0 && ` · applies to ${role.userCount} ${role.userCount === 1 ? "person" : "people"}`}
             </p>
           )}

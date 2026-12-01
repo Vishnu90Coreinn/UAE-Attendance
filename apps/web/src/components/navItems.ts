@@ -63,6 +63,12 @@ export function navItemsFor(user: CurrentUser): NavItem[] {
     && (!item.needsExpenseEntry || user.canSubmitExpenses === true));
 }
 
+/** Whether the user's role leaves this screen out on a phone. It hides it there; it does not take the access away. */
+export function isHiddenOnPhone(user: CurrentUser, pathname: string): boolean {
+  const here = activeNavItem(navItemsFor(user), pathname.split("?")[0]);
+  return !!here && !!user.hiddenOnPhone?.includes(here.key);
+}
+
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
 const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "invoices", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
@@ -74,7 +80,7 @@ export function phoneNavFor(user: CurrentUser): { tabs: NavItem[]; more: NavItem
     return index === -1 ? PHONE_ORDER.length : index;
   };
   const items = navItemsFor(user)
-    .filter((item) => item.path)
+    .filter((item) => item.path && !user.hiddenOnPhone?.includes(item.key))
     .sort((a, b) => rank(a) - rank(b));
   if (items.length <= PHONE_SLOTS) return { tabs: items, more: [] };
   return { tabs: items.slice(0, PHONE_SLOTS - 1), more: items.slice(PHONE_SLOTS - 1) };

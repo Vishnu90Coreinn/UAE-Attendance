@@ -16,6 +16,12 @@ public class AccessRole
     /// <summary>Accounts with this role can look and download, and can never save anything, whatever else is ticked.</summary>
     public bool IsReadOnly { get; set; }
 
+    /// <summary>
+    /// Menu entries a phone-sized screen leaves out for this role. A convenience only: it changes nothing about what the
+    /// role may do, and the server does not check it.
+    /// </summary>
+    public List<string> HiddenOnPhone { get; set; } = [];
+
     public List<AccessRolePermission> Permissions { get; set; } = [];
 }
 

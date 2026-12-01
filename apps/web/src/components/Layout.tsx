@@ -12,8 +12,9 @@ import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { activeNavItem, navItemsFor } from "./navItems";
+import { activeNavItem, navItemsFor, isHiddenOnPhone } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
+import { NotOnPhone } from "./NotOnPhone";
 import { PhoneShell } from "./PhoneShell";
 import { Sidebar } from "./Sidebar";
 
@@ -92,7 +93,9 @@ export function Layout() {
   }
 
   const isDesktop = useIsDesktop();
-  const page = <Outlet context={{ onPayrollSettingsChanged: setCompanySettings }} />;
+  // A page the role leaves out on phones says so instead, however it was reached.
+  const hiddenHere = !isDesktop && !!user && isHiddenOnPhone(user, pathname);
+  const page = hiddenHere ? <NotOnPhone /> : <Outlet context={{ onPayrollSettingsChanged: setCompanySettings }} />;
 
   if (!isDesktop) {
     return (

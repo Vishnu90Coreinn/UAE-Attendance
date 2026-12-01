@@ -1,3 +1,5 @@
+import { isHiddenOnPhone } from "../../components/navItems";
+import { useIsDesktop } from "../../utils/useIsDesktop";
 import { CalendarPlus, ClipboardCheck, FilePlus2, UserPlus } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
@@ -35,6 +37,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** Manager and Administrator home: headline figures, attendance and payroll charts, and what is waiting on them. */
 export function DashboardPage() {
   const { user } = useAuth();
+  const desktop = useIsDesktop();
   const { trend, waiting, leave, payroll, staffPayroll, staff, staffLeave, invoices, updatedAt, refreshing, refresh } = useDashboardData();
   const canRecord = can(user, "attendance.edit");
   const waitingCount =
@@ -59,12 +62,13 @@ export function DashboardPage() {
         : "Nothing is waiting for your decision."}
     </>
   );
-  const actions: QuickAction[] = [
+  const allActions: QuickAction[] = [
     ...(canRecord ? [{ to: "/attendance", label: marked ? "Attendance marked" : "Mark attendance", icon: ClipboardCheck, done: marked }] : []),
     ...(can(user, "workers.create") ? [{ to: "/workers?new=1", label: "Add worker", icon: UserPlus }] : []),
     ...(can(user, "invoices.create") ? [{ to: "/invoices?new=1", label: "New invoice", icon: FilePlus2 }] : []),
     ...(can(user, "leave.create") ? [{ to: "/leave?new=1", label: "New leave", icon: CalendarPlus }] : []),
   ];
+  const actions = allActions.filter((action) => desktop || !user || !isHiddenOnPhone(user, action.to));
 
   const waitingKnown = ![waiting.status, leave.status, staffLeave?.status ?? "ready"].includes("loading");
   const hasWaiting = !waitingKnown || waitingCount > 0;

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.RegularExpressions;
 using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data;
 using HrPayroll.Api.Data.Entities;
@@ -15,6 +16,8 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
     /// <summary>The built-in roles in the order people know them, then the others by name.</summary>
     private static readonly string[] BuiltInOrder =
         [Roles.Administrator, Roles.Manager, Roles.HR, Roles.Supervisor, Roles.Viewer, Roles.Employee];
+
+    private static readonly Regex MenuKey = new("^[a-z][a-z-]{1,39}$", RegexOptions.Compiled);
 
     private static bool IsBuiltIn(string name) => Roles.All.Contains(name, StringComparer.OrdinalIgnoreCase);
 
@@ -91,6 +94,9 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
         var known = Catalogue().Select(p => p.Key).ToHashSet();
         var unknown = request.Permissions.Where(k => !known.Contains(k)).ToList();
         if (unknown.Count > 0) errors["permissions"] = [$"These cannot be given to a role: {string.Join(", ", unknown)}."];
+        // The menu belongs to the web app, so only the shape of an entry's name is checked here.
+        var hidden = (request.HiddenOnPhone ?? []).Distinct().Order(StringComparer.Ordinal).ToList();
+        if (hidden.Count > 60 || hidden.Any(page => !MenuKey.IsMatch(page))) errors["hiddenOnPhone"] = ["Choose pages from the menu."];
         if (errors.Count > 0) return new(400, Errors: errors);
 
         var keys = PermissionRules.WithRequired(request.Permissions)
@@ -108,6 +114,7 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
         role.Description = request.Description?.Trim() ?? "";
         role.IsReadOnly = request.IsReadOnly;
         role.AssignableByUserManagers = request.AssignableByUserManagers;
+        role.HiddenOnPhone = hidden;
         role.Permissions.RemoveAll(p => !keys.Contains(p.PermissionKey));
         role.Permissions.AddRange(keys.Where(k => !before.Contains(k)).Select(k => new AccessRolePermission { PermissionKey = k }));
         await db.SaveChangesAsync(ct);
@@ -118,6 +125,7 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
             previousName = id is null || previousName == role.Name ? null : previousName,
             role.IsReadOnly,
             role.AssignableByUserManagers,
+            hiddenOnPhone = role.HiddenOnPhone,
             added = keys.Except(before).Order().ToArray(),
             removed = before.Except(keys).Order().ToArray(),
         });
@@ -131,5 +139,6 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
         r.Id, r.Name, r.Description, IsBuiltIn(r.Name), r.IsSystem, r.IsReadOnly, r.AssignableByUserManagers, users,
         r.Name == Roles.Administrator
             ? Permissions.All.Select(p => p.Key).ToList()
-            : r.Permissions.Select(p => p.PermissionKey).Order(StringComparer.Ordinal).ToList());
+            : r.Permissions.Select(p => p.PermissionKey).Order(StringComparer.Ordinal).ToList(),
+        r.HiddenOnPhone);
 }

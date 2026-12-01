@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeNavItem, navItemsFor, needsExactMatch, phoneNavFor } from "./navItems";
+import { activeNavItem, navItemsFor, needsExactMatch, phoneNavFor, isHiddenOnPhone } from "./navItems";
 import type { Role } from "../api/auth";
 
 const asUser = (role: Role, employeeId?: number) => ({ id: 1, username: "u", role, employeeId });
@@ -111,6 +111,26 @@ describe("My Attendance and My Leave", () => {
   it("are all an Employee-role login sees", () => {
     expect(navItemsFor(asUser("Employee", 7)).map((item) => item.label)).toEqual(["My Attendance", "My Leave", "My Letters", "My Profile"]);
     expect(navItemsFor(asUser("Employee"))).toEqual([]);
+  });
+});
+
+describe("pages a role leaves out on phones", () => {
+  const hiding = { ...asUser("Manager"), hiddenOnPhone: ["progress", "finance-books"] };
+
+  it("are not in the phone menu, and stay in the desktop one", () => {
+    const { tabs, more } = phoneNavFor(hiding);
+    const phone = [...tabs, ...more].map((item) => item.key);
+    expect(phone).not.toContain("progress");
+    expect(phone).not.toContain("finance-books");
+    expect(phone).toContain("finance-overview");
+    expect(navItemsFor(hiding).map((item) => item.key)).toContain("progress");
+  });
+
+  it("are recognised by their address, without taking the page above or below with them", () => {
+    expect(isHiddenOnPhone(hiding, "/progress")).toBe(true);
+    expect(isHiddenOnPhone(hiding, "/finance/books")).toBe(true);
+    expect(isHiddenOnPhone(hiding, "/finance")).toBe(false);
+    expect(isHiddenOnPhone(asUser("Manager"), "/progress")).toBe(false);
   });
 });
 

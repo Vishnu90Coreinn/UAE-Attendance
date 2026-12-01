@@ -13,6 +13,8 @@ export interface RoleDetail {
   assignableByUserManagers: boolean;
   userCount: number;
   permissions: string[];
+  /** Menu entries a phone leaves out for this role. */
+  hiddenOnPhone: string[];
 }
 
 export interface PermissionInfo {
@@ -30,6 +32,7 @@ export interface SaveRoleInput {
   isReadOnly: boolean;
   assignableByUserManagers: boolean;
   permissions: string[];
+  hiddenOnPhone: string[];
 }
 
 export const listRoles = () => apiGet<RoleDetail[]>("/api/roles");
