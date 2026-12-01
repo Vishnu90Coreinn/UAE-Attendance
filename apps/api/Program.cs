@@ -61,6 +61,7 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfiguration(HrPayroll.Api.Services.Push.PushOptions.SectionName);
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
@@ -177,6 +178,10 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 identity.AddClaim(new Claim("sub", userId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 identity.AddClaim(new Claim(ClaimTypes.Name, current.Username));
                 identity.AddClaim(new Claim(ClaimTypes.Role, current.Role));
+                var (keys, isReadOnly) = await db.AccessForRoleAsync(current.Role, context.HttpContext.RequestAborted);
+                foreach (var key in keys)
+                    identity.AddClaim(new Claim(PermissionClaims.Type, key));
+                if (isReadOnly) identity.AddClaim(new Claim(PermissionClaims.ReadOnly, "true"));
                 context.Principal = new ClaimsPrincipal(identity);
             },
         };
@@ -184,17 +189,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, UnmatchedRouteFriendlyAuthorizationResultHandler>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, FinanceSubmitHandler>();
+// Every [RequirePermission] attribute is a policy built on demand from the keys it lists.
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.AnyUser, policy => policy.RequireAuthenticatedUser())
-    .AddPolicy(Policies.SiteProgressAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.IsInRole(Roles.HR)))
-    .AddPolicy(Policies.ManagerOrAdmin,policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager))
     .AddPolicy(Policies.FinanceSubmit, policy => policy.RequireAuthenticatedUser().AddRequirements(new FinanceSubmitRequirement()))
-    .AddPolicy(Policies.Finance, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.HR))
-    .AddPolicy(Policies.ManagerAdminOrHr,policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.HR))
-    .AddPolicy(Policies.SupervisorOrAbove, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.Supervisor))
-    .AddPolicy(Policies.HrOrAdmin, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.HR))
-    .AddPolicy(Policies.AdminOnly, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator))
-    // Secure by default: any endpoint without its own authorization metadata needs a signed-in user.
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Login is limited per client IP (A10). The limit is read lazily so test hosts and environment variables can override
@@ -328,7 +327,7 @@ app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseMiddleware<ViewerReadOnlyMiddleware>();
+app.UseMiddleware<ReadOnlyAccountMiddleware>();
 app.UseMiddleware<EmployeeScopeMiddleware>();
 app.UseAuthorization();
 

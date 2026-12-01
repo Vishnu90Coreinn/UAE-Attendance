@@ -29,6 +29,8 @@ interface Props {
   advances: SalaryAdvance[];
   /** HR, Manager or Administrator. */
   canEdit: boolean;
+  /** Giving and voiding advances; follows canEdit when not said. */
+  canAdvance?: boolean;
   finalised: boolean;
   variant: "drawer" | "sheet";
   onClose: () => void;
@@ -40,7 +42,7 @@ interface Props {
 }
 
 /** Everything about one person's month: their advances with vouchers, and the other deductions, saved here. */
-export function PersonPanel({ month, worker, salary, types, advances, canEdit, finalised, variant, onClose, onSaved, onChanged, onGive, onPrint, printing }: Props) {
+export function PersonPanel({ month, worker, salary, types, advances, canEdit, canAdvance = canEdit, finalised, variant, onClose, onSaved, onChanged, onGive, onPrint, printing }: Props) {
   const [draft, setDraft] = useState(() => draftOf(worker));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +116,7 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, f
           </div>
         )}
 
-        <AdvancesPanel onePerson advances={advances} canEdit={canEdit && !worker.isSelf} finalised={finalised || !!worker.locked} onPrint={onPrint} printing={printing} variant={variant === "sheet" ? "sheet" : "center"} onChanged={onChanged} />
+        <AdvancesPanel onePerson advances={advances} canEdit={canAdvance && !worker.isSelf} finalised={finalised || !!worker.locked} onPrint={onPrint} printing={printing} variant={variant === "sheet" ? "sheet" : "center"} onChanged={onChanged} />
         {!locked && <Button variant="secondary" icon={HandCoins} disabled={dirty} onClick={onGive}>Give advance to {worker.fullName}</Button>}
 
         <section aria-labelledby="other-heading">

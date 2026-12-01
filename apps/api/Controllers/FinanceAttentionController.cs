@@ -11,6 +11,6 @@ namespace HrPayroll.Api.Controllers;
 public sealed class FinanceAttentionController(FinanceAttentionService attention) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.OverviewView)]
     public async Task<IActionResult> Get(CancellationToken ct) => Ok(await attention.BuildAsync(ct));
 }

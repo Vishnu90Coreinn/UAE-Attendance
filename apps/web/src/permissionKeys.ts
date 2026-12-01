@@ -1,0 +1,30 @@
+/** Every permission key the server knows (apps/api/Auth/Permissions.cs). A test keeps the two lists the same. */
+export const PERMISSION_KEYS = [
+  "dashboard.view", "workers.view", "workers.pay.view", "workers.export", "workers.create", "workers.edit",
+  "workers.pay.edit", "workers.deactivate", "workers.delete", "workers.login.link", "workers.login.manage",
+  "attendance.view", "attendance.edit", "attendance.approve", "attendance.export", "leave.view", "leave.create",
+  "leave.approve", "leave.delete", "leave.export", "payroll.view", "payroll.export", "payroll.pay",
+  "payroll.finalise", "deductions.view", "deductions.edit", "deductions.types", "deductions.advances",
+  "deductions.own", "staffAttendance.view", "staffAttendance.edit", "staffAttendance.export", "staffLeave.view",
+  "staffLeave.approve", "staffLeave.types", "staffLeave.export", "staffPayroll.view", "staffPayroll.export",
+  "staffPayroll.payslip", "staffPayroll.finalise", "invoices.view", "invoices.export", "invoices.create",
+  "invoices.edit", "invoices.delete", "invoices.issue", "invoices.cancel", "invoices.payment.add",
+  "invoices.payment.remove", "invoices.clients", "letters.view", "letters.request", "letters.prepareOwn",
+  "letters.prepareAll", "letters.prepareEmployee", "letters.approve", "letters.download", "progress.view",
+  "progress.export", "progress.edit", "progress.lock", "progress.projects", "progress.delete",
+  "finance.overview.view", "finance.accounts.view", "finance.accounts.manage", "finance.accounts.transfer",
+  "finance.expenses.view", "finance.expenses.create", "finance.expenses.edit", "finance.expenses.void",
+  "finance.expenses.approve", "finance.expenses.import", "finance.income.view", "finance.income.create",
+  "finance.income.edit", "finance.income.void", "finance.income.import", "finance.bills.view", "finance.bills.create",
+  "finance.bills.pay", "finance.bills.void", "finance.pettyCash.view", "finance.pettyCash.manage",
+  "finance.cheques.view", "finance.cheques.edit", "finance.cheques.status", "finance.vouchers.view",
+  "finance.vouchers.edit", "finance.payees.view", "finance.payees.manage", "finance.partners.view",
+  "finance.partners.manage", "finance.partners.capital", "finance.vat.view", "finance.vat.export",
+  "finance.books.view", "finance.books.export", "finance.books.journals", "finance.books.recurring",
+  "finance.books.chart", "finance.books.closeYear", "finance.books.admin", "finance.reports.view",
+  "finance.reports.export", "finance.setup.categories", "finance.setup.taxPeriod", "finance.setup.monthLock",
+  "finance.setup.staff", "finance.setup.numbering", "users.view", "users.manage", "roles.manage", "settings.view",
+  "settings.company", "settings.documents", "settings.staff",
+] as const;
+
+export type Permission = (typeof PERMISSION_KEYS)[number];

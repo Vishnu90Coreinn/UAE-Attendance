@@ -1,3 +1,4 @@
+using HrPayroll.Api.Auth;
 using System.Data;
 using System.Globalization;
 using HrPayroll.Api.Data;
@@ -194,6 +195,7 @@ public sealed class SalaryAdvanceService(AppDbContext db, IAuditLogger audit, IH
 
     private static string MonthName(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>The signed-in user's id when they are HR (who may not give or void their own advance), else null.</summary>
-    private int? HrCallerUserId() => http.HttpContext?.User.IsInRole(Auth.Roles.HR) == true ? FinanceRules.UserId(http) : null;
+    /// <summary>The signed-in user's id when they may give advances but not their own (HR), else null.</summary>
+    private int? HrCallerUserId() => http.HttpContext?.User is { } user && user.Can(Permissions.Deductions.Advances) && !user.Can(Permissions.Deductions.Own)
+        ? FinanceRules.UserId(http) : null;
 }

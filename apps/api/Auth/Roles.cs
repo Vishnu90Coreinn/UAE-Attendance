@@ -16,7 +16,7 @@ public static class Roles
 
     /// <summary>
     /// Read-only access to every page, pay included. A Viewer can look at and download anything but can never create,
-    /// change, approve or delete: <see cref="ViewerReadOnly"/> refuses every write, and the policies only let a Viewer read.
+    /// change, approve or delete: <see cref="ReadOnlyAccountMiddleware"/> refuses every write, and the policies only let a Viewer read.
     /// </summary>
     public const string Viewer = "Viewer";
 

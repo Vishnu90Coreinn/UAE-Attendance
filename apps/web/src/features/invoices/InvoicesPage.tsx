@@ -6,7 +6,7 @@ import {
   type Invoice, type InvoiceClient, type InvoiceFilters, type InvoiceStatusFilter, type InvoiceSummary,
 } from "../../api/invoices";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance, isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { Arrive, LoadingState, Mark, notify, Button, Card, Pager, SortTh, usePaging, useSort, EmptyState, PageHeader, Select, StatCard, Table, TableScroll, THead, TRow, Td } from "../../ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
@@ -50,8 +50,13 @@ function monthRange(offset: number): { from: string; to: string } {
 /** Tax invoices: Managers and the Administrator create and issue them; HR can read, print and download. */
 export function InvoicesPage() {
   const { user } = useAuth();
-  const canWrite = isManagement(user?.role);
-  const canPay = canEditFinance(user?.role);   // HR, the accountant, records payments but does not write invoices
+  const rights = {
+    create: can(user, "invoices.create"), edit: can(user, "invoices.edit"), issue: can(user, "invoices.issue"),
+    remove: can(user, "invoices.delete"), cancel: can(user, "invoices.cancel"), removePayment: can(user, "invoices.payment.remove"),
+    download: can(user, "invoices.export"),
+  };
+  const canWrite = rights.create;
+  const canPay = can(user, "invoices.payment.add");   // HR, the accountant, records payments but does not write invoices
   const [mode, setMode] = useState<Mode>(() => (canWrite && hasNewParam() ? { kind: "new" } : { kind: "list" }));
   useEffect(clearNewParam, []);
   // "?q=INV-…" is how the top bar opens the list on one invoice.
@@ -179,7 +184,7 @@ export function InvoicesPage() {
   });
   const paging = usePaging(sorted);
   const thClass = "border-b border-line px-4 py-3 font-semibold";
-  const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
+  const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} rights={rights} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
 
   if (mode.kind === "new" || mode.kind === "edit") {
     return (
@@ -212,7 +217,7 @@ export function InvoicesPage() {
         actions={
           <>
             <Button variant="secondary" icon={Users} onClick={() => setClientsOpen(true)}>Clients</Button>
-            <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>
+            {rights.download && <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>}
             {canWrite && <Button icon={FilePlus2} onClick={() => setMode({ kind: "new" })}>New invoice</Button>}
           </>
         }
@@ -352,6 +357,7 @@ export function InvoicesPage() {
               key={previewing.id}
               invoice={previewing}
               canWrite={canWrite}
+              rights={rights}
               canPay={canPay}
               onChanged={(invoice) => { setPreviewing(invoice); void load(); }}
               onEdit={() => { setPreviewing(null); setMode({ kind: "edit", invoice: previewing }); }}
@@ -374,7 +380,7 @@ export function InvoicesPage() {
         onConfirm={() => { if (asking) void removeDraft(asking.row); }}
       />
 
-      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={loadClients} canWrite={canWrite} />
+      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={loadClients} canWrite={can(user, "invoices.clients")} />
     </section>
   );
 }

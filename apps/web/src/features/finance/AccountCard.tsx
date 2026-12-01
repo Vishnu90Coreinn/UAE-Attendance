@@ -75,12 +75,13 @@ function ChequeNotice({ account, count }: { account: FinAccount; count: number }
   );
 }
 
-export function AccountCard({ account, quiet, chequeCount, canEdit, onEdit, onTransfer, onSwitch }: {
+export function AccountCard({ account, quiet, chequeCount, canEdit, canTransfer = canEdit, onEdit, onTransfer, onSwitch }: {
   account: FinAccount;
   /** No income, expense or transfer has touched it yet. */
   quiet: boolean;
   chequeCount: number;
   canEdit: boolean;
+  canTransfer?: boolean;
   onEdit: () => void;
   onTransfer: () => void;
   onSwitch: () => void;
@@ -140,21 +141,21 @@ export function AccountCard({ account, quiet, chequeCount, canEdit, onEdit, onTr
               { label: "Income received into it", onSelect: () => navigate(`/finance/income?account=${account.id}&period=all`) },
             ]}
           />
-          {canEdit && (
+          {(canEdit || canTransfer) && (
             <div className="ml-auto flex items-center gap-1">
-              {account.isActive && (
+              {canTransfer && account.isActive && (
                 <Button variant="secondary" icon={ArrowLeftRight} onClick={onTransfer} aria-label={`Transfer from ${account.name}`}>
                   Transfer
                 </Button>
               )}
-              <RowMenu
+              {canEdit && <RowMenu
                 label={`More actions for ${account.name}`}
                 triggerClassName={iconButton}
                 items={[
                   { label: "Edit details", icon: Pencil, onSelect: onEdit },
                   { label: account.isActive ? "Deactivate account" : "Reactivate account", icon: Power, danger: account.isActive, onSelect: onSwitch },
                 ]}
-              />
+              />}
             </div>
           )}
         </div>

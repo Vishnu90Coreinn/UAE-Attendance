@@ -8,6 +8,11 @@ namespace HrPayroll.Api.Services.Finance;
 /// <summary>Money moved between two of the company's own accounts. Not an expense and not income.</summary>
 public sealed class FinanceTransferService(AppDbContext db, IAuditLogger audit, IHttpContextAccessor http, TimeProvider time, FinancePeriodService periods)
 {
+    /// <summary>Whether cash is being given to or taken back from a petty-cash account.</summary>
+    public Task<bool> TouchesPettyCashAsync(FinTransferRequest? request, CancellationToken ct) =>
+        db.FinAccounts.AnyAsync(a => a.Kind == FinAccountKinds.Custody
+            && (a.Id == (request != null ? request.FromAccountId : null) || a.Id == (request != null ? request.ToAccountId : null)), ct);
+
     private static FinTransferResponse ToResponse(FinTransfer t) => new(
         t.Id, t.TransferNo, FinanceRules.Format(t.TransferDate), t.FromAccountId, t.FromAccount.Name, t.ToAccountId, t.ToAccount.Name,
         t.Amount, t.Reference, t.Notes, t.Status, t.VoidReason, t.CreatedBy, t.CreatedUtc);

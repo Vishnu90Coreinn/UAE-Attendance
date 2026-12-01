@@ -14,7 +14,7 @@ public sealed record FinanceTaxPeriodSettings(int Months, int StartMonth, bool C
 public sealed class FinanceTaxSettingsController(AppDbContext db, IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.Finance)]
+    [RequireAnyFinance]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
         var s = await db.PayrollSettings.AsNoTracking().SingleAsync(ct);
@@ -22,7 +22,7 @@ public sealed class FinanceTaxSettingsController(AppDbContext db, IAuditLogger a
     }
 
     [HttpPut]
-    [Authorize(Roles = Roles.Administrator + "," + Roles.Manager + "," + Roles.HR)]
+    [RequirePermission(Permissions.Finance.SetupTaxPeriod)]
     public async Task<IActionResult> Update(FinanceTaxPeriodSettings request, CancellationToken ct)
     {
         if (request.Months is not (1 or 3) || request.StartMonth is < 1 or > 12)

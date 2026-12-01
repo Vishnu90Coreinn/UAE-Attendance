@@ -20,24 +20,24 @@ public sealed class FinanceVouchersController(FinanceVoucherService vouchers) : 
     };
 
     [HttpGet]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.VouchersView)]
     public async Task<IActionResult> List(
         [FromQuery] string? type, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? entryId, [FromQuery] int? chequeId, [FromQuery] string? q, CancellationToken ct) =>
         Ok(await vouchers.ListAsync(new FinVoucherFilter(type, from, to, entryId, chequeId, q), ct));
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.VouchersView)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Map(await vouchers.GetAsync(id, ct));
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.VouchersEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] FinVoucherRequest? request, CancellationToken ct) => Map(await vouchers.UpdateAsync(id, request ?? new(), ct));
 
     [HttpGet("settings")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequireAnyFinance]
     public async Task<IActionResult> Settings(CancellationToken ct) => Ok(await vouchers.SettingsAsync(ct));
 
     [HttpPut("settings")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.SetupNumbering)]
     public async Task<IActionResult> SaveSettings([FromBody] FinVoucherSettingsRequest? request, CancellationToken ct) => Map(await vouchers.SaveSettingsAsync(request ?? new(), ct));
 }

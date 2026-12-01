@@ -7,7 +7,7 @@ import { ApiError } from "../../api/client";
 import { listLeave, type LeaveRequest } from "../../api/leave";
 import { getWorkerPhoto, getWorkerProfilePdf, listWorkers, type Worker } from "../../api/workers";
 import { useAuth } from "../../contexts/AuthContext";
-import { canViewAll, isManagement, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { LoadingState, Button, Card, StatusBadge, cx } from "../../ui";
 import { formatDisplayDate } from "../../utils/date";
 import { formatRate } from "../../utils/money";
@@ -153,8 +153,10 @@ function LeaveTab({ workerId }: { workerId: number }) {
 export function WorkerProfilePage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const showPay = canViewAll(user?.role);
-  const canEdit = showPay && !isReadOnly(user?.role);
+  const showPay = can(user, "workers.pay.view");
+  const editsPay = can(user, "workers.pay.edit");
+  const canEdit = can(user, "workers.edit");
+  const canDownload = can(user, "workers.export");
   const workerId = Number(id);
   const desktop = useIsDesktop();
 
@@ -223,8 +225,9 @@ export function WorkerProfilePage() {
           tab={tab}
           onTab={setTab}
           showPay={showPay}
-          showRates={isManagement(user?.role)}
+          showRates={editsPay}
           canEdit={canEdit}
+          canDownload={canDownload}
           onEdit={() => setEditing(true)}
           onDownload={() => void download(worker)}
           tenure={tenure(worker.joinDate)}
@@ -235,7 +238,7 @@ export function WorkerProfilePage() {
           <WorkerFormDialog
             open={editing}
             worker={worker}
-            hidePay={!isManagement(user?.role)}
+            hidePay={!editsPay}
             onClose={() => setEditing(false)}
             onSaved={() => {
               setEditing(false);
@@ -277,7 +280,7 @@ export function WorkerProfilePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {showPay && (
+            {canDownload && (
               <Button variant="secondary" icon={Download} onClick={() => void download(worker)}>
                 Download record
               </Button>
@@ -356,7 +359,7 @@ export function WorkerProfilePage() {
         {tab === "pay" && showPay && (
           <div className="grid gap-4 lg:grid-cols-2">
             <Section title="Pay">
-              {isManagement(user?.role) && (
+              {editsPay && (
                 <>
                   <Fact label="Monthly salary">{money(worker.monthlySalary)}</Fact>
                   <Fact label="Hourly rate">{money(worker.hourlyRate)}</Fact>
@@ -425,7 +428,7 @@ export function WorkerProfilePage() {
         <WorkerFormDialog
           open={editing}
           worker={worker}
-          hidePay={!isManagement(user?.role)}
+          hidePay={!editsPay}
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);

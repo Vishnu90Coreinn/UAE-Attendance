@@ -9,6 +9,7 @@ import * as download from "../payroll/downloadPdf";
 import { AppToaster } from "../../ui";
 
 vi.mock("../../api/finance");
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: 1, username: "admin", role: "Administrator" } }) }));
 vi.mock("../payroll/downloadPdf", () => ({ saveBlob: vi.fn() }));
 vi.mock("../../utils/useIsDesktop", () => ({ useIsDesktop: () => true }));
 vi.mock("./financeFormat", async (importOriginal) => ({ ...(await importOriginal<typeof import("./financeFormat")>()), todayInUae: () => "2026-11-25" }));

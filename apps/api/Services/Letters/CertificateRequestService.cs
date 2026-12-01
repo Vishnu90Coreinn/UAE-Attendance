@@ -24,12 +24,12 @@ public sealed class CertificateRequestService(
 
     private const string ManagerOwnOnly = "A manager can only prepare a request they raised themselves.";
 
-    /// <summary>HR and the Administrator prepare any request; a Manager only the ones they raised.</summary>
+    /// <summary>Preparing any request (HR, the Administrator), or only the ones the caller raised (a Manager).</summary>
     private bool CanPrepare(CertificateRequest entity)
     {
         var user = httpContext.HttpContext?.User;
-        if (user is null || user.IsInRole(Roles.Administrator) || user.IsInRole(Roles.HR)) return true;
-        return user.IsInRole(Roles.Manager) && entity.RequestedBy == Actor;
+        if (user is null || user.Can(Permissions.Letters.PrepareAll)) return true;
+        return user.Can(Permissions.Letters.PrepareOwn) && entity.RequestedBy == Actor;
     }
 
     private const string EmployeeRequestsManagerOnly = "Only a Manager prepares letters for office employees. HR cannot prepare this request.";
@@ -43,7 +43,7 @@ public sealed class CertificateRequestService(
         var user = httpContext.HttpContext?.User;
         var fromEmployee = await db.Workers.AsNoTracking().AnyAsync(w => w.Id == entity.WorkerId && w.Category == WorkerCategories.Employee, ct);
         if (fromEmployee)
-            return user is null || user.IsInRole(Roles.Administrator) || user.IsInRole(Roles.Manager) ? null : EmployeeRequestsManagerOnly;
+            return user is null || user.Can(Permissions.Letters.PrepareEmployee) ? null : EmployeeRequestsManagerOnly;
         return CanPrepare(entity) ? null : ManagerOwnOnly;
     }
 

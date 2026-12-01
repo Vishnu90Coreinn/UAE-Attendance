@@ -187,7 +187,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
                     Floor = f.Floor, Frames = f.Frames, Glass = f.Glass, Shutters = f.Shutters, Alignment = f.Alignment,
                     Completion = f.Completion, WirStatus = f.WirStatus, Remarks = f.Remarks, IsLocked = f.IsLocked,
                 }).ToList();
-            var canLock = actorUser?.IsInRole(Roles.Manager) == true || actorUser?.IsInRole(Roles.Administrator) == true;
+            var canLock = actorUser.Can(Permissions.SiteProgress.Lock);
             if (!canLock)
             {
                 foreach (var locked in before.Where(f => f.IsLocked))

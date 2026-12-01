@@ -127,6 +127,27 @@ public class SalaryAdvanceTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Hr_CannotGiveOrVoidTheirOwnAdvance_ButAManagerCan()
+    {
+        var manager = await TokenAsync();
+        var (worker, account) = await SetupAsync();
+        var user = await TestUsers.CreateAsync(api.ConnectionString, role: Roles.HR);
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            (await db.Workers.SingleAsync(w => w.Id == worker)).UserId = user.Id;
+            await db.SaveChangesAsync();
+        }
+        var hr = await TestUsers.LoginAsync(api.Client, user.Username);
+        var date = new DateOnly(2021, 12, 1);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await GiveAsync(hr, worker, account, 100m, date)).StatusCode);
+
+        var id = await GivenAsync(manager, worker, account, 100m, date);
+        Assert.Equal(HttpStatusCode.Conflict, (await VoidAsync(hr, id)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await VoidAsync(manager, id)).StatusCode);
+    }
+
+    [Fact]
     public async Task ManyAtOnce_EachGetsItsOwnVoucher_AndOneBadLineSavesNothing()
     {
         var token = await TokenAsync();

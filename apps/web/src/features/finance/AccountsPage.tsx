@@ -4,7 +4,7 @@ import { listFinAccounts, listFinCheques, listFinTransfers, setFinAccountActive,
 import { ApiError } from "../../api/client";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -158,7 +158,8 @@ function RecentTransfers({ transfers, canEdit, onVoid }: { transfers: FinTransfe
 /** Bank and cash accounts with live balances, the total, transfers between them, and who may change any of it. */
 export function AccountsPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.accounts.manage");
+  const canTransfer = can(user, "finance.accounts.transfer");
   const desktop = useIsDesktop();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [showOff, setShowOff] = useState(false);
@@ -175,13 +176,13 @@ export function AccountsPage() {
       const [accounts, transfers, cheques] = await Promise.all([
         listFinAccounts(),
         listFinTransfers(true),
-        Promise.resolve(listFinCheques({ openOnly: true })).then((list) => list?.items ?? []).catch(() => [] as FinCheque[]),
+        Promise.resolve(can(user, "finance.cheques.view") ? listFinCheques({ openOnly: true }) : null).then((list) => list?.items ?? []).catch(() => [] as FinCheque[]),
       ]);
       setLoad({ status: "ready", accounts, transfers, cheques });
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void refresh();
@@ -225,16 +226,18 @@ export function AccountsPage() {
         title="Accounts"
         description="Bank and cash balances, calculated from opening balances, entries and transfers."
         actions={
-          canEdit && ready && (
+          (canEdit || canTransfer) && ready && (
             <>
-              {active.length > 1 && (
+              {canTransfer && active.length > 1 && (
                 <Button variant="secondary" icon={ArrowLeftRight} onClick={() => setTransferFrom("any")}>
                   Transfer
                 </Button>
               )}
-              <Button icon={Plus} onClick={() => setEditing("new")}>
-                Add account
-              </Button>
+              {canEdit && (
+                <Button icon={Plus} onClick={() => setEditing("new")}>
+                  Add account
+                </Button>
+              )}
             </>
           )
         }
@@ -278,6 +281,7 @@ export function AccountsPage() {
                     quiet={quiet(account)}
                     chequeCount={pendingCheques(account.id)}
                     canEdit={canEdit}
+                    canTransfer={canTransfer}
                     onEdit={() => setEditing(account)}
                     onTransfer={() => setTransferFrom(account.id)}
                     onSwitch={() => setSwitching(account)}
@@ -287,7 +291,7 @@ export function AccountsPage() {
             </Arrive>
           ))}
           </div>
-          <RecentTransfers transfers={ready.transfers} canEdit={canEdit} onVoid={setVoidingTransfer} />
+          <RecentTransfers transfers={ready.transfers} canEdit={canTransfer} onVoid={setVoidingTransfer} />
         </>
       )}
 

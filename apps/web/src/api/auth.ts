@@ -1,6 +1,8 @@
 import { apiGet, apiPost, renewingToken } from "./client";
 
-export type Role = "Administrator" | "Manager" | "Supervisor" | "HR" | "Viewer" | "Employee";
+export type BuiltInRole = "Administrator" | "Manager" | "Supervisor" | "HR" | "Viewer" | "Employee";
+/** A role's name: one of the built-in six, or one an Administrator made. */
+export type Role = BuiltInRole | (string & {});
 
 export interface CurrentUser {
   id: number;
@@ -10,6 +12,10 @@ export interface CurrentUser {
   employeeId?: number | null;
   /** Office staff a Manager has allowed to submit expenses for approval; decides whether My Expenses shows. */
   canSubmitExpenses?: boolean;
+  /** The permission keys of the user's role, as the server holds them. Read them with `can()` from `permissions.ts`. */
+  permissions?: string[];
+  /** Menu entries the user's role leaves out on a phone-sized screen. */
+  hiddenOnPhone?: string[];
 }
 
 export interface LoginResponse {

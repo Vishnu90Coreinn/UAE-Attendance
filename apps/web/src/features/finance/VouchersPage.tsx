@@ -5,7 +5,7 @@ import { listFinVouchers, type FinVoucher, type FinVoucherList, type FinVoucherT
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, segmentClass, segmentGroupClass, useSort } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
@@ -93,7 +93,7 @@ function Figure({ label, total, count }: { label: string; total: number; count: 
  */
 export function VouchersPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.vouchers.edit");
   const desktop = useIsDesktop();
   const [params, setParams] = useSearchParams();
   const entryId = Number(params.get("entryId")) || undefined;

@@ -11,13 +11,13 @@ namespace HrPayroll.Api.Controllers;
 public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) : InvoiceBaseController
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Invoices.View)]
     public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] int? clientId, [FromQuery] string? project,
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? status, CancellationToken ct) =>
         Map(await invoices.ListAsync(new InvoiceFilter(q, clientId, project, from, to, status), ct));
 
     [HttpGet("export")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Invoices.Export)]
     public async Task<IActionResult> Export([FromQuery] string? q, [FromQuery] int? clientId, [FromQuery] string? project,
         [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? status, CancellationToken ct)
     {
@@ -29,11 +29,11 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) 
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Invoices.View)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Map(await invoices.GetAsync(id, ct));
 
     [HttpGet("{id:int}/pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Invoices.Export)]
     public async Task<IActionResult> Pdf(int id, CancellationToken ct)
     {
         var (invoice, logo, seal) = await invoices.ForPdfAsync(id, ct);
@@ -51,38 +51,38 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) 
     }
 
     [HttpPost]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Create)]
     public async Task<IActionResult> Create(InvoiceRequest request, CancellationToken ct) => Map(await invoices.CreateAsync(request, ct));
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Edit)]
     public async Task<IActionResult> Update(int id, InvoiceRequest request, CancellationToken ct) => Map(await invoices.UpdateAsync(id, request, ct));
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) => Map(await invoices.DeleteDraftAsync(id, ct));
 
     [HttpPost("{id:int}/duplicate")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Create)]
     public async Task<IActionResult> Duplicate(int id, CancellationToken ct) => Map(await invoices.DuplicateAsync(id, ct));
 
     [HttpPost("{id:int}/issue")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Issue)]
     public async Task<IActionResult> Issue(int id, [FromBody] IssueInvoiceRequest? request, CancellationToken ct) => Map(await invoices.IssueAsync(id, request?.Number, ct));
 
     [HttpPost("{id:int}/cancel")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.Cancel)]
     public async Task<IActionResult> Cancel(int id, CancelInvoiceRequest request, CancellationToken ct) => Map(await invoices.CancelAsync(id, request, ct));
 
     [HttpPost("{id:int}/payments")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]   // a POST, so the read-only Partner is still refused
+    [RequirePermission(Permissions.Invoices.PaymentAdd)]
     public async Task<IActionResult> AddPayment(int id, InvoicePaymentRequest request, CancellationToken ct) => Map(await invoices.AddPaymentAsync(id, request, ct));
 
     [HttpDelete("{id:int}/payments/{paymentId:int}")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Invoices.PaymentRemove)]
     public async Task<IActionResult> DeletePayment(int id, int paymentId, CancellationToken ct) => Map(await invoices.DeletePaymentAsync(id, paymentId, ct));
 }

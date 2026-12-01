@@ -16,38 +16,38 @@ namespace HrPayroll.Api.Controllers;
 public sealed class CertificateRequestsController(CertificateRequestService requests) : ControllerBase
 {
     [HttpPost]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Letters.Request)]
     public async Task<IActionResult> Create(CertificateRequestCreate request, CancellationToken ct) => Map(await requests.CreateAsync(request, ct));
 
     /// <summary>Everyone who may see requests; a Supervisor only sees the ones they raised.</summary>
     [HttpGet]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Letters.View, Permissions.Letters.Request)]
     public async Task<IActionResult> List([FromQuery] string? status, CancellationToken ct)
     {
-        var supervisorOnly = User.IsInRole(Roles.Supervisor) ? User.Identity?.Name ?? "" : null;
+        var supervisorOnly = !User.Can(Permissions.Letters.View) ? User.Identity?.Name ?? "" : null;
         return Ok(await requests.ListAsync(status, supervisorOnly, ct));
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.View)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Map(await requests.GetAsync(id, ct));
 
     // HR and the Administrator prepare any request; a Manager may prepare only a request they raised themselves
     // (the service refuses the rest).
     [HttpPut("{id:int}/details")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.PrepareOwn, Permissions.Letters.PrepareAll, Permissions.Letters.PrepareEmployee)]
     public async Task<IActionResult> SaveDetails(int id, LetterRequest details, CancellationToken ct) => Map(await requests.SaveDetailsAsync(id, details, ct));
 
     [HttpPost("{id:int}/submit")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.PrepareOwn, Permissions.Letters.PrepareAll, Permissions.Letters.PrepareEmployee)]
     public async Task<IActionResult> Submit(int id, CancellationToken ct) => Map(await requests.SubmitAsync(id, ct));
 
     [HttpPost("{id:int}/approve")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Letters.Approve)]
     public async Task<IActionResult> Approve(int id, CancellationToken ct) => Map(await requests.ApproveAsync(id, ct));
 
     [HttpPost("{id:int}/reject")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Letters.Approve)]
     public async Task<IActionResult> Reject(int id, CertificateRejectRequest request, CancellationToken ct) => Map(await requests.RejectAsync(id, request.Reason, ct));
 
     private IActionResult Map(LetterResult r) => r.StatusCode switch

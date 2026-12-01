@@ -3,12 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as financeApi from "../api/finance";
-import { navItemsForRole } from "./navItems";
+import { navItemsFor } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
+import type { Role } from "../api/auth";
+
+const asUser = (role: Role, employeeId?: number) => ({ id: 1, username: "u", role, employeeId });
 
 vi.mock("../api/finance");
 
-const items = navItemsForRole("Manager");
+const items = navItemsFor(asUser("Manager"));
 const hit: financeApi.FinSearchHit = { type: "Expense", id: 28, number: "EXP-000028", name: "M S K Luxuries Properties", date: "2026-11-23", amount: 12000, status: "Active" };
 
 function Where() {

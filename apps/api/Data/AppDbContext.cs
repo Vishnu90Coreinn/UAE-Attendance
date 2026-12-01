@@ -6,6 +6,8 @@ namespace HrPayroll.Api.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<AccessRole> Roles => Set<AccessRole>();
+    public DbSet<AccessRolePermission> RolePermissions => Set<AccessRolePermission>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<LeaveAttachment> LeaveAttachments => Set<LeaveAttachment>();

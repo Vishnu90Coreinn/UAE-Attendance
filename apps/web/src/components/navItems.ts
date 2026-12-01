@@ -1,13 +1,15 @@
-import type { Role } from "../api/auth";
-import { ADMIN_SCREEN_ROLES, FINANCE_EDIT_ROLES, FINANCE_ROLES, SITE_PROGRESS_ROLES, VIEW_ALL_ROLES } from "../permissions";
+import type { CurrentUser, Role } from "../api/auth";
+import { can, FINANCE_SETUP_KEYS, type Permission } from "../permissions";
 
 export interface NavItem {
   key: string;
   label: string;
   /** Short name for the phone's bottom bar, where the full label does not fit. */
   shortLabel: string;
-  /** Roles that see this tab. The server enforces access independently of this list. */
-  roles: readonly Role[];
+  /** Holding any one of these keys shows the tab. Self-service tabs have none. The server enforces access independently. */
+  permissions?: readonly Permission[];
+  /** Roles that never see the tab, whatever their keys. */
+  notForRoles?: readonly Role[];
   /** Route of the screen. Tabs without one are disabled placeholders until their slice is built. */
   path?: string;
   /** Shown only to a login that is linked to an office employee record. */
@@ -16,63 +18,69 @@ export interface NavItem {
   needsExpenseEntry?: boolean;
 }
 
-const ALL_ROLES: readonly Role[] = ["Administrator", "Manager", "Supervisor", "HR", "Viewer"];
-/** Everyone who can be linked to an office employee record, including the Employee role itself. */
-const STAFF_ROLES: readonly Role[] = [...ALL_ROLES, "Employee"];
-
 /** The five prototype tabs in prototype order, then Settings. Each becomes a real route in its own slice. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "my-attendance", label: "My Attendance", shortLabel: "Sign in", roles: STAFF_ROLES, path: "/my-attendance", needsEmployee: true },
-  { key: "my-leave", label: "My Leave", shortLabel: "My Leave", roles: STAFF_ROLES, path: "/my-leave", needsEmployee: true },
-  { key: "my-letters", label: "My Letters", shortLabel: "Letters", roles: STAFF_ROLES, path: "/my-letters", needsEmployee: true },
-  { key: "my-expenses", label: "My Expenses", shortLabel: "Expenses", roles: ["Employee", "Supervisor", "HR"], path: "/my-expenses", needsExpenseEntry: true },
-  { key: "my-profile", label: "My Profile", shortLabel: "Profile", roles: STAFF_ROLES, path: "/my-profile", needsEmployee: true },
-  { key: "dashboard", label: "Dashboard", shortLabel: "Home", roles: VIEW_ALL_ROLES, path: "/dashboard" },
-  { key: "workers", label: "Worker Directory", shortLabel: "Workers", roles: ALL_ROLES, path: "/workers" },
-  { key: "attendance", label: "Daily Attendance", shortLabel: "Attendance", roles: ALL_ROLES, path: "/attendance" },
-  { key: "staff", label: "Staff Attendance", shortLabel: "Staff", roles: VIEW_ALL_ROLES, path: "/staff" },
-  { key: "staff-leave", label: "Staff Leave", shortLabel: "Staff Leave", roles: VIEW_ALL_ROLES, path: "/staff-leave" },
-  { key: "payroll", label: "Payroll Summary", shortLabel: "Payroll", roles: VIEW_ALL_ROLES, path: "/payroll" },
-  { key: "staff-payroll", label: "Staff Payroll Summary", shortLabel: "Staff Pay", roles: VIEW_ALL_ROLES, path: "/staff-payroll" },
-  { key: "deductions", label: "Deductions", shortLabel: "Deductions", roles: VIEW_ALL_ROLES, path: "/deductions" },
-  { key: "leave", label: "Leave Management", shortLabel: "Leave", roles: ALL_ROLES, path: "/leave" },
-  { key: "finance-overview", label: "Finance Overview", shortLabel: "Finance", roles: FINANCE_ROLES, path: "/finance" },
-  { key: "finance-accounts", label: "Accounts", shortLabel: "Accounts", roles: FINANCE_ROLES, path: "/finance/accounts" },
-  { key: "finance-expenses", label: "Expenses", shortLabel: "Expenses", roles: FINANCE_ROLES, path: "/finance/expenses" },
-  { key: "finance-bills", label: "Bills", shortLabel: "Bills", roles: FINANCE_ROLES, path: "/finance/bills" },
-  { key: "finance-income", label: "Income", shortLabel: "Income", roles: FINANCE_ROLES, path: "/finance/income" },
-  { key: "finance-petty-cash", label: "Petty Cash", shortLabel: "Petty cash", roles: FINANCE_ROLES, path: "/finance/petty-cash" },
-  { key: "finance-cheques", label: "Cheques", shortLabel: "Cheques", roles: FINANCE_ROLES, path: "/finance/cheques" },
-  { key: "finance-vouchers", label: "Vouchers", shortLabel: "Vouchers", roles: FINANCE_ROLES, path: "/finance/vouchers" },
-  { key: "finance-payees", label: "Payees", shortLabel: "Payees", roles: FINANCE_ROLES, path: "/finance/payees" },
-  { key: "finance-partners", label: "Partners", shortLabel: "Partners", roles: FINANCE_ROLES, path: "/finance/partners" },
-  { key: "finance-vat", label: "VAT", shortLabel: "VAT", roles: FINANCE_ROLES, path: "/finance/vat" },
-  { key: "finance-books", label: "Books", shortLabel: "Books", roles: FINANCE_ROLES, path: "/finance/books" },
-  { key: "finance-reports", label: "Finance Reports", shortLabel: "Reports", roles: FINANCE_ROLES, path: "/finance/reports" },
-  { key: "finance-setup", label: "Finance Setup", shortLabel: "Setup", roles: FINANCE_EDIT_ROLES, path: "/finance/setup" },
-  { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", roles: VIEW_ALL_ROLES, path: "/invoices" },
-  { key: "letters", label: "HR Letters", shortLabel: "Letters", roles: ALL_ROLES, path: "/letters" },
-  { key: "progress", label: "Site Progress", shortLabel: "Progress", roles: SITE_PROGRESS_ROLES, path: "/progress" },
-  { key: "users", label: "User Manager", shortLabel: "Users", roles: ADMIN_SCREEN_ROLES, path: "/users" },
-  { key: "settings", label: "Settings", shortLabel: "Settings", roles: ADMIN_SCREEN_ROLES, path: "/settings" },
+  { key: "my-attendance", label: "My Attendance", shortLabel: "Sign in", path: "/my-attendance", needsEmployee: true },
+  { key: "my-leave", label: "My Leave", shortLabel: "My Leave", path: "/my-leave", needsEmployee: true },
+  { key: "my-letters", label: "My Letters", shortLabel: "Letters", path: "/my-letters", needsEmployee: true },
+  { key: "my-expenses", label: "My Expenses", shortLabel: "Expenses", notForRoles: ["Administrator", "Manager", "Viewer"], path: "/my-expenses", needsExpenseEntry: true },
+  { key: "my-profile", label: "My Profile", shortLabel: "Profile", path: "/my-profile", needsEmployee: true },
+  { key: "dashboard", label: "Dashboard", shortLabel: "Home", permissions: ["dashboard.view"], path: "/dashboard" },
+  { key: "workers", label: "Worker Directory", shortLabel: "Workers", permissions: ["workers.view"], path: "/workers" },
+  { key: "attendance", label: "Daily Attendance", shortLabel: "Attendance", permissions: ["attendance.view"], path: "/attendance" },
+  { key: "staff", label: "Staff Attendance", shortLabel: "Staff", permissions: ["staffAttendance.view"], path: "/staff" },
+  { key: "staff-leave", label: "Staff Leave", shortLabel: "Staff Leave", permissions: ["staffLeave.view"], path: "/staff-leave" },
+  { key: "payroll", label: "Payroll Summary", shortLabel: "Payroll", permissions: ["payroll.view"], path: "/payroll" },
+  { key: "staff-payroll", label: "Staff Payroll Summary", shortLabel: "Staff Pay", permissions: ["staffPayroll.view"], path: "/staff-payroll" },
+  { key: "deductions", label: "Deductions", shortLabel: "Deductions", permissions: ["deductions.view"], path: "/deductions" },
+  { key: "leave", label: "Leave Management", shortLabel: "Leave", permissions: ["leave.view"], path: "/leave" },
+  { key: "finance-overview", label: "Finance Overview", shortLabel: "Finance", permissions: ["finance.overview.view"], path: "/finance" },
+  { key: "finance-accounts", label: "Accounts", shortLabel: "Accounts", permissions: ["finance.accounts.view"], path: "/finance/accounts" },
+  { key: "finance-expenses", label: "Expenses", shortLabel: "Expenses", permissions: ["finance.expenses.view"], path: "/finance/expenses" },
+  { key: "finance-bills", label: "Bills", shortLabel: "Bills", permissions: ["finance.bills.view"], path: "/finance/bills" },
+  { key: "finance-income", label: "Income", shortLabel: "Income", permissions: ["finance.income.view"], path: "/finance/income" },
+  { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", permissions: ["invoices.view"], path: "/invoices" },
+  { key: "finance-petty-cash", label: "Petty Cash", shortLabel: "Petty cash", permissions: ["finance.pettyCash.view"], path: "/finance/petty-cash" },
+  { key: "finance-cheques", label: "Cheques", shortLabel: "Cheques", permissions: ["finance.cheques.view"], path: "/finance/cheques" },
+  { key: "finance-vouchers", label: "Vouchers", shortLabel: "Vouchers", permissions: ["finance.vouchers.view"], path: "/finance/vouchers" },
+  { key: "finance-payees", label: "Payees", shortLabel: "Payees", permissions: ["finance.payees.view"], path: "/finance/payees" },
+  { key: "finance-partners", label: "Partners", shortLabel: "Partners", permissions: ["finance.partners.view"], path: "/finance/partners" },
+  { key: "finance-vat", label: "VAT", shortLabel: "VAT", permissions: ["finance.vat.view"], path: "/finance/vat" },
+  { key: "finance-books", label: "Books", shortLabel: "Books", permissions: ["finance.books.view"], path: "/finance/books" },
+  { key: "finance-reports", label: "Finance Reports", shortLabel: "Reports", permissions: ["finance.reports.view"], path: "/finance/reports" },
+  { key: "finance-setup", label: "Finance Setup", shortLabel: "Setup", permissions: FINANCE_SETUP_KEYS, path: "/finance/setup" },
+  { key: "letters", label: "HR Letters", shortLabel: "Letters", permissions: ["letters.view", "letters.request"], path: "/letters" },
+  { key: "progress", label: "Site Progress", shortLabel: "Progress", permissions: ["progress.view"], path: "/progress" },
+  { key: "users", label: "User Manager", shortLabel: "Users", permissions: ["users.view"], path: "/users" },
+  { key: "settings", label: "Settings", shortLabel: "Settings", permissions: ["settings.view"], path: "/settings" },
 ];
 
-export function navItemsForRole(role: Role, employeeId?: number | null, canSubmitExpenses?: boolean): NavItem[] {
-  return NAV_ITEMS.filter((item) => item.roles.includes(role) && (!item.needsEmployee || employeeId != null) && (!item.needsExpenseEntry || canSubmitExpenses === true));
+export function navItemsFor(user: CurrentUser): NavItem[] {
+  return NAV_ITEMS.filter((item) =>
+    (!item.permissions || can(user, ...item.permissions))
+    && !item.notForRoles?.includes(user.role)
+    && (!item.needsEmployee || user.employeeId != null)
+    && (!item.needsExpenseEntry || user.canSubmitExpenses === true));
+}
+
+/** Whether the user's role leaves this screen out on a phone. It hides it there; it does not take the access away. */
+export function isHiddenOnPhone(user: CurrentUser, pathname: string): boolean {
+  const here = activeNavItem(navItemsFor(user), pathname.split("?")[0]);
+  return !!here && !!user.hiddenOnPhone?.includes(here.key);
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "invoices", "letters", "users", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "invoices", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 
-export function phoneNavFor(role: Role, employeeId?: number | null, canSubmitExpenses?: boolean): { tabs: NavItem[]; more: NavItem[] } {
+export function phoneNavFor(user: CurrentUser): { tabs: NavItem[]; more: NavItem[] } {
   const rank = (item: NavItem) => {
     const index = PHONE_ORDER.indexOf(item.key);
     return index === -1 ? PHONE_ORDER.length : index;
   };
-  const items = navItemsForRole(role, employeeId, canSubmitExpenses)
-    .filter((item) => item.path)
+  const items = navItemsFor(user)
+    .filter((item) => item.path && !user.hiddenOnPhone?.includes(item.key))
     .sort((a, b) => rank(a) - rank(b));
   if (items.length <= PHONE_SLOTS) return { tabs: items, more: [] };
   return { tabs: items.slice(0, PHONE_SLOTS - 1), more: items.slice(PHONE_SLOTS - 1) };

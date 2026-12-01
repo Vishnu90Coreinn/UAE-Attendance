@@ -11,6 +11,7 @@ import type { RequestRoles } from "./requestRoles";
 import { ChipRow, LetterCards } from "./LettersPhone";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { PAGE_GAP, PhoneTitle } from "../../components/phoneUi";
+import { can } from "../../permissions";
 
 type Tab = "requests" | "issued";
 
@@ -234,14 +235,15 @@ function IssuedLog({ onOpen }: { onOpen: (id: number) => void }) {
 export function LettersPage() {
   const { user } = useAuth();
   const desktop = useIsDesktop();
-  const role = user?.role;
+  // Someone who cannot see every request sees only the ones they raised.
+  const seesAll = can(user, "letters.view");
   const roles: RequestRoles = {
-    canRaise: role === "Supervisor" || role === "Manager" || role === "Administrator",
-    canPrepare: role === "HR" || role === "Administrator",
-    prepareOwnAs: role === "Manager" ? user?.username : undefined,
-    prepareEmployeeRequests: role === "Manager" || role === "Administrator",
-    canApprove: role === "Manager" || role === "Administrator",
-    canOpen: role === "HR" || role === "Manager" || role === "Administrator" || role === "Viewer",
+    canRaise: can(user, "letters.request"),
+    canPrepare: can(user, "letters.prepareAll"),
+    prepareOwnAs: can(user, "letters.prepareOwn") && !can(user, "letters.prepareAll") ? user?.username : undefined,
+    prepareEmployeeRequests: can(user, "letters.prepareEmployee"),
+    canApprove: can(user, "letters.approve"),
+    canOpen: can(user, "letters.download"),
   };
   const [tab, setTab] = useState<Tab>("requests");
   const [opened, setOpened] = useState<LetterRecord | null>(null);
@@ -271,7 +273,7 @@ export function LettersPage() {
     );
   }
 
-  const tabs: (readonly [Tab, string])[] = [["requests", role === "Supervisor" ? "My requests" : "Requests"]];
+  const tabs: (readonly [Tab, string])[] = [["requests", seesAll ? "Requests" : "My requests"]];
   if (roles.canOpen) tabs.push(["issued", "Approved letters"]);
 
   return (
@@ -280,7 +282,7 @@ export function LettersPage() {
         <PageHeader
           title="HR Letters"
           description={
-            role === "Supervisor"
+            !seesAll
               ? "Ask HR for a certificate and follow its progress."
               : "A supervisor requests a certificate, HR prepares it, and a manager approves it before it can be downloaded."
           }
@@ -320,7 +322,7 @@ export function LettersPage() {
       {openError && <ActionFailure message={openError} />}
       <div role="tabpanel" id={`letters-panel-${tab}`} aria-labelledby={`letters-tab-${tab}`}>
         {tab === "requests" ? (
-          <RequestsPanel roles={roles} defaultStatus={role === "Manager" ? "PendingApproval" : ""} headerSlot={headerSlot} />
+          <RequestsPanel roles={roles} defaultStatus={roles.canApprove && !roles.canPrepare ? "PendingApproval" : ""} headerSlot={headerSlot} />
         ) : (
           <IssuedLog onOpen={(id) => void open(id)} />
         )}

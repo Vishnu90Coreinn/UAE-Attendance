@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HrPayroll.Api.Tests.Helpers;
 
 /// <summary>
-/// Test-only endpoints, one per policy plus one with no authorization attribute at all, used to prove
+/// Test-only endpoints, one per level of access plus one with no authorization attribute at all, used to prove
 /// the role matrix and the secure-by-default fallback policy. Registered by <see cref="ApiFactory"/> only.
 /// </summary>
 [ApiController]
@@ -17,15 +17,15 @@ public sealed class ProbeController : ControllerBase
     public IActionResult Any() => Ok(new { probe = "any" });
 
     [HttpGet("supervisor")]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Attendance.Edit)]
     public IActionResult Supervisor() => Ok(new { probe = "supervisor" });
 
     [HttpGet("manager")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Attendance.Approve)]
     public IActionResult Manager() => Ok(new { probe = "manager" });
 
     [HttpGet("admin")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [RequirePermission(Permissions.Finance.BooksAdmin)]
     public IActionResult Admin() => Ok(new { probe = "admin" });
 
     // Deliberately unmarked: only the fallback policy can protect this one.

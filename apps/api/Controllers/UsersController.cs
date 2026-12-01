@@ -10,13 +10,14 @@ namespace HrPayroll.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Roles = $"{Roles.Administrator},{Roles.Manager}")] // a Partner (Viewer) has no User Manager access
 public sealed class UsersController(UserService users) : ControllerBase
 {
     [HttpGet]
+    [RequirePermission(Permissions.Users.View)]
     public async Task<ActionResult<List<UserResponse>>> List(CancellationToken ct) => Ok(await users.ListAsync(IsAdministrator(), ct));
 
     [HttpPost]
+    [RequirePermission(Permissions.Users.Manage)]
     public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request, CancellationToken ct)
     {
         var result = await users.CreateAsync(request, User.Identity!.Name!, IsAdministrator(), ct);
@@ -24,6 +25,7 @@ public sealed class UsersController(UserService users) : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [RequirePermission(Permissions.Users.Manage)]
     public async Task<ActionResult<UserResponse>> Update(int id, UpdateUserRequest request, CancellationToken ct)
     {
         var result = await users.UpdateAsync(id, request, CurrentUserId(), User.Identity!.Name!, IsAdministrator(), ct);
@@ -31,6 +33,7 @@ public sealed class UsersController(UserService users) : ControllerBase
     }
 
     [HttpPost("{id:int}/reset-password")]
+    [RequirePermission(Permissions.Users.Manage)]
     public async Task<IActionResult> ResetPassword(int id, ResetUserPasswordRequest request, CancellationToken ct)
     {
         var result = await users.ResetPasswordAsync(id, request, User.Identity!.Name!, IsAdministrator(), ct);
@@ -38,6 +41,7 @@ public sealed class UsersController(UserService users) : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [RequirePermission(Permissions.Users.Manage)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var result = await users.DeleteAsync(id, CurrentUserId(), User.Identity!.Name!, IsAdministrator(), ct);

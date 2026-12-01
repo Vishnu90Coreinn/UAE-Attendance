@@ -7,7 +7,7 @@ import {
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ChartTab } from "./ChartTab";
@@ -51,7 +51,7 @@ function CheckBanner({ check }: { check: LedgerCheckResult }) {
         <p className="font-semibold">{check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}</p>
         <p>
           {check.allAgree
-            ? `${check.checks.length} checks passed across ${check.journals} journals. Debits and credits are both AED ${formatMoney(check.totalDebit)}.`
+            ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
             : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
         </p>
         {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
@@ -62,6 +62,7 @@ function CheckBanner({ check }: { check: LedgerCheckResult }) {
 
 /** Excel, PDF and CSV of what is on screen. */
 function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f: LedgerFile) => Promise<Blob>; formats?: LedgerFile[]; name: string }) {
+  const { user: viewer } = useAuth();
   const [busy, setBusy] = useState<LedgerFile | null>(null);
   async function run(format: LedgerFile) {
     setBusy(format);
@@ -73,6 +74,7 @@ function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f:
       setBusy(null);
     }
   }
+  if (!can(viewer, "finance.books.export")) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {formats.map((f) => (
@@ -283,7 +285,8 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
 /** The books, derived from every finance record: trial balance, ledger per account and journals, with the check that they agree with the finance screens. */
 export function BooksPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canPost = can(user, "finance.books.journals");
+  const booksAdmin = can(user, "finance.books.admin");
   const desktop = useIsDesktop();
   const [syncing, setSyncing] = useState(false);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
@@ -331,7 +334,7 @@ export function BooksPage() {
       <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
         <>
           {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
-          {canEdit && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
+          {canPost && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
         </>
       } />
       {syncFailure && <ActionFailure message={syncFailure} />}
@@ -361,13 +364,13 @@ export function BooksPage() {
             {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setTab("ledger"); }} />}
             {(tab === "pl" || tab === "sheet") && <StatementsTab which={tab} />}
             {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} />}
-            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canEdit} onChanged={() => void refresh()} />}
-            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={canEdit} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
-            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={canEdit} onChanged={(m) => { notify.success(m); void refresh(); }} />}
-            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={user?.role === "Administrator"} onChanged={() => void refresh()} />}
+            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
+            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
+            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
+            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
             {tab === "receivables" && <ReceivablesTab />}
             {tab === "payables" && <PayablesTab />}
-            {tab === "year" && <YearEndTab canClose={canEdit} canReopen={user?.role === "Administrator"} onChanged={() => void refresh()} />}
+            {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
           </Arrive>
         </>
       )}

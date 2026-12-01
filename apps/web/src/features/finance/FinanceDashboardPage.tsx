@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { getFinChequeSummary, getFinDashboard, listFinCategories, type FinCategory, type FinChequeSummary, type FinDashboard, type FinEntryKind, type FinWindow } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { AttentionCard } from "./AttentionCard";
 import { GetStartedCard } from "./GetStartedCard";
@@ -379,7 +379,9 @@ function LatestCard({ data }: { data: FinDashboard }) {
 /** Where the company stands: the period's net result, where the money went, the balances now, and what was recorded last. */
 export function FinanceDashboardPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const addsIncome = can(user, "finance.income.create");
+  const addsExpense = can(user, "finance.expenses.create");
+  const canEdit = addsIncome || addsExpense;
   const desktop = useIsDesktop();
   const [categories, setCategories] = useState<FinCategory[]>([]);
   const [adding, setAdding] = useState<FinEntryKind | null>(null);
@@ -417,8 +419,8 @@ export function FinanceDashboardPage() {
             <PeriodPicker value={days} onChange={(d) => { setLoad({ status: "loading" }); setDays(d); }} />
             {canEdit && load.status === "ready" && (
               <>
-                <Button variant="secondary" icon={HandCoins} onClick={() => setAdding("Income")}>Add income</Button>
-                <Button icon={ReceiptText} onClick={() => setAdding("Expense")}>Add expense</Button>
+                {addsIncome && <Button variant="secondary" icon={HandCoins} onClick={() => setAdding("Income")}>Add income</Button>}
+                {addsExpense && <Button icon={ReceiptText} onClick={() => setAdding("Expense")}>Add expense</Button>}
               </>
             )}
           </>
@@ -428,7 +430,7 @@ export function FinanceDashboardPage() {
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(days); }} />}
       {load.status === "ready" && (
         <>
-          <AttentionCard canLock={canEdit} />
+          <AttentionCard canLock={can(user, "finance.setup.monthLock")} />
           <Arrive>
             <ResultPanel data={load.data} />
           </Arrive>
@@ -446,7 +448,7 @@ export function FinanceDashboardPage() {
               <CapitalCard capital={load.data.capital} />
             </Arrive>
           )}
-          {canEdit && <GetStartedCard />}
+          {can(user, "finance.accounts.manage") && <GetStartedCard />}
           {adding && (
             <EntryDialog
               kind={adding}

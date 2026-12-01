@@ -3,7 +3,7 @@ import { Contact, Pencil, Plus } from "lucide-react";
 import { listFinCategories, listFinClients, listFinPayees, type FinCategory, type FinClient, type FinEntryKind, type FinPayee } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -31,7 +31,7 @@ function failure(error: unknown): string {
 /** Who the business pays (its payees) and who pays it (the client list the invoices use), with how much has gone through each. */
 export function PayeesPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.payees.manage");
   const desktop = useIsDesktop();
   const [kind, setKind] = useState<FinEntryKind>("Expense");
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -135,7 +135,7 @@ export function PayeesPage() {
           }}
         />
       )}
-      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={() => void refresh()} canWrite={canEdit} />
+      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={() => void refresh()} canWrite={can(user, "invoices.clients")} />
     </section>
   );
 }

@@ -9,6 +9,8 @@ import { saveBlob } from "../payroll/downloadPdf";
 import { LoadError } from "../workers/WorkersFeedback";
 import { formatDay, formatMoney, formatPercent, formatShare, quietZero, todayInUae } from "./financeFormat";
 import { presetRange, rangeProblem, type ReportPreset } from "./reportPeriods";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
 
 const PRESETS: { key: ReportPreset; label: string }[] = [
   { key: "month", label: "This month" },
@@ -402,6 +404,7 @@ function PartnersCard({ report }: { report: FinReport }) {
 
 /** A period statement per account and by category, with the same figures downloadable as Excel, PDF and CSV. */
 export function FinanceReportsPage() {
+  const { user: viewer } = useAuth();
   const today = useMemo(() => todayInUae(), []);
   const desktop = useIsDesktop();
   const [preset, setPreset] = useState<ReportPreset>("month");
@@ -455,7 +458,7 @@ export function FinanceReportsPage() {
       <PageHeader title="Reports" description="Where each account started and ended, and what moved it. Voided entries are not counted."
         actions={
           <div className="flex flex-wrap gap-2" role="group" aria-label="Download this report">
-            {FILES.map((f) => (
+            {can(viewer, "finance.reports.export") && FILES.map((f) => (
               <Button key={f.format} variant="secondary" icon={f.icon} disabled={!!rangeError || busy !== null} onClick={() => void download(f.format, f.extension)}>
                 {busy === f.format ? "Preparing..." : f.label}
               </Button>

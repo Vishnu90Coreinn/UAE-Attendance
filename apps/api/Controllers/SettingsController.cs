@@ -10,6 +10,7 @@ namespace HrPayroll.Api.Controllers;
 [Route("api/settings")]
 public sealed class SettingsController(SettingsService settings, WageRedactor wages) : ControllerBase
 {
+    // The company name heads every screen, so any signed-in user reads this; the overtime rate is hidden from those without pay access.
     [HttpGet("payroll")]
     [Authorize(Policy = Policies.AnyUser)]
     public async Task<ActionResult<PayrollSettingsResponse>> GetPayroll(CancellationToken cancellationToken) =>
@@ -17,7 +18,7 @@ public sealed class SettingsController(SettingsService settings, WageRedactor wa
 
     /// <summary>Only a Manager or the Administrator may change the company-wide payroll rules and print details.</summary>
     [HttpPut("payroll")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Settings.Company)]
     public async Task<ActionResult<PayrollSettingsResponse>> UpdatePayroll(
         PayrollSettingsRequest request, CancellationToken cancellationToken)
     {

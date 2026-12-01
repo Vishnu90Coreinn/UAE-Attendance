@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { getLeaveBalances, listLeaveTypes, listStaffLeave, type StaffLeave, type StaffLeaveBalanceRow, type StaffLeaveType } from "../../api/staff";
 import { Card, CardHeader, LoadingState, PageHeader, cx, sectionLinkClass, sectionNavClass } from "../../ui";
 import { LoadError, SuccessRegion } from "../workers/WorkersFeedback";
@@ -62,8 +62,8 @@ function Balances({ year, rows }: { year: number; rows: StaffLeaveBalanceRow[] }
 
 export function StaffLeavePage() {
   const { user } = useAuth();
-  const canDecide = isManagement(user?.role);
-  const canEditTypes = canDecide && !isReadOnly(user?.role);
+  const canDecide = can(user, "staffLeave.approve");
+  const canEditTypes = can(user, "staffLeave.types");
   const year = new Date().getFullYear();
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");

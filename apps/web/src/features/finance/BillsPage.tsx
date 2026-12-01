@@ -9,7 +9,7 @@ import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, Select, StatusBadge, cx, notify, type StatusTone } from "../../ui";
@@ -60,7 +60,7 @@ function ReasonDialog({ ask, variant, onClose, onDone }: { ask: Reasoning; varia
   );
 }
 
-function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, onAddFiles, onRemoveFile }: { order: number; bill: FinBill; canEdit: boolean; onPay: () => void; onVoid: () => void; onTakeBack: (entryId: number, entryNo: string) => void; onOpenFile: (index: number) => void; onAddFiles: (files: File[]) => void; onRemoveFile: (fileId: number, name: string) => void }) {
+function BillRow({ order, bill, canEdit, canPay, canVoid, onPay, onVoid, onTakeBack, onOpenFile, onAddFiles, onRemoveFile }: { order: number; bill: FinBill; canEdit: boolean; canPay: boolean; canVoid: boolean; onPay: () => void; onVoid: () => void; onTakeBack: (entryId: number, entryNo: string) => void; onOpenFile: (index: number) => void; onAddFiles: (files: File[]) => void; onRemoveFile: (fileId: number, name: string) => void }) {
   const voided = bill.status === "Voided";
   return (
     <Arrive as="li" order={order} className="space-y-2 px-5 py-4">
@@ -88,7 +88,7 @@ function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, 
           {bill.payments.map((p) => (
             <li key={p.entryId} className="flex flex-wrap items-center gap-x-3">
               <span className="tabular-nums">{formatDay(p.date)}</span><span>AED {formatMoney(p.amount)} from {p.account}</span><span className="font-mono text-[13px] text-ink-500">{p.entryNo}</span>
-              {canEdit && !voided && <Button size="sm" variant="ghost" className="text-red-700" onClick={() => onTakeBack(p.entryId, p.entryNo)} aria-label={`Take back payment ${p.entryNo}`}>Take back</Button>}
+              {canPay && !voided && <Button size="sm" variant="ghost" className="text-red-700" onClick={() => onTakeBack(p.entryId, p.entryNo)} aria-label={`Take back payment ${p.entryNo}`}>Take back</Button>}
             </li>
           ))}
         </ul>
@@ -105,16 +105,16 @@ function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, 
           ))}
         </ul>
       )}
-      {canEdit && !voided && (
+      {(canEdit || canPay || canVoid) && !voided && (
         <div className="-ml-3 flex flex-wrap gap-1">
-          {(bill.files?.length ?? 0) < 5 && (
+          {canEdit && (bill.files?.length ?? 0) < 5 && (
             <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 focus-within:outline-2 focus-within:outline-brand-500">
               <Paperclip aria-hidden="true" size={14} /> Attach invoice
               <input type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" aria-label={`Attach the supplier's invoice to ${bill.billNo}`} onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ""; if (picked.length > 0) onAddFiles(picked); }} />
             </label>
           )}
-          {bill.balance > 0 && <Button size="sm" variant="ghost" icon={Wallet} className="text-brand-700" onClick={onPay} aria-label={`Pay ${bill.billNo}`}>Pay</Button>}
-          {bill.paid === 0 && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={onVoid} aria-label={`Void ${bill.billNo}`}>Void</Button>}
+          {canPay && bill.balance > 0 && <Button size="sm" variant="ghost" icon={Wallet} className="text-brand-700" onClick={onPay} aria-label={`Pay ${bill.billNo}`}>Pay</Button>}
+          {canVoid && bill.paid === 0 && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" onClick={onVoid} aria-label={`Void ${bill.billNo}`}>Void</Button>}
         </div>
       )}
     </Arrive>
@@ -124,7 +124,9 @@ function BillRow({ order, bill, canEdit, onPay, onVoid, onTakeBack, onOpenFile, 
 /** Bills from suppliers. Entering one books the cost and the VAT now and records that the supplier is owed; paying it moves the money out of a bank or cash account. */
 export function BillsPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.bills.create");
+  const canPay = can(user, "finance.bills.pay");
+  const canVoid = can(user, "finance.bills.void");
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const variant = desktop ? "center" : "sheet";
@@ -143,7 +145,7 @@ export function BillsPage() {
     try {
       const [bills, accounts, categories, payees, taxTypes] = await Promise.all([
         listFinBills(filter, search),
-        canEdit ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
+        canEdit || canPay ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
         canEdit ? listFinCategories(false) : Promise.resolve([] as FinCategory[]),
         canEdit ? listFinPayees("Expense") : Promise.resolve([] as FinPayee[]),
         canEdit ? listFinTaxTypes() : Promise.resolve([] as FinTaxType[]),
@@ -152,7 +154,7 @@ export function BillsPage() {
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, [canEdit, filter, search]);
+  }, [canEdit, canPay, filter, search]);
 
   useEffect(() => {
     const timer = setTimeout(() => void refresh(), search ? 250 : 0);
@@ -222,7 +224,7 @@ export function BillsPage() {
           ) : (
             <ul className="divide-y divide-line border-t border-line">
               {shown.map((b, index) => (
-                <BillRow key={b.id} order={index} bill={b} canEdit={canEdit} onPay={() => setPaying(b)}
+                <BillRow key={b.id} order={index} bill={b} canEdit={canEdit} canPay={canPay} canVoid={canVoid} onPay={() => setPaying(b)}
                   onOpenFile={(index) => setViewing({ bill: b, index })}
                   onAddFiles={(picked) => void changeFiles(() => uploadFinBillFiles(b.id, picked), `The supplier's invoice was attached to ${b.billNo}.`)}
                   onRemoveFile={(fileId, name) => void changeFiles(() => removeFinBillFile(b.id, fileId), `${name} was removed from ${b.billNo}.`)}

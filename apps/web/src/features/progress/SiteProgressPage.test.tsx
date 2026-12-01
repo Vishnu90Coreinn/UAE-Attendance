@@ -388,7 +388,8 @@ describe("roles", () => {
     expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
   });
 
-  it("gives HR a read-only view with print and export", async () => {
+  // HR has no Site Progress access: the route refuses the page, and so does the server for every download.
+  it("offers a user without the keys neither changes nor downloads", async () => {
     signIn("HR");
     await open();
 
@@ -396,7 +397,7 @@ describe("roles", () => {
     expect(screen.queryByRole("button", { name: "Save report" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Edit / })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Print" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "PDF" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "PDF" })).not.toBeInTheDocument();
   });
 
   it("tells a Supervisor when there are no projects", async () => {

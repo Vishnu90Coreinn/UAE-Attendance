@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { approveFinExpense, listFinAccounts, listFinCategories, listFinEntries, listFinMonthLocks, rejectFinExpense, voidFinEntry, type FinAccount, type FinCategory, type FinEntry, type FinEntryFilter, type FinEntryKind, type FinEntryList } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
 import { Arrive, Button, buttonClass, Card, EmptyState, IconButton, LoadingState, Mark, PageHeader, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify, useSort, segmentClass, segmentGroupClass } from "../../ui";
@@ -97,11 +97,11 @@ function EntryMeta({ entry, locked }: { entry: FinEntry; locked: boolean }) {
   );
 }
 
-function EntryActions({ entry, onCorrect, onVoid }: { entry: FinEntry; onCorrect: () => void; onVoid: () => void }) {
+function EntryActions({ entry, canCorrect, canVoid, onCorrect, onVoid }: { entry: FinEntry; canCorrect: boolean; canVoid: boolean; onCorrect: () => void; onVoid: () => void }) {
   return (
     <span className="flex flex-wrap gap-1">
-      <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={onCorrect} aria-label={`Correct ${entry.entryNo}`}>Correct</Button>
-      <Button size="sm" variant="ghost" icon={Ban} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={onVoid} aria-label={`Void ${entry.entryNo}`}>Void</Button>
+      {canCorrect && <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={onCorrect} aria-label={`Correct ${entry.entryNo}`}>Correct</Button>}
+      {canVoid && <Button size="sm" variant="ghost" icon={Ban} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={onVoid} aria-label={`Void ${entry.entryNo}`}>Void</Button>}
     </span>
   );
 }
@@ -117,7 +117,7 @@ function ReviewActions({ entry, onApprove, onReject, busy }: { entry: FinEntry; 
 }
 
 /** The table's last column: the file (with how many), correct and void as icons, so nothing is pushed off the edge of the table. */
-function RowTools({ entry, canAct, onOpen, onCorrect, onVoid }: { entry: FinEntry; canAct: boolean; onOpen: () => void; onCorrect: () => void; onVoid: () => void }) {
+function RowTools({ entry, canAct, canCorrect, canVoid, onOpen, onCorrect, onVoid }: { entry: FinEntry; canAct: boolean; canCorrect: boolean; canVoid: boolean; onOpen: () => void; onCorrect: () => void; onVoid: () => void }) {
   const count = entry.attachments.length;
   const word = entry.kind === "Income" ? "attachment" : "receipt";
   return (
@@ -139,8 +139,8 @@ function RowTools({ entry, canAct, onOpen, onCorrect, onVoid }: { entry: FinEntr
       )}
       {canAct && (
         <>
-          <IconButton icon={Pencil} label={`Correct ${entry.entryNo}`} onClick={onCorrect} />
-          <IconButton icon={Ban} label={`Void ${entry.entryNo}`} onClick={onVoid} />
+          {canCorrect && <IconButton icon={Pencil} label={`Correct ${entry.entryNo}`} onClick={onCorrect} />}
+          {canVoid && <IconButton icon={Ban} label={`Void ${entry.entryNo}`} onClick={onVoid} />}
         </>
       )}
     </span>
@@ -182,7 +182,12 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const income = kind === "Income";
   const noun = income ? "income" : "expense";
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const area = income ? "finance.income" : "finance.expenses";
+  const canAdd = can(user, `${area}.create`);
+  const canCorrect = can(user, `${area}.edit`);
+  const canVoid = can(user, `${area}.void`);
+  const canImport = can(user, `${area}.import`);
+  const canReview = !income && can(user, "finance.expenses.approve");
   const navigate = useNavigate();
   const voucherFor = (entry: FinEntry) => ({ label: "Print voucher", onClick: () => navigate(`/finance/vouchers?entryId=${entry.id}`) });
   const desktop = useIsDesktop();
@@ -341,8 +346,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
             {/* On a phone the file tools wait behind "More tools", so the list starts higher. */}
             {!desktop && <Button variant="secondary" aria-expanded={tools} onClick={() => setTools((t) => !t)}>More tools</Button>}
             {(desktop || tools) && result && result.items.length > 0 && <Button variant="secondary" icon={Download} onClick={downloadCsv}>Download CSV</Button>}
-            {(desktop || tools) && canEdit && lists && <Button variant="secondary" icon={FileUp} onClick={() => setImporting(true)}>Import from Excel</Button>}
-            {canEdit && lists && <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button>}
+            {(desktop || tools) && canImport && lists && <Button variant="secondary" icon={FileUp} onClick={() => setImporting(true)}>Import from Excel</Button>}
+            {canAdd && lists && <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button>}
           </>
         }
       />
@@ -404,8 +409,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           <EmptyState
             icon={ReceiptText}
             title={filtered || preset !== "all" ? (income ? "No income matches" : "No expenses match") : income ? "No income yet" : "No expenses yet"}
-            description={filtered || preset !== "all" ? "Try another period or clear the filters." : canEdit ? (income ? "Record the first income received." : "Record the first expense with its receipt.") : `A Manager records ${noun}. It will appear here.`}
-            action={canEdit && !filtered && preset === "all" && lists ? <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button> : undefined}
+            description={filtered || preset !== "all" ? "Try another period or clear the filters." : canAdd ? (income ? "Record the first income received." : "Record the first expense with its receipt.") : `A Manager records ${noun}. It will appear here.`}
+            action={canAdd && !filtered && preset === "all" && lists ? <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button> : undefined}
           />
         </Card>
       )}
@@ -443,8 +448,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
                       <Td className="align-top text-ink-700"><span className="block min-w-28">{e.accountName}</span></Td>
                       <Td className={cx("whitespace-nowrap text-right align-top font-display text-base font-bold", e.status === "Voided" ? "text-ink-500 line-through" : "text-ink-900")}><Amount value={e.amount} /></Td>
                       <Td className="align-top">
-                        <RowTools entry={e} canAct={canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7))} onOpen={() => setViewing(e)} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />
-                        {canEdit && e.status === "Pending" && <div className="mt-1 flex justify-end"><ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} /></div>}
+                        <RowTools entry={e} canCorrect={canCorrect} canVoid={canVoid} canAct={(canCorrect || canVoid) && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7))} onOpen={() => setViewing(e)} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />
+                        {canReview && e.status === "Pending" && <div className="mt-1 flex justify-end"><ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} /></div>}
                       </Td>
                     </TRow>
                   ))}
@@ -479,8 +484,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-1.5">
                   <ReceiptButton entry={e} onOpen={() => setViewing(e)} />
                   {e.status !== "Pending" && <Link to={`/finance/vouchers?entryId=${e.id}`} aria-label={`Voucher for ${e.entryNo}`} className={buttonClass("ghost", "sm", "text-ink-600")}><Printer aria-hidden="true" size={16} /> Voucher</Link>}
-                  {canEdit && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7)) && <EntryActions entry={e} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />}
-                  {canEdit && e.status === "Pending" && <ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} />}
+                  {(canCorrect || canVoid) && e.status === "Active" && e.invoiceId == null && e.billId == null && e.advanceWorkerId == null && !e.isSalary && !lockedMonths.includes(e.entryDate.slice(0, 7)) && <EntryActions entry={e} canCorrect={canCorrect} canVoid={canVoid} onCorrect={() => setCorrecting(e)} onVoid={() => setVoiding(e)} />}
+                  {canReview && e.status === "Pending" && <ReviewActions entry={e} busy={approving === e.id} onApprove={() => void approve(e)} onReject={() => setRejecting(e)} />}
                 </div>
               </article>
             </Arrive>

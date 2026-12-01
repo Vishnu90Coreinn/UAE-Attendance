@@ -14,6 +14,7 @@ vi.mock("../../api/users", async (importOriginal) => ({
   updateUser: vi.fn(),
   resetUserPassword: vi.fn(),
   deleteUser: vi.fn(),
+  listAssignableRoles: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ user: { id: 1, username: "admin", role: "Administrator" } }));
 vi.mock("../../contexts/AuthContext", () => ({
@@ -29,6 +30,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   auth.user = { id: 1, username: "admin", role: "Administrator" };
   vi.mocked(usersApi.listUsers).mockResolvedValue(rows);
+  // What the server offers: every role to the Administrator, the marked ones to anyone else.
+  vi.mocked(usersApi.listAssignableRoles).mockImplementation(async () =>
+    auth.user.role === "Administrator" ? ["Administrator", "Manager", "HR", "Supervisor", "Viewer"] : ["HR", "Supervisor", "Viewer"]);
 });
 
 async function setup() {

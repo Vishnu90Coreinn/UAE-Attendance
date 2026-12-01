@@ -181,8 +181,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
         return used < LeaveEntitlements.Allowance(type) ? standardShift : 0m;
     }
 
-    private bool IsManager => httpContext.HttpContext?.User is { } user
-        && (user.IsInRole(Roles.Manager) || user.IsInRole(Roles.Administrator));
+    private bool IsManager => httpContext.HttpContext?.User.Can(Permissions.Attendance.Approve) == true;
 
     private static bool ChangesRecord(Attendance record, AttendanceRequest row)
     {

@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, HandCoins, Plus } from "lucide-react"
 import { listFinAccounts, listFinEntries, type FinAccount, type FinEntry } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
-import { canEditFinance } from "../../permissions";
+import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { Arrive, Button, Card, EmptyState, LoadingState, Mark, PageHeader, StatusBadge, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -35,7 +35,7 @@ function Figure({ label, value, note }: { label: string; value: number; note: st
 
 export function PettyCashPage() {
   const { user } = useAuth();
-  const canEdit = canEditFinance(user?.role);
+  const canEdit = can(user, "finance.pettyCash.manage");
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -45,12 +45,13 @@ export function PettyCashPage() {
 
   const refresh = useCallback(async () => {
     try {
-      const [accounts, list] = await Promise.all([listFinAccounts(), listFinEntries("Expense", {})]);
-      setLoad({ status: "ready", accounts, waiting: list.items.filter((e) => e.status === "Pending") });
+      // The expenses waiting for approval show only to someone who may see expenses.
+      const [accounts, list] = await Promise.all([listFinAccounts(), can(user, "finance.expenses.view") ? listFinEntries("Expense", {}) : null]);
+      setLoad({ status: "ready", accounts, waiting: list?.items.filter((e) => e.status === "Pending") ?? [] });
     } catch (error) {
       setLoad({ status: "error", message: failure(error) });
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     void refresh();

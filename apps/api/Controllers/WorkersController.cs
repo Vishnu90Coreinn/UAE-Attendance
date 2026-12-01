@@ -12,7 +12,7 @@ namespace HrPayroll.Api.Controllers;
 public sealed class WorkersController(WorkerService workers, WageRedactor wages, WorkerProfileService profiles) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Workers.View)]
     public async Task<ActionResult<List<WorkerResponse>>> List(
         [FromQuery] bool includeInactive = false, [FromQuery] string? category = null, CancellationToken cancellationToken = default)
     {
@@ -21,12 +21,12 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
     }
 
     [HttpGet("next-code")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Workers.View)]
     public async Task<ActionResult<NextWorkerCodeResponse>> NextCode(CancellationToken cancellationToken) =>
         Ok(new NextWorkerCodeResponse(await workers.NextCodeAsync(cancellationToken)));
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Workers.View)]
     public async Task<ActionResult<WorkerResponse>> Get(int id, CancellationToken cancellationToken)
     {
         var worker = await workers.GetAsync(id, cancellationToken);
@@ -34,7 +34,7 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
     }
 
     [HttpGet("{id:int}/photo")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Workers.View)]
     public async Task<IActionResult> Photo(int id, CancellationToken cancellationToken)
     {
         var photo = await workers.GetPhotoAsync(id, cancellationToken);
@@ -44,7 +44,7 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
     }
 
     [HttpGet("{id:int}/profile/pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Workers.Export)]
     public async Task<IActionResult> ProfilePdf(int id, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
@@ -61,7 +61,7 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
 
     /// <summary>A new worker needs a salary and rates, which HR may not set, so HR cannot add workers.</summary>
     [HttpPost]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Workers.Create)]
     public async Task<ActionResult<WorkerResponse>> Create(WorkerRequest request, CancellationToken cancellationToken)
     {
         var result = await workers.CreateAsync(request, cancellationToken);
@@ -71,23 +71,23 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Workers.Edit)]
     public async Task<ActionResult<WorkerResponse>> Update(int id, WorkerRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await workers.UpdateAsync(id, request, cancellationToken,
-            lockPay: User.IsInRole(Roles.HR) && !User.IsInRole(Roles.Manager) && !User.IsInRole(Roles.Administrator)));
+            lockPay: !User.Can(Permissions.Workers.PayEdit)));
 
     [HttpPost("{id:int}/deactivate")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Workers.Deactivate)]
     public async Task<ActionResult<WorkerResponse>> Deactivate(int id, CancellationToken cancellationToken) =>
         ToActionResult(await workers.SetActiveAsync(id, active: false, cancellationToken));
 
     [HttpPost("{id:int}/activate")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Workers.Deactivate)]
     public async Task<ActionResult<WorkerResponse>> Activate(int id, CancellationToken cancellationToken) =>
         ToActionResult(await workers.SetActiveAsync(id, active: true, cancellationToken));
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Workers.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         var result = await workers.DeleteAsync(id, cancellationToken);

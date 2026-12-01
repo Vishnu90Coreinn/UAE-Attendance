@@ -13,7 +13,7 @@ namespace HrPayroll.Api.Controllers;
 public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, PayslipService payslips, IPushNotifier push) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Payroll.View, Permissions.Dashboard.View)]
     public async Task<IActionResult> Get([FromQuery] string? month, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -22,7 +22,7 @@ public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, Pa
     }
 
     [HttpGet("pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Payroll.Export)]
     public async Task<IActionResult> Pdf([FromQuery] string? month, [FromQuery] string? revision, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -38,11 +38,11 @@ public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, Pa
     }
 
     [HttpGet("{month}/payslips/pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Payroll.Export)]
     public async Task<IActionResult> AllPayslips(string month, CancellationToken ct) => await PayslipFile(month, null, ct);
 
     [HttpGet("{month}/payslips/{workerId:int}/pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Payroll.Export)]
     public async Task<IActionResult> Payslip(string month, int workerId, CancellationToken ct) => await PayslipFile(month, workerId, ct);
 
     private async Task<IActionResult> PayslipFile(string month, int? workerId, CancellationToken ct)
@@ -66,7 +66,7 @@ public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, Pa
     }
 
     [HttpPost("{month}/finalise")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Payroll.Finalise)]
     public async Task<IActionResult> Finalise(string month, FinalisePayrollRequest request, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -76,15 +76,15 @@ public sealed class PayrollController(PayrollService payroll, PayrollPdf pdf, Pa
         if (string.IsNullOrWhiteSpace(request.Revision)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
             { ["revision"] = ["Reload the report and provide its revision."] }));
         var result = await payroll.FinaliseAsync(start, request.Revision, ct);
-        // HR and the administrator are told when a month is closed; the person who closed it already knows.
+        // Whoever pays salaries but does not close months (HR), and the administrator, are told; the person who closed it already knows.
         if (result.StatusCode == 200)
-            await push.NotifyRolesAsync([Roles.HR, Roles.Administrator],
-                new("Payroll finalised", $"{month} payroll has been finalised.", "/payroll"), CurrentUserId(), ct);
+            await push.NotifyPermissionAsync(Permissions.Payroll.Pay, unlessHolding: Permissions.Payroll.Finalise, message:
+                new("Payroll finalised", $"{month} payroll has been finalised.", "/payroll"), exceptUserId: CurrentUserId(), ct: ct);
         return result.StatusCode == 200 ? Ok(result.Report) : Problem(statusCode: 409, title: result.Message ?? "Payroll is already finalised or changed. Reload the report.");
     }
 
     [HttpDelete("{month}/finalise")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Payroll.Finalise)]
     public async Task<IActionResult> Reopen(string month, ReopenPayrollRequest request, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
