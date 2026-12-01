@@ -1,22 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { CalendarCheck, Eye, EyeOff, Loader2, LogIn, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { COMPANY_NAME, SHORT_NAME } from "../../branding";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button, Field } from "../../ui";
+import { delay, Skyline, Tower } from "./LoginScene";
 
 interface FromLocation {
   pathname: string;
   search?: string;
   hash?: string;
 }
-
-const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: Users, title: "Worker directory", text: "Profiles, documents and photos for every employee." },
-  { icon: CalendarCheck, title: "Attendance & leave", text: "Daily hours, overtime and leave tracked accurately." },
-  { icon: Wallet, title: "Monthly payroll", text: "Finalised reports and PDF exports, ready to print." },
-];
 
 /**
  * A phone brings up the keyboard the moment a field is focused, hiding the form it is meant to help with, so the
@@ -84,157 +79,139 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-canvas text-ink-900 max-sm:bg-white">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--color-brand-200)_1px,transparent_1px)] [background-size:24px_24px] opacity-50 [mask-image:radial-gradient(ellipse_80%_70%_at_50%_40%,black,transparent)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-40 -top-40 size-[34rem] rounded-full bg-brand-100/70 blur-3xl anim-drift"
-      />
-
-      {/* On a phone the brand is a solid teal block the sign-in sheet slides up over; from a tablet up it is a plain bar. */}
-      <header className="anim-rise relative border-b border-line bg-white/80 backdrop-blur max-sm:overflow-hidden max-sm:border-0 max-sm:bg-brand-800 max-sm:pb-16 max-sm:pt-[env(safe-area-inset-top)]">
-        {/* A curtain-wall facade: the company glazes buildings, so the sign-in opens onto one. Phone only. */}
+    <div className="flex min-h-dvh flex-col bg-white text-ink-900 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(24rem,1fr)]">
+      {/* Dusk over the city, and the company's glass tower going up in it. A block on top of a phone or tablet that
+          the sign-in sheet slides up over; the left side of a wide screen. */}
+      <div className="relative flex flex-col overflow-hidden bg-[linear-gradient(178deg,#04181f_0%,#083a3c_62%,#1b6f73_73%,#c98a5c_84%,#f7c987_94%)] lg:bg-[linear-gradient(178deg,#04181f_0%,#083a3c_42%,#1b6f73_62%,#c98a5c_82%,#f7c987_95%)] text-white max-lg:pb-[4.5rem] max-lg:pt-[env(safe-area-inset-top)] short:pb-11 short:bg-none short:bg-brand-900">
+        {/* The low sun. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 sm:hidden [background-image:linear-gradient(to_right,rgb(255_255_255/0.1)_2px,transparent_2px),linear-gradient(to_bottom,rgb(255_255_255/0.1)_2px,transparent_2px),linear-gradient(112deg,transparent_34%,rgb(255_255_255/0.06)_34%,rgb(255_255_255/0.06)_50%,transparent_50%)] [background-size:48px_64px,48px_64px,100%_100%]"
-        >
-          <span className="absolute left-12 top-16 h-16 w-12 bg-brand-200/15" />
-          <span className="absolute left-[18rem] top-0 h-16 w-12 bg-brand-200/20" />
-          <span className="absolute left-[18rem] top-32 h-16 w-12 bg-brand-200/12" />
-          <span className="absolute left-0 top-48 h-16 w-12 bg-brand-200/12" />
-          {/* One window with the light on. */}
-          <span className="absolute left-60 top-16 h-16 w-12 bg-amber-300/70" />
-        </div>
-        <div className="relative mx-auto flex max-w-6xl items-center gap-4 px-4 py-4 max-sm:flex-col max-sm:gap-4 max-sm:px-6 max-sm:pb-0 max-sm:pt-10 max-sm:text-center sm:px-8">
+          className="pointer-events-none absolute -bottom-40 left-1/4 size-[32rem] rounded-full bg-[radial-gradient(circle,rgb(255_220_150/0.9),transparent_65%)] short:hidden"
+        />
+        <Skyline className="h-16 lg:h-[34%] short:hidden" />
+
+        <header className="anim-rise relative flex items-center gap-4 px-6 pt-5 max-lg:flex-col max-lg:gap-2 sm:pt-8 max-lg:text-center lg:px-10 xl:px-14 short:flex-row short:justify-center short:pt-3 short:text-left">
           <img
             src="/icons/icon-192.png"
             alt=""
             width={72}
             height={72}
-            className="size-14 shrink-0 rounded-2xl border border-line bg-white p-1 shadow-card max-sm:size-[4.5rem] max-sm:border-white/30 max-sm:shadow-pop"
+            className="size-14 shrink-0 rounded-2xl bg-white p-1 shadow-pop short:size-9 short:rounded-lg"
           />
-          <h1 className="min-w-0 text-base font-semibold leading-snug tracking-tight text-brand-900 max-sm:text-lg max-sm:text-white sm:text-xl">
-            {COMPANY_NAME}
-          </h1>
+          <h1 className="min-w-0 text-base font-semibold leading-snug tracking-tight">{COMPANY_NAME}</h1>
+        </header>
+
+        <div className="anim-rise relative px-6 pt-3 max-lg:text-center sm:pt-5 lg:px-10 lg:pt-[clamp(1.25rem,4vh,3.5rem)] xl:px-14 short:pt-1" style={delay(100)}>
+          <p className="text-balance font-display text-2xl font-bold leading-[1.1] tracking-tight lg:text-5xl xl:text-6xl 2xl:text-7xl squat:text-4xl short:text-lg">
+            See the whole business,{" "}
+            <span className="bg-[linear-gradient(90deg,#d9e8a8,#fcd34d)] bg-clip-text text-transparent">clearly.</span>
+          </p>
+          <p className="mt-3 text-sm text-brand-100 max-sm:hidden lg:mt-4 lg:text-lg squat:mt-2 squat:text-base short:hidden">
+            From the first sign-in on site to the last dirham in the books.
+          </p>
         </div>
-      </header>
 
-      <main className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-4 py-10 max-sm:-mt-8 max-sm:items-stretch max-sm:px-0 max-sm:py-0 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16">
-        <section className="anim-rise hidden lg:block [--delay:120ms]">
-          <p className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-brand-700">
-            <ShieldCheck aria-hidden="true" size={14} />
-            HR &amp; Payroll System
-          </p>
-          <p className="mt-5 font-display text-5xl font-semibold leading-[1.1] tracking-tight text-brand-900">
-            Everything your workforce needs, in one place.
-          </p>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-ink-600">
-            Manage workers, record daily attendance and leave, and finalise monthly payroll with confidence.
-          </p>
-          <ul className="mt-10 grid max-w-xl gap-4">
-            {FEATURES.map(({ icon: Icon, title, text }) => (
-              <li
-                key={title}
-                className="flex items-start gap-4 rounded-xl border border-line bg-white p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-pop"
-              >
-                <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                  <Icon aria-hidden="true" size={22} />
-                </span>
-                <span>
-                  <span className="block text-base font-semibold text-ink-900">{title}</span>
-                  <span className="block text-sm leading-relaxed text-ink-600">{text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+        <section aria-label="What is inside" className="relative hidden min-h-0 flex-1 flex-col px-10 pt-4 lg:flex xl:px-14">
+          <Tower />
+          {/* The ground the tower stands on. */}
+          <div aria-hidden="true" className="-mx-10 h-[clamp(1rem,4vh,2.5rem)] shrink-0 border-t-2 border-amber-100/70 bg-[#04181f]/90 xl:-mx-14" />
         </section>
+      </div>
 
-        <div className="anim-rise mx-auto w-full max-w-md rounded-2xl [--delay:240ms] border border-line bg-white p-8 shadow-pop max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:border-0 max-sm:px-6 max-sm:pb-[calc(2rem+env(safe-area-inset-bottom))] max-sm:pt-8 max-sm:shadow-[0_-8px_30px_rgba(15,23,42,0.12)] sm:p-10">
-          <h2 className="font-display text-2xl font-semibold tracking-tight">Sign in</h2>
-          <p className="mt-1.5 text-sm text-ink-600">Use the username and password given to you by your administrator.</p>
+      <div className="relative isolate flex flex-1 flex-col bg-white max-lg:-mt-8 max-lg:rounded-t-3xl max-lg:shadow-[0_-8px_30px_rgba(15,23,42,0.12)]">
+        {/* The glazing carries across, fading out behind the form, with the evening light along the seam. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 hidden lg:block">
+          <div className="absolute inset-0 [background-image:linear-gradient(to_right,rgb(15_95_99/0.09)_1px,transparent_1px),linear-gradient(to_bottom,rgb(15_95_99/0.09)_1px,transparent_1px)] [background-size:48px_64px] [mask-image:linear-gradient(105deg,black,transparent_55%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_0%_100%,rgb(247_201_135/0.35),transparent_70%)]" />
+          <div className="absolute inset-y-0 left-0 w-1 bg-[linear-gradient(180deg,transparent_35%,#c98a5c_80%,#f7c987)]" />
+        </div>
 
-          <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-            <Field label="Username">
-              {(p) => (
-                <input
-                  {...p}
-                  name="username"
-                  type="text"
-                  ref={usernameRef}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  enterKeyHint="next"
-                  spellCheck={false}
-                  autoFocus={autoFocus}
-                  required
-                  className={`${p.className} max-sm:min-h-14`}
-                />
-              )}
-            </Field>
-            <Field label="Password">
-              {(p) => (
-                <div className="relative">
+        <main className="flex flex-1 flex-col px-6 py-6 sm:px-10 sm:py-8 lg:justify-center short:py-4">
+          <div className="anim-rise mx-auto w-full max-w-sm [--delay:200ms]">
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand-500">HR, payroll &amp; finance</p>
+            <h2 className="mt-2 font-display short:mt-1 text-3xl font-semibold tracking-tight">Sign in</h2>
+            <p className="mt-2 text-sm text-ink-600">Use the username and password given to you by your administrator.</p>
+
+            <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              <Field label="Username">
+                {(p) => (
                   <input
                     {...p}
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    enterKeyHint="go"
+                    name="username"
+                    type="text"
+                    ref={usernameRef}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    enterKeyHint="next"
+                    spellCheck={false}
+                    autoFocus={autoFocus}
                     required
-                    className={`${p.className} pr-14 max-sm:min-h-14`}
+                    className={`${p.className} min-h-12 max-sm:min-h-14`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "Hide characters" : "Show characters"}
-                    aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 inline-flex w-14 items-center justify-center rounded-r-lg text-ink-500 hover:text-ink-800 sm:w-11"
-                  >
-                    {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
-                  </button>
-                </div>
+                )}
+              </Field>
+              <Field label="Password">
+                {(p) => (
+                  <div className="relative">
+                    <input
+                      {...p}
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      enterKeyHint="go"
+                      required
+                      className={`${p.className} min-h-12 pr-14 max-sm:min-h-14`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide characters" : "Show characters"}
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 inline-flex w-14 items-center justify-center rounded-r-lg text-ink-500 hover:text-ink-800 sm:w-11"
+                    >
+                      {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
+                    </button>
+                  </div>
+                )}
+              </Field>
+
+              {error && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">
+                  {error}
+                </p>
               )}
-            </Field>
 
-            {error && (
-              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-danger">
-                {error}
-              </p>
-            )}
+              <Button type="submit" disabled={pending} aria-busy={pending} className="min-h-12 w-full transition duration-150 hover:-translate-y-px active:translate-y-0 active:scale-[0.99] max-sm:min-h-14 max-sm:rounded-xl max-sm:text-base">
+                {pending ? (
+                  <>
+                    <Loader2 aria-hidden="true" size={16} className="animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  <>
+                    <LogIn aria-hidden="true" size={16} />
+                    Sign in
+                  </>
+                )}
+              </Button>
+            </form>
 
-            <Button type="submit" disabled={pending} aria-busy={pending} className="w-full transition duration-150 hover:-translate-y-px active:translate-y-0 active:scale-[0.99] max-sm:min-h-14 max-sm:rounded-xl max-sm:text-base">
-              {pending ? (
-                <>
-                  <Loader2 aria-hidden="true" size={16} className="animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                <>
-                  <LogIn aria-hidden="true" size={16} />
-                  Sign in
-                </>
-              )}
-            </Button>
-          </form>
+            <p className="mt-6 flex items-center gap-2 border-t border-line pt-5 text-xs text-ink-600">
+              <ShieldCheck aria-hidden="true" size={16} className="shrink-0 text-brand-500" />
+              Forgotten your password? Ask your administrator to reset it.
+            </p>
+          </div>
+        </main>
 
-          <p className="mt-6 flex items-center gap-2 border-t border-line pt-5 text-xs text-ink-600">
-            <ShieldCheck aria-hidden="true" size={16} className="shrink-0 text-brand-500" />
-            Forgotten your password? Ask your administrator to reset it.
-          </p>
-        </div>
-      </main>
-
-      <footer className="relative border-t border-line bg-white/80 py-4 text-center text-xs text-ink-500 max-sm:border-0 max-sm:bg-white max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))] max-sm:pt-0">
-        &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
-      </footer>
+        <footer className="px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center text-xs text-ink-500">
+          &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
+        </footer>
+      </div>
     </div>
   );
 }
