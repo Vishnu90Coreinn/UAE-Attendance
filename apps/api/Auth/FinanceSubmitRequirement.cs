@@ -23,7 +23,7 @@ public sealed class FinanceSubmitHandler(AppDbContext db) : AuthorizationHandler
             return;
         }
 
-        if (!(user.IsInRole(Roles.Employee) || user.IsInRole(Roles.Supervisor) || user.IsInRole(Roles.HR))) return;
+        if (user.IsInRole(Roles.Viewer)) return;
         if (!int.TryParse(user.FindFirstValue("sub"), out var id)) return;
         if (await db.Users.AsNoTracking().AnyAsync(u => u.Id == id && u.IsActive && u.CanSubmitExpenses)) context.Succeed(requirement);
     }

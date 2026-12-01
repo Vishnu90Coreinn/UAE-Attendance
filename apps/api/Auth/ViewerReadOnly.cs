@@ -1,18 +1,10 @@
-using Microsoft.AspNetCore.Authorization;
-
 namespace HrPayroll.Api.Auth;
 
-/// <summary>The Viewer role is read-only: it passes a role policy for a read and never for a write.</summary>
+/// <summary>Which requests only read.</summary>
 public static class ViewerReadOnly
 {
     public static bool IsRead(string method) =>
         HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
-
-    /// <summary>The listed roles, or a Viewer when the request only reads.</summary>
-    public static AuthorizationPolicyBuilder RequireRoleOrViewerRead(this AuthorizationPolicyBuilder policy, params string[] roles) =>
-        policy.RequireAssertion(context =>
-            roles.Any(context.User.IsInRole)
-            || (context.User.IsInRole(Roles.Viewer) && context.Resource is HttpContext http && IsRead(http.Request.Method)));
 }
 
 /// <summary>

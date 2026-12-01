@@ -22,36 +22,36 @@ public sealed class FinanceBillsController(FinanceBillService bills) : Controlle
     };
 
     [HttpGet]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsView)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? q, CancellationToken ct) => Ok(await bills.ListAsync(status, q, ct));
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsView)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Map(await bills.GetAsync(id, ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsCreate)]
     public async Task<IActionResult> Create([FromBody] FinBillRequest? request, CancellationToken ct) => Map(await bills.CreateAsync(request ?? new(), ct));
 
     [HttpPost("{id:int}/pay")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsPay)]
     public async Task<IActionResult> Pay(int id, [FromBody] FinBillPayRequest? request, CancellationToken ct) => Map(await bills.PayAsync(id, request ?? new(), ct));
 
     [HttpPost("{id:int}/payments/{entryId:int}/remove")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsPay)]
     public async Task<IActionResult> RemovePayment(int id, int entryId, [FromBody] FinVoidRequest? request, CancellationToken ct) => Map(await bills.RemovePaymentAsync(id, entryId, request?.Reason, ct));
 
     [HttpPost("{id:int}/files")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsCreate)]
     [RequestSizeLimit(30_000_000)]
     public async Task<IActionResult> AddFiles(int id, [FromForm] List<IFormFile>? files, CancellationToken ct) => Map(await bills.AddFilesAsync(id, files ?? [], ct));
 
     [HttpDelete("{id:int}/files/{fileId:int}")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsCreate)]
     public async Task<IActionResult> RemoveFile(int id, int fileId, CancellationToken ct) => Map(await bills.RemoveFileAsync(id, fileId, ct));
 
     [HttpGet("files/{fileId:int}")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsView)]
     public async Task<IActionResult> File(int fileId, CancellationToken ct)
     {
         var found = await bills.OpenFileAsync(fileId, ct);
@@ -62,6 +62,6 @@ public sealed class FinanceBillsController(FinanceBillService bills) : Controlle
     }
 
     [HttpPost("{id:int}/void")]
-    [Authorize(Policy = Policies.Finance)]
+    [RequirePermission(Permissions.Finance.BillsVoid)]
     public async Task<IActionResult> Void(int id, [FromBody] FinVoidRequest? request, CancellationToken ct) => Map(await bills.VoidAsync(id, request?.Reason, ct));
 }

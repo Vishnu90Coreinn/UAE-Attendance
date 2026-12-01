@@ -33,16 +33,19 @@ public sealed class UserService(
     public const string DuplicateUsernameMessage = "Username already exists.";
     public const string SupervisorsOnlyMessage = "Managers can manage Supervisor, HR and Partner accounts only.";
 
-    /// <summary>An Administrator sees every account; a Manager sees Supervisor, HR and Partner (Viewer) accounts only.</summary>
+    /// <summary>
+    /// Someone who manages roles (the Administrator) sees every account; anyone else sees only accounts whose role user
+    /// managers may give.
+    /// </summary>
     public async Task<List<UserResponse>> ListAsync(bool administrator, CancellationToken ct) =>
-        (await db.Users.AsNoTracking().Where(x => administrator || x.Role == Roles.Supervisor || x.Role == Roles.HR || x.Role == Roles.Viewer || x.Role == Roles.Employee).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+        (await db.Users.AsNoTracking().Where(x => administrator || db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role)).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
 
     public async Task<UserResult> CreateAsync(CreateUserRequest request, string actor, bool administrator, CancellationToken ct)
     {
         var username = request.Username.Trim();
         var errors = Validate(username, request.Password, request.Role, validatePassword: true);
         if (errors.Count > 0) return Invalid(errors);
-        if (!administrator && !IsManagerAssignable(request.Role)) return Forbidden();
+        if (!administrator && !await IsManagerAssignableAsync(request.Role, ct)) return Forbidden();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         await LockAsync(ct);
@@ -82,7 +85,7 @@ public sealed class UserService(
         await LockAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
-        if (!administrator && (!IsManagerAssignable(user.Role) || !IsManagerAssignable(request.Role))) return Forbidden();
+        if (!administrator && (!await IsManagerAssignableAsync(user.Role, ct) || !await IsManagerAssignableAsync(request.Role, ct))) return Forbidden();
         if (id == actorId && !request.Active) return new(UserOutcome.Conflict, Message: SelfMutationMessage);
         if (RemovesActiveAdministrator(user, request.Role, request.Active) &&
             !await db.Users.AnyAsync(x => x.Id != id && x.IsActive && x.Role == Roles.Administrator, ct))
@@ -119,7 +122,7 @@ public sealed class UserService(
         await LockAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
-        if (!administrator && !IsManagerAssignable(user.Role)) return Forbidden();
+        if (!administrator && !await IsManagerAssignableAsync(user.Role, ct)) return Forbidden();
         var error = PasswordPolicy.Validate(request.Password, user.Username);
         if (error is not null) return Invalid(new() { ["password"] = error });
 
@@ -139,7 +142,7 @@ public sealed class UserService(
         await LockAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
-        if (!administrator && !IsManagerAssignable(user.Role)) return Forbidden();
+        if (!administrator && !await IsManagerAssignableAsync(user.Role, ct)) return Forbidden();
         if (id == actorId) return new(UserOutcome.Conflict, Message: SelfMutationMessage);
         if (user.IsActive && user.Role == Roles.Administrator &&
             !await db.Users.AnyAsync(x => x.Id != id && x.IsActive && x.Role == Roles.Administrator, ct))
@@ -178,7 +181,7 @@ public sealed class UserService(
     private static bool RemovesActiveAdministrator(User user, string role, bool active) =>
         user.IsActive && user.Role == Roles.Administrator && (!active || role != Roles.Administrator);
     private static UserResult Invalid(Dictionary<string, string> errors) => new(UserOutcome.Invalid, Errors: errors);
-    private static bool IsManagerAssignable(string role) => role is Roles.Supervisor or Roles.HR or Roles.Viewer or Roles.Employee;
+    private Task<bool> IsManagerAssignableAsync(string role, CancellationToken ct) => db.Roles.AnyAsync(r => r.Name == role && r.AssignableByUserManagers, ct);
 
     private static UserResult Forbidden() => new(UserOutcome.Forbidden, Message: SupervisorsOnlyMessage);
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);

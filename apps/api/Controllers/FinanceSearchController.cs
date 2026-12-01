@@ -11,6 +11,6 @@ namespace HrPayroll.Api.Controllers;
 public sealed class FinanceSearchController(FinanceSearchService search) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.Finance)]
+    [RequireAnyFinance]
     public async Task<IActionResult> Get([FromQuery] string? q, CancellationToken ct) => Ok(await search.SearchAsync(q, ct));
 }

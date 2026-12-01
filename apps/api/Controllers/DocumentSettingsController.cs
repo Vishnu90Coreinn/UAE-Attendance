@@ -11,16 +11,16 @@ namespace HrPayroll.Api.Controllers;
 public sealed class DocumentSettingsController(DocumentSettingsService settings) : InvoiceBaseController
 {
     [HttpGet("settings")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Settings.View, Permissions.Invoices.View, Permissions.Letters.View)]
     public async Task<IActionResult> Get(CancellationToken ct) => Ok(await settings.GetAsync(ct));
 
     [HttpPut("settings")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Settings.Documents)]
     public async Task<IActionResult> Update(DocumentSettingsRequest request, CancellationToken ct) => Map(await settings.UpdateAsync(request, ct));
 
     /// <summary><c>kind</c> is logo, seal or signature.</summary>
     [HttpGet("images/{kind}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Settings.View, Permissions.Invoices.View, Permissions.Letters.View)]
     public async Task<IActionResult> GetImage(string kind, CancellationToken ct)
     {
         var image = await settings.GetImageAsync(kind, ct);
@@ -30,10 +30,10 @@ public sealed class DocumentSettingsController(DocumentSettingsService settings)
     }
 
     [HttpPost("images/{kind}")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Settings.Documents)]
     public async Task<IActionResult> SetImage(string kind, DocumentImageRequest request, CancellationToken ct) => Map(await settings.SetImageAsync(kind, request.ImageBase64, ct));
 
     [HttpDelete("images/{kind}")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Settings.Documents)]
     public async Task<IActionResult> DeleteImage(string kind, CancellationToken ct) => Map(await settings.DeleteImageAsync(kind, ct));
 }

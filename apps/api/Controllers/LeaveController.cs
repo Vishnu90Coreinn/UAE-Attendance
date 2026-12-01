@@ -13,7 +13,7 @@ public sealed class LeaveController(LeaveService leave, LeaveBalanceService bala
 {
     /// <summary>Leave requests that touch one month (<c>month=yyyy-MM</c>), for everyone or one worker, as a PDF or Excel file.</summary>
     [HttpGet("export/{format:regex(^(pdf|excel)$)}")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Leave.Export)]
     public async Task<IActionResult> Export(string format, [FromQuery] string? month, [FromQuery] string? workerId, CancellationToken ct)
     {
         Response.Headers.CacheControl = "no-store";
@@ -32,28 +32,28 @@ public sealed class LeaveController(LeaveService leave, LeaveBalanceService bala
 
     /// <summary>Paid-leave allowance, used and remaining days per active worker for their current year.</summary>
     [HttpGet("balances")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Leave.View)]
     public async Task<IActionResult> Balances(CancellationToken ct) => Ok(await balances.ListAsync(ct));
 
     [HttpGet]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Leave.View)]
     public async Task<IActionResult> List([FromQuery] string? status, [FromQuery] string? workerId, CancellationToken ct) => Map(await leave.ListAsync(status, workerId, ct));
 
     /// <summary>Supervisors raise leave; the Manager decides it.</summary>
     [HttpPost]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Leave.Create)]
     public async Task<IActionResult> Create(CreateLeaveRequest request, CancellationToken ct)
     {
         var result = await leave.CreateAsync(request, User.Identity!.Name!, ct);
         if (result is { StatusCode: 201, Value: LeaveResponse created })
-            await push.NotifyRolesAsync([Roles.Manager, Roles.Administrator],
+            await push.NotifyPermissionAsync(Permissions.Leave.Approve,
                 new("New leave request", $"{created.WorkerName}: {created.LeaveType}, {created.StartDate} to {created.EndDate}", "/leave"), null, ct);
         return Map(result);
     }
 
     /// <summary>The photo of the leave request or doctor's note, when one was attached.</summary>
     [HttpGet("{id:int}/attachment")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Leave.View)]
     public async Task<IActionResult> Attachment(int id, CancellationToken ct)
     {
         var photo = await leave.GetAttachmentAsync(id, ct);
@@ -64,11 +64,11 @@ public sealed class LeaveController(LeaveService leave, LeaveBalanceService bala
 
     /// <summary>Only a Manager or the Administrator decides leave, so a supervisor can never approve even their own request.</summary>
     [HttpPost("{id:int}/approve")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Leave.Approve)]
     public async Task<IActionResult> Approve(int id, CancellationToken ct) => await DecideAsync(id, "Approved", ct);
 
     [HttpPost("{id:int}/reject")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Leave.Approve)]
     public async Task<IActionResult> Reject(int id, CancellationToken ct) => await DecideAsync(id, "Rejected", ct);
 
     /// <summary>Decides a request and tells the supervisor who raised it.</summary>
@@ -83,10 +83,10 @@ public sealed class LeaveController(LeaveService leave, LeaveBalanceService bala
 
     /// <summary>A Manager or the Administrator deletes any request; a supervisor only their own request while it is pending.</summary>
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Leave.Create, Permissions.Leave.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) => Map(await leave.ChangeAsync(id, null, User.Identity!.Name!, CanDeleteAny(), ct));
 
-    private bool CanDeleteAny() => User.IsInRole(Roles.Manager) || User.IsInRole(Roles.Administrator);
+    private bool CanDeleteAny() => User.Can(Permissions.Leave.Delete);
 
     private IActionResult Map(LeaveResult r) => r.StatusCode switch
     {

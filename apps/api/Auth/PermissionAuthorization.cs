@@ -1,0 +1,75 @@
+using System.Security.Claims;
+using HrPayroll.Api.Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace HrPayroll.Api.Auth;
+
+/// <summary>
+/// How a signed-in user's permission keys travel: they are read from the database when the token is validated, on every
+/// request, so a change to a role applies at once. They are never taken from the token itself.
+/// </summary>
+public static class PermissionClaims
+{
+    public const string Type = "perm";
+
+    public static bool Can(this ClaimsPrincipal? user, string key) => user?.HasClaim(Type, key) == true;
+
+    /// <summary>The keys of a role, by name. The Administrator holds every key without any rows in the database.</summary>
+    public static async Task<IReadOnlyList<string>> KeysForRoleAsync(this AppDbContext db, string role, CancellationToken ct) =>
+        role == Roles.Administrator
+            ? Permissions.All.Select(p => p.Key).ToList()
+            : await db.Roles.AsNoTracking().Where(r => r.Name == role)
+                .SelectMany(r => r.Permissions.Select(p => p.PermissionKey)).ToListAsync(ct);
+}
+
+/// <summary>Lets in a signed-in user who holds at least one of the listed keys.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public class RequirePermissionAttribute : AuthorizeAttribute
+{
+    public const string PolicyPrefix = "perm:";
+
+    public RequirePermissionAttribute(params string[] anyOf) => Policy = PolicyPrefix + string.Join('|', anyOf);
+}
+
+/// <summary>
+/// For lists several finance screens need (accounts, categories, payees and the like): any finance page's view key, or a
+/// setup key, is enough.
+/// </summary>
+public sealed class RequireAnyFinanceAttribute() : RequirePermissionAttribute(
+    Permissions.Finance.OverviewView, Permissions.Finance.AccountsView, Permissions.Finance.ExpensesView, Permissions.Finance.IncomeView,
+    Permissions.Finance.BillsView, Permissions.Finance.PettyCashView, Permissions.Finance.ChequesView, Permissions.Finance.VouchersView,
+    Permissions.Finance.PayeesView, Permissions.Finance.PartnersView, Permissions.Finance.VatView, Permissions.Finance.BooksView,
+    Permissions.Finance.ReportsView, Permissions.Finance.SetupCategories, Permissions.Finance.SetupTaxPeriod,
+    Permissions.Finance.SetupMonthLock, Permissions.Finance.SetupStaff, Permissions.Finance.SetupNumbering);
+
+/// <summary>On an endpoint that answers on screen or as a file: asking for a file (<c>?format=</c>) also needs this key.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class DownloadRequiresAttribute(string key) : ActionFilterAttribute
+{
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        var format = context.HttpContext.Request.Query["format"].ToString();
+        if (format.Length > 0 && !format.Equals("json", StringComparison.OrdinalIgnoreCase) && !context.HttpContext.User.Can(key))
+            context.Result = new ForbidResult();
+    }
+}
+
+/// <summary>Builds the policy behind each <see cref="RequirePermissionAttribute"/>; every other policy is registered as usual.</summary>
+public sealed class PermissionPolicyProvider(IOptions<AuthorizationOptions> options) : DefaultAuthorizationPolicyProvider(options)
+{
+    public override async Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
+    {
+        if (!policyName.StartsWith(RequirePermissionAttribute.PolicyPrefix, StringComparison.Ordinal))
+            return await base.GetPolicyAsync(policyName);
+
+        var keys = policyName[RequirePermissionAttribute.PolicyPrefix.Length..].Split('|');
+        return new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => keys.Any(context.User.Can))
+            .Build();
+    }
+}

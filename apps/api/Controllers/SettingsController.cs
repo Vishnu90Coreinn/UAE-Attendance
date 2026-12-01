@@ -11,13 +11,13 @@ namespace HrPayroll.Api.Controllers;
 public sealed class SettingsController(SettingsService settings, WageRedactor wages) : ControllerBase
 {
     [HttpGet("payroll")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Settings.View, Permissions.Attendance.View, Permissions.Workers.View)]
     public async Task<ActionResult<PayrollSettingsResponse>> GetPayroll(CancellationToken cancellationToken) =>
         Ok(wages.Apply(await settings.GetAsync(cancellationToken)));
 
     /// <summary>Only a Manager or the Administrator may change the company-wide payroll rules and print details.</summary>
     [HttpPut("payroll")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Settings.Company)]
     public async Task<ActionResult<PayrollSettingsResponse>> UpdatePayroll(
         PayrollSettingsRequest request, CancellationToken cancellationToken)
     {

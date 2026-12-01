@@ -15,7 +15,7 @@ namespace HrPayroll.Api.Controllers;
 public sealed class LettersController(LetterService letters, LetterPdf pdf) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.View)]
     public async Task<IActionResult> List(
         [FromQuery] string? search, [FromQuery] string? type, [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct)
     {
@@ -29,15 +29,15 @@ public sealed class LettersController(LetterService letters, LetterPdf pdf) : Co
 
     /// <summary>Builds the letter from the current worker and settings without saving anything.</summary>
     [HttpPost("preview")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.PrepareOwn, Permissions.Letters.PrepareAll, Permissions.Letters.PrepareEmployee)]
     public async Task<IActionResult> Preview(LetterRequest request, CancellationToken ct) => Map(await letters.PreviewAsync(request, ct));
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.View)]
     public async Task<IActionResult> Get(int id, CancellationToken ct) => Map(await letters.GetAsync(id, ct));
 
     [HttpGet("{id:int}/pdf")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.Download)]
     public async Task<IActionResult> Pdf(int id, CancellationToken ct)
     {
         var loaded = await letters.LoadForPdfAsync(id, ct);
@@ -56,7 +56,7 @@ public sealed class LettersController(LetterService letters, LetterPdf pdf) : Co
 
     /// <summary>The uploaded company logo, seal or signature, for the on-screen preview and print.</summary>
     [HttpGet("images/{kind:regex(^(logo|seal|signature)$)}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Letters.View)]
     public async Task<IActionResult> Image(string kind, CancellationToken ct)
     {
         var image = await letters.GetImageAsync(kind, ct);

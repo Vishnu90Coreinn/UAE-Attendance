@@ -23,22 +23,22 @@ public sealed class SalaryAdvancesController(SalaryAdvanceService advances) : Co
     };
 
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.View)]
     public async Task<IActionResult> Month([FromQuery] string? month, CancellationToken ct) =>
         PayrollService.TryMonth(month, out var start)
             ? Ok(await advances.MonthAsync(start, ct))
             : ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["month"] = ["Choose a month in YYYY-MM format."] }));
 
     [HttpPost]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Advances)]
     public async Task<IActionResult> Create([FromBody] SalaryAdvanceRequest? request, CancellationToken ct) => Map(await advances.CreateAsync(request ?? new(), ct));
 
     [HttpPost("{entryId:int}/void")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Advances)]
     public async Task<IActionResult> Void(int entryId, [FromBody] SalaryAdvanceVoidRequest? request, CancellationToken ct) => Map(await advances.VoidAsync(entryId, request?.Reason, ct));
 
     [HttpPost("{entryId:int}/files")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Advances)]
     [RequestSizeLimit(30_000_000)]
     public async Task<IActionResult> AddFiles(int entryId, [FromForm] List<IFormFile>? files, CancellationToken ct) => Map(await advances.AddFilesAsync(entryId, files ?? [], ct));
 }

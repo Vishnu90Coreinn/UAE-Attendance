@@ -11,7 +11,7 @@ namespace HrPayroll.Api.Controllers;
 public sealed class DeductionsController(DeductionService deductions) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.View)]
     public async Task<IActionResult> Get([FromQuery] string? month, CancellationToken ct)
     {
         if (!PayrollService.TryMonth(month, out var start)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
@@ -20,7 +20,7 @@ public sealed class DeductionsController(DeductionService deductions) : Controll
     }
 
     [HttpPut("{month}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Edit)]
     public async Task<IActionResult> Save(string month, [FromBody] MonthDeductionsSaveRequest? request, CancellationToken ct)
     {
         if (!PayrollService.TryMonth(month, out var start)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>

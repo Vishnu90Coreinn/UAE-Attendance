@@ -75,7 +75,7 @@ public static class FinanceRules
 }
 
 /// <summary>
-/// Hides the middle of bank account numbers and IBANs from the read-only Partner. Administrators, Managers and HR (the accountant) see them in full.
+/// Hides the middle of bank account numbers and IBANs. Only those who manage accounts see them in full, so the read-only Partner does not.
 /// Fails closed: anyone else gets the masked view.
 /// </summary>
 public sealed class FinanceRedactor(IHttpContextAccessor httpContext)
@@ -85,7 +85,7 @@ public sealed class FinanceRedactor(IHttpContextAccessor httpContext)
         get
         {
             var user = httpContext.HttpContext?.User;
-            return user is null || !(user.IsInRole(Roles.Administrator) || user.IsInRole(Roles.Manager) || user.IsInRole(Roles.HR));
+            return !user.Can(Permissions.Finance.AccountsManage);
         }
     }
 

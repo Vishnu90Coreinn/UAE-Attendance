@@ -1,3 +1,4 @@
+using HrPayroll.Api.Auth;
 using System.Data;
 using System.Globalization;
 using HrPayroll.Api.Data;
@@ -196,11 +197,11 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
         return await GetMonthAsync(month, ct);
     }
 
-    /// <summary>The signed-in user's id when they are an HR user (the role that may not edit its own deductions), else null.</summary>
+    /// <summary>The signed-in user's id when they may edit deductions but not their own (HR), else null.</summary>
     private int? HrCallerUserId()
     {
         var user = httpContext.HttpContext?.User;
-        if (user is null || !user.IsInRole(Auth.Roles.HR)) return null;
+        if (user is null || !user.Can(Permissions.Deductions.Edit) || user.Can(Permissions.Deductions.Own)) return null;
         var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         return int.TryParse(subject, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
     }

@@ -248,6 +248,19 @@ One change from section 4: `Users` is not altered. `User.Role` already holds the
 
 `Employee` is also seeded as a system role, because the app creates those logins itself.
 
+### Step 3 status
+
+Done (branch `feat/permission-checks`): every endpoint outside sign-in, health, notifications and self-service declares a permission key, keys are read from the database on each request, and the service and push checks use keys. The recorded access is unchanged for the six built-in roles.
+
+Still decided by role name, to settle before custom roles in step 5:
+
+- `ViewerReadOnlyMiddleware` and `EmployeeScopeMiddleware` are kept as a second guard for Partner and Employee. Editing the Partner role to add write keys would have no effect while the first one stays, so either Partner is locked or the guard becomes a role setting.
+- Who counts as office staff for "can submit expenses" and for holding petty cash (Employee, Supervisor, HR).
+- Managers and Administrators need no "can submit expenses" switch.
+- `Users.Role` is still limited to the six names.
+
+To refine in step 4 or 5: where one screen reads another's data, the list of accepted keys was chosen for the built-in roles and a custom role may need more of them. Finance search returns every kind of record to anyone with one finance view key.
+
 ## 6. Found while analysing
 
 - Finance → Payees → clients dialog offers add and edit to HR, but the server allows only Manager and Administrator to save clients (`PayeesPage.tsx` passes `canWrite={canEdit}`). Found in the code, not tried in the browser.
