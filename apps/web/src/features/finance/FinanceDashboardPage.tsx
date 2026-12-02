@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, HandCoins, Landmark, ReceiptText, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getFinChequeSummary, getFinDashboard, listFinCategories, type FinCategory, type FinChequeSummary, type FinDashboard, type FinEntryKind, type FinWindow } from "../../api/finance";
@@ -61,60 +61,89 @@ function PeriodPicker({ value, onChange }: { value: FinWindow; onChange: (days: 
   );
 }
 
-/** The period's net result, with income and expense drawn to the same scale so the gap reads at a glance. */
+/** One labelled amount with a bar under it, the same on both halves of the panel. */
+function PanelBar({ icon: Icon, label, value, share, color, order, note }: { icon: typeof Wallet; label: string; value: number; share: number; color: string; order: number; note: ReactNode }) {
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="flex items-center gap-2 font-medium text-white/85">
+          <Icon aria-hidden="true" size={16} />
+          {label}
+        </span>
+        <Mark value={value} tone="dark" className="text-lg font-semibold tabular-nums">{value < 0 && "−"}<Aed value={Math.abs(value)} className="text-lg font-semibold" /></Mark>
+      </div>
+      <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <Draw order={order} className={cx("h-full rounded-full", color)} style={{ width: `${share > 0 ? Math.min(Math.max(share * 100, 1.5), 100) : 0}%` }} />
+      </div>
+      <p className="mt-1 text-xs text-white/65 tabular-nums">{note}</p>
+    </li>
+  );
+}
+
+/**
+ * Two questions kept apart so one figure is not read as the other: what money there is today, and what came in and
+ * went out over the chosen period.
+ */
 function ResultPanel({ data }: { data: FinDashboard }) {
-  const { current } = data;
+  const { current, previous, totalBalance } = data;
   const scale = Math.max(current.income, current.expense, 1);
   const label = WINDOWS.find((w) => w.days === data.days)?.long ?? `last ${data.days} days`;
-  const bars = [
-    { key: "Income", value: current.income, before: data.previous.income, color: "bg-brand-300", icon: TrendingUp },
-    { key: "Expenses", value: current.expense, before: data.previous.expense, color: "bg-amber-300", icon: TrendingDown },
+  const held = [
+    { key: "In bank", icon: Landmark, color: "bg-sky-300", one: "bank account", accounts: data.accounts.filter((a) => a.kind === "Bank") },
+    { key: "Cash and petty cash", icon: Wallet, color: "bg-white/70", one: "cash account", accounts: data.accounts.filter((a) => a.kind !== "Bank") },
+  ].filter((group) => group.accounts.length > 0);
+  const flows = [
+    { key: "Income", value: current.income, before: previous.income, color: "bg-brand-300", icon: TrendingUp },
+    { key: "Expenses", value: current.expense, before: previous.expense, color: "bg-amber-300", icon: TrendingDown },
   ];
   return (
-    <section aria-labelledby="net-result" className="overflow-hidden rounded-card bg-sidebar text-white shadow-card">
-      <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:p-7">
-        <div>
-          <p id="net-result" className="text-sm font-medium text-white/75">
-            Net receipts less payments · {label}
-          </p>
-          <p className={cx("mt-2 font-display text-4xl font-bold tracking-tight tabular-nums md:text-5xl", current.net < 0 && "text-red-200")}>
-            <Mark value={current.net} tone="dark">
-              {current.net < 0 && <span aria-label="minus">−</span>}
+    <section aria-label="Money today and in this period" className="overflow-hidden rounded-card bg-sidebar text-white shadow-card">
+      <div className="grid md:grid-cols-2">
+        <div className="p-5 md:p-7">
+          <h2 className="text-sm font-medium text-white/75">Money you have today</h2>
+          <p className={cx("mt-2 font-display text-4xl font-bold tracking-tight tabular-nums md:text-5xl", totalBalance < 0 && "text-red-200")}>
+            <Mark value={totalBalance} tone="dark">
+              {totalBalance < 0 && <span aria-label="minus">−</span>}
               <span className="mr-2 text-lg font-medium text-white/70">AED</span>
-              {formatMoney(Math.abs(current.net))}
+              {formatMoney(Math.abs(totalBalance))}
             </Mark>
           </p>
-          <p className="mt-3 text-sm text-white/70">{comparison(data)}</p>
-          <p className="mt-1 text-xs text-white/60">
-            {formatDay(data.from)} to {formatDay(data.to)} · includes VAT where recorded. This is cash movement, not accounting profit; see the profit and loss statement under Books.
-          </p>
-          <p className="mt-4 border-t border-white/15 pt-3 text-sm text-white/70">
-            In the accounts today{" "}
-            <Mark value={data.totalBalance} tone="dark" className="font-display text-base font-semibold tabular-nums text-white">AED {formatMoney(data.totalBalance)}</Mark>
-            <span className="text-white/60"> · {data.accounts.length === 1 ? "1 account" : `${data.accounts.length} accounts`}</span>
-          </p>
+          <p className="mt-1 text-sm text-white/70">Across {data.accounts.length === 1 ? "1 account" : `${data.accounts.length} accounts`}</p>
+          <ul className="mt-5 grid gap-4">
+            {held.map((group, index) => {
+              const balance = sumMoney(group.accounts.map((a) => a.balance));
+              // A share means nothing when an overdrawn account makes one part larger than the whole.
+              const share = balance >= 0 && totalBalance > 0 && balance <= totalBalance ? balance / totalBalance : null;
+              return (
+                <PanelBar key={group.key} icon={group.icon} label={group.key} value={balance} share={share ?? 0} color={group.color} order={index}
+                  note={<>{group.accounts.length === 1 ? `1 ${group.one}` : `${group.accounts.length} ${group.one}s`}{share !== null && <> · <span className="font-medium text-white/85">{Math.round(share * 100)}%</span> of your money</>}</>} />
+              );
+            })}
+          </ul>
         </div>
-        <ul className="grid content-end gap-4">
-          {bars.map((b, index) => (
-            <li key={b.key}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2 font-medium text-white/85">
-                  <b.icon aria-hidden="true" size={16} />
-                  {b.key}
-                </span>
-                <Mark value={b.value} tone="dark"><Aed value={b.value} className="text-lg font-semibold" /></Mark>
-              </div>
-              <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                <Draw order={index} className={cx("h-full rounded-full", b.color)} style={{ width: `${b.value > 0 ? Math.max((b.value / scale) * 100, 1.5) : 0}%` }} />
-              </div>
-              <p className="mt-1 text-xs text-white/65 tabular-nums">
-                Before: AED {formatMoney(b.before)}
-                {changeWords(b.value, b.before) && <> · <span className="font-medium text-white/85">{changeWords(b.value, b.before)}</span></>}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <div className="border-t border-white/15 p-5 md:border-l md:border-t-0 md:p-7">
+          <h2 className="text-sm font-medium text-white/75">Money in and out · {label}</h2>
+          <p className="mt-1 text-xs text-white/60">{formatDay(data.from)} to {formatDay(data.to)}</p>
+          <ul className="mt-4 grid gap-4">
+            {flows.map((b, index) => (
+              <PanelBar key={b.key} icon={b.icon} label={b.key} value={b.value} share={b.value / scale} color={b.color} order={index}
+                note={<>Before: AED {formatMoney(b.before)}{changeWords(b.value, b.before) && <> · <span className="font-medium text-white/85">{changeWords(b.value, b.before)}</span></>}</>} />
+            ))}
+          </ul>
+          <div className="mt-4 border-t border-white/15 pt-3">
+            <p className="flex items-baseline justify-between gap-3 text-sm font-medium text-white/85">
+              Income minus expenses
+              <Mark value={current.net} tone="dark" className={cx("text-xl font-bold tabular-nums", current.net < 0 && "text-red-200")}>
+                {current.net < 0 && <span aria-label="minus">−</span>}<Aed value={Math.abs(current.net)} className="text-xl font-bold" />
+              </Mark>
+            </p>
+            <p className="mt-1 text-xs text-white/65">{comparison(data)}</p>
+          </div>
+        </div>
       </div>
+      <p className="border-t border-white/15 px-5 py-3 text-xs text-white/60 md:px-7">
+        Includes VAT where recorded. This is cash movement, not accounting profit; see the profit and loss statement under Books.
+      </p>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Download, Eye, Loader2, Search, Ticket } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import { listFinVouchers, type FinVoucher, type FinVoucherList, type FinVoucherType } from "../../api/finance";
+import { listFinVouchers, type FinVoucher, type FinVoucherCategory, type FinVoucherList, type FinVoucherType } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useAuth } from "../../contexts/AuthContext";
@@ -23,6 +23,13 @@ const TYPES: { value: "" | FinVoucherType; label: string }[] = [
   { value: "", label: "All" },
   { value: "Receipt", label: "Receipts" },
   { value: "Payment", label: "Payments" },
+];
+
+const CATEGORIES: { value: "" | FinVoucherCategory; label: string }[] = [
+  { value: "", label: "Everything" },
+  { value: "Salary", label: "Salary" },
+  { value: "Advance", label: "Salary advance" },
+  { value: "Other", label: "Other" },
 ];
 
 function periodStart(period: Period): string | undefined {
@@ -52,6 +59,11 @@ function Code({ voucher: v }: { voucher: FinVoucher }) {
 function VoidBadge({ voucher }: { voucher: FinVoucher }) {
   if (!voucher.voidKind) return null;
   return <StatusBadge tone="danger" variant="soft">{voucher.voidKind === "Bounced" ? "Bounced" : "Void"}</StatusBadge>;
+}
+
+function SalaryBadge({ voucher }: { voucher: FinVoucher }) {
+  if (!voucher.salaryKind) return null;
+  return <StatusBadge tone={voucher.salaryKind === "Salary" ? "success" : "warning"} variant="soft">{voucher.salaryKind === "Salary" ? "Salary" : "Salary advance"}</StatusBadge>;
 }
 
 function Amount({ voucher: v }: { voucher: FinVoucher }) {
@@ -101,6 +113,7 @@ export function VouchersPage() {
   const forRecord = entryId !== undefined || chequeId !== undefined;
   const [type, setType] = useState<"" | FinVoucherType>("");
   const [period, setPeriod] = useState<Period>("all");
+  const [category, setCategory] = useState<"" | FinVoucherCategory>("");
   const [search, setSearch] = useState("");
   const [list, setList] = useState<FinVoucherList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +124,7 @@ export function VouchersPage() {
   const load = useCallback(() => {
     let cancelled = false;
     setError(null);
-    listFinVouchers({ type: type || undefined, from: periodStart(period), q: search.trim() || undefined, entryId, chequeId })
+    listFinVouchers({ type: type || undefined, from: periodStart(period), q: search.trim() || undefined, entryId, chequeId, category: category || undefined })
       .then((result) => {
         if (cancelled) return;
         setList(result);
@@ -127,7 +140,7 @@ export function VouchersPage() {
     return () => {
       cancelled = true;
     };
-  }, [type, period, search, entryId, chequeId, forRecord]);
+  }, [type, period, category, search, entryId, chequeId, forRecord]);
 
   useEffect(() => {
     let cancel: (() => void) | undefined;
@@ -156,7 +169,7 @@ export function VouchersPage() {
     amount: (v) => v.amount,
   });
   const rowActions = (v: FinVoucher) => <Actions voucher={v} busy={downloading === v.id} onPreview={() => setPreviewing(v.id)} onDownload={() => void download(v)} />;
-  const filtered = Boolean(search.trim() || type || period !== "all");
+  const filtered = Boolean(search.trim() || type || category || period !== "all");
 
   return (
     <section className="space-y-5">
@@ -183,6 +196,11 @@ export function VouchersPage() {
           <div role="group" aria-label="Type" className={segmentGroupClass}>
             {TYPES.map((t) => (
               <button key={t.label} type="button" aria-pressed={type === t.value} onClick={() => setType(t.value)} className={segmentClass(type === t.value)}>{t.label}</button>
+            ))}
+          </div>
+          <div role="group" aria-label="Category" className={cx(segmentGroupClass, "max-w-full overflow-x-auto")}>
+            {CATEGORIES.map((c) => (
+              <button key={c.label} type="button" aria-pressed={category === c.value} onClick={() => setCategory(c.value)} className={cx(segmentClass(category === c.value), "whitespace-nowrap")}>{c.label}</button>
             ))}
           </div>
           <div role="group" aria-label="Period" className={segmentGroupClass}>
@@ -228,6 +246,7 @@ export function VouchersPage() {
                     <Td className="max-w-sm">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="break-words font-medium text-ink-900">{v.party}</span>
+                        <SalaryBadge voucher={v} />
                         <VoidBadge voucher={v} />
                       </span>
                       <span className="line-clamp-1 text-[13px] text-ink-500">{v.purpose}</span>
@@ -253,6 +272,7 @@ export function VouchersPage() {
                 </div>
                 <p className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="break-words font-medium text-ink-900">{v.party}</span>
+                  <SalaryBadge voucher={v} />
                   <VoidBadge voucher={v} />
                 </p>
                 <div className="flex items-center justify-between gap-2">

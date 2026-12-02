@@ -95,6 +95,26 @@ public class DeductionsAndPayslipTests(ApiFixture api) : IClassFixture<ApiFixtur
     }
 
     [Fact]
+    public async Task Deductions_OfASwitchedOffType_SurviveASaveThatLeavesThemOut()
+    {
+        var (_, manager) = await TestWorkers.SignInAsync(api, Roles.Manager);
+        var worker = await WorkerAsync();
+        var name = "Tools " + Guid.NewGuid().ToString("N")[..6];
+        var typeId = (await TestWorkers.ReadJsonAsync(await api.PostAsync("/api/deduction-types", new { name }, manager))).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await SaveDeductionsAsync("2024-03",
+            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(typeId, 40m) } } } }, manager)).StatusCode);
+        await api.SendAsync(HttpMethod.Put, $"/api/deduction-types/{typeId}", new { name, isActive = false }, manager);
+
+        var saved = await SaveDeductionsAsync("2024-03",
+            new { workers = new[] { new { workerId = worker.Id, entries = new[] { Deduction(2, 10m) } } } }, manager);
+
+        var entries = (await TestWorkers.ReadJsonAsync(saved)).GetProperty("workers").EnumerateArray()
+            .Single(w => w.GetProperty("workerId").GetInt32() == worker.Id).GetProperty("entries").EnumerateArray()
+            .Select(e => e.GetProperty("deductionTypeId").GetInt32()).Order().ToArray();
+        Assert.Equal(new[] { 2, typeId }.Order(), entries);
+    }
+
+    [Fact]
     public async Task NetPay_SubtractsDeductions_AndFinaliseRefusesNegativeNet()
     {
         var (_, manager) = await TestWorkers.SignInAsync(api, Roles.Manager);

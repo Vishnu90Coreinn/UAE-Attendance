@@ -168,7 +168,8 @@ export function Layout() {
 
       <div className="flex min-h-0 flex-1">
         <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} />
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        {/* "relative" keeps screen-reader-only elements inside this scroll area, so focusing one cannot scroll the whole app. */}
+        <div className="relative min-w-0 flex-1 overflow-y-auto">
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-8 outline-none lg:px-8">
             <Breadcrumbs items={tabs} />
             {page}

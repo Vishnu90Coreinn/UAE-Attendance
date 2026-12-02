@@ -165,7 +165,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
 
         Assert.Equal(Roles.All.Order(), roles.Select(r => r.Name).Order());
         Assert.Equal([Roles.Administrator, Roles.Employee], roles.Where(r => r.IsSystem).Select(r => r.Name).Order());
-        Assert.Equal(new[] { Roles.Employee, Roles.HR, Roles.Supervisor, Roles.Viewer }.Order(),
+        Assert.Equal(new[] { Roles.HR, Roles.Supervisor, Roles.Viewer }.Order(),
             roles.Where(r => r.AssignableByUserManagers).Select(r => r.Name).Order());
         // The Administrator holds every key without rows; an Employee has only self-service, which needs none.
         Assert.Empty(roles.Single(r => r.Name == Roles.Administrator).Permissions);

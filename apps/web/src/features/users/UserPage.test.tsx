@@ -186,3 +186,14 @@ it("shows a Viewer the accounts with no way to add, change, reset or delete", as
   expect(screen.queryByRole("button", { name: /More actions|Reset password|Deactivate|Activate|Delete/ })).not.toBeInTheDocument();
   expect(screen.getByLabelText("Role for site.user")).toBeDisabled();
 });
+
+it("lets a Manager reset or deactivate an Employee login but not reassign or delete it", async () => {
+  auth.user = { id: 5, username: "mgr.sam", role: "Manager" };
+  vi.mocked(usersApi.listUsers).mockResolvedValue([{ ...rows[1], id: 7, username: "office.emp", role: "Employee" }]);
+  render(<UserPage />);
+  expect(await screen.findByRole("combobox", { name: "Role for office.emp" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Deactivate office.emp" })).toBeEnabled();
+  await userEvent.click(screen.getByRole("button", { name: "More actions for office.emp" }));
+  expect(screen.getByRole("menuitem", { name: "Reset password" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+});

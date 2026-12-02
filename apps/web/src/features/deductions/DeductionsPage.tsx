@@ -271,6 +271,7 @@ export function DeductionsPage() {
                       <Th align="right">Other</Th>
                       <Th align="right">Total (AED)</Th>
                       <Th><span className="sr-only">Notes</span></Th>
+                      <Th><span className="sr-only">Open</span></Th>
                     </tr>
                   </THead>
                   <tbody>
@@ -281,6 +282,11 @@ export function DeductionsPage() {
                         <Td className="text-right tabular-nums">{amount(r.other)}</Td>
                         <Td className="text-right font-semibold tabular-nums text-ink-900">{amount(r.total)}</Td>
                         <Td><Flags row={r} /></Td>
+                        <Td className="text-right">
+                          <Button size="sm" variant="secondary" aria-label={`${canEdit && !finalised ? "Manage" : "View"} deductions of ${r.worker.fullName}`} onClick={() => setOpenId(r.worker.workerId)}>
+                            {canEdit && !finalised ? "Manage" : "View"}
+                          </Button>
+                        </Td>
                       </TRow>
                     ))}
                   </tbody>

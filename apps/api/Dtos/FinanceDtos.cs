@@ -466,7 +466,9 @@ public sealed record FinClientResponse(int Id, string Name, string Trn, string A
 public sealed record FinVoucherResponse(
     int Id, string Type, int Number, string Code, string Date, string Party, decimal Amount, string AmountInWords, string Purpose,
     string Method, string? BankName, string? ChequeNo, string? ChequeDate, int? EntryId, string? EntryNo, int? ChequeId,
-    string? VoidKind, string? VoidReason, string CreatedBy, DateTime CreatedUtc);
+    string? VoidKind, string? VoidReason, string CreatedBy, DateTime CreatedUtc,
+    // "Salary" or "Advance" when the payment behind the voucher is one; null otherwise.
+    string? SalaryKind);
 
 /// <summary>The totals cover every voucher that counts among the matches, receipts and payments alike, whichever type is listed.</summary>
 public sealed record FinVoucherList(IReadOnlyList<FinVoucherResponse> Items, int Count, bool Truncated, decimal ReceiptTotal, int ReceiptCount, decimal PaymentTotal, int PaymentCount);

@@ -153,7 +153,9 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
                     wanted.Remove(DeductionType.AdvanceId);
                     if (filled is not null) current.Remove(filled);
                 }
-                foreach (var old in current.Where(d => !wanted.ContainsKey(d.DeductionTypeId)).ToList())
+                // An entry of a switched-off type cannot be sent back, so leaving it out must not delete it.
+                foreach (var old in current.Where(d => !wanted.ContainsKey(d.DeductionTypeId)
+                    && (d.DeductionTypeId == DeductionType.AdvanceId || typeIds.Contains(d.DeductionTypeId))).ToList())
                 {
                     db.WorkerDeductions.Remove(old);
                     existing.Remove(old);

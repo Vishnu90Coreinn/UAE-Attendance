@@ -35,10 +35,11 @@ public sealed class UserService(
 
     /// <summary>
     /// Someone who manages roles (the Administrator) sees every account; anyone else sees only accounts whose role user
-    /// managers may give.
+    /// managers may give, and Employee logins, whose passwords and status they look after.
     /// </summary>
     public async Task<List<UserResponse>> ListAsync(bool administrator, CancellationToken ct) =>
-        (await db.Users.AsNoTracking().Where(x => administrator || db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role)).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+        (await db.Users.AsNoTracking().Where(x => administrator || x.Role == Roles.Employee || (x.Role != Roles.Administrator && x.Role != Roles.Manager
+            && db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role))).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
 
     public async Task<UserResult> CreateAsync(CreateUserRequest request, string actor, bool administrator, CancellationToken ct)
     {
@@ -87,7 +88,10 @@ public sealed class UserService(
         await LockAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
-        if (!administrator && (!await IsManagerAssignableAsync(user.Role, ct) || !await IsManagerAssignableAsync(request.Role, ct))) return Forbidden();
+        // An Employee login may be switched on or off, but never moved to or from that role here.
+        var keepsEmployee = user.Role == Roles.Employee && request.Role == Roles.Employee;
+        if (!administrator && !keepsEmployee &&
+            (!await IsManagerAssignableAsync(user.Role, ct) || !await IsManagerAssignableAsync(request.Role, ct))) return Forbidden();
         // Otherwise someone managing users could move themselves to a role with more access.
         if (!administrator && id == actorId && user.Role != request.Role) return Forbidden();
         if (id == actorId && !request.Active) return new(UserOutcome.Conflict, Message: SelfMutationMessage);
@@ -126,7 +130,7 @@ public sealed class UserService(
         await LockAsync(ct);
         var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (user is null) return new(UserOutcome.NotFound);
-        if (!administrator && !await IsManagerAssignableAsync(user.Role, ct)) return Forbidden();
+        if (!administrator && user.Role != Roles.Employee && !await IsManagerAssignableAsync(user.Role, ct)) return Forbidden();
         var error = PasswordPolicy.Validate(request.Password, user.Username);
         if (error is not null) return Invalid(new() { ["password"] = error });
 
@@ -188,7 +192,8 @@ public sealed class UserService(
     private static bool RemovesActiveAdministrator(User user, string role, bool active) =>
         user.IsActive && user.Role == Roles.Administrator && (!active || role != Roles.Administrator);
     private static UserResult Invalid(Dictionary<string, string> errors) => new(UserOutcome.Invalid, Errors: errors);
-    private Task<bool> IsManagerAssignableAsync(string role, CancellationToken ct) => db.Roles.AnyAsync(r => r.Name == role && r.AssignableByUserManagers, ct);
+    private Task<bool> IsManagerAssignableAsync(string role, CancellationToken ct) =>
+        db.Roles.AnyAsync(r => r.Name == role && r.AssignableByUserManagers && r.Name != Roles.Administrator && r.Name != Roles.Manager && r.Name != Roles.Employee, ct);
 
     private static UserResult Forbidden() => new(UserOutcome.Forbidden, Message: SupervisorsOnlyMessage);
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);

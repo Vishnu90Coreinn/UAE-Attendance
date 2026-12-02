@@ -57,6 +57,17 @@ it("previews the voucher of one entry straight away, once", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
+it("labels salary vouchers and asks the server for one category", async () => {
+  vi.mocked(financeApi.listFinVouchers).mockResolvedValue({ items: [{ ...voucher, salaryKind: "Advance" }], count: 1, truncated: false, ...totals });
+  const user = userEvent.setup();
+  show();
+  const row = (await screen.findByText("PV-0151")).closest("tr, li") as HTMLElement;
+  expect(within(row).getByText("Salary advance")).toBeInTheDocument();
+
+  await user.click(within(screen.getByRole("group", { name: "Category" })).getByRole("button", { name: "Salary" }));
+  await waitFor(() => expect(financeApi.listFinVouchers).toHaveBeenLastCalledWith(expect.objectContaining({ category: "Salary" })));
+});
+
 it("says why a record has no voucher", async () => {
   vi.mocked(financeApi.listFinVouchers).mockResolvedValue({ items: [], count: 0, truncated: false, ...totals });
   show("/finance/vouchers?entryId=99");

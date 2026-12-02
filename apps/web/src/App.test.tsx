@@ -413,3 +413,10 @@ describe("App", () => {
     ).toBeInTheDocument();
   });
 });
+
+it("refuses My Expenses when expense submission is disabled for the account", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");
+  vi.mocked(authApi.getMe).mockResolvedValue({...admin,role:"HR",permissions:[],canSubmitExpenses:false});
+  renderAt("/my-expenses");
+  expect(await screen.findByRole("heading",{name:"You do not have access to this page"})).toBeInTheDocument();
+});

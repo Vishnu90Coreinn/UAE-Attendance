@@ -40,6 +40,14 @@ public static class PermissionRules
         return held;
     }
 
+    /// <summary>Keep a denied salary switch denied, including on roles saved before payroll required it.</summary>
+    public static IReadOnlySet<string> WithoutDeniedSalaryAccess(IEnumerable<string> keys)
+    {
+        var held = keys.ToHashSet();
+        return held.Contains(Permissions.Workers.PayView) ? held
+            : held.Where(key => !WithRequired([key]).Contains(Permissions.Workers.PayView)).ToHashSet();
+    }
+
     private static Dictionary<string, string[]> Build()
     {
         var all = Permissions.All.Select(p => p.Key).ToHashSet();
@@ -77,6 +85,9 @@ public static class PermissionRules
 
         // Nobody changes pay they cannot see.
         Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);
+        // Payroll reports contain individual salaries. Removing salary visibility must remove these routes too.
+        Need(Permissions.Payroll.View, Permissions.Workers.PayView);
+        Need(Permissions.StaffPayroll.View, Permissions.Workers.PayView);
 
         // Screens that list workers.
         Need(Permissions.Attendance.View, Permissions.Workers.View);

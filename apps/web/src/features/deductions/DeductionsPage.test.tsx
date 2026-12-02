@@ -110,25 +110,46 @@ it("shows the month's totals and one row for each person, and narrows the list",
   expect(screen.queryByRole("button", { name: /^Sara Ali/ })).not.toBeInTheDocument();
 });
 
-it("saves one person's other deductions from their panel, keeping the advance figure", async () => {
+it("adds a deduction from the person's panel, keeping the advance figure", async () => {
   vi.mocked(deductionsApi.getDeductions).mockResolvedValue(people());
   vi.mocked(deductionsApi.saveDeductions).mockResolvedValue(people());
   const user = userEvent.setup();
   renderPage();
   const panel = await openPerson(user, "Ahmed Khan");
 
-  expect(within(panel).getByRole("button", { name: "Save deductions" })).toBeDisabled();
-  await user.type(within(panel).getByLabelText("Other Deductions amount"), "50");
-  await user.click(within(panel).getByRole("button", { name: "Save deductions" }));
-  expect(within(panel).getByRole("alert")).toHaveTextContent("enter the reason");
+  await user.click(within(panel).getByRole("button", { name: "Add deduction" }));
+  await user.type(within(panel).getByLabelText("Amount (AED)"), "50");
+  await user.click(within(panel).getByRole("button", { name: "Save deduction" }));
+  expect(within(panel).getByRole("alert")).toHaveTextContent("Enter the reason");
   expect(deductionsApi.saveDeductions).not.toHaveBeenCalled();
 
-  await user.type(within(panel).getByLabelText("Reason for Other Deductions"), "Uniform");
-  await user.click(within(panel).getByRole("button", { name: "Save deductions" }));
+  await user.type(within(panel).getByLabelText("Reason"), "Uniform");
+  await user.click(within(panel).getByRole("button", { name: "Save deduction" }));
   await waitFor(() => expect(deductionsApi.saveDeductions).toHaveBeenCalledWith("2026-10", [
     { workerId: 1, entries: [{ deductionTypeId: 1, amount: 400, note: "Salary advance 02 Oct" }, { deductionTypeId: 2, amount: 50, note: "Uniform" }] },
   ]));
   expect(await screen.findByText("Deductions saved for Ahmed Khan.")).toBeInTheDocument();
+});
+
+it("edits a deduction in place, and removes one only after asking", async () => {
+  vi.mocked(deductionsApi.getDeductions).mockResolvedValue(people());
+  vi.mocked(deductionsApi.saveDeductions).mockResolvedValue(people());
+  const user = userEvent.setup();
+  renderPage();
+  const panel = await openPerson(user, "Sara Ali");
+
+  await user.click(within(panel).getByRole("button", { name: "Edit Other Deductions" }));
+  const amountBox = within(panel).getByLabelText("Amount (AED)");
+  expect(amountBox).toHaveValue(25);
+  await user.clear(amountBox);
+  await user.type(amountBox, "30");
+  await user.click(within(panel).getByRole("button", { name: "Save deduction" }));
+  await waitFor(() => expect(deductionsApi.saveDeductions).toHaveBeenLastCalledWith("2026-10", [{ workerId: 2, entries: [{ deductionTypeId: 2, amount: 30, note: "Fine" }] }]));
+
+  await user.click(await within(panel).findByRole("button", { name: "Remove Other Deductions" }));
+  expect(deductionsApi.saveDeductions).toHaveBeenCalledTimes(1);
+  await user.click(within(panel).getByRole("button", { name: "Yes, remove" }));
+  await waitFor(() => expect(deductionsApi.saveDeductions).toHaveBeenLastCalledWith("2026-10", [{ workerId: 2, entries: [] }]));
 });
 
 it("shows the person's advances in the panel and asks before losing typing", async () => {
@@ -140,7 +161,8 @@ it("shows the person's advances in the panel and asks before losing typing", asy
 
   expect(within(panel).getByRole("link", { name: "Print voucher for EXP-000040" })).toHaveAttribute("href", "/finance/vouchers?entryId=7");
   expect(within(panel).getByRole("button", { name: "Void EXP-000040" })).toBeInTheDocument();
-  await user.type(within(panel).getByLabelText("Other Deductions amount"), "5");
+  await user.click(within(panel).getByRole("button", { name: "Add deduction" }));
+  await user.type(within(panel).getByLabelText("Amount (AED)"), "5");
   await user.click(within(panel).getByRole("button", { name: "Close" }));
   await user.click(within(panel).getByRole("button", { name: "Discard changes" }));
   expect(screen.queryByRole("dialog", { name: "Ahmed Khan" })).not.toBeInTheDocument();
@@ -167,7 +189,7 @@ it("locks the panel for a finalised month", async () => {
   expect(await screen.findByText(/this month is finalised/i)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Give advances" })).not.toBeInTheDocument();
   const panel = await openPerson(user, "Ahmed Khan");
-  expect(within(panel).getByLabelText("Other Deductions amount")).toBeDisabled();
+  expect(within(panel).queryByRole("button", { name: /Add deduction|^Edit |^Remove / })).not.toBeInTheDocument();
   expect(within(panel).queryByRole("button", { name: "Save deductions" })).not.toBeInTheDocument();
 });
 
@@ -179,7 +201,7 @@ it("gives a Viewer the figures and vouchers with nothing to change", async () =>
   renderPage();
 
   const panel = await openPerson(user, "Ahmed Khan");
-  expect(within(panel).queryByRole("button", { name: /Void|Save deductions|Give advance/ })).not.toBeInTheDocument();
+  expect(within(panel).queryByRole("button", { name: /Void|Add deduction|^Edit |^Remove |Give advance/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Deduction types" })).not.toBeInTheDocument();
   expect(financeApi.listFinAccounts).not.toHaveBeenCalled();
 });
