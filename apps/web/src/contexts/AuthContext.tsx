@@ -63,7 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const pending = { token, promise: Promise.resolve(), invalidated: false };
     pending.promise = getMe().then((user) => {
       if (!pending.invalidated && tokenRef.current === token) {
-        setState((current) => current.status === "signedIn" && current.token === token ? { ...current, user } : current);
+        // Screens reload when the user object changes, so an unchanged account keeps the one it has.
+        setState((current) => current.status === "signedIn" && current.token === token && JSON.stringify(current.user) !== JSON.stringify(user)
+          ? { ...current, user } : current);
       }
     }).catch(() => {
       // The API client handles expired tokens. A transient network failure keeps the current session.

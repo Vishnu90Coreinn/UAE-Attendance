@@ -72,6 +72,26 @@ public class RoleAccessRegressionTests(ApiFixture api) : IClassFixture<ApiFixtur
         }
     }
     [Fact]
+    public async Task Managers_ResetAndDeactivateEmployeeLogins_ButCannotReassignOrDeleteThem()
+    {
+        var manager = await TestWorkers.SignInAsync(api, Roles.Manager);
+        var employee = await TestUsers.CreateAsync(api.ConnectionString, role: Roles.Employee);
+        var path = $"/api/users/{employee.Id}";
+
+        var listed = (await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/users", manager.Token)))
+            .EnumerateArray().Select(u => u.GetProperty("username").GetString()).ToArray();
+        Assert.Contains(employee.Username, listed);
+        var reset = await api.PostAsync($"{path}/reset-password", new { password = TestUsers.DefaultPassword + "x1" }, manager.Token);
+        Assert.True(reset.IsSuccessStatusCode, reset.StatusCode.ToString());
+        var off = await api.SendAsync(HttpMethod.Put, path, new { role = Roles.Employee, active = false }, manager.Token);
+        Assert.Equal(HttpStatusCode.OK, off.StatusCode);
+        var moved = await api.SendAsync(HttpMethod.Put, path, new { role = Roles.HR, active = true }, manager.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, moved.StatusCode);
+        var deleted = await api.SendAsync(HttpMethod.Delete, path, null, manager.Token);
+        Assert.Equal(HttpStatusCode.Forbidden, deleted.StatusCode);
+    }
+
+    [Fact]
     public async Task EditingLegacyRoleMetadata_DoesNotRestoreDeniedSalaryAccess()
     {
         var name = "Legacy " + Guid.NewGuid().ToString("N")[..20];

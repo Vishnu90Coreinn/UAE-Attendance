@@ -131,9 +131,11 @@ export function UserPage() {
     } finally { if (mounted.current) setPending(false); }
   }
 
+  const employeeLocked = (row: ManagedUser) => row.role === "Employee" && current?.role !== "Administrator";
   const menuFor = (row: ManagedUser, self: boolean): RowMenuItem[] => [
     { label: "Reset password", icon: KeyRound, disabled: busy, onSelect: () => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setResetUser(row); } },
-    ...(self ? [] : [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => { clearFeedback(); setDeleteTarget(row); } }]),
+    // Only the Administrator deletes an Employee login or moves it to another role.
+    ...(self || employeeLocked(row) ? [] : [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => { clearFeedback(); setDeleteTarget(row); } }]),
   ];
   const offered = assignable.map(roleLabel);
   const offeredText = offered.length > 1 ? `${offered.slice(0, -1).join(", ")} and ${offered[offered.length - 1]}` : offered[0] ?? "other";
@@ -171,7 +173,7 @@ export function UserPage() {
               const self = row.id === current?.id;
               return <tr key={row.id} className="block rounded-card border border-line bg-white p-3 shadow-card md:table-row md:rounded-none md:border-0 md:p-0 md:shadow-none">
                 <td className="block break-words pb-1 font-semibold text-ink-900 md:table-cell md:px-4 md:py-3 md:font-medium">{row.username}{self && <span className="ml-2 text-xs text-ink-500">You</span>}</td>
-                <td data-label="Role" className="flex items-center justify-between gap-3 border-t border-line py-2 before:content-[attr(data-label)] before:text-xs before:font-semibold before:uppercase before:text-ink-600 md:table-cell md:border-0 md:px-4 md:py-3 md:before:content-none"><select aria-label={`Role for ${row.username}`} value={row.role} disabled={busy || self || readOnly}
+                <td data-label="Role" className="flex items-center justify-between gap-3 border-t border-line py-2 before:content-[attr(data-label)] before:text-xs before:font-semibold before:uppercase before:text-ink-600 md:table-cell md:border-0 md:px-4 md:py-3 md:before:content-none"><select aria-label={`Role for ${row.username}`} value={row.role} disabled={busy || self || readOnly || employeeLocked(row)}
                   className={inputClass}
                   onChange={(event) => { clearFeedback(); setRoleChange({ row, role: event.target.value as ManagedUser["role"] }); }}>
                   {(assignable.includes(row.role) ? assignable : [row.role, ...assignable]).map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}</select></td>

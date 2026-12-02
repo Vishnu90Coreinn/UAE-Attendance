@@ -54,3 +54,17 @@ it("does not restore salary access when editing a legacy role's description", ()
   fireEvent.submit(screen.getByRole("form",{name:"Role Legacy"}));
   expect(saved.mock.calls.at(-1)?.[0].permissions).toEqual(expect.arrayContaining(["workers.pay.view","payroll.view"]));
 });
+
+it("says why Full cannot be reached when the user lacks one of the page's actions", () => {
+  const catalogue: PermissionInfo[] = [
+    {key:"letters.view",module:"HR Letters",label:"See requests",onlyReads:true,sensitive:false,requires:[]},
+    {key:"letters.approve",module:"HR Letters",label:"Approve letters",onlyReads:false,sensitive:false,requires:["letters.view"]},
+    {key:"letters.prepareAll",module:"HR Letters",label:"Prepare for site workers",onlyReads:false,sensitive:false,requires:["letters.view"]},
+  ];
+  const start: SaveRoleInput = {name:"Clerk",description:"",permissions:["letters.view"],isReadOnly:false,assignableByUserManagers:true,hiddenOnPhone:[]};
+  const role: RoleDetail = {...start,id:9,isBuiltIn:false,isLocked:false,userCount:0,canEdit:true};
+  render(<RouterProvider router={createMemoryRouter([{path:"/",element:<RoleEditor role={role} start={start} templates={[]} catalogue={catalogue}
+    isAdministrator={false} own={new Set(["letters.view","letters.approve"])} pending={false} onSave={()=>{}} onCopy={()=>{}} onDelete={()=>{}} onBack={()=>{}} onDirty={()=>{}}/>}])}/>);
+  fireEvent.click(within(screen.getByRole("group",{name:"Access to HR Letters"})).getByRole("radio",{name:"Full"}));
+  expect(screen.getByText("You cannot give Full: you do not have “Prepare for site workers” yourself.")).toBeInTheDocument();
+});

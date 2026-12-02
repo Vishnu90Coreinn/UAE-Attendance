@@ -7,7 +7,7 @@
 - Active sessions refresh account access after local access changes or forbidden requests, when returning to the app, and every 30 seconds while visible. Changes on another device therefore need no sign-out. The API enforces permissions immediately. Refreshes do not hold up completed saves; an overlapping old read cannot overwrite a newer invalidation.
 - Payroll and staff payroll require salary visibility. The role editor shows that dependency, and turning salary visibility off removes dependent payroll access. Older inconsistent roles cannot use payroll, exports, payslips or the dashboard to bypass the missing salary permission. No additional salary permissions are silently granted during authentication.
 - Payroll PDF export is offered only to users with the export permission; the API continues enforcing it independently.
-- User managers cannot assign, reset, deactivate or delete Administrator, Manager or Employee accounts through generic user management, regardless of stale delegation flags. Employee login administration remains with worker records. Managers can still trim their own role's permissions.
+- User managers cannot assign, reset, deactivate or delete Administrator or Manager accounts, or assign or delete Employee accounts, through generic user management, regardless of stale delegation flags. The one exception: they can reset the password of, deactivate and reactivate Employee logins, but cannot change their role or delete them. Creating and linking Employee logins stays with worker records. Managers can still trim their own role's permissions.
 
 ## Deployment
 

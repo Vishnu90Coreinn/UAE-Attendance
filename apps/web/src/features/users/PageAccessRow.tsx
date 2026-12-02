@@ -35,6 +35,9 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
   const single = permissions.length === 1;
   // A choice moves only the keys this user may change; the rest of the page stays as it is.
   const theirs = permissions.filter((p) => mayChange(p.key));
+  // Without this, choosing Full would just leave the row on Custom with no reason given.
+  const outOfReach = !disabled && !readOnly && theirs.length > 0 && levels.includes("full")
+    ? permissions.filter((p) => !mayChange(p.key) && !held.has(p.key)) : [];
 
   return (
     <li className={cx("px-4 py-3", changed && "bg-brand-50")}>
@@ -47,6 +50,11 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
               {level === "custom" && <span className="ml-2 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">Custom</span>}
             </p>
             {summary && <p className="mt-0.5 text-[13px] leading-snug text-ink-600">{summary}</p>}
+            {level !== "none" && outOfReach.length > 0 && (
+              <p className="mt-1 text-[13px] leading-snug text-amber-800">
+                {`You cannot give Full: you do not have ${outOfReach.map((p) => `“${p.label}”`).join(", ")} yourself.`}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
@@ -54,7 +62,8 @@ export function PageAccessRow({ name, icon: Icon, permissions, held, catalogue, 
             <legend className="sr-only">{`Access to ${name}`}</legend>
             {levels.map((value) => (
               <label key={value} className={cx(
-                "flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm font-medium transition-colors has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 md:min-h-8",
+                // "relative" keeps the hidden radio over its label: otherwise focusing it scrolls the page away.
+                "relative flex min-h-10 cursor-pointer items-center rounded-md px-3 text-sm font-medium transition-colors has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 md:min-h-8",
                 level === value ? (value === "none" ? "bg-ink-200 text-ink-900" : "bg-sidebar text-white") : "text-ink-700 hover:bg-ink-50",
               )}>
                 <input type="radio" name={group} className="sr-only" checked={level === value}

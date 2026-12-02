@@ -259,3 +259,15 @@ it("queues a fresh read when a role save overlaps an older refresh", async () =>
   expect(authApi.getMe).toHaveBeenCalledTimes(3);
   expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
 });
+
+it("keeps the same user object when a refresh finds nothing changed", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");
+  vi.mocked(authApi.getMe).mockImplementation(async()=>({...admin}));
+  const seen = new Set<unknown>();
+  function Watch() { const { user } = useAuth(); if (user) seen.add(user); return null; }
+  render(<AuthProvider><Watch /></AuthProvider>);
+  await waitFor(()=>expect(seen.size).toBe(1));
+  await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+  expect(authApi.getMe).toHaveBeenCalledTimes(2);
+  expect(seen.size).toBe(1);
+});
