@@ -38,7 +38,8 @@ public sealed class UserService(
     /// managers may give.
     /// </summary>
     public async Task<List<UserResponse>> ListAsync(bool administrator, CancellationToken ct) =>
-        (await db.Users.AsNoTracking().Where(x => administrator || db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role)).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+        (await db.Users.AsNoTracking().Where(x => administrator || (x.Role != Roles.Administrator && x.Role != Roles.Manager && x.Role != Roles.Employee
+            && db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role))).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
 
     public async Task<UserResult> CreateAsync(CreateUserRequest request, string actor, bool administrator, CancellationToken ct)
     {
@@ -188,7 +189,8 @@ public sealed class UserService(
     private static bool RemovesActiveAdministrator(User user, string role, bool active) =>
         user.IsActive && user.Role == Roles.Administrator && (!active || role != Roles.Administrator);
     private static UserResult Invalid(Dictionary<string, string> errors) => new(UserOutcome.Invalid, Errors: errors);
-    private Task<bool> IsManagerAssignableAsync(string role, CancellationToken ct) => db.Roles.AnyAsync(r => r.Name == role && r.AssignableByUserManagers, ct);
+    private Task<bool> IsManagerAssignableAsync(string role, CancellationToken ct) =>
+        db.Roles.AnyAsync(r => r.Name == role && r.AssignableByUserManagers && r.Name != Roles.Administrator && r.Name != Roles.Manager && r.Name != Roles.Employee, ct);
 
     private static UserResult Forbidden() => new(UserOutcome.Forbidden, Message: SupervisorsOnlyMessage);
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);

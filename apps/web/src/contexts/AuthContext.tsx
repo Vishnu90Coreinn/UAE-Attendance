@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getMe, login as loginRequest, type CurrentUser } from "../api/auth";
-import { setAuthToken, setTokenRenewedHandler, setUnauthorizedHandler } from "../api/client";
+import { setAccessChangedHandler, setAuthToken, setTokenRenewedHandler, setUnauthorizedHandler } from "../api/client";
 
 export const TOKEN_STORAGE_KEY = "hrpayroll.authToken";
 
@@ -51,6 +51,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // The token this tab signed in with, so a rejected one does not remove a newer one that another tab has stored.
   const tokenRef = useRef(state.token);
+  const refreshRef = useRef<{ token: string; promise: Promise<void>; invalidated: boolean } | null>(null);
+
+  const refreshAccess = useCallback(function refresh(invalidate = false): Promise<void> {
+    const token = tokenRef.current;
+    if (!token) return Promise.resolve();
+    if (refreshRef.current?.token === token) {
+      if (invalidate) refreshRef.current.invalidated = true;
+      return refreshRef.current.promise;
+    }
+    const pending = { token, promise: Promise.resolve(), invalidated: false };
+    pending.promise = getMe().then((user) => {
+      if (!pending.invalidated && tokenRef.current === token) {
+        setState((current) => current.status === "signedIn" && current.token === token ? { ...current, user } : current);
+      }
+    }).catch(() => {
+      // The API client handles expired tokens. A transient network failure keeps the current session.
+    }).finally(() => {
+      if (refreshRef.current === pending) {
+        refreshRef.current = null;
+        // An access mutation may have committed after this read began. Do not publish its stale result.
+        if (pending.invalidated && tokenRef.current === token) void refresh();
+      }
+    });
+    refreshRef.current = pending;
+    return pending.promise;
+  }, []);
 
   const clearSession = useCallback(() => {
     setAuthToken(null);
@@ -72,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(expireSession);
+    setAccessChangedHandler(() => refreshAccess(true));
     setTokenRenewedHandler((token) => {
       storeToken(token);
       tokenRef.current = token;
@@ -79,9 +106,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => {
       setUnauthorizedHandler(null);
+      setAccessChangedHandler(null);
       setTokenRenewedHandler(null);
     };
-  }, [expireSession]);
+  }, [expireSession, refreshAccess]);
+
+  useEffect(() => {
+    if (state.status !== "signedIn") return;
+    const refreshVisible = () => { if (document.visibilityState === "visible") void refreshAccess(); };
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener("focus", refreshVisible);
+    window.addEventListener("online", refreshVisible);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisible);
+      window.removeEventListener("online", refreshVisible);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [state.status, refreshAccess]);
 
   // Restore: a token from a previous page load is only trusted once the server accepts it.
   useEffect(() => {

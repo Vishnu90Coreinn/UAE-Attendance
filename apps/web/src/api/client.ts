@@ -20,6 +20,12 @@ export interface RequestOptions {
 
 let authToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let accessChangedHandler: (() => Promise<void>) | null = null;
+
+/** Re-read the signed-in account when permissions or account settings may have changed. */
+export function setAccessChangedHandler(handler: (() => Promise<void>) | null): void {
+  accessChangedHandler = handler;
+}
 
 /** Sets (or clears, with null) the bearer token sent with every request. */
 export function setAuthToken(token: string | null): void {
@@ -143,6 +149,12 @@ async function send<T>(
       throw error;
     }
     throw new ApiError(0, "Unable to reach the server.");
+  }
+
+  const changesAccess = init.method !== "GET" && /\/api\/(roles|users|finance\/submitters)(\/|$)/.test(path);
+  if (sentToken === authToken && authToken && path !== "/api/auth/me" && (response.status === 403 || (response.ok && changesAccess))) {
+    // A refresh failure must not replace the result of the original operation.
+    void accessChangedHandler?.().catch(() => undefined);
   }
 
   if (response.status === 204) {

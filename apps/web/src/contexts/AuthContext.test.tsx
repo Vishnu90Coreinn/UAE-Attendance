@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiGet, setAuthToken } from "../api/client";
+import { apiGet, apiPost, setAuthToken } from "../api/client";
 import * as authApi from "../api/auth";
 import { ApiError } from "../api/client";
 import { AuthProvider, TOKEN_STORAGE_KEY, useAuth } from "./AuthContext";
@@ -16,7 +16,7 @@ function Probe() {
     <div>
       <p data-testid="status">{status}</p>
       <p data-testid="user">{user ? `${user.username} (${user.role})` : "none"}</p>
-      <p data-testid="token">{token ?? "none"}</p>
+      <p data-testid="access">{JSON.stringify({permissions:user?.permissions, hiddenOnPhone:user?.hiddenOnPhone})}</p><p data-testid="token">{token ?? "none"}</p>
       <button onClick={() => login("admin", "pw").catch(() => undefined)}>login</button>
       <button onClick={() => logout()}>logout</button>
     </div>
@@ -42,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
   setAuthToken(null);
@@ -195,4 +196,66 @@ describe("a replaced token", () => {
     expect(screen.getByTestId("status")).toHaveTextContent("signedOut");
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBe("tok-3");
   });
+});
+
+it("refreshes permissions and phone visibility when returning to the app", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");
+  renderProvider();
+  await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+  vi.mocked(authApi.getMe).mockResolvedValue({...admin, permissions:["workers.view"], hiddenOnPhone:["my-expenses"]});
+  await act(async()=>{ window.dispatchEvent(new Event("focus")); });
+  expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
+});
+it("refreshes access after a successful role mutation", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
+  await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+  vi.mocked(authApi.getMe).mockResolvedValue({...admin, permissions:[], hiddenOnPhone:["my-expenses"]});
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(null,{status:204})));
+  await act(async()=>{ await apiPost("/api/roles",{}); });
+  expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
+});
+it("refreshes stale permission state after a forbidden request", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
+  await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+  vi.mocked(authApi.getMe).mockResolvedValue({...admin, permissions:[], hiddenOnPhone:["workers"]});
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(null,{status:403})));
+  await act(async()=>{ await apiGet("/api/workers").catch(()=>{}); });
+  expect(screen.getByTestId("access")).toHaveTextContent("workers");
+  expect(screen.getByTestId("status")).toHaveTextContent("signedIn");
+});
+it("picks up external role changes within 30 seconds while visible", async () => {
+  vi.useFakeTimers();
+  renderProvider();
+  await act(async()=>{fireEvent.click(screen.getByText("login"));});
+  vi.mocked(authApi.getMe).mockResolvedValue({...admin,permissions:[],hiddenOnPhone:["my-expenses"]});
+  await act(async()=>{await vi.advanceTimersByTimeAsync(30000);});
+  expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
+});
+it("does not restore an old session when a refresh finishes after logout", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
+  await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+  let finish!:(user:authApi.CurrentUser)=>void;
+  vi.mocked(authApi.getMe).mockReturnValue(new Promise(resolve=>{finish=resolve;}));
+  await act(async()=>{window.dispatchEvent(new Event("focus"));});
+  expect(authApi.getMe).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("logout"));
+  await act(async()=>{finish({...admin,hiddenOnPhone:["workers"]});});
+  expect(screen.getByTestId("status")).toHaveTextContent("signedOut");
+});
+
+it("queues a fresh read when a role save overlaps an older refresh", async () => {
+  localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
+  await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+  let finish!:(user:authApi.CurrentUser)=>void;
+  vi.mocked(authApi.getMe).mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}))
+    .mockResolvedValueOnce({...admin,permissions:[],hiddenOnPhone:["my-expenses"]});
+  await act(async()=>{window.dispatchEvent(new Event("focus"));});
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(null,{status:204})));
+  let saved=false;
+  await act(async()=>{void apiPost("/api/roles",{}).then(()=>{saved=true;});});
+  // The successful save must finish even while the older access read is still pending.
+  expect(saved).toBe(true);
+  await act(async()=>{finish({...admin,permissions:["workers.view"],hiddenOnPhone:[]});});
+  expect(authApi.getMe).toHaveBeenCalledTimes(3);
+  expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
 });

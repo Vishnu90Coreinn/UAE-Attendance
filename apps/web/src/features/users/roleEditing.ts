@@ -35,6 +35,12 @@ export function untick(held: ReadonlySet<string>, keys: readonly string[], catal
   return next;
 }
 
+/** A legacy payroll selection must not restore salary access during an unrelated edit. */
+export function withoutDeniedSalaryAccess(held: ReadonlySet<string>, catalogue: Catalogue): Set<string> {
+  return held.has(PAY_KEY) ? new Set(held)
+    : new Set([...held].filter((key) => !tick(new Set(), [key], catalogue).has(PAY_KEY)));
+}
+
 /** The menu entry a key belongs to: "finance.pettyCash.manage" is "finance-petty-cash", "staffLeave.view" is "staff-leave". */
 export function pageOf(key: string): string {
   const [area, part] = key.split(".");

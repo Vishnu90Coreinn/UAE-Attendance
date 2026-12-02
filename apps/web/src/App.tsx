@@ -153,7 +153,7 @@ function Home() {
 /** My Expenses belongs to office staff: Managers and Administrators use Finance, and the Partner changes nothing. */
 function MyExpensesRoute() {
   const { user } = useAuth();
-  const office = !!user && user.role !== "Administrator" && user.role !== "Manager" && user.role !== "Viewer";
+  const office = !!user && user.canSubmitExpenses === true && user.role !== "Administrator" && user.role !== "Manager" && user.role !== "Viewer";
   return office ? <MyExpensesPage /> : <NoAccess />;
 }
 

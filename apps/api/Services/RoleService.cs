@@ -20,7 +20,7 @@ public sealed record RoleActor(string Username, string Role, IReadOnlySet<string
     /// the role they hold themselves. Their own cannot gain them anything: they add only what they already hold.
     /// </summary>
     public bool MayEdit(AccessRole role) =>
-        !role.IsSystem && (IsAdministrator || role.AssignableByUserManagers || role.Name.Equals(Role, StringComparison.OrdinalIgnoreCase));
+        !role.IsSystem && (IsAdministrator || (role.AssignableByUserManagers && role.Name != Roles.Manager) || role.Name.Equals(Role, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Anyone but the Administrator adds and takes away only what they hold themselves.</summary>
     public bool MayGiveOrTake(string key) => IsAdministrator || (Keys.Contains(key) && !PermissionRules.AdministratorGives.Contains(key));
@@ -60,7 +60,7 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
     /// </summary>
     public async Task<List<string>> AssignableAsync(bool administrator, CancellationToken ct)
     {
-        var names = await db.Roles.AsNoTracking().Where(r => (administrator || r.AssignableByUserManagers) && r.Name != Roles.Employee)
+        var names = await db.Roles.AsNoTracking().Where(r => (administrator || (r.AssignableByUserManagers && r.Name != Roles.Manager && r.Name != Roles.Administrator)) && r.Name != Roles.Employee)
             .Select(r => r.Name).ToListAsync(ct);
         return names.OrderBy(Order).ThenBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -119,16 +119,23 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
         if (hidden.Count > 60 || hidden.Any(page => !MenuKey.IsMatch(page))) errors["hiddenOnPhone"] = ["Choose pages from the menu."];
         if (errors.Count > 0) return new(400, Errors: errors);
 
-        var keys = PermissionRules.WithRequired(request.Permissions)
+        var before = role?.Permissions.Select(p => p.PermissionKey).ToHashSet() ?? [];
+        var effectiveBefore = PermissionRules.WithoutDeniedSalaryAccess(before);
+        // Saving an old role's description must not turn its denied salary switch back on. Choosing payroll in
+        // the editor explicitly includes salary visibility; unchanged legacy payroll selections do not.
+        IEnumerable<string> requested = role is not null && before.Except(effectiveBefore).Any() && !request.Permissions.Contains(Permissions.Workers.PayView)
+            ? PermissionRules.WithoutDeniedSalaryAccess(request.Permissions) : request.Permissions;
+        var keys = PermissionRules.WithRequired(requested)
             .Where(k => !request.IsReadOnly || PermissionRules.OnlyReads(k))
             .ToHashSet();
-        var before = role?.Permissions.Select(p => p.PermissionKey).ToHashSet() ?? [];
-        if (keys.Except(before).Concat(before.Except(keys)).Any(k => !actor.MayGiveOrTake(k)))
+        // Removing already-ineffective legacy keys does not take access from anyone.
+        if (keys.Except(effectiveBefore).Concat(effectiveBefore.Except(keys)).Any(k => !actor.MayGiveOrTake(k)))
             return new(403, Message: "You can only add or remove permissions that you have yourself.");
         if (builtIn && !actor.IsAdministrator && request.IsReadOnly != role!.IsReadOnly)
             return new(403, Message: "Only the Administrator can change whether a built-in role is read only.");
         // A role made by anyone else is one they can give; only the Administrator changes that mark.
         var assignable = actor.IsAdministrator ? request.AssignableByUserManagers : role?.AssignableByUserManagers ?? true;
+        if (builtIn && role!.Name == Roles.Manager) assignable = false;
         if (role is null)
         {
             role = new AccessRole();

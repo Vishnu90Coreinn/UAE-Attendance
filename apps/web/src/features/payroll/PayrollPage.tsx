@@ -127,7 +127,7 @@ export function PayrollPage() {
     }
   }
   async function exportPdf() {
-    if (!report || !ready || stale || busy || dialog) return;
+    if (!can(user, "payroll.export") || !report || !ready || stale || busy || dialog) return;
     setExporting(true);
     setError(null);
     try {
@@ -200,7 +200,7 @@ export function PayrollPage() {
           </div>
           {/* Phone: Export PDF and Finalise month are full-width actions under the month picker. */}
           <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <button
+            {can(user, "payroll.export") && <button
               type="button"
               onClick={exportPdf}
               disabled={!ready || stale || busy || !!dialog}
@@ -209,7 +209,7 @@ export function PayrollPage() {
             >
               <Download aria-hidden="true" size={16} />
               {exporting ? "Exporting..." : "Export PDF"}
-            </button>
+            </button>}
             {can(user, "payroll.export") && (
               <button
                 type="button"

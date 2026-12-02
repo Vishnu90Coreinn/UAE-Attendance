@@ -7,7 +7,7 @@ import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { roleLabel } from "../../permissions";
 import { Button, Card, Input, Select, cx } from "../../ui";
 import { PageAccessRow, checkClass } from "./PageAccessRow";
-import { PAY_KEY, byPage, levelOf, levelsFor, setLevel, tick, untick, type Catalogue, type Level } from "./roleEditing";
+import { PAY_KEY, byPage, levelOf, levelsFor, setLevel, tick, untick, withoutDeniedSalaryAccess, type Catalogue, type Level } from "./roleEditing";
 
 interface Props {
   /** The stored role, or null while a new one is being written. */
@@ -32,13 +32,14 @@ interface Props {
 
 const PAGE_NAMES = new Map(NAV_ITEMS.map((item) => [item.key, item.label]));
 
-export function RoleEditor({ role, start, templates, catalogue, isAdministrator, own, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
+export function RoleEditor({ role, start: originalStart, templates, catalogue, isAdministrator, own, pending, errors, onSave, onCopy, onDelete, onBack, onDirty }: Props) {
+  const byKey: Catalogue = useMemo(() => new Map(catalogue.map((p) => [p.key, p])), [catalogue]);
+  const start = useMemo(() => ({ ...originalStart, permissions: [...withoutDeniedSalaryAccess(new Set(originalStart.permissions), byKey)] }), [originalStart, byKey]);
   const [draft, setDraft] = useState<SaveRoleInput>(start);
   const [from, setFrom] = useState("");
   /** Pages that changed along with the last choice, because they depend on it. */
   const [alsoChanged, setAlsoChanged] = useState<{ on: string[]; off: string[] }>({ on: [], off: [] });
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set(["Finance"]));
-  const byKey: Catalogue = useMemo(() => new Map(catalogue.map((p) => [p.key, p])), [catalogue]);
   const pages = useMemo(() => byPage(catalogue), [catalogue]);
   const held = useMemo(() => new Set(draft.permissions), [draft.permissions]);
   const before = useMemo(() => new Set(start.permissions), [start.permissions]);
@@ -50,10 +51,11 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
   const differs = (page: readonly PermissionInfo[], a: ReadonlySet<string>, b: ReadonlySet<string>) => page.some((p) => a.has(p.key) !== b.has(p.key));
   const changedPages = [...pages.values()].filter((page) => differs(page, held, before)).length;
   const payChanged = held.has(PAY_KEY) !== before.has(PAY_KEY);
-  // Only pages the role can open are offered: the rest are not shown anywhere.
-  const openable = NAV_GROUPS.flatMap((group) => group.keys).filter((key) => pages.has(key) && levelOf(held, pages.get(key)!) !== "none");
+  // Self-service eligibility belongs to each account, not to a permission key. A role must still be able to hide those pages.
+  const selfService = new Set(NAV_ITEMS.filter((item) => !item.permissions && !item.notForRoles?.includes(draft.name)).map((item) => item.key));
+  const openable = NAV_GROUPS.flatMap((group) => group.keys).filter((key) => selfService.has(key) || (pages.has(key) && levelOf(held, pages.get(key)!) !== "none"));
   const hidden = new Set(draft.hiddenOnPhone);
-  const phoneChanged = openable.some((key) => hidden.has(key) !== start.hiddenOnPhone.includes(key));
+  const phoneChanged = draft.hiddenOnPhone.length !== start.hiddenOnPhone.length || draft.hiddenOnPhone.some((key) => !start.hiddenOnPhone.includes(key));
   const dirty = !locked && (!role || changedPages > 0 || payChanged || phoneChanged || draft.name !== start.name || draft.description !== start.description
     || draft.isReadOnly !== start.isReadOnly || draft.assignableByUserManagers !== start.assignableByUserManagers);
 
@@ -80,7 +82,7 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
     const template = templates.find((t) => String(t.id) === id);
     setAlsoChanged({ on: [], off: [] });
     change({
-      ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: (template?.permissions ?? []).filter((k) => byKey.has(k) && mayChange(k)),
+      ...draft, isReadOnly: template?.isReadOnly ?? false, permissions: [...withoutDeniedSalaryAccess(new Set((template?.permissions ?? []).filter((k) => byKey.has(k) && mayChange(k))), byKey)],
       hiddenOnPhone: template?.hiddenOnPhone ?? [],
     });
   }
@@ -100,7 +102,7 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
 
   return (
     <form className="min-w-0 space-y-4" aria-label={role ? `Role ${roleLabel(role.name)}` : "New role"}
-      onSubmit={(event) => { event.preventDefault(); onSave({ ...draft, hiddenOnPhone: draft.hiddenOnPhone.filter((key) => openable.includes(key)) }); }}>
+      onSubmit={(event) => { event.preventDefault(); onSave({ ...draft, hiddenOnPhone: draft.hiddenOnPhone.filter((key) => PAGE_NAMES.has(key)) }); }}>
       <UnsavedChangesGuard dirty={dirty} pending={pending} subject="role changes" />
       <Button variant="ghost" size="sm" icon={ArrowLeft} className="lg:hidden" onClick={onBack}>All roles</Button>
 
@@ -151,7 +153,7 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
                 onChange={(e) => setKeys(e.target.checked ? tick(held, [PAY_KEY], byKey) : untick(held, [PAY_KEY], byKey), PAY_KEY)} />
               <span className="min-w-0 flex-1 text-sm">
                 <span className="block font-semibold text-ink-900">Can see salaries and bank details</span>
-                <span className="text-ink-600">Rates, daily pay, bank accounts and card numbers of workers.</span>
+                <span className="text-ink-600">Rates, daily pay, payroll reports, bank accounts and card numbers. Payroll access needs this permission.</span>
               </span>
               <Wallet aria-hidden="true" size={18} className="shrink-0 text-ink-400" />
             </label>
@@ -218,6 +220,7 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
               <p className="clear-both pt-1 text-sm text-ink-600">
                 Untick a page to leave it out on phones. This tidies the phone's menu; to stop someone using a page at all, choose No access above.
               </p>
+              <p className="mt-1 text-sm text-ink-600">My work pages appear only for eligible accounts. My Expenses also needs expense submission enabled for the person.</p>
               {openable.length === 0 ? (
                 <p className="mt-2 text-sm text-ink-600">Give this role access to a page first.</p>
               ) : (
@@ -253,7 +256,7 @@ export function RoleEditor({ role, start, templates, catalogue, isAdministrator,
                   })} />
                 <span><span className="font-semibold">Read only</span><span className="block text-ink-600">Can look and download, never save anything.</span></span>
               </label>
-              {isAdministrator && <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
+              {isAdministrator && draft.name !== "Manager" && <label className="flex min-h-11 items-start gap-3 text-sm text-ink-800">
                 <input type="checkbox" className={checkClass} checked={draft.assignableByUserManagers}
                   onChange={(e) => change({ ...draft, assignableByUserManagers: e.target.checked })} />
                 <span><span className="font-semibold">Managers can give and change this role</span><span className="block text-ink-600">Otherwise only the Administrator can.</span></span>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PermissionInfo } from "../../api/roles";
 import { NAV_GROUPS } from "../../components/navIcons";
 import { PERMISSION_KEYS } from "../../permissionKeys";
-import { byPage, levelOf, levelsFor, pageOf, setLevel, tick, untick, type Catalogue } from "./roleEditing";
+import { byPage, levelOf, levelsFor, pageOf, setLevel, tick, untick, withoutDeniedSalaryAccess, type Catalogue } from "./roleEditing";
 
 const info = (key: string, ...requires: string[]): PermissionInfo =>
   ({ key, module: "M", label: key, sensitive: false, onlyReads: key.endsWith(".view") || key.endsWith(".export"), requires });
@@ -47,4 +47,10 @@ describe("role editing", () => {
     const menu = new Set(NAV_GROUPS.flatMap((group) => group.keys));
     expect(PERMISSION_KEYS.filter((key) => !menu.has(pageOf(key)))).toEqual([]);
   });
+});
+
+it("removes denied salary dependencies even when intermediate payroll keys are missing", () => {
+  const entries=[info("workers.pay.view"),info("payroll.view","workers.pay.view"),info("payroll.export","payroll.view")];
+  const legacyCatalogue:Catalogue=new Map(entries.map(p=>[p.key,p]));
+  expect([...withoutDeniedSalaryAccess(new Set(["payroll.export"]),legacyCatalogue)]).toEqual([]);
 });

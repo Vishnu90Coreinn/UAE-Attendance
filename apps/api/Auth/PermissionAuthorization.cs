@@ -34,7 +34,10 @@ public static class PermissionClaims
             .Select(r => new { r.IsReadOnly, Keys = r.Permissions.Select(p => p.PermissionKey).ToList() })
             .SingleOrDefaultAsync(ct);
         if (found is null) return ([], false);
-        return (found.IsReadOnly ? found.Keys.Where(PermissionRules.OnlyReads).ToList() : found.Keys, found.IsReadOnly);
+        var held = (found.IsReadOnly ? found.Keys.Where(PermissionRules.OnlyReads) : found.Keys).ToHashSet();
+        // Existing roles may predate the payroll salary dependency. Do not grant salary visibility implicitly,
+        // or expose payroll through another key (exports, payslips or the dashboard) while it is switched off.
+        return (PermissionRules.WithoutDeniedSalaryAccess(held).ToList(), found.IsReadOnly);
     }
 }
 

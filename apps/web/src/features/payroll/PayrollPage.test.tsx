@@ -8,9 +8,9 @@ import { PayrollPage } from "./PayrollPage";
 import { AppToaster } from "../../ui";
 
 vi.mock("../../api/payroll");
-const authRole = vi.hoisted(() => ({ current: "Administrator" }));
+const authRole = vi.hoisted(() => ({ current: "Administrator", permissions: undefined as string[] | undefined }));
 vi.mock("../../contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { role: authRole.current } }),
+  useAuth: () => ({ user: { role: authRole.current, permissions: authRole.permissions } }),
 }));
 const report: PayrollReport = {
   period: "2026-10",
@@ -61,6 +61,7 @@ beforeEach(() => {
 beforeEach(() => {
   vi.resetAllMocks();
   authRole.current = "Administrator";
+  authRole.permissions = undefined;
   vi.mocked(api.getPayroll).mockResolvedValue(report);
   vi.mocked(api.getPayrollPdf).mockResolvedValue(
     new Blob(["%PDF-1.7"], { type: "application/pdf" }),
@@ -285,7 +286,7 @@ it.each(["Supervisor"])(
     expect(
       screen.queryByRole("button", { name: "Finalise month" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export PDF" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Export PDF" })).not.toBeInTheDocument();
     vi.mocked(api.getPayroll).mockResolvedValue(frozen);
     fireEvent.click(screen.getByRole("button", { name: "Reload report" }));
     await screen.findByText(/Finalised by payroll.admin/);
@@ -377,4 +378,12 @@ it("prevents finalising a future month", async () => {
   expect(
     screen.getByText("Future months cannot be finalised."),
   ).toBeInTheDocument();
+});
+
+it("does not offer PDF export to a role with view permission only", async () => {
+  authRole.current = "Payroll reader";
+  authRole.permissions = ["payroll.view", "workers.view", "workers.pay.view"];
+  await loaded();
+  expect(screen.queryByRole("button", {name:"Export PDF"})).not.toBeInTheDocument();
+  expect(api.getPayrollPdf).not.toHaveBeenCalled();
 });
