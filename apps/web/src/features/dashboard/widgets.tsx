@@ -35,8 +35,10 @@ const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", hour: "
 
 /** Sunday is the site workers' paid day off, so nothing is expected to be recorded for it. */
 export const isSunday = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay() === 0;
-/** A Sunday nobody worked: the site is closed rather than missing its attendance. */
-export const siteClosed = (day: TrendDay) => isSunday(day.date) && day.present === 0;
+/** The paid day off a date is for the site, if it is one: a listed public holiday, or Sunday. */
+export const offDay = (day: TrendDay) => (day.holiday ? "Holiday" : isSunday(day.date) ? "Sunday" : null);
+/** A paid day off nobody worked: the site is closed rather than missing its attendance. */
+export const siteClosed = (day: TrendDay) => offDay(day) !== null && day.present === 0;
 
 function OffTag({ children }: { children: ReactNode }) {
   return <span className="rounded-[3px] bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">{children}</span>;
@@ -160,8 +162,8 @@ export function LeadFigure({
       {failed && <p className="mt-3 text-sm text-red-800">Could not load.</p>}
       {!loading && !failed && siteOff && total === 0 && (
         <>
-          <p className="mt-1 text-4xl font-semibold leading-none text-ink-900">Sunday off</p>
-          <p className="mt-2 text-sm text-ink-700">No attendance expected today.</p>
+          <p className="mt-1 text-4xl font-semibold leading-none text-ink-900">{site?.holiday ? "Holiday" : "Sunday off"}</p>
+          <p className="mt-2 text-sm text-ink-700">{site?.holiday ? `${site.holiday}. ` : ""}No attendance expected today.</p>
         </>
       )}
       {!loading && !failed && !(siteOff && total === 0) && (
@@ -174,7 +176,7 @@ export function LeadFigure({
           <Dimension value={rate} color={STATUS.present} />
           <p className="mt-1.5 text-sm text-ink-700">
             {siteOff ? (
-              "Site off (Sunday)"
+              `Site off (${site?.holiday ?? "Sunday"})`
             ) : (
               <>
                 <span className="font-medium text-ink-900">{site?.present ?? 0}</span> of {site?.total ?? 0} site workers
@@ -450,20 +452,21 @@ function Panes({ days }: { days: TrendDay[] }) {
             const today = index === days.length - 1;
             const unrecorded = nothingRecorded(day) && !siteClosed(day);
             const rate = day.total > 0 ? Math.round((day.present / day.total) * 100) : 0;
-            const sunday = isSunday(day.date);
+            const off = offDay(day);
+            const offLabel = day.holiday ? `Holiday (${day.holiday})` : "Sunday off";
             const closed = siteClosed(day);
             const rows = [
               ["Present", day.present, STATUS.present],
               ["On leave", day.onLeave, STATUS.leave],
               ["Absent", day.absent, STATUS.absent],
-              [sunday ? "Day off" : "Not recorded", day.notRecorded, STATUS.open],
+              [off ? "Day off" : "Not recorded", day.notRecorded, STATUS.open],
             ] as const;
             const tip = index < 2 ? "left-0" : index > days.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2";
             return (
               <li key={day.date} className="group relative min-w-0">
                 <button
                   type="button"
-                  aria-label={unrecorded && !sunday ? `${day.label} ${day.date}: not recorded${day.onLeave > 0 ? `, ${day.onLeave} on leave` : ""}` : `${day.label} ${day.date}: ${sunday ? "Sunday off, " : ""}${day.present} present, ${day.absent} absent, ${day.onLeave} on leave, ${day.notRecorded} ${sunday ? "off" : "not recorded"}`}
+                  aria-label={unrecorded && !off ? `${day.label} ${day.date}: not recorded${day.onLeave > 0 ? `, ${day.onLeave} on leave` : ""}` : `${day.label} ${day.date}: ${off ? `${offLabel}, ` : ""}${day.present} present, ${day.absent} absent, ${day.onLeave} on leave, ${day.notRecorded} ${off ? "off" : "not recorded"}`}
                   className={`block w-full rounded-[3px] text-center ${today ? "bg-brand-50" : "hover:bg-ink-50"} ${focusClass}`}
                 >
                   <span className="flex h-24 items-end justify-center px-1.5">
@@ -480,7 +483,7 @@ function Panes({ days }: { days: TrendDay[] }) {
                   </span>
                   <span className={`mt-1 block text-xs ${today ? "font-semibold text-ink-900" : "text-ink-600"}`}>{today ? "Today" : day.label}</span>
                   <span className={`block text-sm font-semibold tabular-nums ${unrecorded ? "text-ink-500" : "text-ink-900"}`}>
-                    {closed ? <span className="text-xs"><OffTag>Off</OffTag></span> : unrecorded ? "–" : day.present}
+                    {closed ? <span className="text-xs"><OffTag>{day.holiday ? "Holiday" : "Off"}</OffTag></span> : unrecorded ? "–" : day.present}
                   </span>
                   <span className="flex min-h-9 flex-col items-center justify-start pb-1 text-xs leading-tight">
                     {day.absent > 0 && <span className="font-medium text-red-800">{day.absent} absent</span>}
@@ -493,7 +496,7 @@ function Panes({ days }: { days: TrendDay[] }) {
                 >
                   <p className="font-semibold text-ink-900">{shortDay(day.date)}</p>
                   <p className="mb-2 text-ink-600">
-                    {day.total} workers · {sunday ? "Sunday off" : `${rate}% present`}
+                    {day.total} workers · {off ? offLabel : `${rate}% present`}
                   </p>
                   <ul className="space-y-1">
                     {rows.map(([label, value, color]) => (
@@ -666,17 +669,17 @@ function Ruler({ total, parts, aria }: { total: number; parts: { label: string; 
 
 export function SiteToday({ state }: { state: Load<TrendDay[]> }) {
   const today = state.status === "ready" ? state.value[state.value.length - 1] : null;
-  const sunday = !!today && isSunday(today.date);
+  const off = today ? offDay(today) : null;
   const parts = today
     ? [
         { label: "Present", value: today.present, color: STATUS.present },
         { label: "On leave", value: today.onLeave, color: STATUS.leave },
         { label: "Absent", value: today.absent, color: STATUS.absent },
-        { label: sunday ? "Day off" : "Not recorded", value: today.notRecorded, color: STATUS.open },
+        { label: off ? "Day off" : "Not recorded", value: today.notRecorded, color: STATUS.open },
       ]
     : [];
   return (
-    <Region title="Site workers today" note={sunday ? <OffTag>Sunday off</OffTag> : today ? `${today.total} active` : undefined}>
+    <Region title="Site workers today" note={off ? <OffTag>{off === "Holiday" ? today!.holiday : "Sunday off"}</OffTag> : today ? `${today.total} active` : undefined}>
       {state.status === "loading" && <Skeleton height={110} />}
       {state.status === "error" && <Failed />}
       {today && today.total === 0 && <p className="text-sm text-ink-600">No active site workers.</p>}

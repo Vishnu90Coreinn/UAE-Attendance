@@ -53,7 +53,8 @@ export function DashboardPage() {
     <>Attendance isn't marked yet today · {waitingCount > 0 ? `${plural(waitingCount, "item needs", "items need")} your decision` : "Nothing needs your decision"}</>
   ) : (
     <>
-      {today && siteClosed(today) ? "Sunday is the site's day off. " : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
+      {today?.holiday ? `Public holiday: ${today.holiday}. ` : ""}
+      {today && siteClosed(today) ? (today.holiday ? "" : "Sunday is the site's day off. ") : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
       {staff?.status === "ready" && staff.value.total > 0 && !(staff.value.dayType && staff.value.signedIn === 0)
         ? `${staff.value.signedIn} of ${plural(staff.value.total, "office employee", "office employees")} signed in. `
         : ""}

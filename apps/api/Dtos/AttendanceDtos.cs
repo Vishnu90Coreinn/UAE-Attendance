@@ -17,7 +17,7 @@ public sealed record AttendanceRecordResponse(string Status, decimal BasicHours,
     string ApprovalStatus, string? RejectionReason);
 /// <summary><paramref name="ApprovedLeave"/> is the leave type when an approved leave request covers this day; such rows are locked.</summary>
 public sealed record AttendanceRowResponse(WorkerResponse Worker, AttendanceRecordResponse? Record, DailyPay? DailyPay, string? ApprovedLeave = null);
-public sealed record AttendanceDayResponse(DateOnly Date, bool IsFinalised, List<AttendanceRowResponse> Rows, int PendingCount = 0);
+public sealed record AttendanceDayResponse(DateOnly Date, bool IsFinalised, List<AttendanceRowResponse> Rows, int PendingCount = 0, string? Holiday = null);
 
 public sealed class ApproveAttendanceRequest
 {
@@ -32,7 +32,7 @@ public sealed class RejectAttendanceRequest
 }
 
 /// <summary>One day's head-count by status, with no pay. <paramref name="Total"/> is the workers listed on that day's sheet.</summary>
-public sealed record AttendanceTrendDay(DateOnly Date, int Present, int Absent, int OnLeave, int NotRecorded, int Total);
+public sealed record AttendanceTrendDay(DateOnly Date, int Present, int Absent, int OnLeave, int NotRecorded, int Total, string? Holiday = null);
 
 public sealed record AttendanceDayCount(DateOnly Date, int Count);
 public sealed record AttendanceSummaryResponse(int SubmittedTotal, List<AttendanceDayCount> Submitted,
