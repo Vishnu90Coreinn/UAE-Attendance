@@ -144,6 +144,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
         var records = await db.Attendance.AsNoTracking().Where(a => a.WorkDate == date).ToDictionaryAsync(a => a.WorkerId, ct);
         var ids = records.Keys.ToArray();
         var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker && (w.IsActive || ids.Contains(w.Id))).OrderBy(w => w.WorkerCode).ToListAsync(ct);
+        var holiday = await db.PublicHolidays.AsNoTracking().Where(h => h.Date == date).Select(h => h.Name).FirstOrDefaultAsync(ct);
         var sunday = date.DayOfWeek == DayOfWeek.Sunday;
         var finalised = await periodLock.IsFinalisedAsync(db, date, ct);
         // R9: a finalised month's figures come only from the payroll snapshot (frozen per-worker rates).
@@ -157,7 +158,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
             var record = a is null ? null : new AttendanceRecordResponse(a.Status, a.BasicHours, a.OvertimeHours, a.ApprovalStatus, a.RejectionReason);
             if (!finalised)
                 return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, w.HourlyRate, w.OvertimeRate, w.OvertimeRate ?? settings.OvertimeRatePerHour, w.IsActive, MonthlySalary: w.EffectiveSalary),
-                    record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0, PayrollCalculator.ExactHourlyFor(w.EffectiveSalary), settings.OvertimeRatePerHour, w.OvertimeRate, sunday));
+                    record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0, PayrollCalculator.ExactHourlyFor(w.EffectiveSalary), settings.OvertimeRatePerHour, w.OvertimeRate, sunday || holiday is not null));
             // No snapshot row: never invent pay from live rates; keep the record visible with zero pay.
             if (!frozen.TryGetValue(w.Id, out var snap))
                 return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, w.HourlyRate, w.OvertimeRate, w.OvertimeRate ?? settings.OvertimeRatePerHour, w.IsActive),
@@ -165,7 +166,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
             return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, snap.HourlyRate, snap.OvertimeRate, snap.OvertimeRate, w.IsActive),
                 record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0,
                     snap.MonthlySalary > 0 ? PayrollCalculator.ExactHourlyFor(snap.MonthlySalary) : snap.HourlyRate, snap.OvertimeRate, null, sunday));
-        }).ToList(), records.Values.Count(r => r.ApprovalStatus == ApprovalStatuses.Submitted));
+        }).ToList(), records.Values.Count(r => r.ApprovalStatus == ApprovalStatuses.Submitted), holiday);
     }
 
     /// <summary>
@@ -279,13 +280,14 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
         var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker).Select(w => new { w.Id, w.IsActive }).ToListAsync(ct);
         var active = workers.Where(w => w.IsActive).Select(w => w.Id).ToHashSet();
         var byDay = records.ToLookup(r => r.WorkDate);
+        var holidays = await db.PublicHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).ToDictionaryAsync(h => h.Date, h => h.Name, ct);
         var result = Enumerable.Range(0, days).Select(offset =>
         {
             var day = start.AddDays(offset);
             var rows = byDay[day].ToList();
             var inactiveWithRecord = rows.Count(r => !active.Contains(r.WorkerId));
             return new AttendanceTrendDay(day, rows.Count(r => r.Status == "Present"), rows.Count(r => r.Status == "Absent"),
-                rows.Count(r => LeaveEntitlements.IsLeave(r.Status)), active.Count + inactiveWithRecord - rows.Count, active.Count + inactiveWithRecord);
+                rows.Count(r => LeaveEntitlements.IsLeave(r.Status)), active.Count + inactiveWithRecord - rows.Count, active.Count + inactiveWithRecord, holidays.GetValueOrDefault(day));
         }).ToList();
         return new(200, result);
     }

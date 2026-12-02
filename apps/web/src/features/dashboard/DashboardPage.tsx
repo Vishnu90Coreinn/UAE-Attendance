@@ -43,7 +43,8 @@ export function DashboardPage() {
   const today = trend.status === "ready" ? trend.value[trend.value.length - 1] : null;
   const summary = (
     <>
-      {today && siteClosed(today) ? "Sunday is the site's day off. " : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
+      {today?.holiday ? `Public holiday: ${today.holiday}. ` : ""}
+      {today && siteClosed(today) ? (today.holiday ? "" : "Sunday is the site's day off. ") : today && today.total > 0 ? `${today.present} of ${plural(today.total, "site worker", "site workers")} present today. ` : ""}
       {staff?.status === "ready" && staff.value.total > 0 && !(staff.value.dayType && staff.value.signedIn === 0)
         ? `${staff.value.signedIn} of ${plural(staff.value.total, "office employee", "office employees")} signed in. `
         : ""}

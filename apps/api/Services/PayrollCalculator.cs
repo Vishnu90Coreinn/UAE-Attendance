@@ -38,11 +38,12 @@ public static class PayrollCalculator
     }
     /// <summary>
     /// The fixed monthly salary less a day's share (salary / 30) for every day that is not paid: absent, unpaid leave, or not yet
-    /// approved. Sundays are paid rest days and never deducted. A full month is the same salary whether it has 28, 30 or 31
+    /// approved. Sundays and listed public holidays are paid rest days and never deducted. A full month is the same salary whether it has 28, 30 or 31
     /// days. Days before the join date are unpaid, and days after <paramref name="lastCountedDay"/> are not deducted yet.
     /// </summary>
     public static (decimal Basic, decimal Deduction) MonthlyBasic(decimal monthlySalary, DateOnly monthStart, DateOnly? joinDate,
-        DateOnly lastCountedDay, IReadOnlyDictionary<DateOnly, (string Status, decimal BasicHours)> approved)
+        DateOnly lastCountedDay, IReadOnlyDictionary<DateOnly, (string Status, decimal BasicHours)> approved,
+        IReadOnlySet<DateOnly>? holidays = null)
     {
         var monthEnd = new DateOnly(monthStart.Year, monthStart.Month, DateTime.DaysInMonth(monthStart.Year, monthStart.Month));
         var first = joinDate is { } join && join > monthStart ? join : monthStart;
@@ -51,7 +52,7 @@ public static class PayrollCalculator
         var unpaid = first.DayNumber - monthStart.DayNumber;
         for (var day = first; day <= monthEnd && day <= lastCountedDay; day = day.AddDays(1))
         {
-            if (day.DayOfWeek == DayOfWeek.Sunday) continue;
+            if (day.DayOfWeek == DayOfWeek.Sunday || holidays?.Contains(day) == true) continue;
             if (!approved.TryGetValue(day, out var record)
                 || record.Status == "Absent"
                 || (LeaveEntitlements.IsLeave(record.Status) && record.BasicHours <= 0)) unpaid++;
