@@ -49,10 +49,11 @@ beforeEach(() => {
 
 const view = () => render(<MemoryRouter><FinanceDashboardPage /></MemoryRouter>);
 
-it("leads with the period's net result and compares it with the days before", async () => {
+it("leads with the money held today, and shows the period's result apart from it", async () => {
   view();
-  const panel = await screen.findByRole("region", { name: /net receipts less payments/i });
-  expect(within(panel).getByText("3,199.50")).toBeInTheDocument();
+  const panel = await screen.findByRole("region", { name: "Money today and in this period" });
+  expect(within(panel).getByText("Money you have today").nextElementSibling).toHaveTextContent("1,500.00");
+  expect(within(panel).getByText("Income minus expenses")).toHaveTextContent("3,199.50");
   expect(within(panel).getByText(/AED 2,699\.50 better than the 30 days before/)).toBeInTheDocument();
   expect(financeApi.getFinDashboard).toHaveBeenCalledWith(30);
 });
@@ -91,7 +92,7 @@ it("says so when nothing is there to compare, and when nothing was recorded", as
 it("shows a negative net with a minus sign and offers a retry when loading fails", async () => {
   vi.mocked(financeApi.getFinDashboard).mockResolvedValueOnce(data({ current: { income: 0, expense: 100, net: -100 } }));
   const { unmount } = view();
-  const panel = await screen.findByRole("region", { name: /net receipts less payments/i });
+  const panel = await screen.findByRole("region", { name: "Money today and in this period" });
   expect(within(panel).getByLabelText("minus")).toBeInTheDocument();
   unmount();
 
@@ -102,7 +103,7 @@ it("shows a negative net with a minus sign and offers a retry when loading fails
 
 it("says how income and expenses compare with the days before, in words", async () => {
   view();
-  const panel = await screen.findByRole("region", { name: /net receipts less payments/i });
+  const panel = await screen.findByRole("region", { name: "Money today and in this period" });
   expect(within(panel).getByText(/Before: AED 2,000.00/)).toBeInTheDocument();
   expect(within(panel).getByText("up 150.0%")).toBeInTheDocument(); // income 5,000 against 2,000
   expect(within(panel).getByText("up 20.0%")).toBeInTheDocument(); // expenses 1,800.50 against 1,500
@@ -133,7 +134,7 @@ it("lets a Manager add an expense or income from the overview, and refreshes aft
 it("gives a Partner (Viewer) no buttons that add anything", async () => {
   signIn("Viewer");
   view();
-  await screen.findByRole("region", { name: /net receipts less payments/i });
+  await screen.findByRole("region", { name: "Money today and in this period" });
   expect(screen.queryByRole("button", { name: /add (income|expense)/i })).not.toBeInTheDocument();
   expect(financeApi.listFinCategories).not.toHaveBeenCalled();
 });
@@ -149,8 +150,14 @@ it("explains the balances: the money in the accounts today, the partners' capita
     }),
   );
   view();
-  const panel = await screen.findByRole("region", { name: /net receipts less payments/i });
-  expect(within(panel).getByText(/In the accounts today/)).toHaveTextContent("AED 1,500.00");
+  const panel = await screen.findByRole("region", { name: "Money today and in this period" });
+  // The bank is shown apart from cash and petty cash.
+  const bank = within(panel).getByText("In bank").closest("li")!;
+  expect(bank).toHaveTextContent("1,150.25");
+  expect(bank).toHaveTextContent("1 bank account · 77% of your money");
+  const cash = within(panel).getByText("Cash and petty cash").closest("li")!;
+  expect(cash).toHaveTextContent("349.75");
+  expect(cash).toHaveTextContent("1 cash account · 23% of your money");
   expect(screen.getByText("Partners' capital")).toBeInTheDocument();
   expect(screen.getByText("53.7%")).toBeInTheDocument();
   expect(screen.getByText("46.3%")).toBeInTheDocument();
@@ -165,7 +172,7 @@ it("explains the balances: the money in the accounts today, the partners' capita
 
 it("shows no capital card when no partner holds capital", async () => {
   view();
-  await screen.findByRole("region", { name: /net receipts less payments/i });
+  await screen.findByRole("region", { name: "Money today and in this period" });
   expect(screen.queryByText("Partners' capital")).not.toBeInTheDocument();
 });
 
