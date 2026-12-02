@@ -1,10 +1,13 @@
+﻿using HrPayroll.Api.Data.Audit;
 using HrPayroll.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+/// <param name="auditContext">Given by the app, so every save records its old and new values. Test set-up leaves it out.</param>
+public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext? auditContext = null) : DbContext(options)
 {
+    public DbSet<DataChange> DataChanges => Set<DataChange>();
     public DbSet<User> Users => Set<User>();
     public DbSet<AccessRole> Roles => Set<AccessRole>();
     public DbSet<AccessRolePermission> RolePermissions => Set<AccessRolePermission>();
@@ -68,6 +71,54 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<FinEntryLine> FinEntryLines => Set<FinEntryLine>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();
+
+    /// <summary>Saves, then logs what was saved. Both are committed together or not at all.</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var pending = auditContext is null ? [] : ChangeCapture.Capture(this);
+        var events = ChangeTracker.Entries<AuditLog>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToList();
+        if (pending.Count == 0 && events.Count == 0) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        const string savepoint = "BeforeAudit";
+        var outer = Database.CurrentTransaction;
+        await using var own = outer is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        // Inside the caller's transaction, a savepoint keeps a change from surviving without its log.
+        if (outer is not null) await outer.CreateSavepointAsync(savepoint, cancellationToken);
+
+        // The log rows are not saved by EF (see AuditWriter).
+        foreach (var row in events) Entry(row).State = EntityState.Detached;
+        try
+        {
+            // Always accepted: nothing here may be sent a second time.
+            var saved = await base.SaveChangesAsync(true, cancellationToken);
+
+            await AuditWriter.WriteAsync(this, events, cancellationToken);
+            if (pending.Count > 0)
+            {
+                var actor = auditContext!.Current;
+                var now = DateTime.UtcNow;
+                await AuditWriter.WriteAsync(this, pending.Select(p => p.Complete(actor, now)).OfType<DataChange>().ToList(), cancellationToken);
+            }
+
+            if (own is not null) await own.CommitAsync(cancellationToken);
+            return saved + events.Count;
+        }
+        catch
+        {
+            AuditLogs.AddRange(events); // still waiting to be saved, should the caller try again
+            if (outer is not null)
+            {
+                // The database may already have ended the whole transaction (a deadlock), leaving nothing to return to.
+                try { await outer.RollbackToSavepointAsync(savepoint, CancellationToken.None); }
+                catch (Exception e) when (e is InvalidOperationException or Microsoft.Data.SqlClient.SqlException) { }
+            }
+
+            throw;
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

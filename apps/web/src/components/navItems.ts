@@ -52,6 +52,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "letters", label: "HR Letters", shortLabel: "Letters", permissions: ["letters.view", "letters.request"], path: "/letters" },
   { key: "progress", label: "Site Progress", shortLabel: "Progress", permissions: ["progress.view"], path: "/progress" },
   { key: "users", label: "User Manager", shortLabel: "Users", permissions: ["users.view"], path: "/users" },
+  { key: "audit", label: "Audit Log", shortLabel: "Audit", permissions: ["audit.view"], path: "/audit" },
   { key: "settings", label: "Settings", shortLabel: "Settings", permissions: ["settings.view"], path: "/settings" },
 ];
 

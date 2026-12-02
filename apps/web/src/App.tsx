@@ -45,6 +45,9 @@ const LettersPage = lazy(() =>
 const SiteProgressPage = lazy(() =>
   import("./features/progress/SiteProgressPage").then((m) => ({ default: m.SiteProgressPage })),
 );
+const AuditPage = lazy(() =>
+  import("./features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
+);
 const UserPage = lazy(() =>
   import("./features/users/UserPage").then((m) => ({ default: m.UserPage })),
 );
@@ -372,6 +375,7 @@ function AppRoutes() {
                 </RequirePermission>
               }
             />
+            <Route path="audit" element={<RequirePermission anyOf={["audit.view"]}><AuditPage /></RequirePermission>} />
             <Route
               path="settings"
               element={

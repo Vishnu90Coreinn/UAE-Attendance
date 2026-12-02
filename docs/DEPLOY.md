@@ -172,3 +172,46 @@ uses port 8021 and deploys only from `master`.
 
 The defaults need no GitHub variables. To use another folder or port, set `TEST_IIS_SITE_PATH` and
 `TEST_IIS_HEALTH_URL`; the test job deliberately ignores `IIS_SITE_PATH` and `IIS_HEALTH_URL`.
+
+## 13. Audit log
+
+Who did what is in `audit.AuditLogs`; old and new values are in `audit.DataChanges`. Both are **append-only ledger
+tables**, so SQL Server refuses updates and deletes. They need SQL Server 2022 or later. The Administrator reads them on
+the Audit Log page.
+
+**First release.** Take a full backup. The migration `AddAuditLedger` copies the old rows into `audit.AuditLogs` and keeps
+the old table as `dbo.AuditLogs_BeforeLedger`. Check that both have the same number of rows. Protection starts when a row
+is copied, so it says nothing about changes made before that.
+
+**Save a digest every day** (SQL Express has no SQL Server Agent, so use Task Scheduler), and copy the folder off the
+server with the backups:
+
+```powershell
+.\scripts\save-audit-digest.ps1 -Folder D:\Backups\AuditDigests
+```
+
+**Check the log** against the saved digests. Verification needs snapshot isolation, set once:
+
+```sql
+ALTER DATABASE HrPayroll SET ALLOW_SNAPSHOT_ISOLATION ON;
+```
+
+Then put the saved digests in one JSON array and run:
+
+```sql
+EXEC sys.sp_verify_database_ledger N'[ <digest 1>, <digest 2> ]';
+```
+
+It raises an error if any row no longer matches.
+
+**The app's database login.** It should not be `sa` or `db_owner`: either can drop the tables or switch databases, which
+only the off-server digests would reveal. Give it `db_datareader`, `db_datawriter` and `EXECUTE`, plus:
+
+```sql
+DENY UPDATE, DELETE, ALTER ON SCHEMA::audit TO [<app login>];
+```
+
+Voucher and journal numbers come from sequences, which `db_datawriter` does not cover:
+`GRANT UPDATE ON SCHEMA::dbo TO [<app login>];`. Migrations then need a separate, stronger login: set
+`Database:MigrateOnStartup` to `false` and apply them during the release. Try this on the test site first, saving an
+expense, a transfer and a manual journal.

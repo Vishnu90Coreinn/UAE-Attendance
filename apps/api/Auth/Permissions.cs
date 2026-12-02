@@ -183,6 +183,12 @@ public static class Permissions
         public const string Manage = "roles.manage";
     }
 
+    public static class Audit
+    {
+        public const string View = "audit.view";
+        public const string Export = "audit.export";
+    }
+
     public static class Settings
     {
         public const string View = "settings.view";
@@ -306,6 +312,8 @@ public static class Permissions
         new(Users.View, "User Manager", "See user accounts"),
         new(Users.Manage, "User Manager", "Add, change and remove user accounts"),
         new(RolesAccess.Manage, "Roles", "Create and change roles"),
+        new(Audit.View, "Audit Log", "See who changed what"),
+        new(Audit.Export, "Audit Log", "Download the audit log"),
         new(Settings.View, "Settings", "See settings"),
         new(Settings.Company, "Settings", "Change company and payroll settings"),
         new(Settings.Documents, "Settings", "Change letterhead, logo and bank details"),

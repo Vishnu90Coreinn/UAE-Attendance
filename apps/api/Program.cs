@@ -52,6 +52,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+builder.Services.AddScoped<HrPayroll.Api.Data.Audit.IAuditContext, HrPayroll.Api.Data.Audit.HttpAuditContext>();
 
 // Authentication. Jwt settings are read lazily (when first needed) so test hosts and environment variables can
 // override them; the startup check below refuses to run without a usable key.
@@ -67,6 +68,7 @@ builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfi
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Push.IPushNotifier, HrPayroll.Api.Services.Push.PushNotifier>();
 builder.Services.AddScoped<WorkerService>();
+builder.Services.AddScoped<AuditQueryService>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<WageRedactor>();
 builder.Services.AddScoped<AttendanceService>();
@@ -237,7 +239,7 @@ builder.Services.AddOptions<RateLimiterOptions>().Configure<IConfiguration>((opt
     };
 });
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<HrPayroll.Api.Data.Audit.DownloadAuditFilter>())
     .ConfigureApiBehaviorOptions(options =>
         // Automatic 400s keep the C# property names ("CurrentPassword") as error keys; the web client matches
         // them to form fields by the JSON names, so re-key them in camelCase.
