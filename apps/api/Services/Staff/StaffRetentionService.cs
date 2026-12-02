@@ -1,4 +1,5 @@
 using HrPayroll.Api.Data;
+using HrPayroll.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Services.Staff;
@@ -39,9 +40,20 @@ public sealed class StaffRetentionService(IServiceScopeFactory scopes, TimeProvi
     {
         var cutoff = time.GetUtcNow().UtcDateTime - Retention;
         var selfies = await db.StaffPunchSelfies.Where(s => s.Punch.TimestampUtc < cutoff).ExecuteDeleteAsync(ct);
-        await db.StaffPunches.Where(p => p.TimestampUtc < cutoff && (p.Latitude != null || p.Longitude != null))
+        var locations = await db.StaffPunches.Where(p => p.TimestampUtc < cutoff && (p.Latitude != null || p.Longitude != null))
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.Latitude, (double?)null).SetProperty(p => p.Longitude, (double?)null)
                 .SetProperty(p => p.AccuracyMeters, (double?)null), ct);
+        // These deletes skip change tracking, so they are logged by hand.
+        if (selfies > 0 || locations > 0)
+        {
+            db.AuditLogs.Add(new AuditLog
+            {
+                TimestampUtc = time.GetUtcNow().UtcDateTime, ActorUsername = "system", Action = "StaffLocationDataPurged",
+                DetailsJson = System.Text.Json.JsonSerializer.Serialize(new { selfies, locations, olderThan = cutoff }),
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
         return selfies;
     }
 }

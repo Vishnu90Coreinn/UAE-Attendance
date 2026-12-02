@@ -115,7 +115,7 @@ describe("Layout", () => {
   it("shows the module tabs and Settings in order to an Administrator", async () => {
     await renderLayout("Administrator");
 
-    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Audit Log", "Settings"]);
   });
 
   it("renders every built screen as a link", async () => {
@@ -154,6 +154,7 @@ describe("Layout", () => {
       "HR Letters",
       "Site Progress",
       "User Manager",
+      "Audit Log",
       "Settings",
     ]);
     expect(

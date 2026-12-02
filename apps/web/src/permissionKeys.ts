@@ -23,7 +23,7 @@ export const PERMISSION_KEYS = [
   "finance.books.view", "finance.books.export", "finance.books.journals", "finance.books.recurring",
   "finance.books.chart", "finance.books.closeYear", "finance.books.admin", "finance.reports.view",
   "finance.reports.export", "finance.setup.categories", "finance.setup.taxPeriod", "finance.setup.monthLock",
-  "finance.setup.staff", "finance.setup.numbering", "users.view", "users.manage", "roles.manage", "settings.view",
+  "finance.setup.staff", "finance.setup.numbering", "users.view", "users.manage", "roles.manage", "audit.view", "audit.export", "settings.view",
   "settings.company", "settings.documents", "settings.staff",
 ] as const;
 

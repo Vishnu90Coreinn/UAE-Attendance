@@ -141,7 +141,7 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Create_RecordsAnAuditRow()
     {
         var invoice = await CreateAsync(await ManagerToken());
-        Assert.True(await ScalarAsync("SELECT COUNT(*) FROM AuditLogs WHERE Action = 'InvoiceCreated'") >= 1);
+        Assert.True(await ScalarAsync("SELECT COUNT(*) FROM audit.AuditLogs WHERE Action = 'InvoiceCreated'") >= 1);
         Assert.True(invoice.GetProperty("id").GetInt32() > 0);
     }
 

@@ -66,6 +66,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   letters: FileSignature,
   progress: HardHat,
   users: UserCog,
+  audit: ScrollText,
   settings: Settings,
 };
 
@@ -79,5 +80,5 @@ export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[] 
   { label: "Finance", keys: ["finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "invoices", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup"] },
   { label: "Documents", keys: ["letters"] },
   { label: "Site", keys: ["progress"] },
-  { label: "Administration", keys: ["users", "settings"] },
+  { label: "Administration", keys: ["users", "audit", "settings"] },
 ];

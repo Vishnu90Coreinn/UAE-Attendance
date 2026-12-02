@@ -113,6 +113,8 @@
     "users.view",
     "users.manage",
     "roles.manage",
+    "audit.view",
+    "audit.export",
     "settings.view",
     "settings.company",
     "settings.documents",

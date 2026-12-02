@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Data.Common;
 using System.Security.Claims;
 using HrPayroll.Api.Data;
@@ -233,9 +233,9 @@ public sealed class PayrollSnapshotIntegrityTests : IAsyncLifetime
     private sealed class AuditFailure : Exception;
     private sealed class FailAfterAuditSql : DbCommandInterceptor
     {
-        public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("INSERT INTO [AuditLogs]", StringComparison.Ordinal)) { result.Dispose(); throw new AuditFailure(); }
+            if (command.CommandText.Contains("INSERT INTO [audit].[AuditLogs]", StringComparison.Ordinal)) throw new AuditFailure();
             return ValueTask.FromResult(result);
         }
     }

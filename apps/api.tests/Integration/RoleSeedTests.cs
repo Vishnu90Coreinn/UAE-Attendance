@@ -17,6 +17,8 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
     /// <summary>For each key, one endpoint that only that key's holders can call.</summary>
     private static readonly Dictionary<string, string> EndpointFor = new()
     {
+        ["audit.view"] = "GET /api/audit",
+        ["audit.export"] = "GET /api/audit/export",
         ["dashboard.view"] = "GET /api/staff/dashboard",
         ["workers.view"] = "GET /api/workers",
         ["workers.export"] = "GET /api/workers/{id}/profile/pdf",

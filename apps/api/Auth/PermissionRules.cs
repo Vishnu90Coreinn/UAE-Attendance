@@ -3,8 +3,8 @@ namespace HrPayroll.Api.Auth;
 /// <summary>How keys depend on each other, which ones deserve a second look, and which only read.</summary>
 public static class PermissionRules
 {
-    /// <summary>Only the Administrator decides who else may manage roles.</summary>
-    public static readonly IReadOnlySet<string> AdministratorGives = new HashSet<string> { Permissions.RolesAccess.Manage };
+    /// <summary>Only the Administrator decides who else may manage roles, or read the audit log.</summary>
+    public static readonly IReadOnlySet<string> AdministratorGives = new HashSet<string> { Permissions.RolesAccess.Manage, Permissions.Audit.View, Permissions.Audit.Export };
 
     /// <summary>Keys worth a second look before they are given: pay, money, deletion, locking and accounts.</summary>
     public static readonly IReadOnlySet<string> Sensitive = new HashSet<string>
@@ -14,6 +14,7 @@ public static class PermissionRules
         Permissions.StaffPayroll.Finalise, Permissions.Invoices.Delete, Permissions.Invoices.Cancel, Permissions.Invoices.PaymentRemove,
         Permissions.SiteProgress.Delete, Permissions.Finance.BooksCloseYear, Permissions.Finance.BooksAdmin,
         Permissions.Finance.SetupMonthLock, Permissions.Users.Manage, Permissions.RolesAccess.Manage,
+        Permissions.Audit.View, Permissions.Audit.Export,
     };
 
     /// <summary>Keys that change nothing: all a read-only role can hold.</summary>

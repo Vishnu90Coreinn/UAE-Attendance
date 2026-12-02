@@ -599,6 +599,8 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             // The accountant's manual journals (and their reversals) are never thrown away; only what is derived from the records is.
+            audit.Write("LedgerRebuilt", entityType: nameof(Journal));
+            await db.SaveChangesAsync(ct);
             await db.JournalLines.Where(l => l.Journal.SourceType != JournalSources.Manual).ExecuteDeleteAsync(ct);
             await db.Database.ExecuteSqlRawAsync("UPDATE [Journals] SET [ReversesJournalId] = NULL WHERE [SourceType] <> 'Manual'", ct);
             await db.Journals.Where(j => j.SourceType != JournalSources.Manual).ExecuteDeleteAsync(ct);

@@ -13,6 +13,10 @@ GET /api/attendance/{date}/export/excel                     -           yes     
 GET /api/attendance/{date}/export/pdf                       -           yes         yes         yes         yes         yes         -           yes         yes         -
 POST /api/attendance/{date}/reject                          -           yes         yes         -           -           -           -           -           -           -
 DELETE /api/attendance/{date}/{workerId}                    -           yes         yes         yes         -           -           -           yes         -           -
+GET /api/audit                                              -           yes         -           -           -           -           -           -           -           -
+GET /api/audit/export                                       -           yes         -           -           -           -           -           -           -           -
+GET /api/audit/options                                      -           yes         -           -           -           -           -           -           -           -
+GET /api/audit/summary                                      -           yes         -           -           -           -           -           -           -           -
 POST /api/auth/change-password                              -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/auth/login                                        yes         yes         yes         yes         yes         yes         yes         yes         yes         yes
 GET /api/auth/me                                            -           yes         yes         yes         yes         yes         yes         yes         yes         yes

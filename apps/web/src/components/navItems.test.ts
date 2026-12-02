@@ -42,11 +42,12 @@ describe("navItemsFor", () => {
       "Dashboard",
       ...MODULES,
       "User Manager",
+      "Audit Log",
       "Settings",
     ]);
   });
 
-  it("gives a Manager the same tabs as an Administrator", () => {
+  it("gives a Manager the Administrator's tabs except the Audit Log", () => {
     expect(labelsFor("Manager")).toEqual(["Dashboard", ...MODULES, "User Manager", "Settings"]);
   });
 
@@ -97,6 +98,7 @@ describe("navItemsFor", () => {
       "HR Letters": "/letters",
       "Site Progress": "/progress",
       "User Manager": "/users",
+      "Audit Log": "/audit",
       Settings: "/settings",
     });
   });
@@ -170,7 +172,11 @@ describe("phoneNavFor", () => {
   });
 
   it("gives an Administrator the same split as a Manager", () => {
-    expect(phoneNavFor(asUser("Administrator"))).toEqual(phoneNavFor(asUser("Manager")));
+    const admin = phoneNavFor(asUser("Administrator"));
+    const manager = phoneNavFor(asUser("Manager"));
+    // Only the Administrator has the Audit Log, under More.
+    expect(admin.tabs).toEqual(manager.tabs);
+    expect(admin.more.filter((item) => item.key !== "audit")).toEqual(manager.more);
   });
 
   it("shows a Supervisor their five screens with no More", () => {
