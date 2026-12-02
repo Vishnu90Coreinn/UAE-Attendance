@@ -271,7 +271,10 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < JwtOptions.MinimumKeyLe
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    // An upgrade that copies or reshapes data may outlast the 30 seconds an ordinary request gets.
+    database.SetCommandTimeout(TimeSpan.FromMinutes(5));
+    await database.MigrateAsync();
 }
 
 // First run (A12): create the initial administrator once the database is reachable and migrated.
