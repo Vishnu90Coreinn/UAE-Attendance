@@ -436,7 +436,7 @@ export function AttendancePage({
         ) : (
           day &&
           settings && (
-            <>
+            <>
               {day.holiday && (
                 <p role="status" className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
                   <span className="font-semibold">Public holiday: {day.holiday}.</span> Workers are paid for this day without attendance.
@@ -642,7 +642,7 @@ export function AttendancePage({
       ) : (
         day &&
         settings && (
-          <>
+          <>
             {day.holiday && (
               <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
                 <span className="font-semibold">Public holiday: {day.holiday}.</span> Workers are paid for this day without attendance.
