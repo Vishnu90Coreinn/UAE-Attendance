@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Services.Finance;
 
-public sealed record FinVoucherFilter(string? Type, string? From, string? To, int? EntryId, int? ChequeId, string? Search);
+public sealed record FinVoucherFilter(string? Type, string? From, string? To, int? EntryId, int? ChequeId, string? Search, string? Category = null);
 
 /// <summary>
 /// Receipt and payment vouchers. They are never typed in: <see cref="SyncAsync"/> issues one for every payment or cheque recorded
@@ -227,14 +227,22 @@ public sealed class FinanceVoucherService(AppDbContext db, IAuditLogger audit, D
 
     // ---- reading and the few things that may be filled in --------------------------------------------------------
 
+    private static string? SalaryKind(int? categoryId) => categoryId switch
+    {
+        FinanceRules.MonthlySalaryCategoryId => "Salary",
+        FinanceRules.SalaryAdvanceCategoryId => "Advance",
+        _ => null,
+    };
+
     private async Task<List<FinVoucherResponse>> ToResponsesAsync(List<FinVoucher> rows, CancellationToken ct)
     {
         var entryIds = rows.Where(v => v.EntryId != null).Select(v => v.EntryId!.Value).ToList();
-        var entries = await db.FinEntries.AsNoTracking().Where(e => entryIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.EntryNo, ct);
+        var entries = await db.FinEntries.AsNoTracking().Where(e => entryIds.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => new { e.EntryNo, e.CategoryId }, ct);
         return rows.Select(v => new FinVoucherResponse(
             v.Id, v.Type, v.Number, Code(v.Type, v.Number), FinanceRules.Format(v.Date), v.Party, v.Amount, AmountInWords.Aed(v.Amount), v.Purpose,
             v.Method, v.BankName, v.ChequeNo, v.ChequeDate is { } d ? FinanceRules.Format(d) : null,
-            v.EntryId, v.EntryId is { } e ? entries.GetValueOrDefault(e) : null, v.ChequeId, v.VoidKind, v.VoidReason, v.CreatedBy, v.CreatedUtc)).ToList();
+            v.EntryId, v.EntryId is { } e ? entries.GetValueOrDefault(e)?.EntryNo : null, v.ChequeId, v.VoidKind, v.VoidReason, v.CreatedBy, v.CreatedUtc,
+            v.EntryId is { } id ? SalaryKind(entries.GetValueOrDefault(id)?.CategoryId) : null)).ToList();
     }
 
     public async Task<FinVoucherList> ListAsync(FinVoucherFilter f, CancellationToken ct)
@@ -251,6 +259,15 @@ public sealed class FinanceVoucherService(AppDbContext db, IAuditLogger audit, D
             var number = int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
             query = query.Where(v => v.Number == number || v.Party.Contains(q) || v.Purpose.Contains(q) || (v.ChequeNo != null && v.ChequeNo.Contains(q)));
         }
+        // What the money was for is read from the entry, so vouchers issued earlier are sorted too. A cheque with no entry is "Other".
+        if (f.Category is "Salary" or "Advance")
+        {
+            var wanted = f.Category == "Salary" ? FinanceRules.MonthlySalaryCategoryId : FinanceRules.SalaryAdvanceCategoryId;
+            query = query.Where(v => db.FinEntries.Any(e => e.Id == v.EntryId && e.CategoryId == wanted));
+        }
+        else if (f.Category == "Other")
+            query = query.Where(v => !db.FinEntries.Any(e => e.Id == v.EntryId
+                && (e.CategoryId == FinanceRules.MonthlySalaryCategoryId || e.CategoryId == FinanceRules.SalaryAdvanceCategoryId)));
         var totals = await query.Where(v => v.VoidedUtc == null).GroupBy(v => v.Type)
             .Select(g => new { Type = g.Key, Total = g.Sum(v => v.Amount), Count = g.Count() }).ToListAsync(ct);
         var receipts = totals.SingleOrDefault(t => t.Type == FinVoucherTypes.Receipt);

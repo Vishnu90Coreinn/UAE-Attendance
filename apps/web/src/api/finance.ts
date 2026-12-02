@@ -1249,7 +1249,11 @@ export interface FinVoucher {
   voidReason: string | null;
   createdBy: string;
   createdUtc: string;
+  /** Set when the payment behind the voucher is a salary or a salary advance. */
+  salaryKind?: "Salary" | "Advance" | null;
 }
+
+export type FinVoucherCategory = "Salary" | "Advance" | "Other";
 
 export interface FinVoucherList {
   items: FinVoucher[];
@@ -1294,7 +1298,7 @@ export interface FinVoucherNumbering {
   nextPaymentNo: number;
 }
 
-export function listFinVouchers(filter: { type?: FinVoucherType; from?: string; q?: string; entryId?: number; chequeId?: number } = {}): Promise<FinVoucherList> {
+export function listFinVouchers(filter: { type?: FinVoucherType; from?: string; q?: string; entryId?: number; chequeId?: number; category?: FinVoucherCategory } = {}): Promise<FinVoucherList> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filter)) {
     if (value !== undefined && value !== "") params.set(key, String(value));

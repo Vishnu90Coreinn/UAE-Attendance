@@ -105,6 +105,34 @@ public class FinanceVoucherTests(ReceiptsFixture api) : IClassFixture<ReceiptsFi
     }
 
     [Fact]
+    public async Task SalaryAndAdvanceVouchers_CanBeListedApart_WithTheirOwnTotals()
+    {
+        var token = await ManagerAsync();
+        var bank = await AccountAsync();
+        var party = "Cat " + Guid.NewGuid().ToString("N")[..8];
+        var salary = await EntryAsync(token, "expenses", bank, 300m, party);
+        var advance = await EntryAsync(token, "expenses", bank, 100m, party);
+        var other = await EntryAsync(token, "expenses", bank, 50m, party);
+        await VouchersAsync(token, $"q={Uri.EscapeDataString(party)}");   // issues them
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            (await db.FinEntries.FindAsync(salary))!.CategoryId = 4;   // Monthly Salary
+            (await db.FinEntries.FindAsync(advance))!.CategoryId = 3;  // Salary Advance
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var (category, entry, total, kind) in new (string, int, decimal, string?)[] { ("Salary", salary, 300m, "Salary"), ("Advance", advance, 100m, "Advance"), ("Other", other, 50m, null) })
+        {
+            var (status, body) = await SendAsync(HttpMethod.Get, $"/api/finance/vouchers?q={Uri.EscapeDataString(party)}&category={category}", token);
+            Assert.Equal(HttpStatusCode.OK, status);
+            var item = Assert.Single(body.GetProperty("items").EnumerateArray());
+            Assert.Equal(entry, item.GetProperty("entryId").GetInt32());
+            Assert.Equal(kind, S(item, "salaryKind"));
+            Assert.Equal(total, body.GetProperty("paymentTotal").GetDecimal());
+        }
+    }
+
+    [Fact]
     public async Task VoidingAnExpense_VoidsItsVoucher_AndKeepsTheNumber()
     {
         var token = await ManagerAsync();

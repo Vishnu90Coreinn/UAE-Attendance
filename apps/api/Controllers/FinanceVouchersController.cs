@@ -22,8 +22,8 @@ public sealed class FinanceVouchersController(FinanceVoucherService vouchers) : 
     [HttpGet]
     [RequirePermission(Permissions.Finance.VouchersView)]
     public async Task<IActionResult> List(
-        [FromQuery] string? type, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? entryId, [FromQuery] int? chequeId, [FromQuery] string? q, CancellationToken ct) =>
-        Ok(await vouchers.ListAsync(new FinVoucherFilter(type, from, to, entryId, chequeId, q), ct));
+        [FromQuery] string? type, [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? entryId, [FromQuery] int? chequeId, [FromQuery] string? q, [FromQuery] string? category, CancellationToken ct) =>
+        Ok(await vouchers.ListAsync(new FinVoucherFilter(type, from, to, entryId, chequeId, q, category), ct));
 
     [HttpGet("{id:int}")]
     [RequirePermission(Permissions.Finance.VouchersView)]
