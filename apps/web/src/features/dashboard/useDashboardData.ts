@@ -23,6 +23,8 @@ export interface TrendDay {
   onLeave: number;
   notRecorded: number;
   total: number;
+  /** The public holiday on this day, if any. */
+  holiday?: string | null;
 }
 
 const TREND_DAYS = 7;

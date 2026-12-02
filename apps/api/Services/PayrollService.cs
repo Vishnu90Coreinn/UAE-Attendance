@@ -133,6 +133,8 @@ public sealed class PayrollService(AppDbContext db, IAuditLogger? audit = null, 
         var deductions = (await db.WorkerDeductions.AsNoTracking().Include(d => d.DeductionType)
             .Where(d => d.Year == start.Year && d.Month == start.Month).ToListAsync(ct)).ToLookup(d => d.WorkerId);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime((time ?? TimeProvider.System).GetUtcNow(), CompanyTimeZone).DateTime);
+        // The one holiday list serves office staff and site workers alike.
+        var holidays = (await db.PublicHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).Select(h => h.Date).ToListAsync(ct)).ToHashSet();
         var lines = workers.Select(w =>
         {
             var records = byWorker[w.Id].ToArray();
@@ -145,7 +147,7 @@ public sealed class PayrollService(AppDbContext db, IAuditLogger? audit = null, 
             var totalDeductions = Money(items.Sum(i => i.Amount));
             // The salary is fixed: pay is the month's salary less the unpaid days, not the hours worked, plus overtime.
             var (basic, absence) = PayrollCalculator.MonthlyBasic(salary, start, w.JoinDate, today,
-                records.ToDictionary(a => a.WorkDate, a => (a.Status, a.BasicHours)));
+                records.ToDictionary(a => a.WorkDate, a => (a.Status, a.BasicHours)), holidays);
             var totalPay = basic + summary.OvertimePay;
             return new PayrollLine(w.Id, w.WorkerCode, w.FullName, w.Designation, PayrollCalculator.HourlyFor(salary),
                 w.OvertimeRate ?? settings.OvertimeRatePerHour, summary.DaysWorked, summary.BasicHours,
