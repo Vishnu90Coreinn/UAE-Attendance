@@ -218,7 +218,7 @@ export function StaffSettingsCard() {
             </p>
           </Group>
 
-          <Group icon={CalendarDays} title="Public holidays" hint="Holidays are not counted as absent, and are skipped when leave days are counted.">
+          <Group icon={CalendarDays} title="Public holidays" hint="Paid days for office staff and site workers. Office staff leave does not count them.">
             {holidays.length === 0 ? (
               <p className="text-sm text-ink-600">No holidays added yet.</p>
             ) : (

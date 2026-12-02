@@ -34,6 +34,8 @@ export interface AttendanceDay {
   rows: AttendanceRow[];
   /** Entries on this date waiting for a manager. */
   pendingCount: number;
+  /** The public holiday on this date, if any: workers are paid for it without attendance. */
+  holiday?: string | null;
 }
 export interface AttendanceInput {
   workerId: number;
@@ -60,6 +62,8 @@ export interface AttendanceTrendDay {
   onLeave: number;
   notRecorded: number;
   total: number;
+  /** The public holiday on this day, if any. */
+  holiday?: string | null;
 }
 /** The `days` days ending on `to`, oldest first, from one request. */
 export function getAttendanceTrend(
