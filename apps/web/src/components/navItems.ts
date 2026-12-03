@@ -22,7 +22,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "my-attendance", label: "My Attendance", shortLabel: "Sign in", path: "/my-attendance", needsEmployee: true },
   { key: "my-leave", label: "My Leave", shortLabel: "My Leave", path: "/my-leave", needsEmployee: true },
-  { key: "my-letters", label: "My Letters", shortLabel: "Letters", path: "/my-letters", needsEmployee: true },
+  { key: "my-letters", label: "My Letters", shortLabel: "My Letters", path: "/my-letters", needsEmployee: true },
   { key: "my-expenses", label: "My Expenses", shortLabel: "Expenses", notForRoles: ["Administrator", "Manager", "Viewer"], path: "/my-expenses", needsExpenseEntry: true },
   { key: "my-profile", label: "My Profile", shortLabel: "Profile", path: "/my-profile", needsEmployee: true },
   { key: "dashboard", label: "Dashboard", shortLabel: "Home", permissions: ["dashboard.view"], path: "/dashboard" },
