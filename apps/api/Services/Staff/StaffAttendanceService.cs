@@ -80,6 +80,9 @@ public sealed class StaffAttendanceService(
         var settings = await settingsService.LoadAsync(ct);
         var nowUtc = time.GetUtcNow().UtcDateTime;
         var today = StaffTime.Today(time);
+        if (worker.JoinDate > today)
+            return StaffResult<StaffMeResponse>.Conflict(string.Create(CultureInfo.InvariantCulture,
+                $"You join on {worker.JoinDate:dd MMM yyyy}. You can sign in from that date."));
 
         var last = await db.StaffPunches.AsNoTracking()
             .Where(p => p.WorkerId == worker.Id && p.WorkDate == today && !p.IsVoided)
@@ -197,6 +200,9 @@ public sealed class StaffAttendanceService(
             : null;
         if (worker is null) return StaffResult<StaffDayDetail>.Invalid("workerId", "Choose an office employee.");
         if (worker.UserId == actingUserId) return StaffResult<StaffDayDetail>.Forbidden(OwnAttendanceMessage);
+        if (worker.JoinDate > day)
+            return StaffResult<StaffDayDetail>.Invalid("date", string.Create(CultureInfo.InvariantCulture,
+                $"{worker.FullName} joins on {worker.JoinDate:dd MMM yyyy}. Choose that date or a later one."));
 
         var stamp = StaffTime.ToUtc(day, at);
         if (stamp > time.GetUtcNow().UtcDateTime) return StaffResult<StaffDayDetail>.Invalid("time", "The time cannot be in the future.");
