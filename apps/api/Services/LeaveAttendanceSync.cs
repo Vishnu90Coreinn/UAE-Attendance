@@ -23,7 +23,9 @@ public sealed class LeaveAttendanceSync(AppDbContext db, IPayrollPeriodLock peri
         var records = await db.Attendance.Where(a => a.WorkerId == leave.WorkerId && a.WorkDate >= leave.StartDate && a.WorkDate <= leave.EndDate)
             .ToDictionaryAsync(a => a.WorkDate, ct);
         var givenPaid = new List<DateOnly>();
-        for (var day = leave.StartDate; day <= leave.EndDate; day = day.AddDays(1))
+        // Leave days before the joining date get no attendance.
+        var first = worker.JoinDate is { } join && join > leave.StartDate ? join : leave.StartDate;
+        for (var day = first; day <= leave.EndDate; day = day.AddDays(1))
         {
             records.TryGetValue(day, out var record);
             var hours = 0m;

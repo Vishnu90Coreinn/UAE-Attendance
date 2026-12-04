@@ -15,6 +15,16 @@ public sealed record AttendanceResult(int StatusCode, AttendanceDayResponse? Day
 
 public sealed record AttendanceResult<T>(int StatusCode, T? Value = default, Dictionary<string, string[]>? Errors = null);
 
+public static class AttendanceQueries
+{
+    /// <summary>
+    /// Nobody has attendance before their joining date. A record dated earlier (marked before the joining date was entered
+    /// or moved) is kept, but it is not listed, approved or paid.
+    /// </summary>
+    public static IQueryable<Attendance> FromJoiningDate(this IQueryable<Attendance> records) =>
+        records.Where(a => a.Worker.JoinDate == null || a.WorkDate >= a.Worker.JoinDate);
+}
+
 public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeProvider time,
     IPayrollPeriodLock periodLock, IHttpContextAccessor httpContext)
 {
@@ -49,7 +59,12 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
                 if (!seen.Add(row.WorkerId)) Error("workerId", "Each worker may appear only once.");
                 if (!workers.TryGetValue(row.WorkerId, out var worker)) Error("workerId", "Worker does not exist.");
                 else if (!worker.IsActive && !existing.ContainsKey(row.WorkerId)) Error("workerId", "Inactive workers can only edit an existing record for this date.");
-                if (onLeave.TryGetValue(row.WorkerId, out var covering) && row.Status != LeaveAttendanceSync.AttendanceStatus(covering))
+                // Before the joining date only clearing an old entry is allowed.
+                var notJoined = workers.GetValueOrDefault(row.WorkerId)?.JoinDate > day;
+                if (notJoined && row.Status is not null)
+                    Error("status", string.Create(CultureInfo.InvariantCulture,
+                        $"{worker!.FullName} joins on {worker.JoinDate:dd MMM yyyy}. Attendance can be marked from that date."));
+                if (!notJoined && onLeave.TryGetValue(row.WorkerId, out var covering) && row.Status != LeaveAttendanceSync.AttendanceStatus(covering))
                     Error("status", $"This worker is on approved {covering}. Change the leave request instead.");
                 if (row.Status is not (null or "Present" or "Absent") && !LeaveEntitlements.IsLeave(row.Status)) Error("status", "Choose Present, Absent, Annual Leave, Sick Leave, Emergency Leave or Not recorded.");
                 ValidateHours(row.BasicHours, "basicHours");
@@ -65,7 +80,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
                     if (row.BasicHours + row.OvertimeHours > 24) Error("overtimeHours", "Total hours cannot exceed 24.");
                 }
                 if (row.Status is null && (row.BasicHours != 0 || row.OvertimeHours != 0)) Error("status", "Not recorded requires zero hours.");
-                if (!manager && !onLeave.ContainsKey(row.WorkerId) && existing.TryGetValue(row.WorkerId, out var approvedRecord) && approvedRecord.ApprovalStatus == ApprovalStatuses.Approved
+                if (!manager && !notJoined && !onLeave.ContainsKey(row.WorkerId) && existing.TryGetValue(row.WorkerId, out var approvedRecord) && approvedRecord.ApprovalStatus == ApprovalStatuses.Approved
                     && ChangesRecord(approvedRecord, row))
                     Error("status", "This entry is already approved. Ask a Manager to change it.");
             }
@@ -141,12 +156,15 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
     private async Task<AttendanceDayResponse> ReadRowsAsync(DateOnly date, CancellationToken ct)
     {
         var settings = await db.PayrollSettings.AsNoTracking().SingleAsync(ct);
-        var records = await db.Attendance.AsNoTracking().Where(a => a.WorkDate == date).ToDictionaryAsync(a => a.WorkerId, ct);
+        var finalised = await periodLock.IsFinalisedAsync(db, date, ct);
+        // A finalised month is history and is shown as it stands; an open one starts each worker at their joining date.
+        var saved = db.Attendance.AsNoTracking().Where(a => a.WorkDate == date);
+        var records = await (finalised ? saved : saved.FromJoiningDate()).ToDictionaryAsync(a => a.WorkerId, ct);
         var ids = records.Keys.ToArray();
-        var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker && (w.IsActive || ids.Contains(w.Id))).OrderBy(w => w.WorkerCode).ToListAsync(ct);
+        var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker && (w.IsActive || ids.Contains(w.Id))
+            && (finalised || w.JoinDate == null || w.JoinDate <= date)).OrderBy(w => w.WorkerCode).ToListAsync(ct);
         var holiday = await db.PublicHolidays.AsNoTracking().Where(h => h.Date == date).Select(h => h.Name).FirstOrDefaultAsync(ct);
         var sunday = date.DayOfWeek == DayOfWeek.Sunday;
-        var finalised = await periodLock.IsFinalisedAsync(db, date, ct);
         // R9: a finalised month's figures come only from the payroll snapshot (frozen per-worker rates).
         var frozen = finalised
             ? await db.PayrollDetails.AsNoTracking().Where(d => d.Period.Year == date.Year && d.Period.Month == date.Month)
@@ -219,7 +237,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
         {
             if (await periodLock.IsFinalisedAsync(db, day, ct)) return new(409);
             var filter = workerIds is { Count: > 0 } ? workerIds.ToArray() : null;
-            var submitted = await db.Attendance.Where(a => a.WorkDate == day && a.ApprovalStatus == ApprovalStatuses.Submitted
+            var submitted = await db.Attendance.FromJoiningDate().Where(a => a.WorkDate == day && a.ApprovalStatus == ApprovalStatuses.Submitted
                 && (filter == null || filter.Contains(a.WorkerId))).ToListAsync(ct);
             if (filter is not null && submitted.Count != filter.Distinct().Count())
                 return Invalid("workerIds", "Some of the chosen entries are not waiting for approval. Reload and try again.");
@@ -252,7 +270,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
     /// <summary>Entries waiting for the manager, and entries sent back that the supervisor must correct, grouped by date.</summary>
     public async Task<AttendanceSummaryResponse> SummaryAsync(CancellationToken ct)
     {
-        var counts = await db.Attendance.AsNoTracking()
+        var counts = await db.Attendance.AsNoTracking().FromJoiningDate()
             .Where(a => a.ApprovalStatus != ApprovalStatuses.Approved)
             .GroupBy(a => new { a.WorkDate, a.ApprovalStatus })
             .Select(g => new { g.Key.WorkDate, g.Key.ApprovalStatus, Count = g.Count() }).ToListAsync(ct);
@@ -274,16 +292,16 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
         if (!TryDate(to, out var end)) return new(400, Errors: FieldError("to", "Choose a valid date in YYYY-MM-DD format that is not in the future."));
         if (days is < 1 or > MaxTrendDays) return new(400, Errors: FieldError("days", $"Choose between 1 and {MaxTrendDays} days."));
         var start = end.AddDays(1 - days);
-        var records = await db.Attendance.AsNoTracking().Where(a => a.WorkDate >= start && a.WorkDate <= end)
+        var records = await db.Attendance.AsNoTracking().FromJoiningDate().Where(a => a.WorkDate >= start && a.WorkDate <= end)
             .Select(a => new { a.WorkDate, a.WorkerId, a.Status }).ToListAsync(ct);
-        var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker).Select(w => new { w.Id, w.IsActive }).ToListAsync(ct);
-        var active = workers.Where(w => w.IsActive).Select(w => w.Id).ToHashSet();
+        var workers = await db.Workers.AsNoTracking().Where(w => w.Category == WorkerCategories.Worker).Select(w => new { w.Id, w.IsActive, w.JoinDate }).ToListAsync(ct);
         var byDay = records.ToLookup(r => r.WorkDate);
         var holidays = await db.PublicHolidays.AsNoTracking().Where(h => h.Date >= start && h.Date <= end).ToDictionaryAsync(h => h.Date, h => h.Name, ct);
         var result = Enumerable.Range(0, days).Select(offset =>
         {
             var day = start.AddDays(offset);
             var rows = byDay[day].ToList();
+            var active = workers.Where(w => w.IsActive && !(w.JoinDate > day)).Select(w => w.Id).ToHashSet();
             var inactiveWithRecord = rows.Count(r => !active.Contains(r.WorkerId));
             return new AttendanceTrendDay(day, rows.Count(r => r.Status == "Present"), rows.Count(r => r.Status == "Absent"),
                 rows.Count(r => LeaveEntitlements.IsLeave(r.Status)), active.Count + inactiveWithRecord - rows.Count, active.Count + inactiveWithRecord, holidays.GetValueOrDefault(day));
