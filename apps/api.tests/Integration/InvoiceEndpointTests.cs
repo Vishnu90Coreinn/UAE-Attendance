@@ -727,6 +727,21 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task BrandingLogo_IsReadableWithoutSigningIn_OnlyOnceUploaded()
+    {
+        var token = await ManagerToken();
+        await api.SendAsync(HttpMethod.Delete, "/api/documents/images/logo", token: token);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.GetAsync("/api/branding/logo")).StatusCode);
+
+        var png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+        await api.PostAsync("/api/documents/images/logo", new { imageBase64 = png }, token);
+        var image = await api.Client.GetAsync("/api/branding/logo");
+        Assert.Equal("image/png", image.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(Convert.FromBase64String(png), await image.Content.ReadAsByteArrayAsync());
+        await api.SendAsync(HttpMethod.Delete, "/api/documents/images/logo", token: token);
+    }
+
+    [Fact]
     public async Task Pdf_PrintsTheUploadedStamp_AndReportsItOnTheCompany()
     {
         var token = await ManagerToken();

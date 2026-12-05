@@ -11,7 +11,7 @@ namespace HrPayroll.Api.Tests.Integration;
 /// <summary>Every endpoint says who may call it, so a new one cannot be left open to any signed-in user by accident.</summary>
 public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClassFixture<AccessSnapshotFixture>
 {
-    /// <summary>Endpoints that are open on purpose without a permission key: sign-in, health, phone notifications, self-service, the company name.</summary>
+    /// <summary>Endpoints that are open on purpose without a permission key: sign-in, health, phone notifications, self-service, the company name and logo.</summary>
     private static bool OpenOnPurpose(ControllerActionDescriptor action) => OpenOnPurpose(action.AttributeRouteInfo!.Template!)
         // Reading the company settings heads every screen; changing them needs a key.
         || (action.AttributeRouteInfo.Template == "api/settings/payroll" && action.ActionName == "GetPayroll");
@@ -19,6 +19,7 @@ public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClas
     private static bool OpenOnPurpose(string template) =>
         template.StartsWith("api/auth/", StringComparison.Ordinal)
         || template == "api/health"
+        || template == "api/branding/logo"                                                        // the sign-in page shows it
         || template.StartsWith("api/push/", StringComparison.Ordinal)
         || template.StartsWith("api/staff/me", StringComparison.Ordinal)
         || template.StartsWith("api/staff/punches/{id:long}/selfie", StringComparison.Ordinal)   // checked in the action: own, or staff attendance

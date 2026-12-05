@@ -14,7 +14,7 @@ namespace HrPayroll.Api.Services.Staff;
 public sealed record LeaveExportFilter(string? Status, string? Search, DateOnly? From, DateOnly? To);
 
 public sealed class StaffExportService(
-    AppDbContext db, StaffAttendanceService attendance, StaffLeaveService leave, Microsoft.Extensions.Configuration.IConfiguration configuration)
+    AppDbContext db, StaffAttendanceService attendance, StaffLeaveService leave, Microsoft.Extensions.Configuration.IConfiguration configuration, CompanyLogo companyLogo)
 {
     public sealed record Table(string Title, string Subtitle, string FileStem, (string Title, double Weight, bool Right)[] Columns, List<string[]> Rows, string[] Notes);
 
@@ -201,7 +201,7 @@ public sealed class StaffExportService(
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             var details = PdfText.Letterhead(configuration, company.ContactEmail, phone);
 
             var pages = new List<PdfCanvas>();

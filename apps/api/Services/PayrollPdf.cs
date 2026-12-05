@@ -11,7 +11,7 @@ namespace HrPayroll.Api.Services;
 public sealed class PdfTextNotSupportedException(Exception inner) : Exception("The payroll PDF contains unsupported text.", inner);
 
 /// <summary>A4 payroll report with the company letterhead, embedded openly licensed fonts and selectable text.</summary>
-public sealed class PayrollPdf(IConfiguration? configuration = null)
+public sealed class PayrollPdf(IConfiguration? configuration = null, CompanyLogo? companyLogo = null)
 {
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
@@ -29,7 +29,7 @@ public sealed class PayrollPdf(IConfiguration? configuration = null)
         using var document = new PdfDocumentBuilder();
         var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
         var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-        var logo = PdfText.Asset("logo.png");
+        var logo = CompanyLogo.ForPdf(companyLogo);
         var details = PdfText.Letterhead(configuration, report.Company.ContactEmail);
         var pages = new List<PdfPageBuilder>();
         PdfCanvas cv = null!;
@@ -105,7 +105,7 @@ public sealed class PayrollPdf(IConfiguration? configuration = null)
                 return;
             }
             // Continuation pages carry a slim running header instead of the full letterhead.
-            cv.Image(logo, Left, 792, Left + 46, 822);
+            cv.Logo(logo, Left, 792, Left + 46, 822);
             cv.Text(cv.Fit(report.Company.CompanyName, 400, 9, true), 94, 808, 9, true, PdfStyle.Teal);
             cv.Text($"Payroll Report, Month: {report.Period} (continued)", 94, 796, 7.8, false, PdfStyle.Muted);
             PdfLetterhead.Accent(cv, 784);
