@@ -28,9 +28,9 @@ public sealed class FinanceLedgerExportService(FinanceLedgerService ledger, Staf
     private async Task<FinReportFile> FileAsync(StaffExportService.Table table, IReadOnlyList<string[]> csv, string stem, string sheet, FinReportFormat format, CancellationToken ct)
     {
         if (format == FinReportFormat.Csv) return new(Csv(csv), stem + ".csv", "text/csv; charset=utf-8");
-        var company = await staffExports.CompanyAsync(ct);
+        var (company, phone) = await staffExports.FinanceCompanyAsync(ct);
         return format == FinReportFormat.Pdf
-            ? new(staffExports.BuildPdf([table], company, Footer), stem + ".pdf", AttendanceExportService.PdfType)
+            ? new(staffExports.BuildPdf([table], company, Footer, phone), stem + ".pdf", AttendanceExportService.PdfType)
             : new(StaffExportService.Workbook([(sheet, table)], company), stem + ".xlsx", AttendanceExportService.ExcelType);
     }
 

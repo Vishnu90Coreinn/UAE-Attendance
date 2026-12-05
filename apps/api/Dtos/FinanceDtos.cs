@@ -347,7 +347,10 @@ public sealed record BalanceSheet(
 
 // ---- VAT return (the company is VAT-registered) ----------------------------------------------------------------------
 
-public sealed record FinVatRow(int TaxTypeId, string TaxType, string Treatment, decimal Rate, int Count, decimal Net, decimal Vat, decimal RecoverableVat = 0m);
+public sealed record FinVatRow(int TaxTypeId, string TaxType, string Treatment, decimal Rate, int Count, decimal Net, decimal Vat, decimal RecoverableVat = 0m, IReadOnlyList<FinVatLine>? Lines = null);
+
+/// <summary>One document behind a VAT figure. <c>Source</c> is Invoice, Bill, Income or Expense; <c>Number</c> is its own number.</summary>
+public sealed record FinVatLine(string Source, int Id, string Number, string Date, string Party, decimal Net, decimal Vat, decimal RecoverableVat);
 
 /// <summary>Entries in the period with no VAT type recorded: they are left out of the return until one is chosen.</summary>
 public sealed record FinVatUnrecorded(int Count, decimal Amount);

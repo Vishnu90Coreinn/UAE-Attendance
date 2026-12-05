@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Receipt } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Download, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getFinVatFile, getFinanceTaxPeriod, type FinanceTaxPeriodSettings, getFinVatReport, type FinReportFormat, type FinVatReport, type FinVatRow } from "../../api/finance";
 import { ApiError } from "../../api/client";
@@ -29,9 +29,12 @@ function failure(error: unknown): string {
 }
 
 function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; vatLabel: string }) {
+  const [open, setOpen] = useState<number[]>([]);
+  const toggle = (id: number) => setOpen((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
+  const recoverable = (value: number) => vatLabel === "VAT / recoverable" && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(value)}</span>;
   return (
     <Card>
-      <CardHeader title={title} />
+      <CardHeader title={title} description={rows.some((r) => r.lines?.length) ? "Select a VAT type to see the bills behind its total." : undefined} />
       {rows.length === 0 ? (
         <p className="border-t border-line px-5 py-4 text-sm text-ink-600">Nothing with a VAT type in this period.</p>
       ) : (
@@ -47,14 +50,37 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r) => (
-                <tr key={r.taxTypeId}>
-                  <td className="px-4 py-2.5 text-ink-900">{r.taxType}{r.rate > 0 && <span className="ml-2 text-[13px] text-ink-500">{r.rate}%</span>}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(r.net)}</td>
-                  <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(r.vat))}>{formatMoney(r.vat)}{vatLabel === "VAT / recoverable" && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(r.recoverableVat ?? r.vat)}</span>}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const expanded = open.includes(r.taxTypeId);
+                const Chevron = expanded ? ChevronDown : ChevronRight;
+                return (
+                  <Fragment key={r.taxTypeId}>
+                    <tr>
+                      <td className="px-4 py-2.5 text-ink-900">
+                        <button type="button" aria-expanded={expanded} onClick={() => toggle(r.taxTypeId)} className="flex min-h-9 items-center gap-1.5 text-left font-medium text-brand-700 hover:underline">
+                          <Chevron aria-hidden="true" size={16} className="shrink-0" />
+                          <span>{r.taxType}</span>
+                        </button>
+                        {r.rate > 0 && <span className="ml-5 text-[13px] text-ink-500">{r.rate}%</span>}
+                      </td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(r.net)}</td>
+                      <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(r.vat))}>{formatMoney(r.vat)}{recoverable(r.recoverableVat ?? r.vat)}</td>
+                    </tr>
+                    {expanded && r.lines?.map((l) => (
+                      <tr key={`${l.source}-${l.id}`} className="bg-ink-50/60 text-[13px]">
+                        <td colSpan={2} className="break-words py-2 pl-9 pr-4">
+                          <span className="font-semibold text-ink-900">{l.number}</span>
+                          {l.party && <span className="text-ink-800"> · {l.party}</span>}
+                          <span className="block text-xs text-ink-600">{l.source} · {formatDay(l.date)}</span>
+                        </td>
+                        <td className="px-4 py-2 text-right tabular-nums">{formatMoney(l.net)}</td>
+                        <td className={cx("px-4 py-2 text-right tabular-nums", quietZero(l.vat))}>{formatMoney(l.vat)}{recoverable(l.recoverableVat)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
