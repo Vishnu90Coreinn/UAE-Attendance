@@ -108,9 +108,9 @@ public sealed class FinanceReportExportService(FinanceReportService reports, Sta
         var detail = new StaffExportService.Table("BILLS BEHIND THE TOTALS", $"{Day(v.From)} to {Day(v.To)}  |  AED", stem,
             [("DATE", 1.05, false), ("NUMBER", 1.25, false), ("TYPE", 2.7, false), ("NAME", 2, false), ("NET", 1, true), ("VAT", 0.9, true)],
             bills.Select(b => new[] { Day(b.Line.Date), b.Line.Number, $"{b.Section}: {b.TaxType}", Name(b.Line.Party), Money(b.Line.Net), Money(b.Vat) }).ToList(), []);
-        var company = await staffExports.CompanyAsync(ct);
+        var (company, phone) = await staffExports.FinanceCompanyAsync(ct);
         return FinResult<FinReportFile>.Ok(format == FinReportFormat.Pdf
-            ? new(staffExports.BuildPdf([table, detail], company, Footer), stem + ".pdf", AttendanceExportService.PdfType)
+            ? new(staffExports.BuildPdf([table, detail], company, Footer, phone), stem + ".pdf", AttendanceExportService.PdfType)
             : new(StaffExportService.Workbook([("VAT return", table), ("Bills", detail)], company), stem + ".xlsx", AttendanceExportService.ExcelType));
     }
 
@@ -175,9 +175,9 @@ public sealed class FinanceReportExportService(FinanceReportService reports, Sta
 
         if (format == FinReportFormat.Csv) return FinResult<FinReportFile>.Ok(new(Csv(r), stem + ".csv", "text/csv; charset=utf-8"));
 
-        var company = await staffExports.CompanyAsync(ct);
+        var (company, phone) = await staffExports.FinanceCompanyAsync(ct);
         if (format == FinReportFormat.Pdf)
-            return FinResult<FinReportFile>.Ok(new(staffExports.BuildPdf([accounts, cashFlow, monthsTable, income, expenses, expensePayees, incomePayees, enteredBy, partnersTable], company, Footer), stem + ".pdf", AttendanceExportService.PdfType));
+            return FinResult<FinReportFile>.Ok(new(staffExports.BuildPdf([accounts, cashFlow, monthsTable, income, expenses, expensePayees, incomePayees, enteredBy, partnersTable], company, Footer, phone), stem + ".pdf", AttendanceExportService.PdfType));
 
         var entries = await reports.EntriesAsync(r.From, r.To, ct);
         var detail = new StaffExportService.Table("ENTRIES", subtitle, stem,
