@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetFile, apiPost, apiPut } from "./client";
 
 export interface DocumentSettings {
   companyName: string;
@@ -33,6 +33,14 @@ export function getDocumentSettings(): Promise<DocumentSettings> {
 }
 export function updateDocumentSettings(input: DocumentSettingsInput): Promise<DocumentSettings> {
   return apiPut<DocumentSettings>("/api/documents/settings", input);
+}
+/** The uploaded picture itself. The server answers PNG or JPEG, and the request has to name which one it expects. */
+export async function getDocumentImage(kind: DocumentImageKind): Promise<Blob> {
+  try {
+    return await apiGetFile(`/api/documents/images/${kind}`, "image/png");
+  } catch {
+    return apiGetFile(`/api/documents/images/${kind}`, "image/jpeg");
+  }
 }
 export function uploadDocumentImage(kind: DocumentImageKind, imageBase64: string): Promise<DocumentSettings> {
   return apiPost<DocumentSettings>(`/api/documents/images/${kind}`, { imageBase64 });
