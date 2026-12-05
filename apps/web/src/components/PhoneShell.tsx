@@ -1,3 +1,4 @@
+import { BrandLogo } from "./BrandLogo";
 import { useState, type ReactNode } from "react";
 import { Bell, BellOff, CircleUserRound, Ellipsis, KeyRound, LogOut } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
@@ -82,7 +83,7 @@ export function PhoneShell({ companyName, user, attendanceAttention, onChangePas
 
       <header className="sticky top-0 z-30 border-b border-line bg-white pt-[env(safe-area-inset-top)] text-ink-900">
         <div className="flex min-h-14 items-center gap-3 px-4 py-2">
-          <img src="/icons/favicon-48.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg border border-line bg-white p-0.5" />
+          <BrandLogo fallback="/icons/favicon-48.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-lg border border-line bg-white p-0.5" />
           <h1 className="min-w-0 flex-1 truncate text-sm font-bold leading-tight text-ink-900" title={companyName}>{companyName}</h1>
           {user && (
             <button

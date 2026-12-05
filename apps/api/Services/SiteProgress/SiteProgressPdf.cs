@@ -10,7 +10,7 @@ namespace HrPayroll.Api.Services;
 /// The site progress reports as A4 PDFs: the current status (summary figures, floors table with totals, signature blocks)
 /// and a month (totals, a chart of what was installed each day, then each saved day with the floors that changed).
 /// </summary>
-public sealed class SiteProgressPdf(IConfiguration configuration)
+public sealed class SiteProgressPdf(IConfiguration configuration, CompanyLogo companyLogo)
 {
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
@@ -26,7 +26,7 @@ public sealed class SiteProgressPdf(IConfiguration configuration)
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             var images = new Dictionary<byte[], PdfPageBuilder.AddedImage>();
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
             var date = DateOnly.ParseExact(report.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("dd MMMM yyyy", CultureInfo.InvariantCulture);
@@ -160,7 +160,7 @@ public sealed class SiteProgressPdf(IConfiguration configuration)
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             var images = new Dictionary<byte[], PdfPageBuilder.AddedImage>();
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
             var first = DateOnly.ParseExact(history.Month, "yyyy-MM", CultureInfo.InvariantCulture);

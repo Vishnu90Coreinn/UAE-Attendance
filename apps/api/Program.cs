@@ -76,6 +76,7 @@ builder.Services.AddScoped<LeaveService>();
 builder.Services.AddScoped<LeaveBalanceService>();
 builder.Services.AddScoped<LeaveAttendanceSync>();
 builder.Services.AddScoped<PayrollService>();
+builder.Services.AddSingleton<CompanyLogo>();
 builder.Services.AddSingleton<PayrollPdf>();
 builder.Services.AddSingleton<PayslipPdf>();
 builder.Services.AddSingleton<WorkerProfilePdf>();

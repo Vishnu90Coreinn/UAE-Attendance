@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "./contexts/AuthContext";
 import { registerServiceWorker } from "./registerServiceWorker";
+import { showUploadedLogoAsTabIcon } from "./brandLogo";
 import "./styles.css";
 
 const router = createBrowserRouter([
@@ -24,3 +25,4 @@ createRoot(document.getElementById("root")!).render(
 );
 
 registerServiceWorker();
+showUploadedLogoAsTabIcon();

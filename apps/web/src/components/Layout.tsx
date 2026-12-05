@@ -1,3 +1,4 @@
+import { BrandLogo } from "./BrandLogo";
 import { useEffect, useState } from "react";
 import { Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -133,7 +134,7 @@ export function Layout() {
         >
           {sidebarCollapsed ? <PanelLeftOpen aria-hidden="true" size={20} /> : <PanelLeftClose aria-hidden="true" size={20} />}
         </button>
-        <img src="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
+        <BrandLogo fallback="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
         <div className="min-w-0 max-w-[30rem] shrink">
           <h1 className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
             {companySettings?.companyName ?? COMPANY_NAME}

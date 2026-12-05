@@ -14,7 +14,7 @@ public sealed record StaffPayslipData(
 /// One A4 payslip per office employee, in the same layout as the site workers' payslip: details, earnings, deductions,
 /// net salary payable, acknowledgment and signatures. It also shows the attendance the month's figures come from.
 /// </summary>
-public sealed class StaffPayslipPdf(IConfiguration configuration)
+public sealed class StaffPayslipPdf(IConfiguration configuration, CompanyLogo companyLogo)
 {
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
@@ -33,7 +33,7 @@ public sealed class StaffPayslipPdf(IConfiguration configuration)
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             foreach (var slip in slips)
                 Draw(new PdfCanvas(document.AddPage(PageSize.A4), regular, bold), company, slip, logo);
             return document.Build();

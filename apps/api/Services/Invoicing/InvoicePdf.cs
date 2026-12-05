@@ -88,8 +88,7 @@ public sealed class InvoicePdf
         var textLeft = Left;
         if (logo is { Length: > 8 } && (IsPng(logo) || logo[0] == 0xFF))
         {
-            if (IsPng(logo)) cv.Image(logo, Left, 757, Left + 70, 808);
-            else cv.Jpeg(logo, Left, 757, 70, 51);
+            cv.Logo(logo, Left, 757, Left + 70, 808);
             textLeft = Left + 82;
         }
         var y = 797.0;

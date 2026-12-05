@@ -7,6 +7,7 @@ import {
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { Button, Card, CardHeader, Textarea } from "../../ui";
+import { trimLogo } from "./trimLogo";
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
@@ -34,7 +35,7 @@ const FIELDS: { key: TextKey; label: string; max: number; group: Group }[] = [
 ];
 
 const IMAGES: { kind: DocumentImageKind; label: string; flag: "hasLogo" | "hasSeal" | "hasSignature"; hint: string }[] = [
-  { kind: "logo", label: "Company logo", flag: "hasLogo", hint: "Shown on invoices." },
+  { kind: "logo", label: "Company logo", flag: "hasLogo", hint: "Shown across the application and on its documents. Blank borders are trimmed." },
   { kind: "seal", label: "Company seal", flag: "hasSeal", hint: "Shown on letters, certificates and tax invoices." },
   { kind: "signature", label: "Signature", flag: "hasSignature", hint: "Shown on letters and certificates." },
 ];
@@ -117,7 +118,7 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
     if (!["image/png", "image/jpeg"].includes(file.type)) return setFailure("Choose a PNG or JPEG picture.");
     if (file.size > MAX_IMAGE_BYTES) return setFailure("The picture must be 1 MB or smaller.");
     try {
-      setSettings(await uploadDocumentImage(kind, await toBase64(file)));
+      setSettings(await uploadDocumentImage(kind, await toBase64(kind === "logo" ? await trimLogo(file, MAX_IMAGE_BYTES) : file)));
       setRevision((n) => n + 1);
       setSuccess("Picture saved.");
     } catch (error) {

@@ -17,7 +17,7 @@ public sealed record LeaveExportResult(
 /// The leave requests that touch one calendar month, for every worker or a single one, as a printable PDF or an Excel sheet.
 /// A request that spans two months appears in both, with the days that fall inside the month counted separately.
 /// </summary>
-public sealed class LeaveExportService(AppDbContext db, Microsoft.Extensions.Configuration.IConfiguration configuration)
+public sealed class LeaveExportService(AppDbContext db, Microsoft.Extensions.Configuration.IConfiguration configuration, CompanyLogo companyLogo)
 {
     public async Task<LeaveExportResult> ExportAsync(string? month, string? workerId, AttendanceExportFormat format, CancellationToken ct)
     {
@@ -157,7 +157,7 @@ public sealed class LeaveExportService(AppDbContext db, Microsoft.Extensions.Con
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
 
             var columns = new List<(string Title, double Width, bool RightAlign)>

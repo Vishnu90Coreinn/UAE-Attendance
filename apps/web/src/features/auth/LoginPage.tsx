@@ -1,3 +1,4 @@
+import { BrandLogo } from "../../components/BrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
@@ -91,8 +92,8 @@ export function LoginPage() {
         <Skyline className="h-16 lg:h-[34%] short:hidden" />
 
         <header className="anim-rise relative flex items-center gap-4 px-6 pt-5 max-lg:flex-col max-lg:gap-2 sm:pt-8 max-lg:text-center lg:px-10 xl:px-14 short:flex-row short:justify-center short:pt-3 short:text-left">
-          <img
-            src="/icons/icon-192.png"
+          <BrandLogo
+            fallback="/icons/icon-192.png"
             alt=""
             width={72}
             height={72}

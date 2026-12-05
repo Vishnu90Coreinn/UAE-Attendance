@@ -88,6 +88,35 @@ internal sealed class PdfCanvas(
     }
 
     /// <summary>Pages of one document can pass the same <c>images</c> cache so a repeated logo is embedded once.</summary>
+    /// <summary>
+    /// A PNG or JPEG logo fitted inside the box with its shape kept, against the left edge: the space it takes never
+    /// depends on the picture's pixel size. One that cannot be embedded is replaced by the built-in logo.
+    /// </summary>
+    public void Logo(byte[] data, double left, double bottom, double right, double top)
+    {
+        if (!TryLogo(data, left, bottom, right, top)) TryLogo(PdfText.Asset("logo.png"), left, bottom, right, top);
+    }
+
+    private bool TryLogo(byte[] data, double left, double bottom, double right, double top)
+    {
+        var size = LetterPdf.ImageSize.Read(data);
+        if (size is null) return false;
+        var scale = Math.Min((right - left) / size.Value.Width, (top - bottom) / size.Value.Height);
+        var w = size.Value.Width * scale;
+        var h = size.Value.Height * scale;
+        var y = bottom + (top - bottom - h) / 2;
+        try
+        {
+            if (size.Value.Jpeg) Jpeg(data, left, y, w, h);
+            else Image(data, left, y, left + w, y + h);
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
     public void Image(byte[] png, double left, double bottom, double right, double top)
     {
         var box = new PdfRectangle(left, bottom, right, top);
@@ -111,7 +140,7 @@ internal static class PdfLetterhead
     public static double Draw(PdfCanvas cv, byte[] logo, PayrollCompany company, PdfText.LetterheadDetails details,
         string title, string subtitle, string? badge)
     {
-        cv.Image(logo, Left, 767, Left + 62, 808);
+        cv.Logo(logo, Left, 767, Left + 62, 808);
 
         const double textLeft = 112;
         var y = 797.0;
