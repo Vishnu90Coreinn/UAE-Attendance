@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.mocked(invoicesApi.listInvoiceClients).mockResolvedValue([]);
   vi.mocked(invoicesApi.getInvoice).mockResolvedValue(invoice());
   vi.mocked(settingsApi.getDocumentSettings).mockResolvedValue({
-    companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", trn: "", bankName: "",
+    companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", financeMobile: "", financeEmail: "", trn: "", bankName: "",
     accountName: "", accountNumber: "", iban: "", defaultPaymentTerms: "Due on Receipt", defaultInvoiceNotes: "Thank you!", nextInvoiceNumber: 185,
     signerName: "", signerTitle: "", hasLogo: false, hasSeal: false, hasSignature: false,
   });

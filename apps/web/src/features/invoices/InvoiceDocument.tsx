@@ -36,6 +36,7 @@ export function InvoiceDocument({ invoice }: Props) {
             )}
             <div className="mt-1 space-y-0.5 text-xs text-ink-600">
               {c.mobile && <p>Mobile: {c.mobile}</p>}
+              {c.email && <p className="break-all">Email: {c.email}</p>}
               {c.address1 && <p>{c.address1}</p>}
               {c.address2 && <p>{c.address2}</p>}
               {c.trn && <p>TRN: {c.trn}</p>}

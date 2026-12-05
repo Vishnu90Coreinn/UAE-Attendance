@@ -8,7 +8,7 @@ import { CompanyDocumentsCard } from "./CompanyDocumentsCard";
 vi.mock("../../api/documentSettings");
 
 const settings: DocumentSettings = {
-  companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", trn: "",
+  companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", financeMobile: "", financeEmail: "", trn: "",
   bankName: "", accountName: "", accountNumber: "", iban: "", defaultPaymentTerms: "Due on Receipt", defaultInvoiceNotes: "Thanks",
   nextInvoiceNumber: 185, signerName: "", signerTitle: "", hasLogo: false, hasSeal: true, hasSignature: false,
 };
@@ -52,4 +52,15 @@ it("rejects a non-image file before uploading", async () => {
   await user.upload(input, new File(["x"], "logo.svg", { type: "image/svg+xml" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Choose a PNG or JPEG picture.");
   expect(api.uploadDocumentImage).not.toHaveBeenCalled();
+});
+
+it("previews an uploaded picture and offers it for download, even when read only", async () => {
+  vi.mocked(api.getDocumentImage).mockResolvedValue(new Blob(["x"], { type: "image/png" }));
+  URL.createObjectURL = vi.fn(() => "blob:seal");
+  URL.revokeObjectURL = vi.fn();
+  render(<CompanyDocumentsCard readOnly />);
+  expect(await screen.findByRole("img", { name: "Uploaded company seal" })).toHaveAttribute("src", "blob:seal");
+  expect(screen.getByRole("link", { name: "Download company seal" })).toHaveAttribute("download", "company-seal.png");
+  expect(screen.queryByRole("button", { name: /Replace company seal/ })).not.toBeInTheDocument();
+  expect(api.getDocumentImage).toHaveBeenCalledTimes(1);
 });

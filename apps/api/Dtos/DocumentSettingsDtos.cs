@@ -4,13 +4,14 @@ namespace HrPayroll.Api.Dtos;
 public sealed record DocumentSettingsRequest(
     string? CompanyName, string? CompanySubtitle, string? CompanyNameAr, string? Mobile, string? Address1, string? Address2,
     string? Email, string? Trn, string? BankName, string? AccountName, string? AccountNumber, string? Iban,
-    string? DefaultPaymentTerms, string? DefaultInvoiceNotes, string? SignerName, string? SignerTitle);
+    string? DefaultPaymentTerms, string? DefaultInvoiceNotes, string? SignerName, string? SignerTitle,
+    string? FinanceMobile = null, string? FinanceEmail = null);
 
 public sealed record DocumentSettingsResponse(
     string CompanyName, string CompanySubtitle, string CompanyNameAr, string Mobile, string Address1, string Address2,
     string Email, string Trn, string BankName, string AccountName, string AccountNumber, string Iban,
     string DefaultPaymentTerms, string DefaultInvoiceNotes, int NextInvoiceNumber, string SignerName, string SignerTitle,
-    bool HasLogo, bool HasSeal, bool HasSignature);
+    bool HasLogo, bool HasSeal, bool HasSignature, string FinanceMobile, string FinanceEmail);
 
 /// <summary>Body of an image upload: the picture as base64 (PNG or JPEG, at most 1 MB).</summary>
 public sealed record DocumentImageRequest(string? ImageBase64);

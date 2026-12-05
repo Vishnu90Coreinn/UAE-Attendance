@@ -18,6 +18,10 @@ public sealed class DocumentSettings
     public string Address1 { get; set; } = "";
     public string Address2 { get; set; } = "";
     public string Email { get; set; } = "";
+
+    /// <summary>Contacts printed on invoices and vouchers. Blank means use <see cref="Mobile"/> / <see cref="Email"/>, which HR documents print.</summary>
+    public string FinanceMobile { get; set; } = "";
+    public string FinanceEmail { get; set; } = "";
     public string Trn { get; set; } = "";
     public string BankName { get; set; } = "";
     public string AccountName { get; set; } = "";

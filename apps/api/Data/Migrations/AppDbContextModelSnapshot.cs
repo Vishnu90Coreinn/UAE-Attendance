@@ -462,6 +462,16 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("FinanceEmail")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("FinanceMobile")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Iban")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -538,6 +548,8 @@ namespace HrPayroll.Api.Data.Migrations
                             DefaultInvoiceNotes = "Thank you for your business!",
                             DefaultPaymentTerms = "Due on Receipt",
                             Email = "hr@dxbaluminium.ae",
+                            FinanceEmail = "",
+                            FinanceMobile = "",
                             Iban = "",
                             Mobile = "+971557884821",
                             NextInvoiceNumber = 185,

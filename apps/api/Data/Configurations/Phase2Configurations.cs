@@ -21,6 +21,8 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
         b.Property(s => s.Address1).HasMaxLength(120).IsRequired();
         b.Property(s => s.Address2).HasMaxLength(120).IsRequired();
         b.Property(s => s.Email).HasMaxLength(120).IsRequired();
+        b.Property(s => s.FinanceMobile).HasMaxLength(30).IsRequired();
+        b.Property(s => s.FinanceEmail).HasMaxLength(120).IsRequired();
         b.Property(s => s.Trn).HasMaxLength(30).IsRequired();
         b.Property(s => s.BankName).HasMaxLength(80).IsRequired();
         b.Property(s => s.AccountName).HasMaxLength(120).IsRequired();
@@ -50,6 +52,8 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
             Address1 = "Um Hurair Second",
             Address2 = "Dubai Medical, Dubai, U.A.E.",
             Email = "hr@dxbaluminium.ae",
+            FinanceMobile = "",
+            FinanceEmail = "",
             Trn = "",
             BankName = "",
             AccountName = "",

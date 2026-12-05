@@ -345,6 +345,32 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("Renamed Co", draft.GetProperty("company").GetProperty("companyName").GetString());
     }
 
+    [Fact]
+    public async Task Invoice_PrintsTheFinanceContacts_AndFallsBackToTheHrOnesWhenBlank()
+    {
+        var token = await ManagerToken();
+        var settings = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/documents/settings", token));
+
+        var blank = (await CreateAsync(token)).GetProperty("company");
+        Assert.Equal(settings.GetProperty("mobile").GetString(), blank.GetProperty("mobile").GetString());
+        Assert.Equal(settings.GetProperty("email").GetString(), blank.GetProperty("email").GetString());
+
+        var body = System.Text.Json.Nodes.JsonNode.Parse(settings.GetRawText())!.AsObject();
+        body["financeMobile"] = "+971500000001";
+        body["financeEmail"] = "accounts@example.test";
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, "/api/documents/settings", body, token)).StatusCode);
+
+        var company = (await CreateAsync(token)).GetProperty("company");
+        Assert.Equal("+971500000001", company.GetProperty("mobile").GetString());
+        Assert.Equal("accounts@example.test", company.GetProperty("email").GetString());
+        var after = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/documents/settings", token));
+        Assert.Equal(settings.GetProperty("email").GetString(), after.GetProperty("email").GetString());
+
+        body["financeMobile"] = "";
+        body["financeEmail"] = "";
+        await api.SendAsync(HttpMethod.Put, "/api/documents/settings", body, token);
+    }
+
     // ----- cancel -----------------------------------------------------------------------------------------
 
     [Fact]
