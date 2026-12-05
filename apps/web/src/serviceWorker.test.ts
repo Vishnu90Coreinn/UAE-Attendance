@@ -37,14 +37,14 @@ it("caches only the offline page and its icon when it installs", async () => {
 });
 
 it("removes caches left by an older version and takes over open pages when it activates", async () => {
-  const { listeners, caches, self } = loadWorker({ cacheNames: ["hr-payroll-offline-v0", "hr-payroll-offline-v1"] });
+  const { listeners, caches, self } = loadWorker({ cacheNames: ["hr-payroll-offline-v1", "hr-payroll-offline-v2"] });
   const event = { waitUntil: vi.fn() };
 
   listeners.activate(event);
   await event.waitUntil.mock.calls[0][0];
 
   expect(caches.delete).toHaveBeenCalledTimes(1);
-  expect(caches.delete).toHaveBeenCalledWith("hr-payroll-offline-v0");
+  expect(caches.delete).toHaveBeenCalledWith("hr-payroll-offline-v1");
   expect(self.clients.claim).toHaveBeenCalled();
 });
 

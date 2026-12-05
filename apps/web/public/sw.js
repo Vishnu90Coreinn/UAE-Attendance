@@ -4,7 +4,7 @@
 // come from the network, so a deployment reaches every phone straight away and no pay data is stored by the worker.
 //
 // Hosting note: serve this file with `Cache-Control: no-cache` so browsers pick up a changed worker promptly.
-const CACHE = "hr-payroll-offline-v1";
+const CACHE = "hr-payroll-offline-v2";
 const OFFLINE_URL = "/offline.html";
 const OFFLINE_ASSETS = [OFFLINE_URL, "/icons/icon-192.png"];
 
