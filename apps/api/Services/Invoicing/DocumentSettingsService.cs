@@ -27,6 +27,8 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
         new("address1", 120, false, r => r.Address1, s => s.Address1, (s, v) => s.Address1 = v),
         new("address2", 120, false, r => r.Address2, s => s.Address2, (s, v) => s.Address2 = v),
         new("email", 120, false, r => r.Email, s => s.Email, (s, v) => s.Email = v),
+        new("financeMobile", 30, false, r => r.FinanceMobile, s => s.FinanceMobile, (s, v) => s.FinanceMobile = v),
+        new("financeEmail", 120, false, r => r.FinanceEmail, s => s.FinanceEmail, (s, v) => s.FinanceEmail = v),
         new("trn", 30, false, r => r.Trn, s => s.Trn, (s, v) => s.Trn = v),
         new("bankName", 80, false, r => r.BankName, s => s.BankName, (s, v) => s.BankName = v),
         new("accountName", 120, false, r => r.AccountName, s => s.AccountName, (s, v) => s.AccountName = v),
@@ -51,8 +53,9 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
             else if (value.Length > field.Max) errors[field.Key] = [$"Must be {field.Max} characters or fewer."];
             else values[field.Key] = value;
         }
-        if (values.TryGetValue("email", out var email) && email.Length > 0 && (!email.Contains('@') || email.Contains(' ')))
-            errors["email"] = ["Enter a valid email address."];
+        foreach (var key in new[] { "email", "financeEmail" })
+            if (values.TryGetValue(key, out var email) && email.Length > 0 && (!email.Contains('@') || email.Contains(' ')))
+                errors[key] = ["Enter a valid email address."];
         if (errors.Count > 0) return new(400, Errors: errors);
 
         var settings = await Load(ct, tracked: true);
@@ -137,5 +140,6 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
     private static DocumentSettingsResponse ToResponse(DocumentSettings s) => new(
         s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, s.Mobile, s.Address1, s.Address2, s.Email, s.Trn, s.BankName,
         s.AccountName, s.AccountNumber, s.Iban, s.DefaultPaymentTerms, s.DefaultInvoiceNotes, s.NextInvoiceNumber,
-        s.SignerName, s.SignerTitle, s.Logo is not null, s.Seal is not null, s.Signature is not null);
+        s.SignerName, s.SignerTitle, s.Logo is not null, s.Seal is not null, s.Signature is not null,
+        s.FinanceMobile, s.FinanceEmail);
 }

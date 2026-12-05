@@ -283,8 +283,8 @@ public sealed class FinanceVoucherService(AppDbContext db, IAuditLogger audit, D
         var voucher = await db.FinVouchers.AsNoTracking().SingleOrDefaultAsync(v => v.Id == id, ct);
         if (voucher is null) return FinResult<FinVoucherDocument>.NotFound("The voucher was not found.");
         var s = await documents.GetAsync(ct);
-        var company = new InvoiceCompany(s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, s.Mobile, s.Address1, s.Address2,
-            s.Email, s.Trn, s.BankName, s.AccountName, s.AccountNumber, s.Iban, s.HasLogo, s.HasSeal);
+        var company = new InvoiceCompany(s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, s.FinanceMobile.Length > 0 ? s.FinanceMobile : s.Mobile, s.Address1, s.Address2,
+            s.FinanceEmail.Length > 0 ? s.FinanceEmail : s.Email, s.Trn, s.BankName, s.AccountName, s.AccountNumber, s.Iban, s.HasLogo, s.HasSeal, FinanceContacts: true);
         return FinResult<FinVoucherDocument>.Ok(new((await ToResponsesAsync([voucher], ct))[0], company));
     }
 

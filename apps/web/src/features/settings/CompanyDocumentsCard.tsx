@@ -11,16 +11,19 @@ import { Button, Card, CardHeader, Textarea } from "../../ui";
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 type TextKey = keyof DocumentSettingsInput;
+type Group = "company" | "hr" | "finance" | "bank" | "defaults";
 
-const FIELDS: { key: TextKey; label: string; max: number; group: "company" | "bank" | "defaults" }[] = [
+const FIELDS: { key: TextKey; label: string; max: number; group: Group }[] = [
   { key: "companyName", label: "Letterhead company name", max: 120, group: "company" },
   { key: "companySubtitle", label: "Subtitle", max: 120, group: "company" },
   { key: "companyNameAr", label: "Company name (Arabic)", max: 160, group: "company" },
-  { key: "mobile", label: "Mobile", max: 30, group: "company" },
   { key: "address1", label: "Address line 1", max: 120, group: "company" },
   { key: "address2", label: "Address line 2", max: 120, group: "company" },
-  { key: "email", label: "Letterhead email", max: 120, group: "company" },
   { key: "trn", label: "Company TRN", max: 30, group: "company" },
+  { key: "mobile", label: "HR mobile", max: 30, group: "hr" },
+  { key: "email", label: "HR email", max: 120, group: "hr" },
+  { key: "financeMobile", label: "Finance mobile", max: 30, group: "finance" },
+  { key: "financeEmail", label: "Finance email", max: 120, group: "finance" },
   { key: "bankName", label: "Bank name", max: 80, group: "bank" },
   { key: "accountName", label: "Account name", max: 120, group: "bank" },
   { key: "accountNumber", label: "Account number", max: 40, group: "bank" },
@@ -131,7 +134,7 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
     }
   }
 
-  const group = (name: "company" | "bank" | "defaults") =>
+  const group = (name: Group) =>
     FIELDS.filter((f) => f.group === name).map((f) => (
       <TextField
         key={f.key} label={f.label} value={values[f.key]} maxLength={f.max} error={errors[f.key]}
@@ -148,6 +151,15 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
           <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <h3 id="company-documents-title" className="sr-only">Company documents settings</h3>
           <div className="grid gap-4 sm:grid-cols-2">{group("company")}</div>
+          <fieldset className="space-y-4">
+            <legend className="text-sm font-semibold text-ink-900">Contacts on HR documents (letters and certificates)</legend>
+            <div className="grid gap-4 sm:grid-cols-2">{group("hr")}</div>
+          </fieldset>
+          <fieldset className="space-y-4">
+            <legend className="text-sm font-semibold text-ink-900">Contacts on finance documents (invoices and vouchers)</legend>
+            <div className="grid gap-4 sm:grid-cols-2">{group("finance")}</div>
+            <p className="text-sm text-ink-600">A blank box uses the HR contact.</p>
+          </fieldset>
           <fieldset className="space-y-4">
             <legend className="text-sm font-semibold text-ink-900">Bank details (printed on invoices)</legend>
             <div className="grid gap-4 sm:grid-cols-2">{group("bank")}</div>

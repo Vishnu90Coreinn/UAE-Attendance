@@ -449,7 +449,12 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
     private async Task<InvoiceResponse> ToResponseAsync(Invoice i, CancellationToken ct)
     {
         InvoiceCompany company;
-        if (i.CompanyJson is not null) company = JsonSerializer.Deserialize<InvoiceCompany>(i.CompanyJson, JsonOptions)!;
+        if (i.CompanyJson is not null)
+        {
+            company = JsonSerializer.Deserialize<InvoiceCompany>(i.CompanyJson, JsonOptions)!;
+            // Invoices issued before finance contacts existed never printed an email, and the saved one is HR's.
+            if (!company.FinanceContacts) company = company with { Email = "" };
+        }
         else company = CompanyOf(await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct));
         var paid = i.Payments.Sum(p => p.Amount);
         var images = await db.DocumentSettings.AsNoTracking().Where(s => s.Id == DocumentSettings.SingletonId)
@@ -465,8 +470,10 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
     }
 
     private static InvoiceCompany CompanyOf(DocumentSettings s) => new(
-        s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, s.Mobile, s.Address1, s.Address2, s.Email, s.Trn, s.BankName,
-        s.AccountName, s.AccountNumber, s.Iban, s.Logo is not null, s.Seal is not null);
+        s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, Or(s.FinanceMobile, s.Mobile), s.Address1, s.Address2, Or(s.FinanceEmail, s.Email), s.Trn, s.BankName,
+        s.AccountName, s.AccountNumber, s.Iban, s.Logo is not null, s.Seal is not null, FinanceContacts: true);
+
+    private static string Or(string value, string fallback) => value.Length > 0 ? value : fallback;
 
     private static string Cell(string value)
     {

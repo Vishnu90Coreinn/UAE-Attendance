@@ -94,7 +94,7 @@ public sealed class InvoicePdf
         }
         var y = 797.0;
         foreach (var line in cv.Wrap(c.CompanyName, 280, 11.5, true)) { cv.Text(line, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
-        foreach (var line in new[] { c.CompanySubtitle, c.Mobile.Length > 0 ? "Mobile: " + c.Mobile : "", c.Address1, c.Address2, c.Trn.Length > 0 ? "TRN: " + c.Trn : "" })
+        foreach (var line in new[] { c.CompanySubtitle, c.Mobile.Length > 0 ? "Mobile: " + c.Mobile : "", c.Email.Length > 0 ? "Email: " + c.Email : "", c.Address1, c.Address2, c.Trn.Length > 0 ? "TRN: " + c.Trn : "" })
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             cv.Text(cv.Fit(line, 300, 7.8), textLeft, y, 7.8, false, PdfStyle.Muted);

@@ -8,6 +8,8 @@ export interface DocumentSettings {
   address1: string;
   address2: string;
   email: string;
+  financeMobile: string;
+  financeEmail: string;
   trn: string;
   bankName: string;
   accountName: string;

@@ -8,7 +8,7 @@ import { CompanyDocumentsCard } from "./CompanyDocumentsCard";
 vi.mock("../../api/documentSettings");
 
 const settings: DocumentSettings = {
-  companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", trn: "",
+  companyName: "DE AKS BE", companySubtitle: "", companyNameAr: "", mobile: "", address1: "", address2: "", email: "", financeMobile: "", financeEmail: "", trn: "",
   bankName: "", accountName: "", accountNumber: "", iban: "", defaultPaymentTerms: "Due on Receipt", defaultInvoiceNotes: "Thanks",
   nextInvoiceNumber: 185, signerName: "", signerTitle: "", hasLogo: false, hasSeal: true, hasSignature: false,
 };
