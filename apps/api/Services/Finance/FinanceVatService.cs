@@ -27,15 +27,15 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
 
         var entries = await db.FinEntries.AsNoTracking()
             .Where(e => e.Status == FinStatuses.Active && e.InvoiceId == null && e.BillId == null && e.CategoryId != FinanceRules.VatPaymentCategoryId && e.CategoryId != FinanceRules.VatRefundCategoryId && (e.Kind == FinEntryKinds.Expense || e.Kind == FinEntryKinds.Income) && e.EntryDate >= start && e.EntryDate <= end)
-            .Select(e => new { e.Kind, e.TaxTypeId, e.Amount, e.TaxAmount, e.RecoverableTaxPercent }).ToListAsync(ct);
-        var list = entries.Select(e => new { e.Kind, e.TaxTypeId, e.Amount, e.TaxAmount, e.RecoverableTaxPercent }).ToList();
+            .Select(e => new { e.Kind, e.TaxTypeId, e.Amount, e.TaxAmount, e.RecoverableTaxPercent, Source = e.Kind, e.Id, Number = e.EntryNo, Date = e.EntryDate, e.Party }).ToListAsync(ct);
+        var list = entries.ToList();
         // Tax invoices carry their VAT from the day they are issued (the tax point), whether or not they have been paid. A payment on one adds nothing here.
         var types = await db.FinTaxTypes.AsNoTracking().OrderBy(t => t.SortOrder).ToListAsync(ct);
-        foreach (var i in await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued && i.InvoiceDate >= start && i.InvoiceDate <= end).Select(i => new { i.Total, i.VatTotal, i.VatTreatment }).ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.VatTotal, RecoverableTaxPercent = 100m });
+        foreach (var i in await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued && i.InvoiceDate >= start && i.InvoiceDate <= end).Select(i => new { i.Total, i.VatTotal, i.VatTreatment, i.Id, i.Number, i.InvoiceDate, i.ClientName }).ToListAsync(ct))
+            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.VatTotal, RecoverableTaxPercent = 100m, Source = "Invoice", i.Id, Number = i.Number ?? "", Date = i.InvoiceDate, Party = i.ClientName });
         // Supplier bills carry their VAT from the bill date, whether or not they have been paid. A payment on one adds nothing here.
-        foreach (var b in await db.FinBills.AsNoTracking().Where(b => b.Status == FinBillStatuses.Open && b.BillDate >= start && b.BillDate <= end).Select(b => new { b.TaxTypeId, b.Total, b.TaxAmount, b.RecoverableTaxPercent }).ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Expense, b.TaxTypeId, Amount = b.Total, b.TaxAmount, b.RecoverableTaxPercent });
+        foreach (var b in await db.FinBills.AsNoTracking().Where(b => b.Status == FinBillStatuses.Open && b.BillDate >= start && b.BillDate <= end).Select(b => new { b.TaxTypeId, b.Total, b.TaxAmount, b.RecoverableTaxPercent, b.Id, b.BillNo, b.BillDate, b.SupplierName }).ToListAsync(ct))
+            list.Add(new { Kind = FinEntryKinds.Expense, b.TaxTypeId, Amount = b.Total, b.TaxAmount, b.RecoverableTaxPercent, Source = "Bill", b.Id, Number = b.BillNo, Date = b.BillDate, Party = b.SupplierName });
         entries = list;
 
         List<FinVatRow> Rows(string kind) => types
@@ -43,8 +43,11 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
             {
                 var mine = entries.Where(e => e.Kind == kind && e.TaxTypeId == t.Id).ToList();
                 // Standard VAT sits inside the amount, so the net is the amount less the VAT. Every other type carries the amount as it is.
-                var net = mine.Sum(e => t.Treatment == FinTaxTreatments.Standard ? e.Amount - e.TaxAmount : e.Amount);
-                return new FinVatRow(t.Id, t.Name, t.Treatment, t.Rate, mine.Count, net, mine.Sum(e => e.TaxAmount), mine.Sum(e => FinanceRules.RecoverableVat(e.TaxAmount, e.RecoverableTaxPercent)));
+                var lines = mine.OrderBy(e => e.Date).ThenBy(e => e.Number)
+                    .Select(e => new FinVatLine(e.Source, e.Id, e.Number, FinanceRules.Format(e.Date), e.Party,
+                        t.Treatment == FinTaxTreatments.Standard ? e.Amount - e.TaxAmount : e.Amount, e.TaxAmount, FinanceRules.RecoverableVat(e.TaxAmount, e.RecoverableTaxPercent)))
+                    .ToList();
+                return new FinVatRow(t.Id, t.Name, t.Treatment, t.Rate, lines.Count, lines.Sum(l => l.Net), lines.Sum(l => l.Vat), lines.Sum(l => l.RecoverableVat), lines);
             })
             .Where(r => r.Count > 0).ToList();
 

@@ -87,11 +87,31 @@ public sealed class FinanceReportExportService(FinanceReportService reports, Sta
         if (v.UnrecordedSales.Count + v.UnrecordedPurchases.Count > 0)
             notes.Add($"Not in this return: {v.UnrecordedSales.Count} sales (AED {Money(v.UnrecordedSales.Amount)}) and {v.UnrecordedPurchases.Count} purchases (AED {Money(v.UnrecordedPurchases.Amount)}) have no VAT type recorded.");
         var table = new StaffExportService.Table("VAT RETURN", $"{Day(v.From)} to {Day(v.To)}  |  AED", stem, [("TYPE", 3, false), ("RATE", 0.8, true), ("ENTRIES", 0.9, true), ("NET", 1.3, true), ("VAT", 1.3, true)], rows, notes.ToArray());
+        // The documents behind each total. Purchases show recoverable VAT here too, so the lines add up to the rows above.
+        var bills = new[] { (Section: "Sales", Rows: v.Sales), (Section: "Purchases", Rows: v.Purchases) }
+            .SelectMany(s => s.Rows.SelectMany(r => (r.Lines ?? []).Select(l => (s.Section, r.TaxType, Line: l, Vat: s.Section == "Purchases" ? l.RecoverableVat : l.Vat))))
+            .ToList();
+        csv.Add([]);
+        csv.Add(["Bills behind the totals"]);
+        csv.Add(["Section", "Type", "Date", "Number", "Source", "Name", "Net", "VAT"]);
+        csv.AddRange(bills.Select(b => new[] { b.Section, b.TaxType, b.Line.Date, b.Line.Number, b.Line.Source, b.Line.Party, Plain(b.Line.Net), Plain(b.Vat) }));
         if (format == FinReportFormat.Csv) return FinResult<FinReportFile>.Ok(new(Csv(csv), stem + ".csv", "text/csv; charset=utf-8"));
+
+        // The PDF font is Latin only; one name in another script must not stop the whole return from downloading.
+        string Name(string party)
+        {
+            if (format != FinReportFormat.Pdf) return party;
+            try { PdfText.EnsurePrintable(party); return party; }
+            catch (PdfTextNotSupportedException) { return "(see Excel for name)"; }
+        }
+
+        var detail = new StaffExportService.Table("BILLS BEHIND THE TOTALS", $"{Day(v.From)} to {Day(v.To)}  |  AED", stem,
+            [("DATE", 1.05, false), ("NUMBER", 1.25, false), ("TYPE", 2.7, false), ("NAME", 2, false), ("NET", 1, true), ("VAT", 0.9, true)],
+            bills.Select(b => new[] { Day(b.Line.Date), b.Line.Number, $"{b.Section}: {b.TaxType}", Name(b.Line.Party), Money(b.Line.Net), Money(b.Vat) }).ToList(), []);
         var company = await staffExports.CompanyAsync(ct);
         return FinResult<FinReportFile>.Ok(format == FinReportFormat.Pdf
-            ? new(staffExports.BuildPdf([table], company, Footer), stem + ".pdf", AttendanceExportService.PdfType)
-            : new(StaffExportService.Workbook([("VAT return", table)], company), stem + ".xlsx", AttendanceExportService.ExcelType));
+            ? new(staffExports.BuildPdf([table, detail], company, Footer), stem + ".pdf", AttendanceExportService.PdfType)
+            : new(StaffExportService.Workbook([("VAT return", table), ("Bills", detail)], company), stem + ".xlsx", AttendanceExportService.ExcelType));
     }
 
     private static byte[] Csv(IEnumerable<string[]> lines) =>

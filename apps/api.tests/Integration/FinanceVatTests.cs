@@ -85,6 +85,10 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
         Assert.Equal(HttpStatusCode.Created, made.Status);
         var report = (await SendAsync(HttpMethod.Get, $"/api/finance/reports/vat?from={D(date)}&to={D(date)}", token)).Body;
         Assert.Equal(recoverable, report.GetProperty("inputVat").GetDecimal());
+        var line = report.GetProperty("purchases")[0].GetProperty("lines")[0];
+        Assert.Equal("Bill", line.GetProperty("source").GetString());
+        Assert.Equal(made.Body.GetProperty("id").GetInt32(), line.GetProperty("id").GetInt32());
+        Assert.Equal("Partial recovery bill", line.GetProperty("party").GetString());
         var journal = (await SendAsync(HttpMethod.Get, "/api/finance/ledger/journals?source=Bill&sourceId=" + made.Body.GetProperty("id").GetInt32(), token)).Body.GetProperty("items")[0];
         Assert.Equal(cost, journal.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("accountName").GetString() == "General company expenses").GetProperty("debit").GetDecimal());
     }
@@ -336,7 +340,12 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
             return await response.Content.ReadAsByteArrayAsync();
         }
 
-        using (var book = new XLWorkbook(new MemoryStream(await Get("xlsx")))) Assert.NotNull(book.Worksheet("VAT return"));
+        using (var book = new XLWorkbook(new MemoryStream(await Get("xlsx"))))
+        {
+            Assert.NotNull(book.Worksheet("VAT return"));
+            Assert.NotNull(book.Worksheet("Bills"));
+        }
+        Assert.Contains("Bills behind the totals", System.Text.Encoding.UTF8.GetString(await Get("csv")));
         Assert.Contains("Net VAT payable", System.Text.Encoding.UTF8.GetString(await Get("csv")));
         Assert.Equal(new byte[] { 0x25, 0x50, 0x44, 0x46 }, (await Get("pdf"))[..4]);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat", (await TestWorkers.SignInAsync(api, Roles.Viewer)).Token)).Status);

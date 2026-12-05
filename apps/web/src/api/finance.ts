@@ -947,7 +947,18 @@ export interface FinanceTaxPeriodSettings { months: number; startMonth: number; 
 export const getFinanceTaxPeriod = () => apiGet<FinanceTaxPeriodSettings>("/api/finance/tax-period");
 export const saveFinanceTaxPeriod = (value: FinanceTaxPeriodSettings) => apiPut<FinanceTaxPeriodSettings>("/api/finance/tax-period", value);
 
+export interface FinVatLine {
+  source: "Invoice" | "Bill" | "Income" | "Expense";
+  id: number;
+  number: string;
+  date: string;
+  party: string;
+  net: number;
+  vat: number;
+  recoverableVat: number;
+}
 export interface FinVatRow {
+  lines?: FinVatLine[];
   taxTypeId: number;
   taxType: string;
   treatment: FinTaxTreatment;

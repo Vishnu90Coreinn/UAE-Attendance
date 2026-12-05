@@ -71,3 +71,18 @@ it("says when the return for the quarter is due, and offers the downloads under 
   expect(from).toMatch(/-(01|04|07|10)-01$/);          // the first day of a quarter
   expect(to >= from).toBe(true);
 });
+
+it("lists the bills behind a VAT total when its type is selected", async () => {
+  vi.mocked(financeApi.getFinVatReport).mockResolvedValue(report({
+    sales: [{ taxTypeId: 1, taxType: "Standard Rated (VAT)", treatment: "Standard", rate: 5, count: 1, net: 2000, vat: 100,
+      lines: [{ source: "Invoice", id: 7, number: "INV-000185", date: "2026-11-03", party: "Acme Glass LLC", net: 2000, vat: 100, recoverableVat: 100 }] }],
+  }));
+  render(<MemoryRouter><VatPage /></MemoryRouter>);
+  const type = await screen.findByRole("button", { name: "Standard Rated (VAT)" });
+  expect(screen.queryByText("INV-000185")).not.toBeInTheDocument();
+  fireEvent.click(type);
+  expect(screen.getByText("INV-000185")).toBeInTheDocument();
+  expect(type).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(type);
+  expect(screen.queryByText("INV-000185")).not.toBeInTheDocument();
+});
