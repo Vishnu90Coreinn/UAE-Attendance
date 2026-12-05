@@ -103,6 +103,15 @@ public sealed class StaffExportService(
         return new PayrollCompany(s.CompanyName, s.Tagline, s.ContactEmail, s.PreparedByLabel, s.ApprovedByLabel);
     }
 
+    /// <summary>The company as finance documents show it: the finance mobile and email, or the general ones while those are blank.</summary>
+    public async Task<(PayrollCompany Company, string Phone)> FinanceCompanyAsync(CancellationToken ct)
+    {
+        var company = await CompanyAsync(ct);
+        var d = await db.DocumentSettings.AsNoTracking().SingleAsync(x => x.Id == DocumentSettings.SingletonId, ct);
+        var email = d.FinanceEmail.Length > 0 ? d.FinanceEmail : d.Email;
+        return (company with { ContactEmail = email }, d.FinanceMobile.Length > 0 ? d.FinanceMobile : d.Mobile);
+    }
+
     private async Task<LeaveExportResult> BuildAsync(Table main, Table detail, AttendanceExportFormat format, CancellationToken ct)
     {
         var company = await CompanyAsync(ct);
@@ -184,7 +193,7 @@ public sealed class StaffExportService(
     private byte[] BuildPdf(Table t, PayrollCompany company) => BuildPdf([t], company, StaffFooter);
 
     /// <summary>A letterhead page with each table in turn; the first table's title and subtitle head the document, later tables get a section heading.</summary>
-    public byte[] BuildPdf(IReadOnlyList<Table> tables, PayrollCompany company, string footer)
+    public byte[] BuildPdf(IReadOnlyList<Table> tables, PayrollCompany company, string footer, string? phone = null)
     {
         foreach (var table in tables) foreach (var row in table.Rows) foreach (var cell in row) PdfText.EnsurePrintable(cell);
         try
@@ -193,7 +202,7 @@ public sealed class StaffExportService(
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
             var logo = PdfText.Asset("logo.png");
-            var details = PdfText.Letterhead(configuration, company.ContactEmail);
+            var details = PdfText.Letterhead(configuration, company.ContactEmail, phone);
 
             var pages = new List<PdfCanvas>();
             PdfCanvas NewPage()

@@ -142,6 +142,24 @@ public class FinanceReportTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Pdf_IsHeadedWithTheFinanceContacts()
+    {
+        var token = (await TestWorkers.SignInAsync(api, Roles.Manager)).Token;
+        var settings = await (await api.SendAsync(HttpMethod.Get, "/api/documents/settings", null, token)).Content.ReadFromJsonAsync<JsonElement>();
+        var body = System.Text.Json.Nodes.JsonNode.Parse(settings.GetRawText())!.AsObject();
+        body["financeMobile"] = "+971500000001";
+        body["financeEmail"] = "accounts@example.test";
+        (await api.SendAsync(HttpMethod.Put, "/api/documents/settings", body, token)).EnsureSuccessStatusCode();
+
+        var response = await GetAsync("?format=pdf");
+        response.EnsureSuccessStatusCode();
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(await response.Content.ReadAsByteArrayAsync());
+        var text = pdf.GetPage(1).Text;
+        Assert.Contains("+971500000001", text);
+        Assert.Contains("accounts@example.test", text);
+    }
+
+    [Fact]
     public async Task Excel_HoldsTheSameTotalsAsTheStatement()
     {
         await SeedAsync();

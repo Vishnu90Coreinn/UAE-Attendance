@@ -237,10 +237,10 @@ internal static class PdfText
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), CompanyTimeZone);
 
     /// <summary>Address, phone, website and email printed under the company name.</summary>
-    public static LetterheadDetails Letterhead(IConfiguration? configuration, string email) => new(
+    public static LetterheadDetails Letterhead(IConfiguration? configuration, string email, string? phone = null) => new(
         configuration?["Company:AddressLine1"] ?? "",
         configuration?["Company:AddressLine2"] ?? "",
-        string.Join("  |  ", new[] { configuration?["Company:Phone"], configuration?["Company:Website"], email, "United Arab Emirates" }
+        string.Join("  |  ", new[] { phone ?? configuration?["Company:Phone"], configuration?["Company:Website"], email, "United Arab Emirates" }
             .Where(v => !string.IsNullOrWhiteSpace(v))));
 
     public sealed record LetterheadDetails(string Address1, string Address2, string Contact);
