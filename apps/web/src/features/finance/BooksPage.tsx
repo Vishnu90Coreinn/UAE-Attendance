@@ -13,7 +13,7 @@ import { saveBlob } from "../payroll/downloadPdf";
 import { ChartTab } from "./ChartTab";
 import { ManualJournalDialog } from "./ManualJournalDialog";
 import { MappingTab } from "./MappingTab";
-import { StatementsTab } from "./StatementsTab";
+import { StatementsTab, defaultPnlView, type PnlView } from "./StatementsTab";
 import { PayablesTab } from "./PayablesTab";
 import { ReceivablesTab } from "./ReceivablesTab";
 import { RecurringTab } from "./RecurringTab";
@@ -134,9 +134,9 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
   );
 }
 
-function LedgerView({ accounts, accountId, onAccount }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void }) {
-  const [from, setFrom] = useState("2000-01-01");
-  const [to, setTo] = useState(todayInUae());
+function LedgerView({ accounts, accountId, onAccount, range }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void; range?: { from: string; to: string } | null }) {
+  const [from, setFrom] = useState(range?.from ?? "2000-01-01");
+  const [to, setTo] = useState(range?.to ?? todayInUae());
   const [statement, setStatement] = useState<LedgerStatement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -295,6 +295,8 @@ export function BooksPage() {
   const group = GROUPS.find((g) => g.tabs.some(([key]) => key === tab)) ?? GROUPS[0];
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [accountId, setAccountId] = useState<number | null>(null);
+  const [ledgerRange, setLedgerRange] = useState<{ from: string; to: string } | null>(null);
+  const [pnlView, setPnlView] = useState<PnlView>(() => defaultPnlView());
   const [asOf, setAsOf] = useState(todayInUae());
   const request = useRef(0);
 
@@ -361,9 +363,12 @@ export function BooksPage() {
             ))}
           </div>
           <Arrive key={tab} className="space-y-5">
-            {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setTab("ledger"); }} />}
-            {(tab === "pl" || tab === "sheet") && <StatementsTab which={tab} />}
-            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} />}
+            {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
+            {(tab === "pl" || tab === "sheet") && (
+              <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
+                onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
+            )}
+            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
             {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
             {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
             {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}

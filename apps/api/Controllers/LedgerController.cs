@@ -66,8 +66,8 @@ public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerE
     [HttpGet("profit-and-loss")]
     [RequirePermission(Permissions.Finance.BooksView)]
     [DownloadRequires(Permissions.Finance.BooksExport)]
-    public async Task<IActionResult> ProfitAndLoss([FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? format, CancellationToken ct) =>
-        Format(format) is { } f ? await Download(() => exports.ProfitAndLossAsync(from, to, f, ct)) : Map(await ledger.ProfitAndLossAsync(from, to, ct));
+    public async Task<IActionResult> ProfitAndLoss([FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? columns, [FromQuery] string? format, CancellationToken ct) =>
+        Format(format) is { } f ? await Download(() => exports.ProfitAndLossAsync(from, to, columns, f, ct)) : Map(await ledger.ProfitAndLossAsync(from, to, columns, ct));
 
     [HttpGet("balance-sheet")]
     [RequirePermission(Permissions.Finance.BooksView)]

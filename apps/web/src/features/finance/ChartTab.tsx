@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, Pencil, Plus } from "lucide-react";
-import { createLedgerAccount, updateLedgerAccount, type LedgerAccount } from "../../api/finance";
+import { PNL_GROUPS, createLedgerAccount, updateLedgerAccount, type LedgerAccount, type PnlGroup } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
@@ -14,6 +14,10 @@ function AccountDialog({ account, variant, onClose, onSaved }: { account: Ledger
   const [name, setName] = useState(account?.name ?? "");
   const [type, setType] = useState<LedgerAccount["type"]>(account?.type ?? "Expense");
   const [active, setActive] = useState(account?.isActive ?? true);
+  const [group, setGroup] = useState<PnlGroup | "">(account?.pnlGroup ?? "");
+  const groups = type === "Revenue" || type === "Expense" ? PNL_GROUPS[type] : [];
+  // A group that does not suit the chosen type is not sent: the server then uses the default for the type.
+  const chosenGroup = groups.some((g) => g.value === group) ? (group as PnlGroup) : undefined;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const posted = account !== null && (account.debit > 0 || account.credit > 0);
@@ -23,7 +27,7 @@ function AccountDialog({ account, variant, onClose, onSaved }: { account: Ledger
     setPending(true);
     setErrors({});
     try {
-      const saved = account ? await updateLedgerAccount(account.id, { code: code.trim(), name: name.trim(), type, isActive: active }) : await createLedgerAccount({ code: code.trim(), name: name.trim(), type });
+      const saved = account ? await updateLedgerAccount(account.id, { code: code.trim(), name: name.trim(), type, isActive: active, pnlGroup: chosenGroup }) : await createLedgerAccount({ code: code.trim(), name: name.trim(), type, pnlGroup: chosenGroup });
       onSaved(account ? `${saved.name} was updated.` : `${saved.code} ${saved.name} was added to the chart.`);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors) setErrors(Object.fromEntries(Object.entries(error.fieldErrors).map(([k, v]) => [k, v.join(" ")])));
@@ -43,6 +47,11 @@ function AccountDialog({ account, variant, onClose, onSaved }: { account: Ledger
           {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
         {posted && <p className="text-[13px] text-ink-600">The type is fixed because this account already has postings.</p>}
+        {groups.length > 0 && (
+          <Select label="On the Profit and Loss" value={chosenGroup ?? (type === "Revenue" ? "Revenue" : "Operating")} onChange={(e) => setGroup(e.target.value as PnlGroup)} error={errors.pnlGroup}>
+            {groups.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+          </Select>
+        )}
         {account && !account.isSystem && (
           <label className="flex min-h-11 items-center gap-3 text-sm text-ink-900">
             <input type="checkbox" className="size-5" checked={active} onChange={(e) => setActive(e.target.checked)} />
@@ -60,6 +69,11 @@ function AccountDialog({ account, variant, onClose, onSaved }: { account: Ledger
   );
 }
 
+function groupLabel(a: LedgerAccount): string | null {
+  if (a.type !== "Revenue" && a.type !== "Expense") return null;
+  return PNL_GROUPS[a.type].find((g) => g.value === a.pnlGroup)?.label.replace(" (direct cost)", "") ?? null;
+}
+
 /** The chart of accounts: every account with its balance, where the accountant can rename, recode, add and switch off. */
 export function ChartTab({ accounts, variant, canEdit, onChanged }: { accounts: LedgerAccount[]; variant: "center" | "sheet"; canEdit: boolean; onChanged: (message: string) => void }) {
   const [editing, setEditing] = useState<LedgerAccount | "new" | null>(null);
@@ -73,7 +87,7 @@ export function ChartTab({ accounts, variant, canEdit, onChanged }: { accounts: 
             <span className="w-14 font-mono text-[13px] text-ink-500">{a.code}</span>
             <span className="min-w-0 flex-1 basis-48">
               <span className={cx("break-words text-[15px] font-medium", a.isActive ? "text-ink-900" : "text-ink-500 line-through")}>{a.name}</span>
-              <span className="block text-[13px] text-ink-500">{a.type}{a.isSystem ? " · system" : ""}</span>
+              <span className="block text-[13px] text-ink-500">{a.type}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.isSystem ? " · system" : ""}</span>
             </span>
             {!a.isActive && <StatusBadge tone="neutral" variant="soft">Switched off</StatusBadge>}
             <span className={cx("w-32 text-right font-display text-base font-bold tabular-nums text-ink-900", quietZero(a.balance))}>{formatMoney(a.balance)}</span>

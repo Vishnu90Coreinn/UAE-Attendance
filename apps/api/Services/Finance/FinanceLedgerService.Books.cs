@@ -30,13 +30,22 @@ public sealed partial class FinanceLedgerService
         var code = FinanceRules.Clean(request.Code);
         var name = FinanceRules.Clean(request.Name);
         var errors = await CheckAccountAsync(code, name, request.Type, null, ct);
+        CheckPnlGroup(errors, request.Type, request.PnlGroup);
         if (errors.Count > 0) return FinResult<LedgerAccountResponse>.Invalid(errors);
 
-        var account = new LedgerAccount { Code = code!, Name = name!, Type = request.Type!, CreatedUtc = DateTime.UtcNow };
+        var account = new LedgerAccount { Code = code!, Name = name!, Type = request.Type!, PnlGroup = request.PnlGroup, CreatedUtc = DateTime.UtcNow };
         db.LedgerAccounts.Add(account);
-        audit.Write("LedgerAccountCreated", entityType: nameof(LedgerAccount), entityId: "new", details: new { account.Code, account.Name, account.Type });
+        audit.Write("LedgerAccountCreated", entityType: nameof(LedgerAccount), entityId: "new", details: new { account.Code, account.Name, account.Type, account.PnlGroup });
         await db.SaveChangesAsync(ct);
-        return FinResult<LedgerAccountResponse>.Created(new(account.Id, account.Code, account.Name, account.Type, true, false, 0m, 0m, 0m));
+        return FinResult<LedgerAccountResponse>.Created(new(account.Id, account.Code, account.Name, account.Type, true, false, 0m, 0m, 0m, PnlGroups.Effective(account.Type, account.PnlGroup)));
+    }
+
+    private static void CheckPnlGroup(Dictionary<string, string[]> errors, string? type, string? group)
+    {
+        if (group is null || type is null || !LedgerTypes.All.Contains(type)) return;
+        var allowed = PnlGroups.For(type);
+        if (allowed.Length == 0) errors["pnlGroup"] = ["Only revenue and expense accounts appear on the Profit and Loss."];
+        else if (!allowed.Contains(group)) errors["pnlGroup"] = [$"Choose one of: {string.Join(", ", allowed)}."];
     }
 
     /// <summary>Renames or recodes an account, or switches it off. Its type cannot change once it has postings, and an account in use cannot be switched off.</summary>
@@ -51,6 +60,9 @@ public sealed partial class FinanceLedgerService
         var hasLines = await db.JournalLines.AnyAsync(l => l.LedgerAccountId == id, ct);
         if (type != account.Type && hasLines) errors["type"] = ["The type cannot change once the account has postings."];
         if (account.IsSystem && code != account.Code) errors["code"] = ["This account is needed by the system and keeps its code."];
+        CheckPnlGroup(errors, type, request.PnlGroup);
+        // A group that no longer suits a changed type falls back to the default for the new type.
+        var group = request.PnlGroup ?? (PnlGroups.For(type).Contains(account.PnlGroup ?? "") ? account.PnlGroup : null);
         var active = request.IsActive ?? account.IsActive;
         if (!active && account.IsActive)
         {
@@ -59,16 +71,17 @@ public sealed partial class FinanceLedgerService
         }
 
         if (errors.Count > 0) return FinResult<LedgerAccountResponse>.Invalid(errors);
-        var before = new { account.Code, account.Name, account.Type, account.IsActive };
+        var before = new { account.Code, account.Name, account.Type, account.IsActive, account.PnlGroup };
         account.Code = code;
         account.Name = name;
         account.Type = type;
         account.IsActive = active;
-        audit.Write("LedgerAccountUpdated", entityType: nameof(LedgerAccount), entityId: id.ToString(), details: new { before, after = new { account.Code, account.Name, account.Type, account.IsActive } });
+        account.PnlGroup = group;
+        audit.Write("LedgerAccountUpdated", entityType: nameof(LedgerAccount), entityId: id.ToString(), details: new { before, after = new { account.Code, account.Name, account.Type, account.IsActive, account.PnlGroup } });
         await db.SaveChangesAsync(ct);
         var totals = await TotalsAsync(null, null, ct);
         totals.TryGetValue(id, out var t);
-        return FinResult<LedgerAccountResponse>.Ok(new(account.Id, account.Code, account.Name, account.Type, account.IsActive, account.IsSystem, t?.Debit ?? 0m, t?.Credit ?? 0m, Balance(account.Type, t?.Debit ?? 0m, t?.Credit ?? 0m)));
+        return FinResult<LedgerAccountResponse>.Ok(new(account.Id, account.Code, account.Name, account.Type, account.IsActive, account.IsSystem, t?.Debit ?? 0m, t?.Credit ?? 0m, Balance(account.Type, t?.Debit ?? 0m, t?.Credit ?? 0m), PnlGroups.Effective(account.Type, account.PnlGroup)));
     }
 
     private async Task<string?> UsedByAsync(int ledgerId, CancellationToken ct)

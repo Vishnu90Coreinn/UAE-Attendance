@@ -15,6 +15,32 @@ public static class LedgerTypes
     public static bool DebitNormal(string type) => type is Asset or Expense;
 }
 
+/// <summary>
+/// Where an income or expense account sits on the Profit &amp; Loss. Revenue accounts are Revenue or OtherIncome; expense accounts are CostOfRevenue (direct costs),
+/// Operating, FinanceCost or IncomeTax. Balance-sheet accounts have none. An account without a choice uses the default for its type.
+/// </summary>
+public static class PnlGroups
+{
+    public const string Revenue = "Revenue";
+    public const string OtherIncome = "OtherIncome";
+    public const string CostOfRevenue = "CostOfRevenue";
+    public const string Operating = "Operating";
+    public const string FinanceCost = "FinanceCost";
+    public const string IncomeTax = "IncomeTax";
+
+    public static string[] For(string type) => type switch
+    {
+        LedgerTypes.Revenue => [Revenue, OtherIncome],
+        LedgerTypes.Expense => [CostOfRevenue, Operating, FinanceCost, IncomeTax],
+        _ => [],
+    };
+
+    public static string? Default(string type) => type switch { LedgerTypes.Revenue => Revenue, LedgerTypes.Expense => Operating, _ => null };
+
+    /// <summary>The group an account reports under: its own choice when that suits its type, otherwise the default.</summary>
+    public static string? Effective(string type, string? chosen) => chosen is not null && For(type).Contains(chosen) ? chosen : Default(type);
+}
+
 public static class JournalSources
 {
     public const string Entry = "Entry";
@@ -51,6 +77,9 @@ public sealed class LedgerAccount
     public string Name { get; set; } = "";
     public string Type { get; set; } = LedgerTypes.Asset;
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Where a revenue or expense account sits on the Profit &amp; Loss (<see cref="PnlGroups"/>); null uses the default for its type.</summary>
+    public string? PnlGroup { get; set; }
 
     /// <summary>True for the accounts the system needs (opening balance equity); they cannot be switched off.</summary>
     public bool IsSystem { get; set; }

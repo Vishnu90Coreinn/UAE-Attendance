@@ -2357,6 +2357,10 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("PnlGroup")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(10)
