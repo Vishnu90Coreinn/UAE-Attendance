@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download, FileSpreadsheet, FileText, Lock, LockOpen, Sheet } from "lucide-react";
-import { getFinReport, getFinReportFile, type FinGranularity, type FinReport, type FinReportAccount, type FinReportCategory, type FinReportFormat, type FinReportMonth } from "../../api/finance";
+import { Download, Lock, LockOpen } from "lucide-react";
+import { getFinReport, getFinReportFile, type FinGranularity, type FinReport, type FinReportAccount, type FinReportCategory, type FinReportMonth } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { useIsDesktop } from "../../utils/useIsDesktop";
-import { Arrive, Button, Card, CardHeader, Draw, EmptyState, LoadingState, PageHeader, Table, TableScroll, THead, Th, Td, TRow, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
+import { Arrive, Card, CardHeader, Draw, ExportMenu, fileFormat, type ExportFormat, EmptyState, LoadingState, PageHeader, Table, TableScroll, THead, Th, Td, TRow, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { LoadError } from "../workers/WorkersFeedback";
 import { formatDay, formatMoney, formatPercent, formatShare, quietZero, todayInUae } from "./financeFormat";
@@ -17,12 +17,6 @@ const PRESETS: { key: ReportPreset; label: string }[] = [
   { key: "last", label: "Last month" },
   { key: "year", label: "This year" },
   { key: "custom", label: "Custom" },
-];
-
-const FILES: { format: FinReportFormat; label: string; icon: typeof FileText; extension: string }[] = [
-  { format: "xlsx", label: "Excel", icon: FileSpreadsheet, extension: "xlsx" },
-  { format: "pdf", label: "PDF", icon: FileText, extension: "pdf" },
-  { format: "csv", label: "CSV", icon: Sheet, extension: "csv" },
 ];
 
 type Load = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; report: FinReport };
@@ -411,7 +405,6 @@ export function FinanceReportsPage() {
   const [range, setRange] = useState(() => presetRange("month", today));
   const [load, setLoad] = useState<Load>({ status: "idle" });
   const [grain, setGrain] = useState<FinGranularity>("month");
-  const [busy, setBusy] = useState<FinReportFormat | null>(null);
   const latest = useRef(0);
 
   const rangeError = rangeProblem(range, today);
@@ -440,14 +433,13 @@ export function FinanceReportsPage() {
     if (next !== "custom") setRange(presetRange(next, today));
   }
 
-  async function download(format: FinReportFormat, extension: string) {
-    setBusy(format);
+  async function download(format: ExportFormat) {
+    const file = fileFormat(format);
     try {
-      saveBlob(await getFinReportFile(format, range.from, range.to, effectiveGrain), `Finance_Report_${range.from}_${range.to}.${extension}`);
+      saveBlob(await getFinReportFile(file, range.from, range.to, effectiveGrain), `Finance_Report_${range.from}_${range.to}.${file}`);
     } catch (error) {
       notify.error(failure(error));
-    } finally {
-      setBusy(null);
+      return false;
     }
   }
 
@@ -457,13 +449,7 @@ export function FinanceReportsPage() {
     <section className="space-y-5">
       <PageHeader title="Reports" description="Where each account started and ended, and what moved it. Voided entries are not counted."
         actions={
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Download this report">
-            {can(viewer, "finance.reports.export") && FILES.map((f) => (
-              <Button key={f.format} variant="secondary" icon={f.icon} disabled={!!rangeError || busy !== null} onClick={() => void download(f.format, f.extension)}>
-                {busy === f.format ? "Preparing..." : f.label}
-              </Button>
-            ))}
-          </div>
+          can(viewer, "finance.reports.export") ? <ExportMenu what="Finance report" onExport={download} disabled={!!rangeError} /> : undefined
         }
       />
 

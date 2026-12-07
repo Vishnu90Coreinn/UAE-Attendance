@@ -754,7 +754,19 @@ export interface LedgerAccount {
   credit: number;
   /** Positive in the account's normal direction: a debit for assets and expenses, a credit for the rest. */
   balance: number;
+  /** Where a revenue or expense account sits on the Profit and Loss; null for balance-sheet accounts. */
+  pnlGroup?: PnlGroup | null;
 }
+export type PnlGroup = "Revenue" | "OtherIncome" | "CostOfRevenue" | "Operating" | "FinanceCost" | "IncomeTax";
+export const PNL_GROUPS: Record<"Revenue" | "Expense", { value: PnlGroup; label: string }[]> = {
+  Revenue: [{ value: "Revenue", label: "Revenue" }, { value: "OtherIncome", label: "Other income" }],
+  Expense: [
+    { value: "CostOfRevenue", label: "Cost of revenue (direct cost)" },
+    { value: "Operating", label: "Operating expense" },
+    { value: "FinanceCost", label: "Finance cost" },
+    { value: "IncomeTax", label: "Corporate tax" },
+  ],
+};
 export interface LedgerTrialBalance {
   asOf: string;
   accounts: LedgerAccount[];
@@ -845,6 +857,7 @@ export interface LedgerAccountInput {
   name: string;
   type: LedgerAccount["type"];
   isActive?: boolean;
+  pnlGroup?: PnlGroup;
 }
 export function createLedgerAccount(input: LedgerAccountInput): Promise<LedgerAccount> {
   return apiPost<LedgerAccount>("/api/finance/ledger/accounts", input);
@@ -894,14 +907,53 @@ export interface StatementLine {
   name: string;
   amount: number;
 }
+export type PnlColumns = "single" | "previous" | "lastYear" | "monthly";
+export interface PnlLine {
+  accountId: number;
+  code: string;
+  name: string;
+  amount: number;
+  /** The comparison period's amount, when one is asked for. */
+  compare: number | null;
+  /** One amount a month, when monthly columns are asked for. */
+  months: number[] | null;
+}
+export type PnlBlockKey = "revenue" | "costOfRevenue" | "grossProfit" | "operating" | "operatingProfit" | "otherIncome" | "financeCosts" | "profitBeforeTax" | "incomeTax" | "netProfit";
+/** A section (accounts and their total) or a running total such as gross profit, in reading order. */
+export interface PnlBlock {
+  key: PnlBlockKey;
+  kind: "section" | "total";
+  title: string;
+  lines: PnlLine[];
+  amount: number;
+  compare: number | null;
+  months: number[] | null;
+}
+export interface PnlTaxEstimate {
+  profitBeforeTax: number;
+  threshold: number;
+  rate: number;
+  estimate: number;
+  days: number;
+  yearDays: number;
+}
 export interface ProfitAndLoss {
   from: string;
   to: string;
-  revenue: StatementLine[];
+  columns: PnlColumns;
+  compareFrom: string | null;
+  compareTo: string | null;
+  months: { label: string; from: string; to: string }[] | null;
+  blocks: PnlBlock[];
+  /** Operating revenue: the base for percentages and margins. */
+  revenue: number;
+  /** Revenue plus other income. */
   totalRevenue: number;
-  expenses: StatementLine[];
   totalExpenses: number;
+  grossProfit: number;
   netProfit: number;
+  /** A rough Corporate Tax figure, not deducted; null across two years or once the real tax is booked. */
+  taxEstimate: PnlTaxEstimate | null;
   /** Journals posted by hand in the period, included in the figures. */
   manualJournals: number;
 }
@@ -918,13 +970,13 @@ export interface BalanceSheet {
   totalLiabilitiesAndEquity: number;
   balanced: boolean;
 }
-export function getProfitAndLoss(from: string, to: string): Promise<ProfitAndLoss> {
-  return apiGet(`/api/finance/ledger/profit-and-loss?from=${from}&to=${to}`);
+export function getProfitAndLoss(from: string, to: string, columns: PnlColumns = "single"): Promise<ProfitAndLoss> {
+  return apiGet(`/api/finance/ledger/profit-and-loss?from=${from}&to=${to}&columns=${columns}`);
 }
 export function getBalanceSheet(asOf: string): Promise<BalanceSheet> {
   return apiGet(`/api/finance/ledger/balance-sheet?asOf=${asOf}`);
 }
-export const downloadProfitAndLoss = (from: string, to: string, format: LedgerFile) => ledgerDownload(`/api/finance/ledger/profit-and-loss?from=${from}&to=${to}`, format);
+export const downloadProfitAndLoss = (from: string, to: string, columns: PnlColumns, format: LedgerFile) => ledgerDownload(`/api/finance/ledger/profit-and-loss?from=${from}&to=${to}&columns=${columns}`, format);
 export const downloadBalanceSheet = (asOf: string, format: LedgerFile) => ledgerDownload(`/api/finance/ledger/balance-sheet?asOf=${asOf}`, format);
 
 // ---- VAT ----

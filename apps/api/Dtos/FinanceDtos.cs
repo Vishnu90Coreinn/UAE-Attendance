@@ -270,7 +270,7 @@ public sealed record FinImportResult(IReadOnlyList<FinImportRow> Rows, int Ready
 
 // ---- Ledger (Phase 4) -----------------------------------------------------------------------------------------
 
-public sealed record LedgerAccountResponse(int Id, string Code, string Name, string Type, bool IsActive, bool IsSystem, decimal Debit, decimal Credit, decimal Balance);
+public sealed record LedgerAccountResponse(int Id, string Code, string Name, string Type, bool IsActive, bool IsSystem, decimal Debit, decimal Credit, decimal Balance, string? PnlGroup = null);
 
 /// <summary>Balance is positive in the account's normal direction (a debit for assets and expenses, a credit for the rest).</summary>
 public sealed record LedgerTrialBalance(string AsOf, IReadOnlyList<LedgerAccountResponse> Accounts, decimal TotalDebit, decimal TotalCredit, bool Balanced);
@@ -301,6 +301,9 @@ public sealed class LedgerAccountRequest
     public string? Name { get; init; }
     public string? Type { get; init; }
     public bool? IsActive { get; init; }
+
+    /// <summary>Where a revenue or expense account sits on the Profit &amp; Loss; left out keeps the current choice.</summary>
+    public string? PnlGroup { get; init; }
 }
 
 public sealed class ManualJournalLineRequest
@@ -330,12 +333,32 @@ public sealed class LedgerMappingRequest
 
 public sealed record StatementLine(string Code, string Name, decimal Amount);
 
+/// <summary>One account on the Profit &amp; Loss: its amount for the period, for the comparison period, and for each month when monthly columns are asked for.</summary>
+public sealed record PnlLine(int AccountId, string Code, string Name, decimal Amount, decimal? Compare, IReadOnlyList<decimal>? Months);
+
 /// <summary>
-/// Revenue less expenses for a period, taken from the journals. <c>ManualJournals</c> is how many journals posted by hand fall in the period and are included,
+/// One part of the Profit &amp; Loss, in the order it is read. <c>Kind</c> is "section" (accounts and their total) or "total" (a running result such as gross profit).
+/// Keys: revenue, costOfRevenue, grossProfit, operating, operatingProfit, otherIncome, financeCosts, profitBeforeTax, incomeTax, netProfit.
+/// </summary>
+public sealed record PnlBlock(string Key, string Kind, string Title, IReadOnlyList<PnlLine> Lines, decimal Amount, decimal? Compare, IReadOnlyList<decimal>? Months);
+
+public sealed record PnlMonth(string Label, string From, string To);
+
+/// <summary>
+/// A rough UAE Corporate Tax figure: 9% of the profit before tax above AED 375,000 a year, the threshold pro-rated when the period is shorter than a year.
+/// It ignores the adjustments and reliefs the accountant applies, and is not deducted on the statement.
+/// </summary>
+public sealed record PnlTaxEstimate(decimal ProfitBeforeTax, decimal Threshold, decimal Rate, decimal Estimate, int Days, int YearDays);
+
+/// <summary>
+/// Revenue less expenses for a period, taken from the journals, laid out in steps: gross profit, operating profit, profit before tax and net profit.
+/// <c>Columns</c> is single, previous (the period before), lastYear (the same dates a year earlier) or monthly. <c>Revenue</c> is the operating revenue that
+/// percentages are taken of; <c>TotalRevenue</c> adds other income. <c>ManualJournals</c> is how many journals posted by hand fall in the period and are included,
 /// so the figure can differ from the finance report by exactly the accountant's adjustments.
 /// </summary>
 public sealed record ProfitAndLoss(
-    string From, string To, IReadOnlyList<StatementLine> Revenue, decimal TotalRevenue, IReadOnlyList<StatementLine> Expenses, decimal TotalExpenses, decimal NetProfit, int ManualJournals);
+    string From, string To, string Columns, string? CompareFrom, string? CompareTo, IReadOnlyList<PnlMonth>? Months, IReadOnlyList<PnlBlock> Blocks,
+    decimal Revenue, decimal TotalRevenue, decimal TotalExpenses, decimal GrossProfit, decimal NetProfit, PnlTaxEstimate? TaxEstimate, int ManualJournals);
 
 /// <summary>
 /// Assets, liabilities and equity as at a date. There is no year-end closing yet, so <c>RetainedProfit</c> is every revenue less every expense up to the date;

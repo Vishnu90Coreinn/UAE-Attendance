@@ -172,6 +172,7 @@ public sealed class LedgerAccountConfiguration : IEntityTypeConfiguration<Ledger
         builder.Property(a => a.Code).HasMaxLength(20).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
         builder.Property(a => a.Name).HasMaxLength(120).IsRequired();
         builder.Property(a => a.Type).HasMaxLength(10).IsRequired();
+        builder.Property(a => a.PnlGroup).HasMaxLength(20);
         builder.Property(a => a.IsActive).HasDefaultValue(true);
         builder.Property(a => a.CreatedUtc).HasColumnType("datetime2");
         builder.HasIndex(a => a.Code).IsUnique();

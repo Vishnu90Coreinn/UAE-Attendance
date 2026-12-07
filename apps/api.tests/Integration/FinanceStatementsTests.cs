@@ -68,11 +68,134 @@ public class FinanceStatementsTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(17_400m, pl.GetProperty("netProfit").GetDecimal());
         Assert.Equal(report.GetProperty("period").GetProperty("net").GetDecimal(), pl.GetProperty("netProfit").GetDecimal());   // the books and the finance report agree
         Assert.Equal(report.GetProperty("period").GetProperty("expense").GetDecimal(), pl.GetProperty("totalExpenses").GetDecimal());
-        var expenses = pl.GetProperty("expenses").EnumerateArray().ToDictionary(l => l.GetProperty("name").GetString()!, l => l.GetProperty("amount").GetDecimal());
-        Assert.Equal(12_000m, expenses["Worker accommodation rent"]);
-        Assert.Equal(600m, expenses["Insurance"]);
+        var lines = Blocks(pl).Values.SelectMany(b => b.GetProperty("lines").EnumerateArray()).ToDictionary(l => l.GetProperty("name").GetString()!, l => l.GetProperty("amount").GetDecimal());
+        Assert.Equal(12_000m, lines["Worker accommodation rent"]);
+        Assert.Equal(600m, lines["Insurance"]);
         Assert.Equal(0, pl.GetProperty("manualJournals").GetInt32());
-        Assert.Equal(pl.GetProperty("totalExpenses").GetDecimal(), pl.GetProperty("expenses").EnumerateArray().Sum(l => l.GetProperty("amount").GetDecimal()));
+        Assert.Equal(pl.GetProperty("totalExpenses").GetDecimal(), Blocks(pl).Values.Where(b => b.GetProperty("key").GetString() is "costOfRevenue" or "operating" or "financeCosts" or "incomeTax")
+            .Sum(b => b.GetProperty("amount").GetDecimal()));
+    }
+
+    private static Dictionary<string, JsonElement> Blocks(JsonElement pl) => pl.GetProperty("blocks").EnumerateArray().ToDictionary(b => b.GetProperty("key").GetString()!);
+
+    private static decimal Amount(JsonElement pl, string key) => Blocks(pl)[key].GetProperty("amount").GetDecimal();
+
+    [Fact]
+    public async Task ProfitAndLoss_IsInSteps_WorkerCostsAreDirectCosts_SoGrossProfitAndMarginShow()
+    {
+        await SeedAsync();
+        var pl = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-03-01&to=2009-03-31")).Body;
+
+        Assert.Equal(["revenue", "costOfRevenue", "grossProfit", "operating", "operatingProfit", "netProfit"], Blocks(pl).Keys.ToArray());   // no other income, finance cost or tax this month
+        Assert.Equal(30_000m, Amount(pl, "revenue"));
+        Assert.Equal(12_000m, Amount(pl, "costOfRevenue"));    // worker accommodation is a direct cost
+        Assert.Equal(18_000m, Amount(pl, "grossProfit"));
+        Assert.Equal(600m, Amount(pl, "operating"));           // insurance stays an operating expense
+        Assert.Equal(17_400m, Amount(pl, "operatingProfit"));
+        Assert.Equal(17_400m, Amount(pl, "netProfit"));
+        Assert.Equal(30_000m, pl.GetProperty("revenue").GetDecimal());
+        Assert.Equal(18_000m, pl.GetProperty("grossProfit").GetDecimal());
+        Assert.True(Blocks(pl)["revenue"].GetProperty("lines")[0].GetProperty("accountId").GetInt32() > 0);   // each line can open its ledger
+        Assert.Equal(JsonValueKind.Null, pl.GetProperty("compareFrom").ValueKind);
+        Assert.Equal(JsonValueKind.Null, pl.GetProperty("months").ValueKind);
+    }
+
+    [Fact]
+    public async Task ProfitAndLoss_ComparesWithThePeriodBefore_OrTheSameDatesLastYear()
+    {
+        await SeedAsync();
+        var april = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-04-01&to=2009-04-30&columns=previous")).Body;
+        Assert.Equal("2009-03-01", april.GetProperty("compareFrom").GetString());
+        Assert.Equal("2009-03-31", april.GetProperty("compareTo").GetString());
+        Assert.Equal(-250m, Amount(april, "netProfit"));
+        Assert.Equal(17_400m, Blocks(april)["netProfit"].GetProperty("compare").GetDecimal());
+        var rent = Blocks(april)["costOfRevenue"].GetProperty("lines").EnumerateArray().Single();
+        Assert.Equal(0m, rent.GetProperty("amount").GetDecimal());          // shown because March had it
+        Assert.Equal(12_000m, rent.GetProperty("compare").GetDecimal());
+
+        var part = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-03-10&to=2009-03-20&columns=previous")).Body;
+        Assert.Equal("2009-02-27", part.GetProperty("compareFrom").GetString());   // eleven days just before
+        Assert.Equal("2009-03-09", part.GetProperty("compareTo").GetString());
+
+        var year = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2010-01-01&to=2010-12-31&columns=lastYear")).Body;
+        Assert.Equal("2009-01-01", year.GetProperty("compareFrom").GetString());
+        Assert.Equal("2009-12-31", year.GetProperty("compareTo").GetString());
+        Assert.Equal(17_150m, Blocks(year)["netProfit"].GetProperty("compare").GetDecimal());
+    }
+
+    [Fact]
+    public async Task ProfitAndLoss_ByMonth_HasAColumnAMonth_UpToTwelve()
+    {
+        await SeedAsync();
+        var pl = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2009-12-31&columns=monthly")).Body;
+        Assert.Equal(12, pl.GetProperty("months").GetArrayLength());
+        Assert.Equal("Mar 2009", pl.GetProperty("months")[2].GetProperty("label").GetString());
+        var net = Blocks(pl)["netProfit"].GetProperty("months").EnumerateArray().Select(v => v.GetDecimal()).ToArray();
+        Assert.Equal(17_400m, net[2]);
+        Assert.Equal(-250m, net[3]);
+        Assert.Equal(17_150m, net.Sum());
+        Assert.Equal(17_150m, Amount(pl, "netProfit"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2010-01-31&columns=monthly")).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2009-01-31&columns=weekly")).Status);
+    }
+
+    [Fact]
+    public async Task ProfitAndLoss_EstimatesCorporateTax_AboveAProRatedThreshold()
+    {
+        await SeedAsync();
+        var year = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2009-12-31")).Body.GetProperty("taxEstimate");
+        Assert.Equal(375_000m, year.GetProperty("threshold").GetDecimal());
+        Assert.Equal(0m, year.GetProperty("estimate").GetDecimal());           // 17,150 is under the threshold
+
+        var day = (await GetAsync("/api/finance/ledger/profit-and-loss?from=2009-03-15&to=2009-03-15")).Body.GetProperty("taxEstimate");
+        Assert.Equal(30_000m, day.GetProperty("profitBeforeTax").GetDecimal());
+        Assert.Equal(1_027.40m, day.GetProperty("threshold").GetDecimal());    // one day of 375,000 a year
+        Assert.Equal(2_607.53m, day.GetProperty("estimate").GetDecimal());     // 9% of 28,972.60
+
+        Assert.Equal(JsonValueKind.Null, (await GetAsync("/api/finance/ledger/profit-and-loss?from=2008-12-01&to=2009-01-31")).Body.GetProperty("taxEstimate").ValueKind);   // spans two years
+    }
+
+    [Fact]
+    public async Task ProfitAndLoss_FollowsTheGroupChosenForEachAccount()
+    {
+        var token = (await TestWorkers.SignInAsync(api, Roles.Manager)).Token;
+        async Task<(HttpStatusCode Status, JsonElement Body)> Send(HttpMethod method, string url, object? body = null)
+        {
+            var request = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var response = await api.Client.SendAsync(request);
+            var text = await response.Content.ReadAsStringAsync();
+            return (response.StatusCode, string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement);
+        }
+
+        var income = await Send(HttpMethod.Post, "/api/finance/ledger/accounts", new { code = "4802", name = "Interest received 2006", type = "Revenue", pnlGroup = "OtherIncome" });
+        var cost = await Send(HttpMethod.Post, "/api/finance/ledger/accounts", new { code = "5802", name = "Loan interest 2006", type = "Expense", pnlGroup = "FinanceCost" });
+        Assert.Equal("OtherIncome", income.Body.GetProperty("pnlGroup").GetString());
+        Assert.Equal("FinanceCost", cost.Body.GetProperty("pnlGroup").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/finance/ledger/accounts", new { code = "4803", name = "Wrong", type = "Revenue", pnlGroup = "Operating" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/finance/ledger/accounts", new { code = "1803", name = "Wrong", type = "Asset", pnlGroup = "Revenue" })).Status);
+
+        var posted = await Send(HttpMethod.Post, "/api/finance/ledger/journals", new
+        {
+            date = "2006-05-31", description = "Interest",
+            lines = new object[] { new { accountId = cost.Body.GetProperty("id").GetInt32(), debit = 300m }, new { accountId = income.Body.GetProperty("id").GetInt32(), credit = 1_000m }, new { accountId = cost.Body.GetProperty("id").GetInt32(), debit = 700m } },
+        });
+        Assert.Equal(HttpStatusCode.Created, posted.Status);
+
+        var pl = (await Send(HttpMethod.Get, "/api/finance/ledger/profit-and-loss?from=2006-05-01&to=2006-05-31")).Body;
+        Assert.Equal(1_000m, Amount(pl, "otherIncome"));
+        Assert.Equal(1_000m, Amount(pl, "financeCosts"));
+        Assert.Equal(0m, Amount(pl, "revenue"));
+        Assert.False(Blocks(pl).ContainsKey("profitBeforeTax"));
+
+        var moved = await Send(HttpMethod.Put, $"/api/finance/ledger/accounts/{cost.Body.GetProperty("id").GetInt32()}", new { pnlGroup = "IncomeTax" });
+        Assert.Equal("IncomeTax", moved.Body.GetProperty("pnlGroup").GetString());
+        pl = (await Send(HttpMethod.Get, "/api/finance/ledger/profit-and-loss?from=2006-05-01&to=2006-05-31")).Body;
+        Assert.Equal(1_000m, Amount(pl, "profitBeforeTax"));
+        Assert.Equal(1_000m, Amount(pl, "incomeTax"));
+        Assert.Equal(0m, Amount(pl, "netProfit"));
+        Assert.Equal(JsonValueKind.Null, pl.GetProperty("taxEstimate").ValueKind);   // the real tax is booked, so no estimate
     }
 
     [Fact]
@@ -140,7 +263,14 @@ public class FinanceStatementsTests(ApiFixture api) : IClassFixture<ApiFixture>
         {
             var net = book.Worksheet("Profit and loss").RowsUsed().Single(r => r.Cell(2).GetString() == "Net profit");
             Assert.Equal(17_400m, (decimal)net.Cell(3).GetDouble());
+            Assert.Contains(book.Worksheet("Profit and loss").RowsUsed(), r => r.Cell(2).GetString() == "Gross profit" && (decimal)r.Cell(3).GetDouble() == 18_000m);
         }
+
+        var compared = System.Text.Encoding.UTF8.GetString(await Get("/api/finance/ledger/profit-and-loss?from=2009-04-01&to=2009-04-30&columns=previous&format=csv"));
+        Assert.Contains(",Net loss,-250.00,17400.00,-17650.00,", compared);
+        var monthly = System.Text.Encoding.UTF8.GetString(await Get("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2009-12-31&columns=monthly&format=csv"));
+        Assert.Contains("Mar 2009", monthly);
+        Assert.Equal(new byte[] { 0x25, 0x50, 0x44, 0x46 }, (await Get("/api/finance/ledger/profit-and-loss?from=2009-01-01&to=2009-12-31&columns=monthly&format=pdf"))[..4]);
 
         var csv = System.Text.Encoding.UTF8.GetString(await Get("/api/finance/ledger/balance-sheet?asOf=2009-12-31&format=csv"));
         Assert.Contains("Total assets,45150.00", csv);

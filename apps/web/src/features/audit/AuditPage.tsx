@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, FileDown, ScrollText, TriangleAlert } from "lucide-react";
+import { ScrollText, TriangleAlert } from "lucide-react";
 import {
   AUDIT_FILTERS, exportAudit, getAuditOptions, getAuditSummary, listAudit,
   type AuditFilter, type AuditOptions, type AuditPageResult, type AuditSummary,
@@ -8,7 +8,7 @@ import {
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
-import { Button, EmptyState, LoadingState, PageHeader, cx } from "../../ui";
+import { Button, EmptyState, LoadingState, PageHeader, cx, ExportMenu, type ExportFormat } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
 import { AuditDrawer } from "./AuditDrawer";
 import { AuditFilters, rangeDates } from "./AuditFilters";
@@ -42,7 +42,6 @@ export function AuditPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
-  const [exporting, setExporting] = useState(false);
   const [open, setOpen] = useState<AuditEntry | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [compact, setCompact] = useState(() => localStorage.getItem(DENSITY) === "compact");
@@ -118,8 +117,8 @@ export function AuditPage() {
     setOpen(null);
   }
 
-  async function download(format: "xlsx" | "csv") {
-    setExporting(true);
+  async function download(choice: ExportFormat) {
+    const format = choice === "csv" ? "csv" : "xlsx";
     setError(null);
     try {
       const url = URL.createObjectURL(await exportAudit(filter, format));
@@ -130,8 +129,7 @@ export function AuditPage() {
       URL.revokeObjectURL(url);
     } catch (reason) {
       setError(message(reason));
-    } finally {
-      setExporting(false);
+      return false;
     }
   }
 
@@ -146,10 +144,7 @@ export function AuditPage() {
         title="Audit Log"
         description="Who changed what, and when (UAE time). Append-only: entries cannot be edited or removed here."
         actions={can(user, "audit.export") && (
-          <>
-            <Button variant="secondary" icon={Download} disabled={exporting} onClick={() => void download("xlsx")}>{exporting ? "Preparing…" : `Export ${(result?.total ?? 0).toLocaleString("en-GB")} lines to Excel`}</Button>
-            <Button variant="secondary" icon={FileDown} disabled={exporting} onClick={() => void download("csv")}>CSV</Button>
-          </>
+          <ExportMenu what="Audit log" formats={["excel", "csv"]} onExport={download} />
         )}
       />
 

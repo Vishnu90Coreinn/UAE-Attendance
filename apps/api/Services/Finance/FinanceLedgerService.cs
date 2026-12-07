@@ -113,11 +113,38 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
         ("5700", "Other expenses", LedgerTypes.Expense, null),
     ];
 
+    /// <summary>
+    /// Where standard expense accounts sit on the Profit &amp; Loss when that differs from the default (operating expenses). For a manpower business the cost of the
+    /// workers themselves is the direct cost of its revenue. The accountant can move any account in the chart of accounts.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> StandardPnlGroups = new Dictionary<string, string>
+    {
+        ["5100"] = PnlGroups.CostOfRevenue,
+        ["5200"] = PnlGroups.CostOfRevenue,
+        ["5210"] = PnlGroups.CostOfRevenue,
+        ["5300"] = PnlGroups.CostOfRevenue,
+        ["5320"] = PnlGroups.CostOfRevenue,
+        ["5600"] = PnlGroups.FinanceCost,
+    };
+
+    /// <summary>The categories that hold the cost of the workers themselves: the accounts they post to are direct costs on the Profit &amp; Loss.</summary>
+    public static readonly IReadOnlySet<string> WorkerCostCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Monthly Salary", "Worker Accommodation Rent", "Worker Transportation", "Government-related procedures for workers", "Commission for Labor",
+    };
+
+    private async Task<LedgerAccount> NewCategoryAccountAsync(string type, string categoryName, CancellationToken ct)
+    {
+        var account = await NewAccountAsync(type, categoryName, ct);
+        if (type == LedgerTypes.Expense && WorkerCostCategories.Contains(categoryName)) account.PnlGroup = PnlGroups.CostOfRevenue;
+        return account;
+    }
+
     private async Task EnsureStandardChartAsync(CancellationToken ct)
     {
         var codes = (await db.LedgerAccounts.Select(a => a.Code).ToListAsync(ct)).ToHashSet();
         foreach (var (code, name, type, _) in StandardChart)
-            if (!codes.Contains(code)) db.LedgerAccounts.Add(new LedgerAccount { Code = code, Name = name, Type = type, CreatedUtc = DateTime.UtcNow });
+            if (!codes.Contains(code)) db.LedgerAccounts.Add(new LedgerAccount { Code = code, Name = name, Type = type, PnlGroup = StandardPnlGroups.GetValueOrDefault(code), CreatedUtc = DateTime.UtcNow });
         if (db.ChangeTracker.HasChanges()) await db.SaveChangesAsync(ct);
     }
 
@@ -147,7 +174,7 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
                 // The standard account is used only while it is still ours: same name, so a code the accountant reused for something else is never taken over.
                 c.LedgerAccountId = match.Code is not null && standard.TryGetValue(match.Code, out var own) && own.Name == match.Name && own.Type == match.Type && own.IsActive
                     ? own.Id
-                    : (await NewAccountAsync(type, c.Name, ct)).Id;
+                    : (await NewCategoryAccountAsync(type, c.Name, ct)).Id;
             }
         }
         foreach (var p in await db.FinPartners.Where(x => x.LedgerAccountId == null).ToListAsync(ct))
@@ -460,7 +487,7 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
     {
         var totals = await TotalsAsync(asOf, null, ct);
         var accountsList = await db.LedgerAccounts.AsNoTracking().OrderBy(a => a.Code).ToListAsync(ct);
-        return accountsList.Select(a => { totals.TryGetValue(a.Id, out var t); return new LedgerAccountResponse(a.Id, a.Code, a.Name, a.Type, a.IsActive, a.IsSystem, t?.Debit ?? 0m, t?.Credit ?? 0m, Balance(a.Type, t?.Debit ?? 0m, t?.Credit ?? 0m)); }).ToList();
+        return accountsList.Select(a => { totals.TryGetValue(a.Id, out var t); return new LedgerAccountResponse(a.Id, a.Code, a.Name, a.Type, a.IsActive, a.IsSystem, t?.Debit ?? 0m, t?.Credit ?? 0m, Balance(a.Type, t?.Debit ?? 0m, t?.Credit ?? 0m), PnlGroups.Effective(a.Type, a.PnlGroup)); }).ToList();
     }
 
     public async Task<LedgerTrialBalance> TrialBalanceAsync(DateOnly? asOf, CancellationToken ct)
@@ -498,7 +525,7 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
 
         var all = await TotalsAsync(end, null, ct);
         all.TryGetValue(account.Id, out var a);
-        var head = new LedgerAccountResponse(account.Id, account.Code, account.Name, account.Type, account.IsActive, account.IsSystem, a?.Debit ?? 0m, a?.Credit ?? 0m, Balance(account.Type, a?.Debit ?? 0m, a?.Credit ?? 0m));
+        var head = new LedgerAccountResponse(account.Id, account.Code, account.Name, account.Type, account.IsActive, account.IsSystem, a?.Debit ?? 0m, a?.Credit ?? 0m, Balance(account.Type, a?.Debit ?? 0m, a?.Credit ?? 0m), PnlGroups.Effective(account.Type, account.PnlGroup));
         return FinResult<LedgerAccountStatement>.Ok(new(head, FinanceRules.Format(start), FinanceRules.Format(end), opening, lines, running));
     }
 

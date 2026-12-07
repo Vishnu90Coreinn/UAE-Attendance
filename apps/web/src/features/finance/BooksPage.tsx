@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, Download, Plus, Undo2, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import {
   downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
   type Journal, type LedgerAccount, type LedgerCheckResult, type LedgerFile, type LedgerStatement, type LedgerTrialBalance,
@@ -13,13 +13,13 @@ import { saveBlob } from "../payroll/downloadPdf";
 import { ChartTab } from "./ChartTab";
 import { ManualJournalDialog } from "./ManualJournalDialog";
 import { MappingTab } from "./MappingTab";
-import { StatementsTab } from "./StatementsTab";
+import { StatementsTab, defaultPnlView, type PnlView } from "./StatementsTab";
 import { PayablesTab } from "./PayablesTab";
 import { ReceivablesTab } from "./ReceivablesTab";
 import { RecurringTab } from "./RecurringTab";
 import { YearEndTab } from "./YearEndTab";
 import { VoidDialog } from "./VoidDialog";
-import { Arrive, Button, Card, CardHeader, EmptyState, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
+import { Arrive, Button, Card, CardHeader, EmptyState, ExportMenu, fileFormat, type ExportFormat, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
 
@@ -41,54 +41,79 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
-/** The ledger agrees with the finance screens, or says exactly where it does not. */
-function CheckBanner({ check }: { check: LedgerCheckResult }) {
+type Notice = "check" | "warnings";
+
+/**
+ * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
+ * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
+ */
+function BooksNotices({ check }: { check: LedgerCheckResult }) {
+  const [open, setOpen] = useState<Notice | null>(null);
   const off = check.checks.filter((c) => !c.agrees);
+  const warnings = check.warnings ?? [];
+  const toggle = (n: Notice) => setOpen((o) => (o === n ? null : n));
+  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1";
+  const count = "rounded-full px-1.5 text-[11px] font-bold tabular-nums";
   return (
-    <div role="status" className={cx("flex items-start gap-3 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
-      {check.allAgree ? <CheckCircle2 aria-hidden="true" size={18} className="mt-0.5 shrink-0" /> : <XCircle aria-hidden="true" size={18} className="mt-0.5 shrink-0" />}
-      <div>
-        <p className="font-semibold">{check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}</p>
-        <p>
-          {check.allAgree
-            ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
-            : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
-        </p>
-        {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
+    <div role="status">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-expanded={open === "check"} aria-controls="books-check" onClick={() => toggle("check")}
+          className={cx(chip, check.allAgree ? "border-green-200 bg-green-50 text-green-900 hover:bg-green-100 focus-visible:ring-green-600" : "border-red-200 bg-red-50 text-red-900 hover:bg-red-100 focus-visible:ring-red-600")}>
+          {check.allAgree ? <CheckCircle2 aria-hidden="true" size={16} /> : <XCircle aria-hidden="true" size={16} />}
+          {check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}
+          {!check.allAgree && <span className={cx(count, "bg-red-600 text-white")} aria-label={`${off.length} differences`}>{off.length}</span>}
+          <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "check" && "rotate-180")} />
+        </button>
+        {warnings.length > 0 && (
+          <button type="button" aria-expanded={open === "warnings"} aria-controls="books-warnings" onClick={() => toggle("warnings")}
+            className={cx(chip, "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-600")}>
+            <TriangleAlert aria-hidden="true" size={16} />
+            Accounting classifications to review
+            <span className={cx(count, "bg-amber-500 text-amber-950")} aria-label={`${warnings.length} to review`}>{warnings.length}</span>
+            <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "warnings" && "rotate-180")} />
+          </button>
+        )}
       </div>
+      {open === "check" && (
+        <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
+          <p>
+            {check.allAgree
+              ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
+              : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
+          </p>
+          {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
+        </div>
+      )}
+      {open === "warnings" && (
+        <div id="books-warnings" className="mt-2 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <ul className="list-disc space-y-2 pl-5">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }
 
-/** Excel, PDF and CSV of what is on screen. */
-function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f: LedgerFile) => Promise<Blob>; formats?: LedgerFile[]; name: string }) {
+/** Excel, PDF and CSV of what is on screen, from the one Export menu. */
+function Downloads({ make, name, what }: { make: (f: LedgerFile) => Promise<Blob>; name: string; what: string }) {
   const { user: viewer } = useAuth();
-  const [busy, setBusy] = useState<LedgerFile | null>(null);
-  async function run(format: LedgerFile) {
-    setBusy(format);
+  async function run(format: ExportFormat) {
+    const file = fileFormat(format);
     try {
-      saveBlob(await make(format), `${name}.${format}`);
+      saveBlob(await make(file), `${name}.${file}`);
     } catch (e) {
       notify.error(failure(e));
-    } finally {
-      setBusy(null);
+      return false;
     }
   }
   if (!can(viewer, "finance.books.export")) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {formats.map((f) => (
-        <Button key={f} size="sm" variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void run(f)}>{f === "xlsx" ? "Excel" : f.toUpperCase()}</Button>
-      ))}
-    </div>
-  );
+  return <ExportMenu what={what} size="sm" onExport={run} />;
 }
 
 function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalance; asOf: string; onDate: (date: string) => void; onOpen: (a: LedgerAccount) => void }) {
   return (
     <Card>
       <CardHeader title="Trial balance" description={`As at ${formatDay(trial.asOf)}. Total debits must equal total credits.`}
-        actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} /> : undefined} />
+        actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} what="Trial balance" /> : undefined} />
       <div className="px-5 py-3 sm:max-w-xs"><TextField label="Trial balance as at" type="date" value={asOf} max={todayInUae()} onChange={(e) => { if (e.target.value) onDate(e.target.value); }} /></div>
       {trial.asOf !== asOf && <p role="status" className="px-5 pb-3 text-sm text-ink-600">Loading the trial balance for {formatDay(asOf)}. Downloads are available when the selected report is ready.</p>}
       {trial.accounts.length === 0 ? (
@@ -134,9 +159,9 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
   );
 }
 
-function LedgerView({ accounts, accountId, onAccount }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void }) {
-  const [from, setFrom] = useState("2000-01-01");
-  const [to, setTo] = useState(todayInUae());
+function LedgerView({ accounts, accountId, onAccount, range }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void; range?: { from: string; to: string } | null }) {
+  const [from, setFrom] = useState(range?.from ?? "2000-01-01");
+  const [to, setTo] = useState(range?.to ?? todayInUae());
   const [statement, setStatement] = useState<LedgerStatement | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,7 +181,7 @@ function LedgerView({ accounts, accountId, onAccount }: { accounts: LedgerAccoun
   return (
     <Card>
       <CardHeader title="Ledger" description="Every line that touched one account, with a running balance."
-        actions={accountId !== null ? <Downloads make={(f) => downloadLedger(accountId, from, to, f)} formats={["xlsx", "pdf", "csv"]} name={`Ledger_${accounts.find((a) => a.id === accountId)?.code ?? accountId}_${from}_${to}`} /> : undefined} />
+        actions={accountId !== null ? <Downloads make={(f) => downloadLedger(accountId, from, to, f)} what="Ledger" name={`Ledger_${accounts.find((a) => a.id === accountId)?.code ?? accountId}_${from}_${to}`} /> : undefined} />
       <div className="grid gap-3 px-5 py-4 sm:grid-cols-3">
         <Select label="Ledger account" value={accountId === null ? "" : String(accountId)} onChange={(e) => onAccount(e.target.value ? Number(e.target.value) : null)}>
           <option value="">Choose an account</option>
@@ -225,7 +250,7 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
     <Card>
       <CardHeader title="Journals" description="Every posting, newest first. A reversal undoes an earlier one; nothing is ever edited or deleted."
         actions={<>
-          <Downloads make={downloadJournals} formats={["xlsx", "pdf", "csv"]} name="Journals" />
+          <Downloads make={downloadJournals} name="Journals" what="Journals" />
           {canEdit && <Button size="sm" icon={Plus} onClick={() => setPosting(true)}>Post a journal</Button>}
         </>} />
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
@@ -292,9 +317,10 @@ export function BooksPage() {
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("trial");
-  const group = GROUPS.find((g) => g.tabs.some(([key]) => key === tab)) ?? GROUPS[0];
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [accountId, setAccountId] = useState<number | null>(null);
+  const [ledgerRange, setLedgerRange] = useState<{ from: string; to: string } | null>(null);
+  const [pnlView, setPnlView] = useState<PnlView>(() => defaultPnlView());
   const [asOf, setAsOf] = useState(todayInUae());
   const request = useRef(0);
 
@@ -342,36 +368,54 @@ export function BooksPage() {
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
       {ready && (
         <>
-          <CheckBanner check={ready.check} />
-          {!!ready.check.warnings?.length && <div className="rounded-card border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">Accounting classifications to review</p><ul className="mt-2 list-disc space-y-2 pl-5">{ready.check.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
-          <div role="tablist" aria-label="Books section" className="grid grid-cols-4 gap-1 rounded-lg bg-ink-100 p-1">
-            {GROUPS.map((g) => (
-              <button key={g.key} type="button" role="tab" aria-selected={group.key === g.key} onClick={() => setTab(g.tabs[0][0])}
-                className={cx("min-h-11 rounded-md px-2 text-sm font-semibold", group.key === g.key ? "bg-white text-brand-700 shadow-sm" : "text-ink-700 hover:bg-white/60")}>
-                {g.label}
-              </button>
-            ))}
+          <BooksNotices check={ready.check} />
+          <div className="xl:grid xl:grid-cols-[12.5rem_minmax(0,1fr)] xl:items-start xl:gap-6">
+            {/* Wide screens: every view in one grouped menu beside the page. Narrower screens: one "View" list with the same groups. */}
+            <nav aria-label="Books views" className="hidden xl:sticky xl:top-4 xl:block">
+              {GROUPS.map((g) => (
+                <div key={g.key} className="mb-4">
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500">{g.label}</p>
+                  <ul className="space-y-0.5">
+                    {g.tabs.map(([key, label]) => (
+                      <li key={key}>
+                        <button type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}
+                          className={cx("flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                            tab === key ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-ink-50 hover:text-ink-900")}>
+                          {label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            <div className="min-w-0 space-y-5">
+              <div className="xl:hidden sm:max-w-xs">
+                <Select label="View" value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
+                  {GROUPS.map((g) => (
+                    <optgroup key={g.key} label={g.label}>
+                      {g.tabs.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </optgroup>
+                  ))}
+                </Select>
+              </div>
+              <Arrive key={tab} className="space-y-5">
+                {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
+                {(tab === "pl" || tab === "sheet") && (
+                  <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
+                    onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
+                )}
+                {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
+                {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
+                {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
+                {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
+                {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
+                {tab === "receivables" && <ReceivablesTab />}
+                {tab === "payables" && <PayablesTab />}
+                {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
+              </Arrive>
+            </div>
           </div>
-          <div role="tablist" aria-label="Books view" className="flex gap-1 overflow-x-auto border-b border-line">
-            {group.tabs.map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
-                className={cx("min-h-11 shrink-0 whitespace-nowrap rounded-t-lg px-4 text-sm font-semibold", tab === key ? "border-b-2 border-brand-600 text-brand-700" : "text-ink-600 hover:bg-ink-50")}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <Arrive key={tab} className="space-y-5">
-            {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setTab("ledger"); }} />}
-            {(tab === "pl" || tab === "sheet") && <StatementsTab which={tab} />}
-            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} />}
-            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
-            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
-            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
-            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
-            {tab === "receivables" && <ReceivablesTab />}
-            {tab === "payables" && <PayablesTab />}
-            {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
-          </Arrive>
         </>
       )}
     </section>
