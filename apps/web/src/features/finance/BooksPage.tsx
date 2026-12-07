@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, Download, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import {
   downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
   type Journal, type LedgerAccount, type LedgerCheckResult, type LedgerFile, type LedgerStatement, type LedgerTrialBalance,
@@ -19,7 +19,7 @@ import { ReceivablesTab } from "./ReceivablesTab";
 import { RecurringTab } from "./RecurringTab";
 import { YearEndTab } from "./YearEndTab";
 import { VoidDialog } from "./VoidDialog";
-import { Arrive, Button, Card, CardHeader, EmptyState, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
+import { Arrive, Button, Card, CardHeader, EmptyState, ExportMenu, fileFormat, type ExportFormat, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
 
@@ -93,35 +93,27 @@ function BooksNotices({ check }: { check: LedgerCheckResult }) {
   );
 }
 
-/** Excel, PDF and CSV of what is on screen. */
-function Downloads({ make, formats = ["xlsx", "pdf", "csv"], name }: { make: (f: LedgerFile) => Promise<Blob>; formats?: LedgerFile[]; name: string }) {
+/** Excel, PDF and CSV of what is on screen, from the one Export menu. */
+function Downloads({ make, name, what }: { make: (f: LedgerFile) => Promise<Blob>; name: string; what: string }) {
   const { user: viewer } = useAuth();
-  const [busy, setBusy] = useState<LedgerFile | null>(null);
-  async function run(format: LedgerFile) {
-    setBusy(format);
+  async function run(format: ExportFormat) {
+    const file = fileFormat(format);
     try {
-      saveBlob(await make(format), `${name}.${format}`);
+      saveBlob(await make(file), `${name}.${file}`);
     } catch (e) {
       notify.error(failure(e));
-    } finally {
-      setBusy(null);
+      return false;
     }
   }
   if (!can(viewer, "finance.books.export")) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {formats.map((f) => (
-        <Button key={f} size="sm" variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void run(f)}>{f === "xlsx" ? "Excel" : f.toUpperCase()}</Button>
-      ))}
-    </div>
-  );
+  return <ExportMenu what={what} size="sm" onExport={run} />;
 }
 
 function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalance; asOf: string; onDate: (date: string) => void; onOpen: (a: LedgerAccount) => void }) {
   return (
     <Card>
       <CardHeader title="Trial balance" description={`As at ${formatDay(trial.asOf)}. Total debits must equal total credits.`}
-        actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} /> : undefined} />
+        actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} what="Trial balance" /> : undefined} />
       <div className="px-5 py-3 sm:max-w-xs"><TextField label="Trial balance as at" type="date" value={asOf} max={todayInUae()} onChange={(e) => { if (e.target.value) onDate(e.target.value); }} /></div>
       {trial.asOf !== asOf && <p role="status" className="px-5 pb-3 text-sm text-ink-600">Loading the trial balance for {formatDay(asOf)}. Downloads are available when the selected report is ready.</p>}
       {trial.accounts.length === 0 ? (
@@ -189,7 +181,7 @@ function LedgerView({ accounts, accountId, onAccount, range }: { accounts: Ledge
   return (
     <Card>
       <CardHeader title="Ledger" description="Every line that touched one account, with a running balance."
-        actions={accountId !== null ? <Downloads make={(f) => downloadLedger(accountId, from, to, f)} formats={["xlsx", "pdf", "csv"]} name={`Ledger_${accounts.find((a) => a.id === accountId)?.code ?? accountId}_${from}_${to}`} /> : undefined} />
+        actions={accountId !== null ? <Downloads make={(f) => downloadLedger(accountId, from, to, f)} what="Ledger" name={`Ledger_${accounts.find((a) => a.id === accountId)?.code ?? accountId}_${from}_${to}`} /> : undefined} />
       <div className="grid gap-3 px-5 py-4 sm:grid-cols-3">
         <Select label="Ledger account" value={accountId === null ? "" : String(accountId)} onChange={(e) => onAccount(e.target.value ? Number(e.target.value) : null)}>
           <option value="">Choose an account</option>
@@ -258,7 +250,7 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
     <Card>
       <CardHeader title="Journals" description="Every posting, newest first. A reversal undoes an earlier one; nothing is ever edited or deleted."
         actions={<>
-          <Downloads make={downloadJournals} formats={["xlsx", "pdf", "csv"]} name="Journals" />
+          <Downloads make={downloadJournals} name="Journals" what="Journals" />
           {canEdit && <Button size="sm" icon={Plus} onClick={() => setPosting(true)}>Post a journal</Button>}
         </>} />
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}

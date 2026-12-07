@@ -45,12 +45,12 @@ it("withholds trial balance downloads while a newly selected date is loading", a
   let finish!: (value: typeof trial) => void;
   vi.mocked(financeApi.getLedgerTrialBalance).mockReset().mockResolvedValueOnce({ ...trial, asOf: todayInUae() }).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
   render(<BooksPage />);
-  await screen.findByRole("button", { name: "CSV" });
+  await screen.findByRole("button", { name: /^Export/ });
   fireEvent.change(screen.getByLabelText("Trial balance as at"), { target: { value: "2026-10-31" } });
   await waitFor(() => expect(financeApi.getLedgerTrialBalance).toHaveBeenLastCalledWith("2026-10-31"));
-  expect(screen.queryByRole("button", { name: "CSV" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Export/ })).not.toBeInTheDocument();
   await act(async () => finish({ ...trial, asOf: "2026-10-31" }));
-  expect(await screen.findByRole("button", { name: "CSV" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: /^Export/ })).toBeInTheDocument();
 });
 
 it("shows the trial balance grouped by type, with equal totals", async () => {

@@ -101,7 +101,7 @@ it("refuses a backwards range without asking the server, and disables the downlo
   await userEvent.clear(from);
   await userEvent.type(from, "2026-12-01");
   expect(await screen.findByRole("alert")).toHaveTextContent(/before the start/);
-  expect(screen.getByRole("button", { name: "Excel" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /^Export/ })).toBeDisabled();
   expect(vi.mocked(financeApi.getFinReport).mock.calls.length).toBe(calls);
 });
 
@@ -109,10 +109,14 @@ it("downloads each format for the shown period", async () => {
   vi.mocked(financeApi.getFinReportFile).mockResolvedValue(new Blob(["x"]));
   render(<FinanceReportsPage />);
   await screen.findByRole("region", { name: /closing balance/i });
-  await userEvent.click(screen.getByRole("button", { name: "CSV" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Export/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "CSV" }));
   await waitFor(() => expect(financeApi.getFinReportFile).toHaveBeenCalledWith("csv", "2026-11-01", "2026-11-25", "month"));
   await waitFor(() => expect(download.saveBlob).toHaveBeenCalledWith(expect.any(Blob), "Finance_Report_2026-11-01_2026-11-25.csv"));
-  await userEvent.click(screen.getByRole("button", { name: "PDF" }));
+  expect(await screen.findByText("Finance report downloaded as CSV.")).toBeInTheDocument();
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();   // the menu closes once the file is saved
+  await userEvent.click(screen.getByRole("button", { name: /^Export/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "PDF" }));
   await waitFor(() => expect(financeApi.getFinReportFile).toHaveBeenCalledWith("pdf", "2026-11-01", "2026-11-25", "month"));
 });
 
@@ -120,8 +124,11 @@ it("says so when a download fails, and when loading fails", async () => {
   vi.mocked(financeApi.getFinReportFile).mockRejectedValue(new ApiError(422, "The PDF supports English text."));
   render(<FinanceReportsPage />);
   await screen.findByRole("region", { name: /closing balance/i });
-  await userEvent.click(screen.getByRole("button", { name: "PDF" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Export/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "PDF" }));
   expect(await screen.findByText(/supports English text/)).toBeInTheDocument();
+  expect(screen.getByRole("menu")).toBeInTheDocument();   // stays open to try again, with no "downloaded" message
+  expect(screen.queryByText(/downloaded as PDF/)).not.toBeInTheDocument();
   // A failed file is a toast that waits to be dismissed; the report stays on screen.
   expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: /closing balance/i })).toBeInTheDocument();

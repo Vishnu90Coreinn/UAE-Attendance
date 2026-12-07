@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, Download, FileSpreadsheet, FileText, Info, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Info, XCircle } from "lucide-react";
 import {
   downloadBalanceSheet, downloadProfitAndLoss, getBalanceSheet, getProfitAndLoss,
   type BalanceSheet, type LedgerFile, type PnlBlockKey, type PnlColumns, type PnlTaxEstimate, type ProfitAndLoss, type StatementLine,
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
-import { Arrive, Button, Card, CardHeader, RowMenu, Select, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
+import { Arrive, Button, Card, CardHeader, Select, cx, notify, segmentClass, segmentGroupClass, ExportMenu, fileFormat, type ExportFormat } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, todayInUae } from "./financeFormat";
 import { presetRange, type ReportPreset } from "./reportPeriods";
@@ -45,27 +45,18 @@ function Group({ title, lines, total, totalLabel, strong, empty = "Nothing in th
   );
 }
 
-/** One "Download" menu with the three file types, so the header carries one control instead of three buttons. */
-function Downloads({ make, name }: { make: (f: LedgerFile) => Promise<Blob>; name: string }) {
-  const [busy, setBusy] = useState(false);
-  async function run(format: LedgerFile) {
-    setBusy(true);
+/** The one Export menu with the three file types. */
+function Downloads({ make, name, what }: { make: (f: LedgerFile) => Promise<Blob>; name: string; what: string }) {
+  async function run(format: ExportFormat) {
+    const file = fileFormat(format);
     try {
-      saveBlob(await make(format), `${name}.${format}`);
+      saveBlob(await make(file), `${name}.${file}`);
     } catch (e) {
       notify.error(failure(e));
-    } finally {
-      setBusy(false);
+      return false;
     }
   }
-  return (
-    <RowMenu label="Download this report" triggerText={busy ? "Preparing..." : "Download"} triggerIcon={Download} disabled={busy}
-      items={[
-        { label: "Excel (.xlsx)", icon: FileSpreadsheet, onSelect: () => void run("xlsx") },
-        { label: "PDF", icon: FileText, onSelect: () => void run("pdf") },
-        { label: "CSV", icon: FileText, onSelect: () => void run("csv") },
-      ]} />
-  );
+  return <ExportMenu what={what} size="sm" onExport={run} />;
 }
 
 /** What the Profit and Loss is showing: the period and how its columns are laid out. Kept by the Books page so it survives opening a ledger and coming back. */
@@ -265,7 +256,7 @@ function ProfitLoss({ view: controlled, onView, onOpenAccount, onOpenChart }: { 
       <CardHeader title="Profit and loss" description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
         actions={<>
           <Button size="sm" variant="ghost" icon={Info} aria-expanded={about} aria-controls="pnl-about" onClick={() => setAbout((v) => !v)}>About this report</Button>
-          {data && <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} />}
+          {data && <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} what="Profit and loss" />}
         </>} />
       {about && (
         <div id="pnl-about" className="space-y-1.5 border-b border-line bg-ink-50 px-5 py-3 text-[13px] text-ink-700">
@@ -355,7 +346,7 @@ function Sheet() {
   return (
     <Card>
       <CardHeader title="Balance sheet" description="What the company holds, what it owes, and the owners' share, at one date. Unpaid invoices appear as money owed to the company, and unpaid supplier bills as money the company owes."
-        actions={data ? <Downloads make={(f) => downloadBalanceSheet(data.asOf, f)} name={`Balance_Sheet_${data.asOf}`} /> : undefined} />
+        actions={data ? <Downloads make={(f) => downloadBalanceSheet(data.asOf, f)} name={`Balance_Sheet_${data.asOf}`} what="Balance sheet" /> : undefined} />
       <div className="px-5 py-4 sm:max-w-xs"><TextField label="As at" type="date" value={asOf} max={today} onChange={(e) => setAsOf(e.target.value)} /></div>
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
       {data && (

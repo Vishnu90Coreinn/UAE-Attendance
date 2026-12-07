@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Receipt } from "lucide-react";
+import { ChevronDown, ChevronRight, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
-import { getFinVatFile, getFinanceTaxPeriod, type FinanceTaxPeriodSettings, getFinVatReport, type FinReportFormat, type FinVatReport, type FinVatRow } from "../../api/finance";
+import { getFinVatFile, getFinanceTaxPeriod, type FinanceTaxPeriodSettings, getFinVatReport, type FinVatReport, type FinVatRow } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
-import { Arrive, Button, Card, CardHeader, EmptyState, LoadingState, PageHeader, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
+import { Arrive, Card, ExportMenu, fileFormat, type ExportFormat, CardHeader, EmptyState, LoadingState, PageHeader, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
@@ -100,7 +100,6 @@ export function VatPage() {
   const [preset, setPreset] = useState<VatPreset | "custom">("quarter");
   const [report, setReport] = useState<FinVatReport | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<FinReportFormat | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,14 +113,13 @@ export function VatPage() {
     };
   }, [range.from, range.to]);
 
-  async function download(format: FinReportFormat, extension: string) {
-    setBusy(format);
+  async function download(format: ExportFormat) {
+    const file = fileFormat(format);
     try {
-      saveBlob(await getFinVatFile(format, range.from, range.to), `VAT_${range.from}_${range.to}.${extension}`);
+      saveBlob(await getFinVatFile(file, range.from, range.to), `VAT_${range.from}_${range.to}.${file}`);
     } catch (e) {
       notify.error(failure(e));   // the figures on screen are fine; only the file failed
-    } finally {
-      setBusy(null);
+      return false;
     }
   }
 
@@ -135,11 +133,7 @@ export function VatPage() {
         title="VAT"
         description="VAT return figures for a period. Check them with your accountant before filing."
         actions={report && can(viewer, "finance.vat.export") && (
-          <div role="group" aria-label="Download these figures" className="flex flex-wrap gap-2">
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("xlsx", "xlsx")}>Excel</Button>
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("pdf", "pdf")}>PDF</Button>
-              <Button variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void download("csv", "csv")}>CSV</Button>
-          </div>
+          <ExportMenu what="VAT figures" onExport={download} />
         )}
       />
       <Card>

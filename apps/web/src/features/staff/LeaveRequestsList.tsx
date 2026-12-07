@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { getStaffLeaveFile, type StaffLeave, type StaffLeaveExportFilters } from "../../api/staff";
-import { Card, CardHeader, Input, Pager, RowMenu, Select, SortTh, StatusBadge, usePaging, useSort, type StatusTone } from "../../ui";
+import { Card, CardHeader, ExportMenu, Input, Pager, Select, SortTh, StatusBadge, usePaging, useSort, type StatusTone } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure } from "../workers/WorkersFeedback";
 import { DocumentButton } from "./LeaveDocument";
@@ -57,6 +56,7 @@ export function LeaveRequestsList({ requests, departments, pendingAbove }: {
       saveBlob(await getStaffLeaveFile(format, year, filters.department || undefined, applied), `Staff_Leave_${year}.${format === "pdf" ? "pdf" : "xlsx"}`);
     } catch (e) {
       setFailure(errorText(e));
+      return false;
     }
   }
 
@@ -70,16 +70,7 @@ export function LeaveRequestsList({ requests, departments, pendingAbove }: {
         title={pendingAbove ? "Decided and cancelled requests" : "All requests"}
         description={pendingAbove ? "The filters apply to this list only, not to the requests waiting above. Export follows them, within one year." : "The filters apply to this list. Export follows them, within one year."}
         actions={
-          can(viewer, "staffLeave.export") ? <RowMenu
-            label="Export"
-            triggerText="Export"
-            triggerIcon={Download}
-            triggerClassName="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-ink-300 bg-white px-4 text-sm font-semibold text-ink-800 hover:border-brand-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
-            items={[
-              { label: "Excel", icon: FileSpreadsheet, onSelect: () => void download("excel") },
-              { label: "PDF", icon: FileText, onSelect: () => void download("pdf") },
-            ]}
-          /> : undefined
+          can(viewer, "staffLeave.export") ? <ExportMenu what="Staff leave" formats={["excel", "pdf"]} onExport={(f) => download(f as "pdf" | "excel")} /> : undefined
         }
       />
       <div className="grid gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">

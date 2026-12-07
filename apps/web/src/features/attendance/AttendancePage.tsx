@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { LoadingState, PageHeader, RowMenu, buttonClass } from "../../ui";
-import { Check, CheckCheck, ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, FileText, Save } from "lucide-react";
+import { ExportMenu, LoadingState, PageHeader, RowMenu, buttonClass } from "../../ui";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Save } from "lucide-react";
 import {
   approveAttendance,
   getAttendance,
@@ -325,7 +325,7 @@ export function AttendancePage({
     if (ok) setRejecting(null);
   }
   async function exportDay(format: "pdf" | "excel") {
-    if (exporting || dirty) return;
+    if (exporting || dirty) return false;
     setExporting(format);
     setError(null);
     setSuccess(null);
@@ -334,6 +334,7 @@ export function AttendancePage({
       setSuccess(`Attendance for ${date} downloaded as ${format === "pdf" ? "PDF" : "Excel"}.`);
     } catch (reason) {
       setError(errorMessage(reason));
+      return false;
     } finally {
       setExporting(null);
     }
@@ -707,15 +708,12 @@ export function AttendancePage({
                       Copy from yesterday
                     </button>
                   )}
-                  {canExport && <RowMenu
-                    label="Export this day"
-                    triggerText={exporting ? "Preparing..." : "Export"}
-                    triggerIcon={Download}
-                    disabled={exporting !== null}
-                    items={[
-                      { label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") },
-                      { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") },
-                    ]}
+                  {canExport && <ExportMenu
+                    what="Attendance for this day"
+                    formats={["excel", "pdf"]}
+                    quiet
+                    unavailableReason={dirty ? "Save your changes first; the export contains saved attendance." : undefined}
+                    onExport={(f) => exportDay(f as "pdf" | "excel")}
                   />}
                 </div>
               </div>

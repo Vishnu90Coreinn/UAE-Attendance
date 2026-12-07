@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, MapPinOff, TriangleAlert, Clock, UserX, ChevronRight } from "lucide-react";
+import { MapPinOff, TriangleAlert, Clock, UserX, ChevronRight } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
 import {
   getStaffDashboard, getStaffDay, getStaffReport, getStaffReportFile,
   type StaffDashboard, type StaffDayRow, type StaffReport,
 } from "../../api/staff";
-import { Button, Card, CardHeader, Input, LoadingState, PageHeader, Select } from "../../ui";
+import { Button, Card, CardHeader, Input, LoadingState, PageHeader, Select, ExportMenu } from "../../ui";
 import { Avatar, LiveDot, RateBar, Segmented, SegmentBar } from "./staffKit";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -74,6 +74,7 @@ export function StaffAttendancePage() {
       saveBlob(await getStaffReportFile(format, reportFrom, reportTo, department || undefined), `Staff_Attendance_${reportFrom}_${reportTo}.${format === "pdf" ? "pdf" : "xlsx"}`);
     } catch (e) {
       setFailure(errorText(e));
+      return false;
     }
   }
 
@@ -221,10 +222,7 @@ export function StaffAttendancePage() {
           title="Report"
           description={reportFrom === reportTo ? shortDate(reportFrom) : `${shortDate(reportFrom)} to ${shortDate(reportTo)}`}
           actions={can(user, "staffAttendance.export") ? (
-            <>
-              <Button variant="secondary" icon={Download} onClick={() => void download("excel")}>Excel</Button>
-              <Button variant="secondary" icon={Download} onClick={() => void download("pdf")}>PDF</Button>
-            </>
+            <ExportMenu what="Staff attendance" formats={["excel", "pdf"]} onExport={(f) => download(f as "pdf" | "excel")} />
           ) : undefined}
         />
         <div className="flex flex-wrap items-end gap-4 px-5 pt-4">

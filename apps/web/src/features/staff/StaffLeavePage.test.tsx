@@ -76,7 +76,7 @@ describe("StaffLeavePage", () => {
 
     await user.type(screen.getByLabelText("Search employee"), "sara");
     expect(screen.getByText("1 request")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Export" }));
+    await user.click(screen.getByRole("button", { name: /^Export/ }));
     await user.click(screen.getByRole("menuitem", { name: "Excel" }));
     expect(staffApi.getStaffLeaveFile).toHaveBeenCalledWith("excel", year, undefined, expect.objectContaining({ search: "sara" }));
     await user.click(screen.getByRole("button", { name: "Reset filters" }));
