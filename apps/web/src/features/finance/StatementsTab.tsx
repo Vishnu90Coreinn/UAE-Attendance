@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
-import { CheckCircle2, Download, Info, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Download, FileSpreadsheet, FileText, Info, XCircle } from "lucide-react";
 import {
   downloadBalanceSheet, downloadProfitAndLoss, getBalanceSheet, getProfitAndLoss,
   type BalanceSheet, type LedgerFile, type PnlBlockKey, type PnlColumns, type PnlTaxEstimate, type ProfitAndLoss, type StatementLine,
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
-import { Arrive, Button, Card, CardHeader, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
+import { Arrive, Button, Card, CardHeader, RowMenu, Select, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, todayInUae } from "./financeFormat";
 import { presetRange, type ReportPreset } from "./reportPeriods";
@@ -16,7 +16,7 @@ const PERIODS: { key: ReportPreset; label: string }[] = [
   { key: "last", label: "Last month" },
   { key: "year", label: "This year" },
   { key: "lastYear", label: "Last year" },
-  { key: "custom", label: "Custom" },
+  { key: "custom", label: "Custom dates" },
 ];
 
 function failure(error: unknown): string {
@@ -45,24 +45,26 @@ function Group({ title, lines, total, totalLabel, strong, empty = "Nothing in th
   );
 }
 
+/** One "Download" menu with the three file types, so the header carries one control instead of three buttons. */
 function Downloads({ make, name }: { make: (f: LedgerFile) => Promise<Blob>; name: string }) {
-  const [busy, setBusy] = useState<LedgerFile | null>(null);
+  const [busy, setBusy] = useState(false);
   async function run(format: LedgerFile) {
-    setBusy(format);
+    setBusy(true);
     try {
       saveBlob(await make(format), `${name}.${format}`);
     } catch (e) {
       notify.error(failure(e));
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {(["xlsx", "pdf", "csv"] as const).map((f) => (
-        <Button key={f} size="sm" variant="secondary" icon={Download} disabled={busy !== null} onClick={() => void run(f)}>{f === "xlsx" ? "Excel" : f.toUpperCase()}</Button>
-      ))}
-    </div>
+    <RowMenu label="Download this report" triggerText={busy ? "Preparing..." : "Download"} triggerIcon={Download} disabled={busy}
+      items={[
+        { label: "Excel (.xlsx)", icon: FileSpreadsheet, onSelect: () => void run("xlsx") },
+        { label: "PDF", icon: FileText, onSelect: () => void run("pdf") },
+        { label: "CSV", icon: FileText, onSelect: () => void run("csv") },
+      ]} />
   );
 }
 
@@ -77,12 +79,20 @@ export function defaultPnlView(today = todayInUae()): PnlView {
   return { preset: "month", range: presetRange("month", today), columns: "single" };
 }
 
-const COLUMN_CHOICES: { key: PnlColumns; label: string }[] = [
-  { key: "single", label: "This period" },
-  { key: "previous", label: "vs period before" },
-  { key: "lastYear", label: "vs last year" },
-  { key: "monthly", label: "By month" },
+type CompareChoice = "none" | "previous" | "lastYear";
+const COMPARE_CHOICES: { key: CompareChoice; label: string }[] = [
+  { key: "none", label: "Nothing" },
+  { key: "previous", label: "Previous period" },
+  { key: "lastYear", label: "Same period last year" },
 ];
+
+/** "1 Dec – 7 Dec 2026", or with both years when the range crosses one. */
+function formatRange(from: string, to: string): string {
+  const a = formatDay(from);
+  const b = formatDay(to);
+  if (from === to) return b;
+  return from.slice(0, 4) === to.slice(0, 4) ? `${a.replace(/ \d{4}$/, "")} – ${b}` : `${a} – ${b}`;
+}
 
 function monthCount(from: string, to: string): number {
   const [fy, fm] = from.split("-").map(Number);
@@ -92,7 +102,10 @@ function monthCount(from: string, to: string): number {
 
 /** "18.2%" of the base, or a dash when there is no base to take a share of. */
 function share(part: number, whole: number): string {
-  return whole === 0 ? "–" : `${((part / whole) * 100).toFixed(1)}%`;
+  // With no revenue, or so little that the share runs past ±999%, a percentage says nothing: show a dash.
+  if (whole <= 0) return "–";
+  const pct = (part / whole) * 100;
+  return Math.abs(pct) > 999.9 ? "–" : `${pct.toFixed(1)}%`;
 }
 
 /** "+1,200.00" or "−300.00": a change always carries its sign, so it never depends on colour. */
@@ -242,44 +255,69 @@ function ProfitLoss({ view: controlled, onView, onOpenAccount, onOpenChart }: { 
     };
   }, [range.from, range.to, columns, tooManyMonths]);
 
+  const [about, setAbout] = useState(false);
   const blocks = Object.fromEntries((data?.blocks ?? []).map((b) => [b.key, b])) as Partial<Record<PnlBlockKey, ProfitAndLoss["blocks"][number]>>;
   const kpiCompare = (key: PnlBlockKey) => (data?.compareFrom ? blocks[key]?.compare ?? 0 : null);
+  const compare: CompareChoice = columns === "previous" || columns === "lastYear" ? columns : "none";
+  const monthly = columns === "monthly";
   return (
     <Card>
-      <CardHeader title="Profit and loss" description="Revenue less costs for the period, in steps: gross profit after the direct cost of the workers, operating profit after running costs, then net profit. It counts what was invoiced and billed, paid or not, so it can differ from the Finance screens, which count money received and paid."
-        actions={data ? <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} /> : undefined} />
-      <div className="space-y-3 px-5 py-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div role="radiogroup" aria-label="Period" className={segmentGroupClass}>
-            {PERIODS.map((p) => (
-              <button key={p.key} type="button" role="radio" aria-checked={preset === p.key} className={segmentClass(preset === p.key)}
-                onClick={() => setView({ ...view, preset: p.key, range: p.key === "custom" ? range : presetRange(p.key, today) })}>
-                {p.label}
-              </button>
-            ))}
-          </div>
-          <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[11rem_11rem]">
-            <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => setView({ ...view, preset: "custom", range: { ...range, from: e.target.value } })} />
-            <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => setView({ ...view, preset: "custom", range: { ...range, to: e.target.value } })} />
-          </div>
+      <CardHeader title="Profit and loss" description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
+        actions={<>
+          <Button size="sm" variant="ghost" icon={Info} aria-expanded={about} aria-controls="pnl-about" onClick={() => setAbout((v) => !v)}>About this report</Button>
+          {data && <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} />}
+        </>} />
+      {about && (
+        <div id="pnl-about" className="space-y-1.5 border-b border-line bg-ink-50 px-5 py-3 text-[13px] text-ink-700">
+          <p><strong className="font-semibold text-ink-900">Gross profit</strong> is revenue less the direct cost of the workers. <strong className="font-semibold text-ink-900">Operating profit</strong> also takes away running costs such as office rent. <strong className="font-semibold text-ink-900">Net profit</strong> is what is left after everything.</p>
+          <p>It counts what was invoiced and billed, paid or not. The Finance screens count money actually received and paid, so their totals can differ; the Receivables and Payables tabs show the difference.</p>
         </div>
-        <div role="radiogroup" aria-label="Columns" className={segmentGroupClass}>
-          {COLUMN_CHOICES.map((c) => (
-            <button key={c.key} type="button" role="radio" aria-checked={columns === c.key} className={segmentClass(columns === c.key)} onClick={() => setView({ ...view, columns: c.key })}>
-              {c.label}
-            </button>
-          ))}
+      )}
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-b border-line bg-ink-50/60 px-5 py-4">
+        <div className="w-full sm:w-48">
+          <Select label="Period" value={preset} onChange={(e) => {
+            const next = e.target.value as ReportPreset;
+            setView({ ...view, preset: next, range: next === "custom" ? range : presetRange(next, today) });
+          }}>
+            {PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </Select>
+        </div>
+        {preset === "custom" ? (
+          <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-[10.5rem_10.5rem]">
+            <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => setView({ ...view, range: { ...range, from: e.target.value } })} />
+            <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => setView({ ...view, range: { ...range, to: e.target.value } })} />
+          </div>
+        ) : (
+          <p className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink-800" aria-live="polite">
+            <CalendarDays aria-hidden="true" size={16} className="text-ink-500" />{formatRange(range.from, range.to)}
+          </p>
+        )}
+        <div className="w-full sm:w-56">
+          <Select label="Compare with" value={compare} onChange={(e) => {
+            const next = e.target.value as CompareChoice;
+            setView({ ...view, columns: next === "none" ? "single" : next });   // a comparison shows the totals, not months
+          }}>
+            {COMPARE_CHOICES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+          </Select>
+        </div>
+        <div>
+          <p id="pnl-layout" className="mb-1 text-sm font-medium text-ink-800">Layout</p>
+          <div role="radiogroup" aria-labelledby="pnl-layout" className={segmentGroupClass}>
+            <button type="button" role="radio" aria-checked={!monthly} className={segmentClass(!monthly)} onClick={() => setView({ ...view, columns: compare === "none" ? "single" : compare })}>Total</button>
+            <button type="button" role="radio" aria-checked={monthly} className={segmentClass(monthly)} onClick={() => setView({ ...view, columns: "monthly" })}>Month by month</button>
+          </div>
         </div>
       </div>
-      {tooManyMonths && <p role="alert" className="px-5 pb-4 text-sm text-danger">By month shows up to 12 months. Choose a shorter period, or another column layout.</p>}
-      {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
+      {monthly && compare === "none" && data?.months && <p className="px-5 pt-3 text-[13px] text-ink-600">Month by month shows one column a month. Choose Total to compare with another period.</p>}
+      {tooManyMonths && <p role="alert" className="px-5 py-4 text-sm text-danger">Month by month shows up to 12 months. Choose a shorter period, or the Total layout.</p>}
+      {error && <p role="alert" className="px-5 py-4 text-sm text-danger">{error}</p>}
       {data && (
         <Arrive>
-          <div className="grid grid-cols-2 gap-3 px-5 pb-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 px-5 py-4 lg:grid-cols-4">
             <Kpi label="Revenue" amount={data.revenue} compare={kpiCompare("revenue")} />
-            <Kpi label="Gross profit" amount={data.grossProfit} compare={kpiCompare("grossProfit")} note={data.revenue ? `${share(data.grossProfit, data.revenue)} margin` : undefined} />
-            <Kpi label="Operating profit" amount={blocks.operatingProfit?.amount ?? 0} compare={kpiCompare("operatingProfit")} note={data.revenue ? `${share(blocks.operatingProfit?.amount ?? 0, data.revenue)} margin` : undefined} />
-            <Kpi label={data.netProfit < 0 ? "Net loss" : "Net profit"} amount={data.netProfit} compare={kpiCompare("netProfit")} note={data.revenue ? `${share(data.netProfit, data.revenue)} margin` : undefined} />
+            <Kpi label="Gross profit" amount={data.grossProfit} compare={kpiCompare("grossProfit")} note={`Margin ${share(data.grossProfit, data.revenue)}`} />
+            <Kpi label="Operating profit" amount={blocks.operatingProfit?.amount ?? 0} compare={kpiCompare("operatingProfit")} note={`Margin ${share(blocks.operatingProfit?.amount ?? 0, data.revenue)}`} />
+            <Kpi label={data.netProfit < 0 ? "Net loss" : "Net profit"} amount={data.netProfit} compare={kpiCompare("netProfit")} note={`Margin ${share(data.netProfit, data.revenue)}`} />
           </div>
           <PnlTable data={data} onOpenAccount={onOpenAccount} />
           <div className="space-y-1 px-5 py-3 text-[13px] text-ink-600">

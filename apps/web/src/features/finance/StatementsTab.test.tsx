@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
 import type { PnlBlock, PnlBlockKey, ProfitAndLoss } from "../../api/finance";
+import { todayInUae } from "./financeFormat";
 import { StatementsTab } from "./StatementsTab";
 
 vi.mock("../../api/finance");
@@ -57,17 +58,20 @@ it("lays the statement out in steps, with gross, operating and net profit and th
 it("reports a whole year when This year or Last year is chosen", async () => {
   render(<StatementsTab which="pl" />);
   await screen.findByText("Worker accommodation rent");
-  const year = Number((screen.getByLabelText("To") as HTMLInputElement).value.slice(0, 4));
+  const year = Number(todayInUae().slice(0, 4));
 
-  fireEvent.click(screen.getByRole("radio", { name: "Last year" }));
-  expect(screen.getByRole("radio", { name: "Last year" })).toHaveAttribute("aria-checked", "true");
+  const period = screen.getByRole("combobox", { name: "Period" });
+  fireEvent.change(period, { target: { value: "lastYear" } });
   expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(`${year - 1}-01-01`, `${year - 1}-12-31`, "single");
+  expect(screen.getByText(`1 Jan – 31 Dec ${year - 1}`)).toBeInTheDocument();   // the dates as words, not date boxes
+  expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("radio", { name: "This year" }));
+  fireEvent.change(period, { target: { value: "year" } });
   expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(`${year}-01-01`, expect.stringMatching(new RegExp(`^${year}-`)), "single");
 
+  fireEvent.change(period, { target: { value: "custom" } });   // the date boxes appear only for custom dates, starting from the dates shown
   fireEvent.change(screen.getByLabelText("From"), { target: { value: `${year}-03-01` } });
-  expect(screen.getByRole("radio", { name: "Custom" })).toHaveAttribute("aria-checked", "true");
+  expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(`${year}-03-01`, expect.any(String), "single");
 });
 
 it("compares with the period before, showing the change with its sign", async () => {
@@ -84,7 +88,7 @@ it("compares with the period before, showing the change with its sign", async ()
   }));
   render(<StatementsTab which="pl" />);
   await screen.findByText("Worker accommodation rent");
-  fireEvent.click(screen.getByRole("radio", { name: "vs period before" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Compare with" }), { target: { value: "previous" } });
   expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), "previous");
 
   const table = await screen.findByRole("table");
@@ -103,11 +107,13 @@ it("shows one column a month, and refuses more than twelve months before asking"
   }));
   render(<StatementsTab which="pl" />);
   await screen.findByText("Other income");
-  fireEvent.click(screen.getByRole("radio", { name: "By month" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Month by month" }));
+  expect(screen.getByRole("combobox", { name: "Compare with" })).toHaveValue("none");
   const table = await screen.findByRole("table");
   expect(within(table).getByRole("columnheader", { name: "Feb 2026" })).toBeInTheDocument();
   expect(within(table).getByRole("row", { name: /^Net profit/ })).toHaveTextContent("20,000.00");
 
+  fireEvent.change(screen.getByRole("combobox", { name: "Period" }), { target: { value: "custom" } });
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "2024-01-01" } });
   expect(screen.getByRole("alert")).toHaveTextContent("up to 12 months");
   expect(financeApi.getProfitAndLoss).not.toHaveBeenLastCalledWith("2024-01-01", expect.any(String), "monthly");
@@ -131,6 +137,18 @@ it("calls a negative result a net loss", async () => {
   const table = await screen.findByRole("table");
   expect(within(table).getByRole("row", { name: /^Net loss/ })).toHaveTextContent("-500.00");
   expect(screen.getAllByText("Nothing in this period.").length).toBe(2);
+  expect(screen.getAllByText("Margin –").length).toBe(3);   // no revenue, so no margin rather than a meaningless percentage
+});
+
+it("shows a dash for a margin past 999%, and the long explanation only when asked", async () => {
+  vi.mocked(financeApi.getProfitAndLoss).mockResolvedValue(report({ revenue: 15, grossProfit: 15, netProfit: -3449.76 }));
+  render(<StatementsTab which="pl" />);
+  expect(await screen.findByText("Margin 100.0%")).toBeInTheDocument();
+  expect(screen.getAllByText("Margin –").length).toBeGreaterThan(0);   // -22998.4% is hidden
+
+  expect(screen.queryByText(/count money actually received and paid/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "About this report" }));
+  expect(screen.getByText(/count money actually received and paid/)).toBeInTheDocument();
 });
 
 it("shows a balance sheet that balances, with the profit retained inside equity", async () => {
