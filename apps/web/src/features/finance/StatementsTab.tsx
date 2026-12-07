@@ -6,10 +6,18 @@ import {
 } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
-import { Arrive, Button, Card, CardHeader, cx, notify } from "../../ui";
+import { Arrive, Button, Card, CardHeader, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, todayInUae } from "./financeFormat";
-import { presetRange } from "./reportPeriods";
+import { presetRange, type ReportPreset } from "./reportPeriods";
+
+const PERIODS: { key: ReportPreset; label: string }[] = [
+  { key: "month", label: "This month" },
+  { key: "last", label: "Last month" },
+  { key: "year", label: "This year" },
+  { key: "lastYear", label: "Last year" },
+  { key: "custom", label: "Custom" },
+];
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
@@ -60,6 +68,7 @@ function Downloads({ make, name }: { make: (f: LedgerFile) => Promise<Blob>; nam
 
 function ProfitLoss() {
   const today = todayInUae();
+  const [preset, setPreset] = useState<ReportPreset>("month");
   const [range, setRange] = useState(() => presetRange("month", today));
   const [data, setData] = useState<ProfitAndLoss | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +87,19 @@ function ProfitLoss() {
     <Card>
       <CardHeader title="Profit and loss" description="Revenue less expenses for the period, from the journals. This counts what was invoiced and billed, paid or not. The Finance screens count money actually received and paid, so their totals can differ: the Receivables and Payables tabs show the difference."
         actions={data ? <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} /> : undefined} />
-      <div className="grid gap-3 px-5 py-4 sm:grid-cols-[11rem_11rem]">
-        <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} />
-        <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
+      <div className="flex flex-wrap items-end gap-3 px-5 py-4">
+        <div role="radiogroup" aria-label="Period" className={segmentGroupClass}>
+          {PERIODS.map((p) => (
+            <button key={p.key} type="button" role="radio" aria-checked={preset === p.key} className={segmentClass(preset === p.key)}
+              onClick={() => { setPreset(p.key); if (p.key !== "custom") setRange(presetRange(p.key, today)); }}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-[11rem_11rem]">
+          <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => { setPreset("custom"); setRange((r) => ({ ...r, from: e.target.value })); }} />
+          <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => { setPreset("custom"); setRange((r) => ({ ...r, to: e.target.value })); }} />
+        </div>
       </div>
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
       {data && (

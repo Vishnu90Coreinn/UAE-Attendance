@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
 import { StatementsTab } from "./StatementsTab";
@@ -26,6 +26,22 @@ it("shows revenue, expenses and the net profit, and says when journals posted by
   expect(screen.getAllByText("AED 17,400.00").length).toBeGreaterThan(0);
   expect(screen.getByText(/Includes 1 journal posted by hand/)).toBeInTheDocument();
   expect(financeApi.getProfitAndLoss).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-01$/), expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+});
+
+it("reports a whole year when This year or Last year is chosen", async () => {
+  render(<StatementsTab which="pl" />);
+  await screen.findByText("Worker Accommodation Rent");
+  const year = Number((screen.getByLabelText("To") as HTMLInputElement).value.slice(0, 4));
+
+  fireEvent.click(screen.getByRole("radio", { name: "Last year" }));
+  expect(screen.getByRole("radio", { name: "Last year" })).toHaveAttribute("aria-checked", "true");
+  expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(`${year - 1}-01-01`, `${year - 1}-12-31`);
+
+  fireEvent.click(screen.getByRole("radio", { name: "This year" }));
+  expect(financeApi.getProfitAndLoss).toHaveBeenLastCalledWith(`${year}-01-01`, expect.stringMatching(new RegExp(`^${year}-`)));
+
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: `${year}-03-01` } });
+  expect(screen.getByRole("radio", { name: "Custom" })).toHaveAttribute("aria-checked", "true");
 });
 
 it("calls a negative result a net loss", async () => {

@@ -1,4 +1,4 @@
-export type ReportPreset = "month" | "last" | "year" | "custom";
+export type ReportPreset = "month" | "last" | "year" | "lastYear" | "custom";
 
 export interface ReportRange {
   from: string;
@@ -12,6 +12,7 @@ export function presetRange(preset: Exclude<ReportPreset, "custom">, today: stri
   const [year, month] = today.split("-").map(Number);
   if (preset === "month") return { from: `${year}-${pad(month)}-01`, to: today };
   if (preset === "year") return { from: `${year}-01-01`, to: today };
+  if (preset === "lastYear") return { from: `${year - 1}-01-01`, to: `${year - 1}-12-31` };
   const lastYear = month === 1 ? year - 1 : year;
   const lastMonth = month === 1 ? 12 : month - 1;
   const lastDay = new Date(Date.UTC(lastYear, lastMonth, 0)).getUTCDate();
