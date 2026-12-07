@@ -77,16 +77,25 @@ export function Tower() {
   let fromTop = 0;
   return (
     <div className="anim-rise mx-auto flex min-h-0 w-full max-w-[29rem] flex-1 flex-col justify-end 2xl:max-w-[36rem]" style={delay(150)}>
-      {/* The mast and the slanted crown. */}
-      <div aria-hidden="true" className="ml-9 flex flex-col">
-        <span className="mr-[18%] flex flex-col items-center self-end">
-          <span className="size-1.5 rounded-full bg-amber-100 shadow-[0_0_16px_5px_rgb(253_230_138/0.6)]" />
-          <span className="h-[clamp(0.75rem,3.5vh,3rem)] w-px bg-white/60" />
-        </span>
-        <span className="-mt-1 h-[clamp(1.25rem,6vh,5rem)] bg-[linear-gradient(115deg,rgb(255_255_255/0.12)_30%,rgb(255_255_255/0.5)_58%,rgb(255_255_255/0.14)_80%),linear-gradient(#14666b,#14666b)] [clip-path:polygon(0_100%,0_82%,100%_0,100%_100%)]" />
+      {/* Topping out: a tower crane behind the building lowers the last piece, the glass crown, onto the roof. */}
+      <div aria-hidden="true" className="relative ml-9 flex flex-col">
+        <Crane />
+        {/* Below the jib. Anything above its line is cut off, so the hoist rope runs from the jib, never past it. */}
+        <div className="relative flex flex-col pt-[clamp(3.5rem,11vh,8rem)] [clip-path:inset(0_-100vw_-100vw_-100vw)]">
+          <div className="anim-lower flex flex-col [--lift:calc(-1*clamp(2.75rem,10vh,7rem))]" style={delay(300)}>
+            <span className="relative mr-[18%] flex flex-col items-center self-end">
+              {/* The hoist rope and its hook. */}
+              <span className="absolute bottom-full left-1/2 mb-1 h-screen w-px -translate-x-1/2 bg-white/55" />
+              <span className="absolute bottom-full left-1/2 h-1.5 w-2.5 -translate-x-1/2 rounded-[1px] bg-amber-200" />
+              <span className="anim-light size-1.5 rounded-full bg-amber-100 shadow-[0_0_16px_5px_rgb(253_230_138/0.6)]" style={delay(2700)} />
+              <span className="h-[clamp(0.75rem,3.5vh,3rem)] w-px bg-white/60" />
+            </span>
+            <span className="-mt-1 h-[clamp(1.25rem,6vh,5rem)] bg-[linear-gradient(115deg,rgb(255_255_255/0.12)_30%,rgb(255_255_255/0.5)_58%,rgb(255_255_255/0.14)_80%),linear-gradient(#14666b,#14666b)] [clip-path:polygon(0_100%,0_82%,100%_0,100%_100%)]" />
+          </div>
+        </div>
       </div>
 
-      <div className="flex min-h-0 max-h-[36rem] flex-1 flex-col shadow-[0_0_60px_rgb(4_24_31/0.45)]">
+      <div className="relative z-10 flex min-h-0 max-h-[36rem] flex-1 flex-col shadow-[0_0_60px_rgb(4_24_31/0.45)]">
         {BLOCKS.map((block) => (
           <div key={block.name} className="flex flex-1 items-stretch">
             {/* The block's name runs up a dark spine on the side of the building. */}
@@ -117,6 +126,36 @@ export function Tower() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+const LATTICE = "bg-[repeating-linear-gradient(45deg,transparent_0_5px,rgb(227_197_138/0.9)_5px_6px),repeating-linear-gradient(-45deg,transparent_0_5px,rgb(227_197_138/0.9)_5px_6px)]";
+
+/**
+ * A tower crane standing behind the building: its mast rises past the roof on the right, and its jib reaches back over
+ * the tower to the trolley the crown hangs from. The jib's top edge is the top of the box it is drawn in.
+ */
+function Crane() {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 -bottom-10">
+      {/* The jib, from over the roof out past the mast, and the trolley the rope runs from. */}
+      <span className={`absolute left-[44%] -right-12 top-0 h-2 border-y border-[#e3c58a] ${LATTICE}`} />
+      <span className="absolute left-[calc(82%-3px)] top-2 h-1.5 w-3 -translate-x-1/2 bg-[#e3c58a]" />
+      {/* The counterweight on the short arm. */}
+      <span className="absolute -right-12 top-2 h-3 w-5 rounded-[1px] bg-[#7d6a4a]" />
+      {/* The operator's cab, just under the jib. */}
+      <span className="absolute -right-[1.1rem] top-2 h-3 w-3.5 rounded-[2px] border border-[#e3c58a] bg-[#06262c] shadow-[inset_0_0_0_2px_rgb(255_201_92/0.5)]" />
+      {/* The peak and its ties down to both arms. */}
+      <span className="absolute -right-[0.86rem] -top-6 h-6 w-3 bg-[#e3c58a] [clip-path:polygon(50%_0,100%_100%,0_100%)]" />
+      <svg className="absolute left-[44%] -right-[0.49rem] -top-6 h-6 overflow-visible" viewBox="0 0 100 10" preserveAspectRatio="none">
+        <line x1="0" y1="10" x2="100" y2="0" stroke="#e3c58a" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <svg className="absolute -right-12 -top-6 h-6 w-[2.51rem] overflow-visible" viewBox="0 0 100 10" preserveAspectRatio="none">
+        <line x1="0" y1="0" x2="100" y2="10" stroke="#e3c58a" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {/* The mast, down behind the building. */}
+      <span className={`absolute -right-[0.8rem] top-2 bottom-0 w-2.5 border-x border-[#e3c58a] ${LATTICE}`} />
     </div>
   );
 }

@@ -202,9 +202,16 @@ html [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible
   to { opacity: 1; }
 }
 .anim-light { animation: light-on 500ms ease-out var(--delay, 0ms) both; }
+/* The crane lowers the tower's glass crown into place: it slows as it nears the roof, then settles. */
+@keyframes lower-in {
+  from { transform: translateY(var(--lift, -3rem)); }
+  to { transform: translateY(0); }
+}
+.anim-lower { animation: lower-in 2400ms cubic-bezier(0.33, 0, 0.15, 1) var(--delay, 0ms) both; }
 @media (prefers-reduced-motion: reduce) {
   .anim-rise,
-  .anim-light { animation-delay: 0ms; }
+  .anim-light,
+  .anim-lower { animation-delay: 0ms; }
 }
 
 @media print {
