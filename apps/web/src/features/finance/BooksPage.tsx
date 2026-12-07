@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, Download, Plus, Undo2, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, ChevronDown, Download, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import {
   downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
   type Journal, type LedgerAccount, type LedgerCheckResult, type LedgerFile, type LedgerStatement, type LedgerTrialBalance,
@@ -41,21 +41,54 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
-/** The ledger agrees with the finance screens, or says exactly where it does not. */
-function CheckBanner({ check }: { check: LedgerCheckResult }) {
+type Notice = "check" | "warnings";
+
+/**
+ * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
+ * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
+ */
+function BooksNotices({ check }: { check: LedgerCheckResult }) {
+  const [open, setOpen] = useState<Notice | null>(null);
   const off = check.checks.filter((c) => !c.agrees);
+  const warnings = check.warnings ?? [];
+  const toggle = (n: Notice) => setOpen((o) => (o === n ? null : n));
+  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1";
+  const count = "rounded-full px-1.5 text-[11px] font-bold tabular-nums";
   return (
-    <div role="status" className={cx("flex items-start gap-3 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
-      {check.allAgree ? <CheckCircle2 aria-hidden="true" size={18} className="mt-0.5 shrink-0" /> : <XCircle aria-hidden="true" size={18} className="mt-0.5 shrink-0" />}
-      <div>
-        <p className="font-semibold">{check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}</p>
-        <p>
-          {check.allAgree
-            ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
-            : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
-        </p>
-        {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
+    <div role="status">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-expanded={open === "check"} aria-controls="books-check" onClick={() => toggle("check")}
+          className={cx(chip, check.allAgree ? "border-green-200 bg-green-50 text-green-900 hover:bg-green-100 focus-visible:ring-green-600" : "border-red-200 bg-red-50 text-red-900 hover:bg-red-100 focus-visible:ring-red-600")}>
+          {check.allAgree ? <CheckCircle2 aria-hidden="true" size={16} /> : <XCircle aria-hidden="true" size={16} />}
+          {check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}
+          {!check.allAgree && <span className={cx(count, "bg-red-600 text-white")} aria-label={`${off.length} differences`}>{off.length}</span>}
+          <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "check" && "rotate-180")} />
+        </button>
+        {warnings.length > 0 && (
+          <button type="button" aria-expanded={open === "warnings"} aria-controls="books-warnings" onClick={() => toggle("warnings")}
+            className={cx(chip, "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-600")}>
+            <TriangleAlert aria-hidden="true" size={16} />
+            Accounting classifications to review
+            <span className={cx(count, "bg-amber-500 text-amber-950")} aria-label={`${warnings.length} to review`}>{warnings.length}</span>
+            <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "warnings" && "rotate-180")} />
+          </button>
+        )}
       </div>
+      {open === "check" && (
+        <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
+          <p>
+            {check.allAgree
+              ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
+              : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
+          </p>
+          {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
+        </div>
+      )}
+      {open === "warnings" && (
+        <div id="books-warnings" className="mt-2 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <ul className="list-disc space-y-2 pl-5">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      )}
     </div>
   );
 }
@@ -343,8 +376,7 @@ export function BooksPage() {
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
       {ready && (
         <>
-          <CheckBanner check={ready.check} />
-          {!!ready.check.warnings?.length && <div className="rounded-card border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">Accounting classifications to review</p><ul className="mt-2 list-disc space-y-2 pl-5">{ready.check.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
+          <BooksNotices check={ready.check} />
           <div className="xl:grid xl:grid-cols-[12.5rem_minmax(0,1fr)] xl:items-start xl:gap-6">
             {/* Wide screens: every view in one grouped menu beside the page. Narrower screens: one "View" list with the same groups. */}
             <nav aria-label="Books views" className="hidden xl:sticky xl:top-4 xl:block">

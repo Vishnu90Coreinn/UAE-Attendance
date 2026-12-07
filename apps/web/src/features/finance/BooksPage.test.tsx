@@ -79,8 +79,24 @@ it("says exactly where the books and the screens disagree", async () => {
   vi.mocked(financeApi.getLedgerCheck).mockResolvedValue({ ...agree, allAgree: false, checks: [{ name: "Account balance", subject: "Main cash", ledger: 100, screens: 90, agrees: false }] });
   render(<BooksPage />);
 
-  expect(await screen.findByText("The books and the finance screens disagree")).toBeInTheDocument();
+  const chip = await screen.findByRole("button", { name: /The books and the finance screens disagree/ });
+  expect(within(chip).getByLabelText("1 differences")).toBeInTheDocument();
+  expect(screen.queryByText(/Account balance \(Main cash\)/)).not.toBeInTheDocument();   // folded away until asked for
+  fireEvent.click(chip);
+  expect(chip).toHaveAttribute("aria-expanded", "true");
   expect(screen.getByText(/Account balance \(Main cash\): books 100.00, screens 90.00/)).toBeInTheDocument();
+});
+
+it("folds the classification warnings into a chip with their count, opening the same wording", async () => {
+  vi.mocked(financeApi.getLedgerCheck).mockResolvedValue({ ...agree, warnings: ["An expense line is described as a deposit.", "A receipt is described as an advance."] });
+  render(<BooksPage />);
+  const chip = await screen.findByRole("button", { name: /Accounting classifications to review/ });
+  expect(within(chip).getByText("2")).toBeInTheDocument();
+  expect(screen.queryByText("A receipt is described as an advance.")).not.toBeInTheDocument();
+  fireEvent.click(chip);
+  expect(screen.getByText("A receipt is described as an advance.")).toBeInTheDocument();
+  fireEvent.click(chip);
+  expect(screen.queryByText("A receipt is described as an advance.")).not.toBeInTheDocument();
 });
 
 it("opens an account's ledger from the trial balance, with a running balance and its reversals marked", async () => {
