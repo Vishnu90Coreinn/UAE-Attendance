@@ -27,7 +27,6 @@ public sealed class ProgressLpoConfiguration : IEntityTypeConfiguration<Progress
         b.Property(l => l.OpeningQty1).HasPrecision(14, 2);
         b.Property(l => l.OpeningQty2).HasPrecision(14, 2);
         b.Property(l => l.FirstSequence).HasDefaultValue(1);
-        b.Property(l => l.LayoutsJson).IsRequired().HasDefaultValue("[]");
         b.Property(l => l.FloorsJson).IsRequired().HasDefaultValue("[]");
         b.Property(l => l.CreatedBy).HasMaxLength(50).IsRequired();
         b.Property(l => l.CreatedUtc).HasColumnType("datetime2");
@@ -39,10 +38,11 @@ public sealed class ProgressItemTypeConfiguration : IEntityTypeConfiguration<Pro
 {
     public void Configure(EntityTypeBuilder<ProgressItemType> b)
     {
-        b.ToTable(t => t.HasCheckConstraint("CK_ProgressItemTypes_Size", "[Width] > 0 AND [Height] > 0"));
+        b.ToTable(t => t.HasCheckConstraint("CK_ProgressItemTypes_Size", "[Width] > 0 AND [Height] > 0 AND [PerFloor] >= 1"));
         b.HasOne(i => i.Lpo).WithMany(l => l.ItemTypes).HasForeignKey(i => i.LpoId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(i => new { i.LpoId, i.Code }).IsUnique();
         b.Property(i => i.Code).HasMaxLength(20).IsRequired();
+        b.Property(i => i.PerFloor).HasDefaultValue(1);
     }
 }
 

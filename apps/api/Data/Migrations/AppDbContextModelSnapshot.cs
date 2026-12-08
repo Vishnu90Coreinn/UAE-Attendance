@@ -2783,6 +2783,11 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<int>("LpoId")
                         .HasColumnType("int");
 
+                    b.Property<int>("PerFloor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -2796,7 +2801,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressItemTypes", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressItemTypes_Size", "[Width] > 0 AND [Height] > 0");
+                            t.HasCheckConstraint("CK_ProgressItemTypes_Size", "[Width] > 0 AND [Height] > 0 AND [PerFloor] >= 1");
                         });
                 });
 
@@ -2838,12 +2843,6 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
-
-                    b.Property<string>("LayoutsJson")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
-                        .HasDefaultValue("[]");
 
                     b.Property<DateOnly?>("LpoDate")
                         .HasColumnType("date");

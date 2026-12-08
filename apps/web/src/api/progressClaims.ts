@@ -3,22 +3,17 @@ import type { Invoice } from "./invoices";
 
 export type ClaimStatus = "Draft" | "Submitted" | "Certified";
 
+/** A shutter type, its size and how many of it each floor has (usually 1). */
 export interface ItemType {
   code: string;
   width: number;
   height: number;
+  perFloor: number;
 }
 
-/** A kind of floor and how many shutters of each type it has ("Typical": CW02 ×1, CW06 ×3…). */
-export interface Layout {
-  name: string;
-  counts: Record<string, number>;
-}
-
-/** A floor's layout ("" = the first layout) and whether its alignment or installation was claimed before the app. */
+/** A floor whose whole alignment or installation was claimed before the app. */
 export interface FloorSetup {
   floor: string;
-  layout: string;
   alignedBefore: boolean;
   installedBefore: boolean;
 }
@@ -58,7 +53,6 @@ export interface Lpo {
   openingQty2: number;
   /** The number the first claim here takes. */
   firstNumber: number;
-  layouts: Layout[];
   floors: FloorSetup[];
 }
 
@@ -82,7 +76,6 @@ export interface LpoInput {
   openingQty1: number | null;
   openingQty2: number | null;
   firstNumber: number | null;
-  layouts: Layout[];
   floors: FloorSetup[];
 }
 

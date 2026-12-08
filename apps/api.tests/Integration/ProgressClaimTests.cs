@@ -209,23 +209,21 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync("/api/progress-claims", new { lpoId = s.Lpo }, hr)).StatusCode);
     }
 
-    /// <summary>The LPO as the client has it mid-contract: October claimed on paper, floors set up with their layouts.</summary>
+    /// <summary>The LPO as the client has it mid-contract: October claimed on paper, and floors 14 and 16 done on paper too.</summary>
     private static System.Text.Json.Nodes.JsonObject MidContract(object lpo, int firstNumber = 2, decimal opening = 887.04m)
     {
         var body = JsonSerializer.SerializeToNode(lpo)!.AsObject();
         body["openingQty1"] = opening;
         body["openingQty2"] = opening;
         body["firstNumber"] = firstNumber;
-        body["layouts"] = JsonSerializer.SerializeToNode(new object[]
-        {
-            new { name = "Typical", counts = new Dictionary<string, int> { ["CW01"] = 2, ["CW02"] = 3 } },
-            new { name = "Podium", counts = new Dictionary<string, int> { ["CW18"] = 18 } },
-        });
+        // Each floor has 2 CW01 and 3 CW02; one of every other type.
+        foreach (var type in body["itemTypes"]!.AsArray())
+            type!["perFloor"] = type["code"]!.GetValue<string>() switch { "CW01" => 2, "CW02" => 3, _ => 1 };
         body["floors"] = JsonSerializer.SerializeToNode(new object[]
         {
             // Installed before the app: aligned before it too, though only "installed" is ticked.
-            new { floor = "14", layout = "", alignedBefore = false, installedBefore = true },
-            new { floor = "16", layout = "Podium", alignedBefore = true, installedBefore = false },
+            new { floor = "14", alignedBefore = false, installedBefore = true },
+            new { floor = "16", alignedBefore = true, installedBefore = false },
         });
         return body;
     }
@@ -244,7 +242,7 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(887.04m, saved.GetProperty("certifiedQty1").GetDecimal());
         Assert.Equal(106444.80m, saved.GetProperty("certifiedAmount").GetDecimal());
         Assert.Equal(2, saved.GetProperty("firstNumber").GetInt32());
-        Assert.Equal(["Typical", "Podium"], saved.GetProperty("layouts").EnumerateArray().Select(l => l.GetProperty("name").GetString()!).ToArray());
+        Assert.Equal([2, 3, 1], saved.GetProperty("itemTypes").EnumerateArray().Take(3).Select(t => t.GetProperty("perFloor").GetInt32()).ToArray());
         Assert.Equal(2, saved.GetProperty("floors").GetArrayLength());
         Assert.True(saved.GetProperty("floors").EnumerateArray().Single(x => x.GetProperty("floor").GetString() == "14").GetProperty("alignedBefore").GetBoolean());
 
@@ -258,13 +256,15 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(106444.80m, f.GetProperty("paidAmount").GetDecimal());
         Assert.Equal(247484.16m, f.GetProperty("total").GetDecimal());
 
-        // What was claimed before, floor by floor: floor 14 whole (Typical), floor 16 aligned only (Podium).
+        // What was claimed before, floor by floor: floor 14 whole, floor 16 aligned only; every type, as many as each floor has.
         var earlier = marked.GetProperty("earlier").EnumerateArray()
             .ToDictionary(e => e.GetProperty("floor").GetString() + "/" + e.GetProperty("itemCode").GetString(), e => (e.GetProperty("aligned").GetInt32(), e.GetProperty("installed").GetInt32()));
         Assert.Equal((2, 2), earlier["14/CW01"]);
         Assert.Equal((3, 3), earlier["14/CW02"]);
-        Assert.Equal((18, 0), earlier["16/CW18"]);
-        Assert.Equal(3, earlier.Count);
+        Assert.Equal((1, 1), earlier["14/CW18"]);
+        Assert.Equal((2, 0), earlier["16/CW01"]);
+        Assert.Equal((1, 0), earlier["16/CW18"]);
+        Assert.Equal(36, earlier.Count);
 
         // Claims are numbered now, and once one is submitted the paper quantities are its "previous": both are fixed.
         Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", MidContract(Lpo(projectId, clientId, number, isActive: true), firstNumber: 5), s.Manager)).StatusCode);
@@ -311,23 +311,26 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Layouts_AreChecked_AgainstTheShutterTypesAndEachOther()
+    public async Task ShuttersPerFloor_AndFloors_AreChecked()
     {
         var s = await SetupAsync();
         var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
         System.Text.Json.Nodes.JsonObject Body() => MidContract(Lpo(lpo.GetProperty("projectId").GetInt32(), lpo.GetProperty("clientId").GetInt32(), lpo.GetProperty("lpoNumber").GetString()!, isActive: true));
         Task<HttpResponseMessage> Put(System.Text.Json.Nodes.JsonObject b) => api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", b, s.Manager);
 
-        var unknownType = Body();
-        unknownType["layouts"]![0]!["counts"]!["CW99"] = 1;
-        Assert.Equal(HttpStatusCode.BadRequest, (await Put(unknownType)).StatusCode);
+        // A type left without a count has one per floor.
+        Assert.Equal(1, lpo.GetProperty("itemTypes")[0].GetProperty("perFloor").GetInt32());
 
-        var unknownLayout = Body();
-        unknownLayout["floors"]![1]!["layout"] = "Roof";
-        Assert.Equal(HttpStatusCode.BadRequest, (await Put(unknownLayout)).StatusCode);
+        var none = Body();
+        none["itemTypes"]![0]!["perFloor"] = 0;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(none)).StatusCode);
+
+        var tooMany = Body();
+        tooMany["itemTypes"]![0]!["perFloor"] = 1000;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(tooMany)).StatusCode);
 
         var twice = Body();
-        twice["layouts"]![1]!["name"] = "typical";
+        twice["floors"]![1]!["floor"] = "14";
         Assert.Equal(HttpStatusCode.BadRequest, (await Put(twice)).StatusCode);
 
         var tooMuch = Body();

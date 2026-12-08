@@ -14,7 +14,7 @@ import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import {
-  areaOf, claimTone, earlierMap, earlierOf, floorCodes, hasWorkLeft, installAligned, layoutOf, leftOf, liveFigures, restOfFloor,
+  areaOf, claimTone, earlierMap, earlierOf, floorCodes, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor,
   type Cell, type Grid, type Stage,
 } from "./claimMath";
 
@@ -93,7 +93,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const earlier = useMemo(() => earlierMap(claim?.earlier ?? []), [claim]);
   const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()));
   const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor)).map((f) => f.floor);
-  const hasLayouts = lpo.layouts.length > 0;
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!claim || !figures) return <LoadingState label="Loading the claim" rows={8} />;
@@ -105,7 +104,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const addFloors = (names: string[]) => {
     if (names.length === 0) return;
     setFloors((f) => [...f, ...names]);
-    setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, Object.fromEntries(floorCodes(lpo, floor, undefined).map((c) => [c, { aligned: 0, installed: 0 }]))])) }));
+    setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, Object.fromEntries(floorCodes(lpo).map((c) => [c, { aligned: 0, installed: 0 }]))])) }));
     setDirty(true);
   };
   const removeFloor = (floor: string) => {
@@ -139,7 +138,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const save = () =>
     run("save", () => updateClaim(claim.id, {
       claimDate, claimMonth,
-      lines: floors.flatMap((floor) => floorCodes(lpo, floor, grid[floor]).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
+      lines: floors.flatMap((floor) => floorCodes(lpo).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
     }), (c) => { adopt(c); notify.success(`${c.number} saved.`); });
 
   const download = (kind: "invoice" | "boq") =>
@@ -234,12 +233,10 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
                 title="Adds every WIR-approved floor that still has shutters to claim">
                 Add {withWork.length || ""} approved floor{withWork.length === 1 ? "" : "s"}
               </Button>
-              {hasLayouts && (
-                <Button variant="secondary" size="sm" icon={CheckCheck} disabled={floors.length === 0} onClick={() => fillRest(floors)}
-                  title={`Marks every shutter not yet claimed for ${stage === "aligned" ? lpo.stage1Label.toLowerCase() : lpo.stage2Label.toLowerCase()}`}>
-                  Fill the rest
-                </Button>
-              )}
+              <Button variant="secondary" size="sm" icon={CheckCheck} disabled={floors.length === 0} onClick={() => fillRest(floors)}
+                title={`Marks every shutter not yet claimed for ${stage === "aligned" ? lpo.stage1Label.toLowerCase() : lpo.stage2Label.toLowerCase()}`}>
+                Fill the rest
+              </Button>
               {stage === "installed" && (
                 <Button variant="secondary" size="sm" icon={Copy} disabled={floors.length === 0} onClick={() => copyAligned(floors)}
                   title="Marks everything aligned, now or before, as installed">
@@ -306,7 +303,7 @@ interface FloorListProps {
 }
 
 /**
- * One block per floor showing only that floor's shutter types (its layout), each with what is left to claim, so a whole
+ * One block per floor showing every shutter type, each with what is left to claim, so a whole
  * floor is marked in one click and a count above what the floor has stands out.
  */
 function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
@@ -318,26 +315,24 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
   let totalUnits = 0, totalArea = 0;
 
   const blocks = floors.map((floor) => {
-    const codes = floorCodes(lpo, floor, grid[floor]);
-    const layout = layoutOf(lpo, floor);
+    const codes = floorCodes(lpo);
     const units = codes.reduce((sum, c) => sum + (grid[floor]?.[c]?.[stage] ?? 0), 0);
     const m2 = area(floor, codes);
     totalUnits += units;
     totalArea += m2;
-    const leftTotal = layout ? codes.reduce((sum, c) => sum + (leftOf(lpo, earlier, floor, c, stage) ?? 0), 0) : null;
+    const leftTotal = codes.reduce((sum, c) => sum + leftOf(lpo, earlier, floor, c, stage), 0);
     const ok = approved.has(floor.toLowerCase());
     return (
       <section key={floor} aria-label={`Floor ${floor}`} className="border-b border-line px-4 py-3 last:border-b-0">
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h4 className="font-display font-semibold text-ink-900">{floor}</h4>
-          {layout && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-700">{layout.name}</span>}
           {!ok && <span className="inline-flex items-center gap-1 text-xs text-danger"><Lock aria-hidden="true" size={12} /> WIR not approved</span>}
           <span className="text-sm tabular-nums text-ink-600">
-            <span className="font-semibold text-ink-900">{units}</span> marked{leftTotal != null && <>, {leftTotal} left</>} · {qty(m2)} m²
+            <span className="font-semibold text-ink-900">{units}</span> marked, {leftTotal} left · {qty(m2)} m²
           </span>
           {editable && (
             <span className="ml-auto flex flex-wrap gap-1">
-              {layout && <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => onFillRest(floor)}>Fill rest</Button>}
+              <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => onFillRest(floor)}>Fill rest</Button>
               {stage === "installed" && <Button variant="ghost" size="sm" icon={Copy} onClick={() => onCopyAligned(floor)}>Install aligned</Button>}
               <Button variant="ghost" size="sm" icon={Eraser} disabled={units === 0} onClick={() => onClear(floor)}>Clear</Button>
               <IconButton icon={X} label={`Remove ${floor}`} onClick={() => onRemove(floor)} />
@@ -348,8 +343,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
           {codes.map((code) => {
             const value = grid[floor]?.[code]?.[stage] ?? 0;
             const left = leftOf(lpo, earlier, floor, code, stage);
-            const before = earlierOf(earlier, floor, code)[stage];
-            const over = left != null && value > left;
+            const over = value > left;
             const t = sizes.get(code);
             const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
             const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
@@ -372,7 +366,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
                   <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
                 )}
                 <p className={cx("mt-0.5 text-center text-[11px] tabular-nums", over ? "font-semibold text-danger" : "text-ink-500")}>
-                  {left != null ? (over ? `only ${left} left` : `${left} left`) : before > 0 ? `${before} before` : "\u00a0"}
+                  {over ? `only ${left} left` : `${left} left`}
                 </p>
               </div>
             );

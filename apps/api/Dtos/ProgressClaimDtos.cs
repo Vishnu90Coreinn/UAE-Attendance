@@ -3,25 +3,20 @@ namespace HrPayroll.Api.Dtos;
 // ----- LPOs ---------------------------------------------------------------------------------------------------
 
 /// <summary>Members are nullable so a missing field reaches the validator and gets a field message.</summary>
-public sealed record ProgressItemTypeRequest(string? Code, int? Width, int? Height);
+/// <summary>A shutter type and how many of it each floor has (<c>PerFloor</c>, 1 when left out).</summary>
+public sealed record ProgressItemTypeRequest(string? Code, int? Width, int? Height, int? PerFloor = null);
 
 public sealed record ProgressLpoRequest(
     int? ProjectId, int? ClientId, string? LpoNumber, DateOnly? LpoDate, string? SectionTitle, string? Scope,
     decimal? LpoQty, decimal? Rate, string? Stage1Label, decimal? Stage1Percent, string? Stage2Label,
     int? DefaultWidth, int? DefaultHeight, string? Reviewer, bool? IsActive, List<ProgressItemTypeRequest?>? ItemTypes,
     decimal? OpeningQty1 = null, decimal? OpeningQty2 = null, int? FirstNumber = null,
-    List<ProgressLayoutDto?>? Layouts = null, List<ProgressFloorSetupDto?>? Floors = null);
+    List<ProgressFloorSetupDto?>? Floors = null);
 
-/// <summary>A kind of floor and how many shutters of each type it has. Types not listed are not on that floor.</summary>
-public sealed record ProgressLayoutDto(string? Name, Dictionary<string, int>? Counts);
+/// <summary>A floor whose whole alignment or installation was claimed before the app.</summary>
+public sealed record ProgressFloorSetupDto(string? Floor, bool AlignedBefore, bool InstalledBefore);
 
-/// <summary>
-/// One floor's layout (a layout name; empty means the first layout), and whether the whole floor's alignment or installation
-/// was claimed before the app.
-/// </summary>
-public sealed record ProgressFloorSetupDto(string? Floor, string? Layout, bool AlignedBefore, bool InstalledBefore);
-
-public sealed record ProgressItemTypeResponse(string Code, int Width, int Height);
+public sealed record ProgressItemTypeResponse(string Code, int Width, int Height, int PerFloor);
 
 /// <summary>
 /// An LPO with how far its claims have got. <c>CertifiedQty1/2</c> add up the certified claims; <c>HasSubmittedClaims</c>
@@ -33,7 +28,7 @@ public sealed record ProgressLpoResponse(
     decimal Rate1, decimal Rate2, int DefaultWidth, int DefaultHeight, string Reviewer, bool IsActive,
     IReadOnlyList<ProgressItemTypeResponse> ItemTypes, int ClaimCount, decimal CertifiedQty1, decimal CertifiedQty2,
     decimal CertifiedAmount, bool HasSubmittedClaims, int? OpenClaimId,
-    decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressLayoutDto> Layouts, IReadOnlyList<ProgressFloorSetupDto> Floors);
+    decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressFloorSetupDto> Floors);
 
 /// <summary>A floor of the LPO's project whose WIR is approved (with or without comments) in the latest Site Progress report.</summary>
 public sealed record ProgressFloorOption(string Floor, string WirStatus);

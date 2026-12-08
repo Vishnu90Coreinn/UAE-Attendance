@@ -56,13 +56,7 @@ public sealed class ProgressLpo
     /// <summary>The number the first claim in the app takes, so it carries on from the paper claims (PI-00003 after two).</summary>
     public int FirstSequence { get; set; } = 1;
 
-    /// <summary>
-    /// Floor layouts as JSON: how many shutters of each type a kind of floor has ("Typical": CW02 ×1, CW06 ×3…). The first is
-    /// the layout of any floor not listed in <see cref="FloorsJson"/>.
-    /// </summary>
-    public string LayoutsJson { get; set; } = "[]";
-
-    /// <summary>Floors as JSON: each floor's layout, and whether its alignment or installation was claimed before the app.</summary>
+    /// <summary>Floors as JSON: the floors whose alignment or installation was claimed before the app.</summary>
     public string FloorsJson { get; set; } = "[]";
 
     public bool IsActive { get; set; } = true;
@@ -74,7 +68,7 @@ public sealed class ProgressLpo
     public List<ProgressClaim> Claims { get; set; } = [];
 }
 
-/// <summary>A shutter type of an LPO (CW01, CW06A, CW50…) and its size. The area of one unit is width × height.</summary>
+/// <summary>A shutter type of an LPO (CW01, CW26…), its size and how many each floor has. The area of one unit is width × height.</summary>
 public sealed class ProgressItemType
 {
     public int Id { get; set; }
@@ -84,6 +78,8 @@ public sealed class ProgressItemType
     public string Code { get; set; } = "";
     public int Width { get; set; }
     public int Height { get; set; }
+    /// <summary>How many of this type each floor has; usually 1.</summary>
+    public int PerFloor { get; set; } = 1;
 }
 
 public static class ProgressClaimStatuses

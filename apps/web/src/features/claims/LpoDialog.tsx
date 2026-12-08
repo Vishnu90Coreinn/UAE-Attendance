@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { listInvoiceClients, type InvoiceClient } from "../../api/invoices";
-import { createLpo, getLpoFloors, updateLpo, type FloorSetup, type ItemType, type Layout, type Lpo, type LpoInput } from "../../api/progressClaims";
+import { createLpo, getLpoFloors, updateLpo, type FloorSetup, type ItemType, type Lpo, type LpoInput } from "../../api/progressClaims";
 import { listProjects, type SiteProject } from "../../api/siteProgress";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
@@ -24,7 +24,7 @@ function blank(): LpoInput {
     projectId: null, clientId: null, lpoNumber: "", lpoDate: null, sectionTitle: "SLIDING DOOR SHUTTER",
     scope: "Installation of Sliding Door Shutter", lpoQty: null, rate: null, stage1Label: "Alignment of outer frames",
     stage1Percent: 15, stage2Label: "Installation of shutters with glass", defaultWidth: 2400, defaultHeight: 3300,
-    reviewer: "", isActive: null, itemTypes: [], openingQty1: 0, openingQty2: 0, firstNumber: 1, layouts: [], floors: [],
+    reviewer: "", isActive: null, itemTypes: [], openingQty1: 0, openingQty2: 0, firstNumber: 1, floors: [],
   };
 }
 
@@ -34,14 +34,14 @@ function fromLpo(l: Lpo): LpoInput {
     lpoQty: l.lpoQty, rate: l.rate, stage1Label: l.stage1Label, stage1Percent: l.stage1Percent, stage2Label: l.stage2Label,
     defaultWidth: l.defaultWidth, defaultHeight: l.defaultHeight, reviewer: l.reviewer, isActive: l.isActive, itemTypes: l.itemTypes.map((t) => ({ ...t })),
     openingQty1: l.openingQty1, openingQty2: l.openingQty2, firstNumber: l.firstNumber,
-    layouts: l.layouts.map((x) => ({ name: x.name, counts: { ...x.counts } })), floors: l.floors.map((f) => ({ ...f })),
+    floors: l.floors.map((f) => ({ ...f })),
   };
 }
 
 const num = (value: string): number | null => (value.trim() === "" || Number.isNaN(Number(value)) ? null : Number(value));
 const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Adds or changes an LPO: its contract, the claims made before the app, its shutter types and its floor layouts. */
+/** Adds or changes an LPO: its contract, the claims made before the app, its shutter types and how many of each a floor has. */
 export function LpoDialog({ open, lpo, onClose, onSaved }: LpoDialogProps) {
   return (
     <Dialog open={open} onClose={onClose} title={lpo ? `Edit LPO ${lpo.lpoNumber}` : "Add LPO"} size="xl">
@@ -72,7 +72,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
   const [projectFloors, setProjectFloors] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [suffix, setSuffix] = useState("");
+  const [seriesCount, setSeriesCount] = useState(26);
   const locked = lpo?.hasSubmittedClaims ?? false;
   const numbered = (lpo?.claimCount ?? 0) > 0;
 
@@ -86,25 +86,17 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
   const setType = (index: number, patch: Partial<ItemType>) =>
     setForm((f) => ({ ...f, itemTypes: f.itemTypes.map((t, i) => (i === index ? { ...t, ...patch } : t)) }));
   const size = () => ({ width: form.defaultWidth ?? 2400, height: form.defaultHeight ?? 3300 });
+  const series = Math.max(1, Math.min(99, Math.trunc(seriesCount) || 1));
+  const lastCode = `CW${String(series).padStart(2, "0")}`;
+  /** Adds CW01 up to the chosen number, one of each per floor, skipping codes already listed. */
   const addSeries = () =>
     setForm((f) => {
-      const tail = suffix.trim().toUpperCase();
       const have = new Set(f.itemTypes.map((t) => t.code.toUpperCase()));
-      const extra = Array.from({ length: 18 }, (_, i) => `CW${String(i + 1).padStart(2, "0")}${tail}`).filter((c) => !have.has(c)).map((code) => ({ code, ...size() }));
+      const extra = Array.from({ length: series }, (_, i) => `CW${String(i + 1).padStart(2, "0")}`).filter((c) => !have.has(c)).map((code) => ({ code, ...size(), perFloor: 1 }));
       return { ...f, itemTypes: [...f.itemTypes, ...extra] };
     });
-
-  const setLayout = (index: number, patch: Partial<Layout>) =>
-    setForm((f) => ({ ...f, layouts: f.layouts.map((l, i) => (i === index ? { ...l, ...patch } : l)) }));
-  const setCount = (index: number, code: string, value: number) =>
-    setForm((f) => ({ ...f, layouts: f.layouts.map((l, i) => (i === index ? { ...l, counts: { ...l.counts, [code]: value } } : l)) }));
-  const addLayout = () =>
-    setForm((f) => ({ ...f, layouts: [...f.layouts, { name: f.layouts.length === 0 ? "Typical" : `Layout ${f.layouts.length + 1}`, counts: {} }] }));
-  const removeLayout = (index: number) =>
-    setForm((f) => {
-      const gone = f.layouts[index].name;
-      return { ...f, layouts: f.layouts.filter((_, i) => i !== index), floors: f.floors.map((fl) => (fl.layout === gone ? { ...fl, layout: "" } : fl)) };
-    });
+  const perFloorUnits = form.itemTypes.reduce((sum, t) => sum + (t.perFloor || 0), 0);
+  const perFloorM2 = form.itemTypes.reduce((sum, t) => sum + (t.perFloor || 0) * areaOf(t.width, t.height), 0);
 
   // Every floor of the project, plus any set up before that the latest report no longer lists.
   const floorNames = useMemo(() => {
@@ -113,10 +105,10 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
     return names;
   }, [projectFloors, form.floors]);
   const setupOf = (floor: string): FloorSetup =>
-    form.floors.find((f) => f.floor.toLowerCase() === floor.toLowerCase()) ?? { floor, layout: "", alignedBefore: false, installedBefore: false };
+    form.floors.find((f) => f.floor.toLowerCase() === floor.toLowerCase()) ?? { floor, alignedBefore: false, installedBefore: false };
   const setFloor = (floor: string, patch: Partial<FloorSetup>) =>
     setForm((f) => {
-      const current = f.floors.find((x) => x.floor.toLowerCase() === floor.toLowerCase()) ?? { floor, layout: "", alignedBefore: false, installedBefore: false };
+      const current = f.floors.find((x) => x.floor.toLowerCase() === floor.toLowerCase()) ?? { floor, alignedBefore: false, installedBefore: false };
       return { ...f, floors: [...f.floors.filter((x) => x !== current), { ...current, ...patch }] };
     });
 
@@ -126,30 +118,24 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
 
   // The m² the floors marked "claimed before" add up to, to check against the paper certificates.
   const markedBefore = useMemo(() => {
-    const area = new Map(form.itemTypes.map((t) => [t.code.toUpperCase(), areaOf(t.width, t.height)]));
     let aligned = 0, installed = 0;
     for (const f of form.floors) {
-      const layout = f.layout ? form.layouts.find((l) => l.name === f.layout) : form.layouts[0];
-      const m2 = Object.entries(layout?.counts ?? {}).reduce((sum, [code, n]) => sum + n * (area.get(code.toUpperCase()) ?? 0), 0);
-      if (f.alignedBefore || f.installedBefore) aligned += m2;
-      if (f.installedBefore) installed += m2;
+      if (f.alignedBefore || f.installedBefore) aligned += perFloorM2;
+      if (f.installedBefore) installed += perFloorM2;
     }
     return { aligned: round2(aligned), installed: round2(installed) };
-  }, [form.floors, form.layouts, form.itemTypes]);
+  }, [form.floors, perFloorM2]);
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
     setErrors({});
     try {
-      const codes = new Set(form.itemTypes.map((t) => t.code.trim().toUpperCase()));
       const body: LpoInput = {
         ...form,
         isActive: lpo ? (form.isActive ?? true) : null,
         itemTypes: form.itemTypes.map((t) => ({ ...t, code: t.code.trim().toUpperCase() })),
-        // Counts for types since removed are dropped rather than refused.
-        layouts: form.layouts.map((l) => ({ name: l.name.trim(), counts: Object.fromEntries(Object.entries(l.counts).filter(([c, n]) => n > 0 && codes.has(c.toUpperCase()))) })),
-        floors: form.floors.filter((f) => f.layout || f.alignedBefore || f.installedBefore),
+        floors: form.floors.filter((f) => f.alignedBefore || f.installedBefore),
       };
       const saved = lpo ? await updateLpo(lpo.id, body) : await createLpo(body);
       notify.success(lpo ? `LPO ${saved.lpoNumber} saved.` : `LPO ${saved.lpoNumber} added.`);
@@ -163,7 +149,6 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
     }
   }
 
-  const layoutError = Object.entries(errors).find(([k]) => k.startsWith("layouts"))?.[1];
   const floorError = Object.entries(errors).find(([k]) => k.startsWith("floors"))?.[1];
 
   return (
@@ -235,21 +220,24 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
       <Section title={`Shutter types (${form.itemTypes.length})`}
         actions={
           <>
-            <div className="w-28"><TextField label="Code suffix" hideLabel placeholder="Suffix, e.g. A" value={suffix} onChange={(e) => setSuffix(e.target.value.toUpperCase().slice(0, 4))} /></div>
-            <Button variant="secondary" size="sm" icon={Plus} onClick={addSeries}>Add CW01–CW18{suffix.trim() ? suffix.trim() : ""}</Button>
-            <Button variant="secondary" size="sm" icon={Plus} onClick={() => set("itemTypes", [...form.itemTypes, { code: "", ...size() }])}>Add type</Button>
+            <div className="w-20">
+              <TextField label="How many types" hideLabel type="number" inputMode="numeric" min={1} max={99} value={seriesCount || ""}
+                onChange={(e) => setSeriesCount(Number(e.target.value))} onFocus={(e) => e.target.select()} />
+            </div>
+            <Button variant="secondary" size="sm" icon={Plus} onClick={addSeries}>Add CW01–{lastCode}</Button>
+            <Button variant="secondary" size="sm" icon={Plus} onClick={() => set("itemTypes", [...form.itemTypes, { code: "", ...size(), perFloor: 1 }])}>Add type</Button>
           </>
         }>
         {errors.itemTypes && <p className="text-sm text-danger">{errors.itemTypes}</p>}
         {form.itemTypes.length === 0 ? (
           <p className="rounded-lg border border-dashed border-ink-300 px-4 py-6 text-center text-sm text-ink-600">
-            No shutter types yet. Add the standard CW01 to CW18; type a suffix first for a series like CW01A to CW18A.
+            No shutter types yet. Set how many there are, then add CW01 to {lastCode}. Each floor gets one of each; change the count where a floor has more.
           </p>
         ) : (
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-line">
-            <table className="w-full text-sm">
+          <div className="max-h-72 overflow-auto rounded-lg border border-line">
+            <table className="w-full min-w-[34rem] text-sm">
               <thead className="sticky top-0 z-10 bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
-                <tr><th className="px-3 py-2 text-left">Code</th><th className="px-3 py-2 text-left">Width (mm)</th><th className="px-3 py-2 text-left">Height (mm)</th><th className="px-3 py-2 text-right">m² each</th><th className="w-12" /></tr>
+                <tr><th className="px-3 py-2 text-left">Code</th><th className="px-3 py-2 text-left">Width (mm)</th><th className="px-3 py-2 text-left">Height (mm)</th><th className="px-3 py-2 text-left">Per floor</th><th className="px-3 py-2 text-right">m² each</th><th className="w-12" /></tr>
               </thead>
               <tbody>
                 {form.itemTypes.map((t, i) => (
@@ -257,63 +245,19 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
                     <td className="px-2 py-1"><TextField label={`Code ${i + 1}`} hideLabel value={t.code} onChange={(e) => setType(i, { code: e.target.value.toUpperCase() })} error={errors[`itemTypes[${i}].code`]} /></td>
                     <td className="px-2 py-1"><TextField label={`Width ${i + 1}`} hideLabel type="number" inputMode="numeric" value={t.width || ""} onChange={(e) => setType(i, { width: Number(e.target.value) })} error={errors[`itemTypes[${i}].width`]} /></td>
                     <td className="px-2 py-1"><TextField label={`Height ${i + 1}`} hideLabel type="number" inputMode="numeric" value={t.height || ""} onChange={(e) => setType(i, { height: Number(e.target.value) })} error={errors[`itemTypes[${i}].height`]} /></td>
+                    <td className="w-24 px-2 py-1"><TextField label={`Per floor ${t.code || i + 1}`} hideLabel type="number" inputMode="numeric" min={1} max={999} value={t.perFloor || ""}
+                      onFocus={(e) => e.target.select()} onChange={(e) => setType(i, { perFloor: Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))) })} error={errors[`itemTypes[${i}].perFloor`]} /></td>
                     <td className="px-3 py-1 text-right tabular-nums text-ink-600">{areaOf(t.width, t.height).toFixed(2)}</td>
                     <td className="px-1 py-1"><IconButton icon={Trash2} label={`Remove ${t.code || "type"}`} tone="danger" onClick={() => set("itemTypes", form.itemTypes.filter((_, j) => j !== i))} /></td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-        )}
-      </Section>
-
-      <Section title="Floor layouts"
-        hint="How many shutters of each type a kind of floor has. A claim then shows each floor's own types and marks a whole floor in one click. The first layout is used for any floor not given another."
-        actions={<Button variant="secondary" size="sm" icon={Plus} onClick={addLayout} disabled={form.itemTypes.length === 0}>Add layout</Button>}>
-        {layoutError && <p className="text-sm text-danger">{layoutError}</p>}
-        {form.layouts.length > 0 && (
-          <div className="max-h-96 overflow-auto rounded-lg border border-line">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-ink-50 text-xs text-ink-600">
-                <tr>
-                  <th className="px-3 py-2 text-left font-semibold uppercase tracking-wide">Type</th>
-                  {form.layouts.map((l, i) => (
-                    <th key={i} className="min-w-40 px-2 py-1.5 text-left font-normal">
-                      <div className="flex items-center gap-1">
-                        <TextField label={`Layout ${i + 1} name`} hideLabel value={l.name} onChange={(e) => setLayout(i, { name: e.target.value })} />
-                        <IconButton icon={Trash2} label={`Remove layout ${l.name}`} tone="danger" onClick={() => removeLayout(i)} />
-                      </div>
-                      {i === 0 && <span className="text-[11px] text-ink-500">Default for other floors</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {form.itemTypes.filter((t) => t.code.trim()).map((t) => (
-                  <tr key={t.code} className="border-t border-line">
-                    <th scope="row" className="px-3 py-1 text-left font-medium text-ink-800">{t.code}</th>
-                    {form.layouts.map((l, i) => {
-                      const value = l.counts[t.code] ?? 0;
-                      return (
-                        <td key={i} className="px-2 py-1">
-                          <input type="number" min={0} max={999} inputMode="numeric" aria-label={`${l.name || `Layout ${i + 1}`} ${t.code}`}
-                            value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
-                            onChange={(e) => setCount(i, t.code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
-                            className={`h-9 w-16 rounded-md border text-center tabular-nums outline-none [appearance:textfield] focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200 [&::-webkit-inner-spin-button]:appearance-none ${value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line placeholder:text-ink-300"}`} />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
               <tfoot>
                 <tr className="sticky bottom-0 border-t-2 border-ink-300 bg-ink-50 font-semibold tabular-nums text-ink-900">
-                  <th scope="row" className="px-3 py-2 text-left">Per floor</th>
-                  {form.layouts.map((l, i) => {
-                    const units = form.itemTypes.reduce((s, t) => s + (l.counts[t.code] ?? 0), 0);
-                    const m2 = form.itemTypes.reduce((s, t) => s + (l.counts[t.code] ?? 0) * areaOf(t.width, t.height), 0);
-                    return <td key={i} className="px-3 py-2">{units} · {qty(m2)} m²</td>;
-                  })}
+                  <th scope="row" colSpan={3} className="px-3 py-2 text-left">Each floor</th>
+                  <td className="px-3 py-2">{perFloorUnits}</td>
+                  <td className="px-3 py-2 text-right">{qty(perFloorM2)} m²</td>
+                  <td />
                 </tr>
               </tfoot>
             </table>
@@ -322,13 +266,13 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
       </Section>
 
       <Section title="Floors"
-        hint={lpo ? "Give each floor its layout, and tick a stage when the paper claims already covered that whole floor." : "Save the LPO first; its project's floors are listed here then."}>
+        hint={lpo ? "Tick a stage when the paper claims already covered that whole floor." : "Save the LPO first; its project's floors are listed here then."}>
         {floorError && <p className="text-sm text-danger">{floorError}</p>}
         {lpo && floorNames.length > 0 && (
           <div className="max-h-80 overflow-y-auto rounded-lg border border-line">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
-                <tr><th className="px-3 py-2 text-left">Floor</th><th className="px-3 py-2 text-left">Layout</th><th className="px-3 py-2 text-center">Aligned before</th><th className="px-3 py-2 text-center">Installed before</th></tr>
+                <tr><th className="px-3 py-2 text-left">Floor</th><th className="px-3 py-2 text-center">Aligned before</th><th className="px-3 py-2 text-center">Installed before</th></tr>
               </thead>
               <tbody>
                 {floorNames.map((floor) => {
@@ -336,12 +280,6 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
                   return (
                     <tr key={floor} className="border-t border-line">
                       <th scope="row" className="px-3 py-1 text-left font-medium text-ink-800">{floor}</th>
-                      <td className="px-2 py-1">
-                        <Select label={`Layout of ${floor}`} hideLabel value={f.layout} onChange={(e) => setFloor(floor, { layout: e.target.value })} disabled={form.layouts.length === 0}>
-                          <option value="">{form.layouts[0] ? `${form.layouts[0].name} (default)` : "No layouts yet"}</option>
-                          {form.layouts.slice(1).map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
-                        </Select>
-                      </td>
                       <td className="px-3 py-1 text-center">
                         <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} aligned before the app`} checked={f.alignedBefore || f.installedBefore} onChange={(e) => setFloor(floor, e.target.checked ? { alignedBefore: true } : { alignedBefore: false, installedBefore: false })} />
                       </td>
