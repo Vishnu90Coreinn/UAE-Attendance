@@ -65,7 +65,17 @@ public sealed record ProgressClaimFigures(
 public sealed record ProgressClaimParties(
     string CompanyName, string CompanyMobile, string CompanyEmail, string CompanyAddress, string CompanyTrn,
     string SignerName, string SignerTitle, string Reviewer, string ClientName, string ProjectName, string LpoNumber,
-    string SectionTitle, string Scope);
+    string SectionTitle, string Scope, string CompanySubtitle = "", string ClientTrn = "", string ClientAddress = "", DateOnly? LpoDate = null)
+{
+    /// <summary>Snapshots taken before these fields existed read them as empty; fills them in from the current settings.</summary>
+    public ProgressClaimParties WithMissing(ProgressClaimParties now) => this with
+    {
+        CompanySubtitle = CompanySubtitle.Length > 0 ? CompanySubtitle : now.CompanySubtitle,
+        ClientTrn = ClientTrn.Length > 0 ? ClientTrn : now.ClientTrn,
+        ClientAddress = ClientAddress.Length > 0 ? ClientAddress : now.ClientAddress,
+        LpoDate = LpoDate ?? now.LpoDate,
+    };
+}
 
 public sealed record ProgressClaimSummary(
     int Id, int LpoId, string Number, string Status, DateOnly ClaimDate, string ClaimMonth, decimal CurrentQty1, decimal CurrentQty2,

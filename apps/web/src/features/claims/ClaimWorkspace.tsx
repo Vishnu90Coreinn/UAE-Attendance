@@ -186,7 +186,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
             {rights.download && status !== "Draft" && (
               <>
                 <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={download}
-                  title="The progress invoice with its BOQ annex, as one PDF">{isPending("invoice") ? "Preparing…" : "Progress invoice + BOQ"}</Button>
+                  title="The progress invoice, payment application and BOQ annex, as one PDF">{isPending("invoice") ? "Preparing…" : "Progress invoice + BOQ"}</Button>
               </>
             )}
             {editable && (

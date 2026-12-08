@@ -579,7 +579,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     private static ProgressClaimParties Parties(ProgressLpo lpo, DocumentSettings s) => new(
         s.CompanyName, Or(s.FinanceMobile, s.Mobile), Or(s.FinanceEmail, s.Email),
         string.Join(", ", new[] { s.Address1, s.Address2 }.Where(a => !string.IsNullOrWhiteSpace(a))), s.Trn,
-        s.SignerName, s.SignerTitle, lpo.Reviewer, lpo.Client.Name, lpo.Project.Name, lpo.LpoNumber, lpo.SectionTitle, lpo.Scope);
+        s.SignerName, s.SignerTitle, lpo.Reviewer, lpo.Client.Name, lpo.Project.Name, lpo.LpoNumber, lpo.SectionTitle, lpo.Scope,
+        s.CompanySubtitle, lpo.Client.Trn, lpo.Client.Address, lpo.LpoDate);
 
     private async Task<ProgressClaimResponse> ToResponseAsync(ProgressClaim claim, CancellationToken ct)
     {
@@ -593,7 +594,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         {
             var snapshot = Snapshot(claim);
             figures = snapshot.Figures;
-            parties = snapshot.Parties;
+            var settings = await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct);
+            parties = snapshot.Parties.WithMissing(Parties(lpo, settings));
         }
         else
         {

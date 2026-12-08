@@ -7,20 +7,22 @@ using UglyToad.PdfPig.Writer;
 namespace HrPayroll.Api.Services;
 
 /// <summary>
-/// The two documents a claim prints: the progress invoice (A4 landscape, laid out like the client's Excel cover page) and the
-/// BOQ annex (A4 portrait, the shutters counted in the claim). Both print from the same figures, so their totals agree.
+/// What a claim prints, as one PDF: the progress invoice (A4 landscape, laid out like the client's Excel cover page), the payment
+/// application (A4 portrait, the to-date / previous / this-claim amounts) and the BOQ annex (A4 portrait, the shutters counted in
+/// the claim). All print from the same figures, so their totals agree.
 /// </summary>
 public sealed class ProgressClaimPdf
 {
     private const double Left = 36;
 
     /// <summary>
-    /// The progress invoice the client receives as one document: the invoice on a landscape page, then its BOQ annex on
-    /// portrait pages, so the annex never goes out apart from the invoice it supports.
+    /// The progress invoice the client receives as one document: the invoice on a landscape page, then the payment application
+    /// and the BOQ annex on portrait pages, so neither goes out apart from the invoice it supports.
     /// </summary>
     public byte[] Invoice(ProgressClaimResponse claim, byte[]? logo, byte[]? seal) => Build(claim, (document, regular, bold, images) =>
     {
         DrawInvoice(new PdfCanvas(document.AddPage(PageSize.A4, false), regular, bold, images), claim, logo, seal);
+        DrawApplication(new PdfCanvas(document.AddPage(PageSize.A4), regular, bold, images), claim, logo, seal);
         DrawBoq(() => new PdfCanvas(document.AddPage(PageSize.A4), regular, bold, images), claim, logo);
     });
 
@@ -28,7 +30,7 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         foreach (var text in new[] { p.CompanyName, p.CompanyMobile, p.CompanyEmail, p.CompanyAddress, p.CompanyTrn, p.SignerName, p.SignerTitle, p.Reviewer,
-                     p.ClientName, p.ProjectName, p.LpoNumber, p.SectionTitle, p.Scope, claim.Figures.Stage1.Label, claim.Figures.Stage2.Label }
+                     p.ClientName, p.ProjectName, p.LpoNumber, p.SectionTitle, p.Scope, p.CompanySubtitle, p.ClientTrn, p.ClientAddress, claim.Figures.Stage1.Label, claim.Figures.Stage2.Label }
                      .Concat(claim.Lines.SelectMany(l => new[] { l.Floor, l.ItemCode })))
             PdfText.EnsurePrintable(text);
         try
@@ -62,7 +64,7 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         var f = claim.Figures;
-        var y = Letterhead(cv, p, logo, LRight, 560, "PROGRESS INVOICE", claim.Number, Badge(claim));
+        var y = Letterhead(cv, p, logo, LRight, 566, "PROGRESS INVOICE", claim.Number, Badge(claim));
 
         // Claim details: two columns of label / value.
         y -= 14;
@@ -158,6 +160,97 @@ public sealed class ProgressClaimPdf
         cv.Text("Name and signature", box, 47, 7.2, false, PdfStyle.Muted);
     }
 
+    // ----- payment application (portrait, 595 × 842) ---------------------------------------------------------
+
+    private static readonly double[] PaCols = [70, 300, 390, 470, 559]; // right edges of SL, description, to date, previous, this claim
+
+    private static void DrawApplication(PdfCanvas cv, ProgressClaimResponse claim, byte[]? logo, byte[]? seal)
+    {
+        var p = claim.Parties;
+        var f = claim.Figures;
+        var number = claim.Number.Length > 3 ? claim.Number[3..].TrimStart('0').PadLeft(4, '0') : claim.Number;
+        var y = Letterhead(cv, p, logo, PRight, 808, "PAYMENT APPLICATION", "PA No. " + number, Badge(claim));
+
+        // To (the client) on the left; the application's references on the right, as the tax invoice lays out its parties.
+        y -= 16;
+        const double height = 104;
+        cv.Fill(Left, y - height, 255, height, PdfStyle.Panel);
+        cv.Fill(Left + 268, y - height, PRight - Left - 268, height, PdfStyle.Panel);
+        cv.Text("TO", Left + 12, y - 16, 6.8, true, PdfStyle.Muted);
+        var by = y - 30;
+        foreach (var l in cv.Wrap(p.ClientName, 230, 9.5, true).Take(2)) { cv.Text(l, Left + 12, by, 9.5, true); by -= 12; }
+        foreach (var l in cv.Wrap(p.ClientAddress, 230, 8.5).Take(3)) { if (l.Length > 0) { cv.Text(l, Left + 12, by, 8.5, false, PdfStyle.Muted); by -= 11; } }
+        if (p.ClientTrn.Length > 0) cv.Text("VAT no: " + p.ClientTrn, Left + 12, by, 8.5);
+
+        var x = Left + 268 + 12;
+        var ry = y - 16;
+        foreach (var (label, value) in new[]
+                 {
+                     ("PA no.", number), ("Date", claim.ClaimDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)), ("LPO no.", p.LpoNumber),
+                     ("LPO date", p.LpoDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? ""), ("Work done in", MonthName(claim.ClaimMonth)),
+                     ("VAT register no.", p.CompanyTrn), ("Project", p.ProjectName),
+                 })
+        {
+            cv.Text(label, x, ry, 8, false, PdfStyle.Muted);
+            cv.Text(cv.Fit(value.Length == 0 ? "-" : value, 160, 8.5, true), x + 80, ry, 8.5, true);
+            ry -= 13;
+        }
+        y -= height;
+
+        // The amounts: to date (everything certified before plus this claim), previous, and this claim.
+        y -= 14;
+        cv.Fill(Left, y - 22, PRight - Left, 22, PdfStyle.Teal);
+        cv.Text("SL", Left + 8, y - 14.5, 8, true, PdfStyle.White);
+        cv.Text("Description", PaCols[0] + 6, y - 14.5, 8, true, PdfStyle.White);
+        cv.RightText("To date (AED)", PaCols[2] - 6, y - 14.5, 8, true, PdfStyle.White);
+        cv.RightText("Previous (AED)", PaCols[3] - 6, y - 14.5, 8, true, PdfStyle.White);
+        cv.RightText("This claim (AED)", PaCols[4] - 6, y - 14.5, 8, true, PdfStyle.White);
+        y -= 22;
+
+        var previous = f.PaidAmount;
+        var toDate = previous + f.SubTotal;
+        foreach (var (sl, text, a, b, c) in new (string, string, string, string, string)[]
+                 {
+                     ("1", p.Scope, Num(toDate), Num(previous), Num(f.SubTotal)),
+                     ("2", "Variation works", "", "", Num(0)),
+                 })
+        {
+            var wrapped = cv.Wrap(text, PaCols[1] - PaCols[0] - 12, 8.5);
+            var rowHeight = Math.Max(1, wrapped.Count) * 11 + 9;
+            cv.Text(sl, Left + 8, y - 14, 8.5);
+            for (var i = 0; i < wrapped.Count; i++) cv.Text(wrapped[i], PaCols[0] + 6, y - 14 - i * 11, 8.5);
+            cv.RightText(a, PaCols[2] - 6, y - 14, 8.5);
+            cv.RightText(b, PaCols[3] - 6, y - 14, 8.5);
+            cv.RightText(c, PaCols[4] - 6, y - 14, 8.5, true);
+            y -= rowHeight;
+            cv.Rule(Left, PRight, y, 0.4, PdfStyle.Hairline);
+        }
+
+        // Totals, as on the tax invoice.
+        y -= 20;
+        const double labelX = 350;
+        void Row(string label, string value, bool strong = false, bool band = false)
+        {
+            if (band) cv.Fill(labelX - 8, y - 6, PRight - labelX + 8, 20, PdfStyle.Panel);
+            cv.Text(label, labelX, y, 9, strong);
+            cv.RightText(value, PRight - 6, y, 9, strong);
+            y -= 20;
+        }
+        Row("Total", Num(f.SubTotal));
+        Row("VAT 5%", Num(f.Vat));
+        Row("Net amount", "AED " + Num(f.Total), true, true);
+
+        // Work done, signed for the company, with the stamp.
+        y -= 14;
+        cv.Text($"Work done for {MonthName(claim.ClaimMonth)}", Left, y, 9, true);
+        y -= 24;
+        cv.Text(cv.Fit(p.CompanyName, 320, 8.5, true), Left, y, 8.5, true);
+        y -= 12;
+        if (p.SignerName.Length > 0) { cv.Text(cv.Fit(p.SignerName, 320, 8.5), Left, y, 8.5); y -= 11; }
+        if (p.SignerTitle.Length > 0) { cv.Text(cv.Fit(p.SignerTitle, 320, 8, false), Left, y, 8, false, PdfStyle.Muted); y -= 11; }
+        if (seal is { Length: > 0 }) Stamp(cv, seal, Left, Math.Max(y - 100, 40), 92);
+    }
+
     // ----- BOQ annex (portrait, 595 × 842) ------------------------------------------------------------------
 
     private const double PRight = 559;
@@ -172,7 +265,7 @@ public sealed class ProgressClaimPdf
         var p = claim.Parties;
         var f = claim.Figures;
         var cv = newPage();
-        var y = Letterhead(cv, p, logo, PRight, 807, "BOQ ANNEX", claim.Number, Badge(claim));
+        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", claim.Number, Badge(claim));
         y -= 16;
         cv.Text(cv.Fit($"{p.ProjectName}: {p.Scope}", PRight - Left, 9, true), Left, y, 9, true);
         y -= 12;
@@ -249,32 +342,39 @@ public sealed class ProgressClaimPdf
 
     // ----- shared ---------------------------------------------------------------------------------------------
 
-    /// <summary>Logo and company on the left, the document title, number and badge on the right, an accent rule below.</summary>
+    /// <summary>
+    /// The tax invoice's letterhead: logo, company name, subtitle, mobile, email, address and TRN on the left; the document title,
+    /// number and badge on the right; the accent rule below. The claim's documents and the tax invoice read as one family.
+    /// </summary>
     private static double Letterhead(PdfCanvas cv, ProgressClaimParties p, byte[]? logo, double right, double top, string title, string number, string badge)
     {
         var textLeft = Left;
         if (logo is { Length: > 8 })
         {
-            cv.Logo(logo, Left, top - 46, Left + 64, top + 6);
-            textLeft = Left + 76;
+            cv.Logo(logo, Left, top - 51, Left + 70, top);
+            textLeft = Left + 82;
         }
-        var y = top - 4;
-        foreach (var l in cv.Wrap(p.CompanyName, 300, 11, true)) { cv.Text(l, textLeft, y, 11, true, PdfStyle.Teal); y -= 13; }
-        foreach (var l in new[] { p.CompanyAddress, p.CompanyTrn.Length > 0 ? "TRN: " + p.CompanyTrn : "" })
+        var y = top - 11;
+        foreach (var l in cv.Wrap(p.CompanyName, 280, 11.5, true)) { cv.Text(l, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
+        foreach (var l in new[]
+                 {
+                     p.CompanySubtitle, p.CompanyMobile.Length > 0 ? "Mobile: " + p.CompanyMobile : "", p.CompanyEmail.Length > 0 ? "Email: " + p.CompanyEmail : "",
+                     p.CompanyAddress, p.CompanyTrn.Length > 0 ? "TRN: " + p.CompanyTrn : "",
+                 })
         {
-            if (l.Length == 0) continue;
-            cv.Text(cv.Fit(l, 320, 7.6), textLeft, y, 7.6, false, PdfStyle.Muted);
-            y -= 10;
+            if (string.IsNullOrWhiteSpace(l)) continue;
+            cv.Text(cv.Fit(l, 300, 7.8), textLeft, y, 7.8, false, PdfStyle.Muted);
+            y -= 10.5;
         }
-        cv.RightText(title, right, top - 4, 15, true, PdfStyle.Teal);
-        cv.RightText(number, right, top - 20, 10, true);
+        cv.RightText(title, right, top - 11, 16, true, PdfStyle.Teal);
+        cv.RightText(number, right, top - 28, 10, true);
         if (badge.Length > 0)
         {
             var width = cv.Width(badge, 7, true) + 18;
-            cv.Outline(right - width, top - 40, width, 14, 0.9, PdfStyle.Amber);
-            cv.Text(badge, right - width + 9, top - 35.5, 7, true, PdfStyle.Amber);
+            cv.Outline(right - width, top - 50, width, 14, 0.9, PdfStyle.Amber);
+            cv.Text(badge, right - width + 9, top - 45.5, 7, true, PdfStyle.Amber);
         }
-        var rule = Math.Min(top - 50, y - 4);
+        var rule = Math.Min(top - 57, y - 2);
         cv.Rule(Left, right, rule, 0.6, PdfStyle.Hairline);
         cv.Rule(Left, Left + 64, rule, 2.4, PdfStyle.Teal);
         return rule;
