@@ -28,11 +28,16 @@ POST /api/certificate-requests/{id}/approve                 -           yes     
 PUT /api/certificate-requests/{id}/details                  -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/certificate-requests/{id}/reject                  -           yes         yes         -           -           -           -           -           -           -
 POST /api/certificate-requests/{id}/submit                  -           yes         yes         -           yes         -           -           -           yes         -
+GET /api/deduction-requests                                 -           yes         yes         -           yes         yes         -           -           yes         -
+POST /api/deduction-requests/{id}/approve                   -           yes         yes         -           -           -           -           -           -           -
+POST /api/deduction-requests/{id}/reject                    -           yes         yes         -           -           -           -           -           -           -
+POST /api/deduction-requests/{id}/withdraw                  -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/deduction-types                                    -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/deduction-types                                   -           yes         yes         -           yes         -           -           -           yes         -
 PUT /api/deduction-types/{id}                               -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/deductions                                         -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/deductions/{month}                                 -           yes         yes         -           yes         -           -           -           yes         -
+POST /api/deductions/{month}/additions                      -           yes         yes         -           yes         -           -           -           yes         -
 DELETE /api/documents/images/{kind}                         -           yes         yes         -           -           -           -           -           -           -
 GET /api/documents/images/{kind}                            -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/documents/images/{kind}                           -           yes         yes         -           -           -           -           -           -           -

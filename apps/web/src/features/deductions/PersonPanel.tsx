@@ -2,12 +2,14 @@ import { useState, type FormEvent } from "react";
 import { HandCoins, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import type { SalaryAdvance } from "../../api/advances";
 import { ApiError } from "../../api/client";
-import { saveDeductions, type DeductionType, type MonthDeductions, type MonthDeductionWorker } from "../../api/deductions";
+import type { DeductionRequest } from "../../api/deductionRequests";
+import { addDeductions, saveDeductions, type DeductionType, type MonthDeductions, type MonthDeductionWorker } from "../../api/deductions";
 import { Dialog } from "../../components/Dialog";
 import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { Button, cx, inputClass, notify } from "../../ui";
 import { formatMoney } from "../finance/financeFormat";
 import { AdvancesPanel } from "./AdvancesPanel";
+import { ApprovalsPanel } from "./ApprovalsPanel";
 
 /** The seeded "Advance / Loan" deduction type, which salary advances fill in. */
 export const ADVANCE_TYPE_ID = 1;
@@ -19,10 +21,18 @@ interface Props {
   /** The deduction types that can be typed: active ones, without Advance / Loan. */
   types: DeductionType[];
   advances: SalaryAdvance[];
-  /** HR, Manager or Administrator. */
+  /** Adding new deductions; follows canEdit when not said. */
+  canAdd?: boolean;
+  /** Changing or removing deductions already there. */
   canEdit: boolean;
-  /** Giving and voiding advances; follows canEdit when not said. */
+  /** Giving advances; follows canEdit when not said. */
   canAdvance?: boolean;
+  /** Voiding advances; follows canAdvance when not said. */
+  canCancelAdvance?: boolean;
+  /** Without the approve key, a new deduction waits for a manager. */
+  needsApproval?: boolean;
+  /** This person's deductions and advances waiting for approval, or rejected. */
+  requests?: DeductionRequest[];
   finalised: boolean;
   variant: "drawer" | "sheet";
   onClose: () => void;
@@ -52,14 +62,17 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "da
 }
 
 /** Everything about one person's month: what is left of the pay, their advances, and each other deduction. */
-export function PersonPanel({ month, worker, salary, types, advances, canEdit, canAdvance = canEdit, finalised, variant, onClose, onSaved, onChanged, onGive, onPrint, printing }: Props) {
+export function PersonPanel({ month, worker, salary, types, advances, canEdit, canAdd = canEdit, canAdvance = canEdit, canCancelAdvance = canAdvance, needsApproval = false, requests = [], finalised, variant, onClose, onSaved, onChanged, onGive, onPrint, printing }: Props) {
   const [form, setForm] = useState<Form | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
-  const locked = finalised || !canEdit || !!worker.isSelf || !!worker.locked;
+  const frozen = finalised || !!worker.isSelf || !!worker.locked;
+  /** Edit and remove what is there. */
+  const locked = frozen || !canEdit;
+  const mayAdd = !frozen && canAdd;
   const advance = worker.entries.find((e) => e.deductionTypeId === ADVANCE_TYPE_ID);
   const others = worker.entries.filter((e) => e.deductionTypeId !== ADVANCE_TYPE_ID);
   const total = worker.entries.reduce((sum, e) => sum + Math.round(e.amount * 100), 0) / 100;
@@ -67,7 +80,7 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, c
   const free = types.filter((t) => !others.some((e) => e.deductionTypeId === t.id));
   const typeName = (id: number) => types.find((t) => t.id === id)?.name;
   const saved = form?.existing ? others.find((e) => e.deductionTypeId === form.typeId) : undefined;
-  const dirty = !locked && !!form && (form.amount !== (saved ? String(saved.amount) : "") || form.note !== (saved?.note ?? ""));
+  const dirty = (!locked || mayAdd) && !!form && (form.amount !== (saved ? String(saved.amount) : "") || form.note !== (saved?.note ?? ""));
   const note = finalised ? "This month is finalised. Nothing here can change."
     : worker.locked ? "The office payroll for this month is finalised. Nothing here can change."
     : worker.isSelf ? "This is your own record: a manager must change it." : null;
@@ -100,12 +113,32 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, c
     }
   }
 
+  /** A new deduction: counted at once, or sent to a manager when this user cannot approve. */
+  async function add(typeId: number, amount: number, why: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await addDeductions(month, typeId, [{ workerId: worker.workerId, amount, note: why }]);
+      onSaved(result.month);
+      setForm(null);
+      if (result.pending > 0) {
+        notify.success(`AED ${formatMoney(amount)} for ${worker.fullName} sent to a manager for approval.`);
+        onChanged();
+      } else notify.success(`Deductions saved for ${worker.fullName}.`);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? (reason.fieldErrors ? Object.values(reason.fieldErrors).flat().join(" ") : reason.message) : "Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!form) return;
     const amount = Number(form.amount);
     if (!Number.isFinite(amount) || amount <= 0 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) return setError("Enter an amount above 0 with at most 2 decimal places.");
     if (form.note.trim() === "") return setError("Enter the reason for this deduction.");
+    if (!form.existing) return void add(form.typeId, amount, form.note.trim());
     const entry = { deductionTypeId: form.typeId, amount, note: form.note.trim() };
     const entries = [...worker.entries.filter((e) => e.deductionTypeId !== form.typeId), entry].sort((a, b) => a.deductionTypeId - b.deductionTypeId);
     void send(entries, `Deductions saved for ${worker.fullName}.`);
@@ -135,7 +168,7 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, c
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" icon={Save} disabled={saving || !dirty}>{saving ? "Saving..." : "Save deduction"}</Button>
+        <Button type="submit" icon={Save} disabled={saving || !dirty}>{saving ? "Saving..." : !form.existing && needsApproval ? "Send for approval" : "Save deduction"}</Button>
         <Button variant="secondary" disabled={saving} onClick={() => { setForm(null); setError(null); }}>Cancel</Button>
       </div>
     </form>
@@ -174,9 +207,11 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, c
           </div>
         )}
 
+        <ApprovalsPanel onePerson requests={requests} variant={variant === "sheet" ? "sheet" : "center"} onChanged={onChanged} />
+
         <div className="space-y-2">
-          <AdvancesPanel onePerson advances={advances} canEdit={canAdvance && !worker.isSelf} finalised={finalised || !!worker.locked} onPrint={onPrint} printing={printing} variant={variant === "sheet" ? "sheet" : "center"} onChanged={onChanged} />
-          {!locked && <Button variant="secondary" icon={HandCoins} disabled={dirty} onClick={onGive}>Give advance to {worker.fullName}</Button>}
+          <AdvancesPanel onePerson advances={advances} canEdit={canAdvance && !worker.isSelf} canVoid={canCancelAdvance && !worker.isSelf} finalised={finalised || !!worker.locked} onPrint={onPrint} printing={printing} variant={variant === "sheet" ? "sheet" : "center"} onChanged={onChanged} />
+          {!frozen && canAdvance && <Button variant="secondary" icon={HandCoins} disabled={dirty} onClick={onGive}>Give advance to {worker.fullName}</Button>}
         </div>
 
         <section aria-labelledby="other-heading" className="rounded-lg border border-line bg-white p-4">
@@ -222,7 +257,7 @@ export function PersonPanel({ month, worker, salary, types, advances, canEdit, c
             <p className="mt-2 text-[13px] text-ink-500">Each type is used once a month. Edit the amount above, or create another type under Deduction types.</p>
           )}
           {!form && error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-          {!locked && !form && free.length > 0 && (
+          {mayAdd && !form && free.length > 0 && (
             <Button variant="secondary" icon={Plus} className="mt-3" disabled={saving} onClick={() => open({ typeId: free[0].id, amount: "", note: "", existing: false })}>Add deduction</Button>
           )}
         </section>

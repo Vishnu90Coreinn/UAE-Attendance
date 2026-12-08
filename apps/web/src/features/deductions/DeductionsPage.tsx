@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { HandCoins, ListChecks, ListPlus, Loader2, Printer, Search } from "lucide-react";
 import { getAdvances, type SalaryAdvanceMonth } from "../../api/advances";
+import { getDeductionRequests, type DeductionRequest } from "../../api/deductionRequests";
 import { getDeductions, listDeductionTypes, type DeductionType, type MonthDeductions, type MonthDeductionWorker } from "../../api/deductions";
 import { listFinAccounts, type FinAccount } from "../../api/finance";
 import { ApiError } from "../../api/client";
@@ -13,6 +14,7 @@ import { formatMoney } from "../finance/financeFormat";
 import { downloadVouchers } from "../finance/voucherPdf";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { AddDeductionsDialog } from "./AddDeductionsDialog";
+import { ApprovalsPanel } from "./ApprovalsPanel";
 import { DeductionTypesDialog } from "./DeductionTypesDialog";
 import { GiveAdvancesDialog } from "./GiveAdvancesDialog";
 import { ADVANCE_TYPE_ID, PersonPanel } from "./PersonPanel";
@@ -85,10 +87,14 @@ const amount = (value: number) => (value > 0 ? formatMoney(value) : <span classN
 /** One row for each person: what is taken from this month's pay. A person opens in a side panel; advances are given from one sheet. */
 export function DeductionsPage() {
   const { user } = useAuth();
-  /** HR, Managers and Administrators can add and change deductions; no other role reaches this screen. */
+  /** Adding and changing are separate rights, as are giving and cancelling advances. */
+  const canAdd = can(user, "deductions.add");
   const canEdit = can(user, "deductions.edit");
   const canType = can(user, "deductions.types");
   const canAdvance = can(user, "deductions.advances");
+  const canCancelAdvance = can(user, "deductions.advances.cancel");
+  /** Without the approve key, what this user adds or gives waits for a manager. */
+  const needsApproval = !can(user, "deductions.approve");
   const desktop = useIsDesktop();
   const variant = desktop ? "center" : "sheet";
   const [month, setMonth] = useState(currentMonth);
@@ -100,6 +106,7 @@ export function DeductionsPage() {
   const [advances, setAdvances] = useState<SalaryAdvanceMonth | null>(null);
   const [accounts, setAccounts] = useState<FinAccount[]>([]);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [requests, setRequests] = useState<{ month: string; list: DeductionRequest[] } | null>(null);
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [openId, setOpenId] = useState<number | null>(null);
@@ -144,7 +151,19 @@ export function DeductionsPage() {
     };
   }, [month, attempt, canAdvance]);
 
+  // Requests load beside the deductions; if they cannot be read the page still works.
+  useEffect(() => {
+    let cancelled = false;
+    getDeductionRequests(month)
+      .then((list) => !cancelled && setRequests({ month, list }))
+      .catch(() => !cancelled && setRequests({ month, list: [] }));
+    return () => {
+      cancelled = true;
+    };
+  }, [month, attempt]);
+
   const loaded = data?.month === month ? data : null;
+  const monthRequests = requests?.month === month ? requests.list : [];
   const monthAdvances = advances?.month === month ? advances : null;
   const finalised = !!loaded?.isFinalised;
   const live = (monthAdvances?.advances ?? []).filter((a) => a.status === "Active");
@@ -185,8 +204,13 @@ export function DeductionsPage() {
   }
 
   /** After a save: the vouchers have been issued by now, so fetch them and print the new ones together. */
-  async function given(entries: { entryId: number }[], total: number) {
+  async function given(entries: { entryId: number }[], total: number, waiting: number) {
     setGiving(null);
+    if (waiting > 0) {
+      notify.success(`${waiting} advance${waiting === 1 ? "" : "s"}, AED ${formatMoney(total)}, sent to a manager for approval.`);
+      reload();
+      return;
+    }
     notify.success(`${entries.length} advance${entries.length === 1 ? "" : "s"} saved, AED ${formatMoney(total)}.`);
     reload();
     try {
@@ -221,7 +245,7 @@ export function DeductionsPage() {
             <Button variant="secondary" icon={printing ? Loader2 : Printer} disabled={printing} onClick={() => void printVouchers(vouchers)}>Print vouchers</Button>
           )}
           {canType && <Button variant="secondary" icon={ListChecks} onClick={() => setTyping(true)}>Deduction types</Button>}
-          {canEdit && loaded && !finalised && <Button variant="secondary" icon={ListPlus} onClick={() => setAdding(true)}>Add deductions</Button>}
+          {canAdd && loaded && !finalised && <Button variant="secondary" icon={ListPlus} onClick={() => setAdding(true)}>Add deductions</Button>}
           {canAdvance && loaded && !finalised && monthAdvances && <Button icon={HandCoins} className="max-sm:order-first max-sm:col-span-2" onClick={() => setGiving({ search: "" })}>Give advances</Button>}
         </div>
       </Toolbar>
@@ -236,6 +260,7 @@ export function DeductionsPage() {
         <LoadingState label="Loading deductions..." />
       ) : (
         <Arrive className="space-y-4">
+          <ApprovalsPanel requests={monthRequests} variant={variant} onChanged={reload} />
           <div className={cx("grid grid-cols-2 gap-3", unsigned > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
             <Figure label="Advances" value={formatMoney(sum((r) => r.advance))} note={people(rows.filter((r) => r.advance > 0).length)} />
             <Figure label="Other" value={formatMoney(sum((r) => r.other))} note={people(rows.filter((r) => r.other > 0).length)} />
@@ -283,8 +308,8 @@ export function DeductionsPage() {
                         <Td className="text-right font-semibold tabular-nums text-ink-900">{amount(r.total)}</Td>
                         <Td><Flags row={r} /></Td>
                         <Td className="text-right">
-                          <Button size="sm" variant="secondary" aria-label={`${canEdit && !finalised ? "Manage" : "View"} deductions of ${r.worker.fullName}`} onClick={() => setOpenId(r.worker.workerId)}>
-                            {canEdit && !finalised ? "Manage" : "View"}
+                          <Button size="sm" variant="secondary" aria-label={`${(canEdit || canAdd) && !finalised ? "Manage" : "View"} deductions of ${r.worker.fullName}`} onClick={() => setOpenId(r.worker.workerId)}>
+                            {(canEdit || canAdd) && !finalised ? "Manage" : "View"}
                           </Button>
                         </Td>
                       </TRow>
@@ -318,8 +343,12 @@ export function DeductionsPage() {
           salary={open.salary}
           types={types.filter((t) => t.isActive && t.id !== ADVANCE_TYPE_ID)}
           advances={(monthAdvances?.advances ?? []).filter((a) => a.workerId === open.worker.workerId)}
+          canAdd={canAdd}
           canEdit={canEdit}
           canAdvance={canAdvance}
+          canCancelAdvance={canCancelAdvance}
+          needsApproval={needsApproval}
+          requests={monthRequests.filter((r) => r.workerId === open.worker.workerId)}
           finalised={finalised}
           variant={desktop ? "drawer" : "sheet"}
           onClose={() => setOpenId(null)}
@@ -345,7 +374,8 @@ export function DeductionsPage() {
           initialSearch={giving.search}
           variant={variant}
           onClose={() => setGiving(null)}
-          onGiven={(entries, total) => void given(entries, total)}
+          needsApproval={needsApproval}
+          onGiven={(entries, total, waiting) => void given(entries, total, waiting)}
         />
       )}
       {adding && loaded && (
@@ -353,13 +383,17 @@ export function DeductionsPage() {
           month={month}
           workers={loaded.workers}
           types={types.filter((t) => t.isActive && t.id !== ADVANCE_TYPE_ID)}
-          activeTypeIds={types.filter((t) => t.isActive).map((t) => t.id)}
+          needsApproval={needsApproval}
           variant={variant}
           onClose={() => setAdding(false)}
-          onSaved={(saved, count, total) => {
+          onSaved={(saved, count, total, waiting) => {
             setAdding(false);
             setData(saved);
-            notify.success(`Deductions added for ${count} ${count === 1 ? "person" : "people"}, AED ${formatMoney(total)}.`);
+            const who = `${count} ${count === 1 ? "person" : "people"}, AED ${formatMoney(total)}`;
+            if (waiting > 0) {
+              notify.success(`Deductions for ${who} sent to a manager for approval.`);
+              reload();
+            } else notify.success(`Deductions added for ${who}.`);
           }}
         />
       )}

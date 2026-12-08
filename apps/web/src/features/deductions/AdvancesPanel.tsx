@@ -11,8 +11,10 @@ import { VoidDialog } from "../finance/VoidDialog";
 
 interface Props {
   advances: SalaryAdvance[];
-  /** May attach files and void. */
+  /** May attach the signed copy (whoever may give advances). */
   canEdit: boolean;
+  /** May void; follows canEdit when not said. */
+  canVoid?: boolean;
   finalised: boolean;
   /** Downloads the given vouchers as one PDF. */
   onPrint: (voucherIds: number[]) => void;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Salary advances: the voucher to print and sign, and the signed copy kept with it. */
-export function AdvancesPanel({ advances, canEdit, finalised, onPrint, printing, variant, onChanged, onePerson = false }: Props) {
+export function AdvancesPanel({ advances, canEdit, canVoid = canEdit, finalised, onPrint, printing, variant, onChanged, onePerson = false }: Props) {
   const [voiding, setVoiding] = useState<SalaryAdvance | null>(null);
   const [viewing, setViewing] = useState<SalaryAdvance | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function AdvancesPanel({ advances, canEdit, finalised, onPrint, printing,
                         <input type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" aria-label={`Attach signed copy to ${a.entryNo}`} onChange={(e) => void attach(a, e)} />
                       </label>
                     )}
-                    {canEdit && !a.isSelf && !finalised && (
+                    {canVoid && !a.isSelf && !finalised && (
                       <Button size="sm" variant="ghost" icon={Ban} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setVoiding(a)} aria-label={`Void ${a.entryNo}`}>
                         Void
                       </Button>

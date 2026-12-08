@@ -167,6 +167,9 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
                     var record = current.SingleOrDefault(d => d.DeductionTypeId == typeId);
                     if (record is null)
                     {
+                        // Adding is its own right, and without the approve key an addition waits for a manager.
+                        if (!CanAddDirectly())
+                            return new(400, Errors: new() { ["workers"] = ["Use Add deductions to add a new deduction."] });
                         record = new WorkerDeduction { WorkerId = row.WorkerId, Year = month.Year, Month = month.Month, DeductionTypeId = typeId };
                         db.WorkerDeductions.Add(record);
                         changed.Add(row.WorkerId);
@@ -199,11 +202,132 @@ public sealed class DeductionService(AppDbContext db, IAuditLogger audit, TimePr
         return await GetMonthAsync(month, ct);
     }
 
+    /// <summary>
+    /// Adds an amount of one type to each listed person's month. With the approve key it counts at once; without it, each
+    /// row waits for a manager as a <see cref="DeductionRequest"/>.
+    /// </summary>
+    public async Task<DeductionResult> AddAsync(DateOnly month, DeductionAddRequest request, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), CompanyTimeZone).DateTime);
+        if (month > new DateOnly(today.Year, today.Month, 1)) return new(400, Errors: new() { ["month"] = ["Deductions cannot be entered for a future month."] });
+        var typeId = request.DeductionTypeId ?? 0;
+        if (typeId == DeductionType.AdvanceId) errors["deductionTypeId"] = ["Advance / Loan is filled by giving an advance. Use Give advances."];
+        else if (!await db.DeductionTypes.AnyAsync(t => t.Id == typeId && t.IsActive, ct)) errors["deductionTypeId"] = ["Choose an active deduction type."];
+        var rows = request.Rows?.Where(r => r is not null).Cast<DeductionAddRow>().ToList() ?? [];
+        if (rows.Count == 0) errors["rows"] = ["Enter an amount for at least one person."];
+        else if (rows.Select(r => r.WorkerId).Distinct().Count() != rows.Count) errors["rows"] = ["Each person may appear only once."];
+        var ids = rows.Select(r => r.WorkerId).ToArray();
+        var workers = await db.Workers.AsNoTracking().Where(w => ids.Contains(w.Id)).ToDictionaryAsync(w => w.Id, ct);
+        var self = HrCallerUserId();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (!workers.TryGetValue(row.WorkerId, out var worker)) errors[$"rows[{i}].workerId"] = ["Worker does not exist."];
+            else if (self is not null && worker.UserId == self) errors[$"rows[{i}].workerId"] = ["You cannot add deductions to your own record. Ask a manager or administrator."];
+            if (row.Amount is null || row.Amount <= 0 || row.Amount > MaxAmount || decimal.Round(row.Amount.Value, 2) != row.Amount.Value)
+                errors[$"rows[{i}].amount"] = ["Enter an amount above 0 with at most 2 decimal places."];
+            var note = Clean(row.Note);
+            if (note.Length == 0) errors[$"rows[{i}].note"] = ["Enter the reason for this deduction."];
+            else if (note.Length > MaxNoteLength) errors[$"rows[{i}].note"] = [$"Reason must be {MaxNoteLength} characters or fewer."];
+        }
+        if (errors.Count > 0) return new(400, Errors: errors);
+
+        var direct = CanApprove();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            if (await IsFinalisedAsync(month, ct)) return new(409, Message: "This month is finalised. Its deductions are locked.");
+            if (await db.StaffPayrollPeriods.AnyAsync(p => p.Year == month.Year && p.Month == month.Month, ct)
+                && rows.Any(r => workers[r.WorkerId].Category == WorkerCategories.Employee))
+                return new(409, Message: "The office payroll for this month is finalised. Office employees' deductions are locked.");
+            var actor = httpContext.HttpContext?.User.Identity?.Name ?? "";
+            var now = time.GetUtcNow().UtcDateTime;
+            if (direct)
+            {
+                for (var i = 0; i < rows.Count; i++)
+                    if (await AddToMonthAsync(rows[i].WorkerId, month, typeId, rows[i].Amount!.Value, Clean(rows[i].Note), actor, now, ct) is { } problem)
+                        return new(400, Errors: new() { [$"rows[{i}].note"] = [problem] });
+                audit.Write("DeductionsAdded", entityType: nameof(WorkerDeduction), entityId: Label(month),
+                    details: new { month = Label(month), deductionTypeId = typeId, workers = ids.Order().ToArray() });
+            }
+            else
+            {
+                var userId = CallerUserId() ?? 0;
+                foreach (var row in rows)
+                    db.DeductionRequests.Add(new DeductionRequest
+                    {
+                        Kind = DeductionRequest.KindDeduction, WorkerId = row.WorkerId, Year = month.Year, Month = month.Month,
+                        DeductionTypeId = typeId, Amount = row.Amount!.Value, Note = Clean(row.Note),
+                        RequestedByUserId = userId, RequestedBy = actor, RequestedUtc = now,
+                    });
+                audit.Write("DeductionsRequested", entityType: nameof(DeductionRequest), entityId: Label(month),
+                    details: new { month = Label(month), deductionTypeId = typeId, workers = ids.Order().ToArray() });
+            }
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException || ex is Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            return new(409, Message: "The deductions changed while you were saving. Reload and try again.");
+        }
+        var current = (MonthDeductionsResponse)(await GetMonthAsync(month, ct)).Body!;
+        return new(200, new DeductionAddResult(direct ? rows.Count : 0, direct ? 0 : rows.Count, current));
+    }
+
+    /// <summary>Counts an approved deduction request: its amount is added to the month. The caller has the transaction.</summary>
+    internal async Task<string?> ApproveAsync(DeductionRequest request, CancellationToken ct)
+    {
+        var month = new DateOnly(request.Year, request.Month, 1);
+        if (await IsFinalisedAsync(month, ct)) return "This month is finalised. Its deductions are locked, so the request can only be rejected.";
+        if (await db.StaffPayrollPeriods.AnyAsync(p => p.Year == month.Year && p.Month == month.Month, ct)
+            && await db.Workers.AnyAsync(w => w.Id == request.WorkerId && w.Category == WorkerCategories.Employee, ct))
+            return "The office payroll for this month is finalised, so the request can only be rejected.";
+        if (!await db.DeductionTypes.AnyAsync(t => t.Id == request.DeductionTypeId && t.IsActive, ct))
+            return "This deduction type has been switched off. Switch it back on to approve the request.";
+        return await AddToMonthAsync(request.WorkerId, month, request.DeductionTypeId, request.Amount, request.Note,
+            httpContext.HttpContext?.User.Identity?.Name ?? "", time.GetUtcNow().UtcDateTime, ct);
+    }
+
+    /// <summary>Adds to the person's figure of that type, keeping both reasons; null when done, else why it could not be.</summary>
+    private async Task<string?> AddToMonthAsync(int workerId, DateOnly month, int typeId, decimal amount, string note, string actor, DateTime now, CancellationToken ct)
+    {
+        var record = await db.WorkerDeductions.SingleOrDefaultAsync(d => d.WorkerId == workerId && d.Year == month.Year && d.Month == month.Month && d.DeductionTypeId == typeId, ct);
+        if (record is null)
+        {
+            db.WorkerDeductions.Add(new WorkerDeduction
+            {
+                WorkerId = workerId, Year = month.Year, Month = month.Month, DeductionTypeId = typeId, Amount = amount, Note = note,
+                UpdatedBy = actor, UpdatedUtc = now,
+            });
+            return null;
+        }
+        var merged = record.Note == note ? note : $"{record.Note}; {note}";
+        if (merged.Length > MaxNoteLength) return $"With the reason already there this passes {MaxNoteLength} characters. Shorten it.";
+        if (record.Amount + amount > MaxAmount) return "The total would be too large.";
+        record.Amount += amount;
+        record.Note = merged;
+        record.UpdatedBy = actor;
+        record.UpdatedUtc = now;
+        return null;
+    }
+
+    private bool CanApprove() => httpContext.HttpContext?.User is { } user && user.Can(Permissions.Deductions.Approve);
+
+    private bool CanAddDirectly() => httpContext.HttpContext?.User is { } user && user.Can(Permissions.Deductions.Add) && user.Can(Permissions.Deductions.Approve);
+
+    private int? CallerUserId()
+    {
+        var user = httpContext.HttpContext?.User;
+        var subject = user?.FindFirst("sub")?.Value ?? user?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+    }
+
     /// <summary>The signed-in user's id when they may edit deductions but not their own (HR), else null.</summary>
     private int? HrCallerUserId()
     {
         var user = httpContext.HttpContext?.User;
-        if (user is null || !user.Can(Permissions.Deductions.Edit) || user.Can(Permissions.Deductions.Own)) return null;
+        if (user is null || !(user.Can(Permissions.Deductions.Edit) || user.Can(Permissions.Deductions.Add)) || user.Can(Permissions.Deductions.Own)) return null;
         var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         return int.TryParse(subject, System.Globalization.NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
     }

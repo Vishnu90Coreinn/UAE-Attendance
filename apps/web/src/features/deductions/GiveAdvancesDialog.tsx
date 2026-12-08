@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { History, Loader2, Printer, Search, TriangleAlert } from "lucide-react";
+import { History, Loader2, Printer, Search, Send, TriangleAlert } from "lucide-react";
 import { getAdvances, giveAdvances, type SalaryAdvance, type SalaryAdvanceWorker } from "../../api/advances";
 import { ApiError } from "../../api/client";
 import type { FinAccount } from "../../api/finance";
@@ -20,9 +20,11 @@ interface Props {
   lastDate: string;
   /** Opens the list already narrowed to one person. */
   initialSearch?: string;
+  /** Without the approve key nothing is paid yet: the advances wait for a manager. */
+  needsApproval?: boolean;
   variant: "center" | "sheet";
   onClose: () => void;
-  onGiven: (entries: { entryId: number; entryNo: string; workerId: number }[], total: number) => void;
+  onGiven: (entries: { entryId: number; entryNo: string; workerId: number }[], total: number, pending: number) => void;
 }
 
 function previousMonth(month: string): string {
@@ -37,7 +39,7 @@ const liveTotals = (advances: SalaryAdvance[]) => {
 };
 
 /** One sheet for everyone: choose the date and account once, type amounts down the list. Each filled row is saved as its own advance with its own voucher. */
-export function GiveAdvancesDialog({ month, workers, accounts, advances, blocked, firstDate, lastDate, initialSearch = "", variant, onClose, onGiven }: Props) {
+export function GiveAdvancesDialog({ month, workers, accounts, advances, blocked, firstDate, lastDate, initialSearch = "", needsApproval = false, variant, onClose, onGiven }: Props) {
   const [date, setDate] = useState(lastDate);
   const [defaultAccount, setDefaultAccount] = useState(accounts.length === 1 ? String(accounts[0].id) : "");
   const [note, setNote] = useState("");
@@ -118,7 +120,7 @@ export function GiveAdvancesDialog({ month, workers, accounts, advances, blocked
         date, note: note.trim(),
         rows: filled.map((w) => ({ workerId: w.workerId, amount: parseMoneyInput(amounts[w.workerId])!, accountId: Number(accountOf(w.workerId)) })),
       });
-      onGiven(saved.entries, total);
+      onGiven(saved.entries, total, saved.pending ?? 0);
     } catch (failure) {
       if (failure instanceof ApiError && failure.fieldErrors) {
         const mapped: Record<number, string> = {};
@@ -202,6 +204,9 @@ export function GiveAdvancesDialog({ month, workers, accounts, advances, blocked
         </ul>
 
         {accounts.length === 0 && <p role="alert" className="text-sm text-danger">Add an active cash or bank account in Finance before giving advances.</p>}
+        {needsApproval && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">A manager approves these first. The money is paid and the vouchers are made once approved.</p>
+        )}
         {general && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{general}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p aria-live="polite" className="text-sm font-semibold tabular-nums text-ink-900">
@@ -210,8 +215,8 @@ export function GiveAdvancesDialog({ month, workers, accounts, advances, blocked
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
             <Button type="submit" disabled={pending || accounts.length === 0}>
-              {pending ? <Loader2 aria-hidden="true" size={16} className="animate-spin" /> : <Printer aria-hidden="true" size={16} />}
-              Save and print vouchers
+              {pending ? <Loader2 aria-hidden="true" size={16} className="animate-spin" /> : needsApproval ? <Send aria-hidden="true" size={16} /> : <Printer aria-hidden="true" size={16} />}
+              {needsApproval ? "Send for approval" : "Save and print vouchers"}
             </Button>
           </div>
         </div>

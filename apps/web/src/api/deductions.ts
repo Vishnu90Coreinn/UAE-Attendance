@@ -55,3 +55,19 @@ export function saveDeductions(
 ): Promise<MonthDeductions> {
   return apiPut<MonthDeductions>(`/api/deductions/${encodeURIComponent(month)}`, { workers });
 }
+
+export interface DeductionAddResult {
+  /** Rows counted at once. */
+  applied: number;
+  /** Rows waiting for a manager's approval. */
+  pending: number;
+  month: MonthDeductions;
+}
+/** Adds an amount of one type to each person's month. Without the approve key, each row waits for a manager. */
+export function addDeductions(
+  month: string,
+  deductionTypeId: number,
+  rows: { workerId: number; amount: number; note: string }[],
+): Promise<DeductionAddResult> {
+  return apiPost<DeductionAddResult>(`/api/deductions/${encodeURIComponent(month)}/additions`, { deductionTypeId, rows });
+}

@@ -9,7 +9,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       // Forward /api/* to the ASP.NET Core dev server so the browser sees one origin.
-      "/api": { target: "http://localhost:5210", changeOrigin: true },
+      // API_PROXY points a second dev server at a second API (two sessions in one checkout).
+      "/api": { target: process.env.API_PROXY ?? "http://localhost:5210", changeOrigin: true },
     },
   },
   test: {

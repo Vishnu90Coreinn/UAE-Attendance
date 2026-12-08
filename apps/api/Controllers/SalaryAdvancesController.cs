@@ -34,7 +34,7 @@ public sealed class SalaryAdvancesController(SalaryAdvanceService advances) : Co
     public async Task<IActionResult> Create([FromBody] SalaryAdvanceRequest? request, CancellationToken ct) => Map(await advances.CreateAsync(request ?? new(), ct));
 
     [HttpPost("{entryId:int}/void")]
-    [RequirePermission(Permissions.Deductions.Advances)]
+    [RequirePermission(Permissions.Deductions.AdvancesCancel)]
     public async Task<IActionResult> Void(int entryId, [FromBody] SalaryAdvanceVoidRequest? request, CancellationToken ct) => Map(await advances.VoidAsync(entryId, request?.Reason, ct));
 
     [HttpPost("{entryId:int}/files")]

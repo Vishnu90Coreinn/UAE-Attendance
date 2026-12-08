@@ -43,8 +43,8 @@ export interface SalaryAdvanceBatchInput {
 export function getAdvances(month: string): Promise<SalaryAdvanceMonth> {
   return apiGet(`/api/advances?month=${encodeURIComponent(month)}`);
 }
-/** Saves every row as its own advance, or none of them. */
-export function giveAdvances(input: SalaryAdvanceBatchInput): Promise<{ entries: { entryId: number; entryNo: string; workerId: number }[] }> {
+/** Saves every row as its own advance, or none of them. Without the approve key nothing is given: `pending` rows wait for a manager. */
+export function giveAdvances(input: SalaryAdvanceBatchInput): Promise<{ entries: { entryId: number; entryNo: string; workerId: number }[]; pending?: number }> {
   return apiPost("/api/advances", input);
 }
 export function voidAdvance(entryId: number, reason: string): Promise<unknown> {

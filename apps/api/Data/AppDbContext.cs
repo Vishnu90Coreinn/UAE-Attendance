@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<PayrollDetail> PayrollDetails => Set<PayrollDetail>();
     public DbSet<DeductionType> DeductionTypes => Set<DeductionType>();
     public DbSet<WorkerDeduction> WorkerDeductions => Set<WorkerDeduction>();
+    public DbSet<DeductionRequest> DeductionRequests => Set<DeductionRequest>();
     public DbSet<PayrollDeductionLine> PayrollDeductionLines => Set<PayrollDeductionLine>();
 
     public DbSet<DocumentSettings> DocumentSettings => Set<DocumentSettings>();
