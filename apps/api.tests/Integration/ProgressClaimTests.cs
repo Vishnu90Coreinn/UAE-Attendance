@@ -187,10 +187,18 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
             Lpo(lpo.GetProperty("projectId").GetInt32(), lpo.GetProperty("clientId").GetInt32(), lpo.GetProperty("lpoNumber").GetString()!, 125m, true), s.Manager);
         Assert.Equal(HttpStatusCode.BadRequest, changedRate.StatusCode);
 
+        // One document: the landscape invoice page, then the portrait BOQ annex.
         var pdf = await api.GetAsync($"/api/progress-claims/{claim}/pdf", s.Manager);
         Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
-        var boq = await api.GetAsync($"/api/progress-claims/{claim}/boq/pdf", s.Manager);
-        Assert.Equal("application/pdf", boq.Content.Headers.ContentType?.MediaType);
+        using (var document = UglyToad.PdfPig.PdfDocument.Open(await pdf.Content.ReadAsByteArrayAsync()))
+        {
+            Assert.True(document.NumberOfPages >= 2);
+            var first = document.GetPage(1);
+            Assert.True(first.Width > first.Height);
+            Assert.Contains("BOQ", string.Concat(document.GetPages().Skip(1).Select(p => p.Text)), StringComparison.OrdinalIgnoreCase);
+            Assert.True(document.GetPage(2).Height > document.GetPage(2).Width);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync($"/api/progress-claims/{claim}/boq/pdf", s.Manager)).StatusCode);
 
         var reopened = await Json(await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, s.Manager));
         Assert.Equal("Draft", reopened.GetProperty("status").GetString());

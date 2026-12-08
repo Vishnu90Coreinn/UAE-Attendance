@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
-  createClaimTaxInvoice, deleteClaim, getClaim, getClaimBoqPdf, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
+  createClaimTaxInvoice, deleteClaim, getClaim, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
   type Claim, type ClaimFigures, type FloorsInfo, type Lpo,
 } from "../../api/progressClaims";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -162,9 +162,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
       lines: floors.flatMap((floor) => floorCodes(lpo).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
     }), (c) => { adopt(c); notify.success(`${c.number} saved.`); });
 
-  const download = (kind: "invoice" | "boq") =>
-    run(kind, () => (kind === "invoice" ? getClaimPdf(claim.id) : getClaimBoqPdf(claim.id)),
-      (blob) => downloadFile(blob, `${claim.number}${kind === "boq" ? "-BOQ" : ""}.pdf`));
+  // The progress invoice and its BOQ annex come as one PDF.
+  const download = () => run("invoice", () => getClaimPdf(claim.id), (blob) => downloadFile(blob, `${claim.number}.pdf`));
 
   const status = claim.status;
   const isPending = (label: string) => busy === label;
@@ -186,8 +185,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
           <div className="order-last flex w-full flex-wrap items-center gap-2 lg:order-none lg:w-auto">
             {rights.download && status !== "Draft" && (
               <>
-                <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("invoice")}>{isPending("invoice") ? "Preparing…" : "Progress invoice"}</Button>
-                <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("boq")}>{isPending("boq") ? "Preparing…" : "BOQ annex"}</Button>
+                <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={download}
+                  title="The progress invoice with its BOQ annex, as one PDF">{isPending("invoice") ? "Preparing…" : "Progress invoice + BOQ"}</Button>
               </>
             )}
             {editable && (

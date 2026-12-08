@@ -210,7 +210,6 @@ export const certifyClaim = (id: number, input: { pcRef: string; certifiedDate: 
   apiPost<Claim>(`/api/progress-claims/${id}/certify`, input);
 export const createClaimTaxInvoice = (id: number) => apiPost<Invoice>(`/api/progress-claims/${id}/tax-invoice`, {});
 export const getClaimPdf = (id: number) => apiGetBlob(`/api/progress-claims/${id}/pdf`);
-export const getClaimBoqPdf = (id: number) => apiGetBlob(`/api/progress-claims/${id}/boq/pdf`);
 
 /** Area of one unit in m², as the server works it out (4 decimals). */
 export function unitArea(width: number, height: number): number {

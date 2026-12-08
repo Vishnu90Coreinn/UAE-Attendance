@@ -74,21 +74,16 @@ public sealed class ProgressClaimsController(ProgressClaimService claims, Progre
     [HttpGet("{id:int}/pdf")]
     [RequirePermission(Permissions.ProgressClaims.Export)]
     public Task<IActionResult> InvoicePdf(int id, CancellationToken ct) =>
-        PdfAsync(id, (claim, logo, seal) => pdf.Invoice(claim, logo, seal), "", ct);
+        PdfAsync(id, (claim, logo, seal) => pdf.Invoice(claim, logo, seal), ct);
 
-    [HttpGet("{id:int}/boq/pdf")]
-    [RequirePermission(Permissions.ProgressClaims.Export)]
-    public Task<IActionResult> BoqPdf(int id, CancellationToken ct) =>
-        PdfAsync(id, (claim, logo, _) => pdf.Boq(claim, logo), " BOQ", ct);
-
-    private async Task<IActionResult> PdfAsync(int id, Func<ProgressClaimResponse, byte[]?, byte[]?, byte[]> build, string suffix, CancellationToken ct)
+    private async Task<IActionResult> PdfAsync(int id, Func<ProgressClaimResponse, byte[]?, byte[]?, byte[]> build, CancellationToken ct)
     {
         var (claim, logo, seal) = await claims.ForPdfAsync(id, ct);
         if (claim is null) return Map(new DocumentResult(404));
         try
         {
             Response.Headers.CacheControl = "no-store";
-            return File(build(claim, logo, seal), "application/pdf", $"{claim.Number}{suffix}.pdf");
+            return File(build(claim, logo, seal), "application/pdf", $"{claim.Number}.pdf");
         }
         catch (PdfTextNotSupportedException)
         {

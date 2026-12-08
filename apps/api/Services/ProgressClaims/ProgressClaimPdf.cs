@@ -14,14 +14,15 @@ public sealed class ProgressClaimPdf
 {
     private const double Left = 36;
 
+    /// <summary>
+    /// The progress invoice the client receives as one document: the invoice on a landscape page, then its BOQ annex on
+    /// portrait pages, so the annex never goes out apart from the invoice it supports.
+    /// </summary>
     public byte[] Invoice(ProgressClaimResponse claim, byte[]? logo, byte[]? seal) => Build(claim, (document, regular, bold, images) =>
     {
-        var cv = new PdfCanvas(document.AddPage(PageSize.A4, false), regular, bold, images);
-        DrawInvoice(cv, claim, logo, seal);
+        DrawInvoice(new PdfCanvas(document.AddPage(PageSize.A4, false), regular, bold, images), claim, logo, seal);
+        DrawBoq(() => new PdfCanvas(document.AddPage(PageSize.A4), regular, bold, images), claim, logo);
     });
-
-    public byte[] Boq(ProgressClaimResponse claim, byte[]? logo) => Build(claim, (document, regular, bold, images) =>
-        DrawBoq(() => new PdfCanvas(document.AddPage(PageSize.A4), regular, bold, images), claim, logo));
 
     private static byte[] Build(ProgressClaimResponse claim, Action<PdfDocumentBuilder, PdfDocumentBuilder.AddedFont, PdfDocumentBuilder.AddedFont, Dictionary<byte[], PdfPageBuilder.AddedImage>> draw)
     {
