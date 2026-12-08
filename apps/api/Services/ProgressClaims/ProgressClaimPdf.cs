@@ -51,14 +51,21 @@ public sealed class ProgressClaimPdf
 
     private const double LRight = 806;
 
-    /// <summary>Column right edges after the description column; the description runs from Left to <see cref="DescRight"/>.</summary>
-    private const double DescRight = 214;
-    private static readonly double[] Cols = [262, 304, 358, 420, 480, 540, 596, 652, 708, 752, LRight];
+    /// <summary>
+    /// Column right edges after the description column; the description runs from Left to <see cref="DescRight"/>. The columns
+    /// and their headings follow the client's own progress invoice sheet, with the weightage in the description, not a column.
+    /// </summary>
+    private const double DescRight = 262;
+    private static readonly double[] Cols = [300, 352, 414, 474, 534, 592, 650, 706, 752, LRight];
     private static readonly string[][] Heads =
     [
-        ["Weight"], ["Rate", "(AED/m²)"], ["Qty as per", "LPO (m²)"], ["Amount as", "per LPO"], ["Amount", "paid"], ["Amount", "pending"],
-        ["Overall", "installed"], ["Previous", "claimed"], ["Current", "claimed"], ["Pending", "qty"], ["This invoice", "amount"],
+        ["Rate"], ["Qty As", "per LPO"], ["Total", "Amount As", "per LPO"], ["Total", "Amount", "Paid"], ["Total", "Amount", "Pending"],
+        ["OverAll", "Total", "Installed QTY"], ["Total", "Previous", "Claimed QTY"], ["Current", "Claimed QTY", "(SQM)"], ["Total", "Pending", "QTY"],
+        ["Current", "Invoice", "Amount"],
     ];
+
+    /// <summary>The two columns the client's sheet highlights: this month's quantity and this invoice's amount.</summary>
+    private static bool Highlighted(int column) => column is 7 or 9;
 
     private static void DrawInvoice(PdfCanvas cv, ProgressClaimResponse claim, byte[]? logo, byte[]? seal)
     {
@@ -77,15 +84,16 @@ public sealed class ProgressClaimPdf
         Pair(cv, "Claim month", MonthName(claim.ClaimMonth), 470, y - 42, 300);
         y -= 66;
 
-        // Table header.
-        const double headHeight = 30;
+        // Table header, up to three lines a heading, centred in the band.
+        const double headHeight = 38;
         cv.Fill(Left, y - headHeight, LRight - Left, headHeight, PdfStyle.Teal);
-        cv.Text("Description", Left + 6, y - 18, 7.2, true, PdfStyle.White);
+        cv.Text("Description", Left + 6, y - 21.5, 7.4, true, PdfStyle.White);
         for (var i = 0; i < Cols.Length; i++)
         {
             var head = Heads[i];
+            var first = y - headHeight / 2 + (head.Length - 1) * 4.5 - 2.5;
             for (var j = 0; j < head.Length; j++)
-                cv.RightText(head[j], Cols[i] - 4, y - (head.Length == 1 ? 18 : 13 + j * 9), 7, true, PdfStyle.White);
+                cv.RightText(head[j], Cols[i] - 4, first - j * 9, 7, true, PdfStyle.White);
         }
         y -= headHeight;
 
@@ -96,49 +104,48 @@ public sealed class ProgressClaimPdf
 
         foreach (var s in new[] { f.Stage1, f.Stage2 })
         {
-            var label = cv.Wrap($"{s.Label} (weightage {Num0(s.Weight)}%)", DescRight - Left - 10, 7.6);
+            var label = cv.Wrap($"{s.Label} (Weightage {Num0(s.Weight)}%)", DescRight - Left - 10, 7.6);
             var height = Math.Max(22, label.Count * 9.5 + 10);
             for (var i = 0; i < label.Count; i++) cv.Text(label[i], Left + 6, y - 13 - i * 9.5, 7.6);
-            var values = new[] { Num0(s.Weight) + "%", Num(s.Rate), Num(s.LpoQty), Num(s.LpoAmount), Num(s.PaidAmount), Num(s.PendingAmount),
+            var values = new[] { Num(s.Rate), Num(s.LpoQty), Num(s.LpoAmount), Num(s.PaidAmount), Num(s.PendingAmount),
                 Num(s.OverallQty), Num(s.PreviousQty), Num(s.CurrentQty), Num(s.PendingQty), Num(s.CurrentAmount) };
             for (var i = 0; i < values.Length; i++)
             {
-                var strong = i is 8 or 10;
-                if (i == 8) cv.Fill(Cols[7] + 0.5, y - height + 0.5, Cols[8] - Cols[7] - 1, height - 1, PdfStyle.AmberTint);
-                cv.RightText(values[i], Cols[i] - 4, y - 13, 7.6, strong);
+                if (Highlighted(i)) cv.Fill((i == 0 ? DescRight : Cols[i - 1]) + 0.5, y - height + 0.5, Cols[i] - (i == 0 ? DescRight : Cols[i - 1]) - 1, height - 1, PdfStyle.AmberTint);
+                cv.RightText(values[i], Cols[i] - 4, y - 13, 7.6, Highlighted(i));
             }
             y -= height;
             cv.Rule(Left, LRight, y, 0.4, PdfStyle.Hairline);
         }
 
-        // Total row.
+        // Total row, as on the client's sheet: the rate and the LPO value, then the amount without VAT.
         cv.Fill(Left, y - 18, LRight - Left, 18, PdfStyle.Stripe);
-        cv.Text($"Total cost: {Num0(f.TotalRate)} / m²", Left + 6, y - 12, 7.6, true);
-        cv.RightText(Num(f.TotalRate), Cols[1] - 4, y - 12, 7.6, true);
-        cv.RightText(Num(f.LpoAmount), Cols[3] - 4, y - 12, 7.6, true);
-        cv.RightText(Num(f.PaidAmount), Cols[4] - 4, y - 12, 7.6, true);
-        cv.RightText(Num(f.PendingAmount), Cols[5] - 4, y - 12, 7.6, true);
-        cv.RightText(Num(f.SubTotal), Cols[10] - 4, y - 12, 7.6, true);
+        cv.Text($"Total Cost: {Num0(f.TotalRate)} / Sqm", Left + 6, y - 12, 7.6, true);
+        cv.RightText(Num(f.TotalRate), Cols[0] - 4, y - 12, 7.6, true);
+        cv.RightText(Num(f.LpoAmount), Cols[2] - 4, y - 12, 7.6, true);
+        const string withoutVat = "Total Amount without VAT";
+        cv.Text(withoutVat, (Cols[2] + Cols[6]) / 2 - cv.Width(withoutVat, 7.6, true) / 2, y - 12, 7.6, true);
+        cv.Fill(Cols[8] + 0.5, y - 17.5, Cols[9] - Cols[8] - 1, 17, PdfStyle.AmberTint);
+        cv.RightText(Num(f.SubTotal), Cols[9] - 4, y - 12, 7.6, true);
         y -= 18;
         cv.Rule(Left, LRight, y, 0.8, PdfStyle.Teal);
 
-        // Amount to claim.
-        y -= 8;
-        foreach (var (label, value, strong) in new[]
+        // Amount to claim, full width with the figures under the invoice amount column.
+        foreach (var (text, value, strong) in new[]
                  {
-                     ("Amount without VAT", f.SubTotal, false), ("VAT 5%", f.Vat, false), ("Total amount to claim (AED)", f.Total, true),
+                     ("Current Month Claimed Amount", f.SubTotal, false), ("VAT 5%", f.Vat, false), ("Total Amount to claim (AED)", f.Total, true),
                  })
         {
-            if (strong) cv.Fill(560, y - 18, LRight - 560, 18, PdfStyle.Teal);
+            if (strong) cv.Fill(Left, y - 18, LRight - Left, 18, PdfStyle.Teal);
             var color = strong ? PdfStyle.White : PdfStyle.Ink;
-            cv.Text(label, 568, y - 12.5, 8, strong, color);
-            cv.RightText(Num(value), LRight - 6, y - 12.5, strong ? 9 : 8, true, color);
+            cv.RightText(text, Cols[8] - 4, y - 12.5, 8, strong, color);
+            cv.RightText(Num(value), LRight - 4, y - 12.5, strong ? 9 : 8, true, color);
             y -= 18;
-            if (!strong) cv.Rule(560, LRight, y, 0.4, PdfStyle.Hairline);
+            if (!strong) cv.Rule(Left, LRight, y, 0.4, PdfStyle.Hairline);
         }
 
-        // Signatures: prepared by (with the stamp), reviewed by.
-        var top = Math.Min(y - 18, 150);
+        // Signatures: prepared by, with the stamp under the email as on the client's sheet; reviewed by.
+        var top = y - 22;
         cv.Text("Prepared by", Left, top, 7.2, true, PdfStyle.Teal);
         var line = top - 13;
         foreach (var text in new[]
@@ -151,7 +158,7 @@ public sealed class ProgressClaimPdf
             cv.Text(cv.Fit(text, 330, 7.8, text == p.CompanyName), Left, line, 7.8, text == p.CompanyName);
             line -= 11;
         }
-        if (seal is { Length: > 0 }) Stamp(cv, seal, 390, Math.Max(line - 6, 40), 80);
+        if (seal is { Length: > 0 }) Stamp(cv, seal, Left, Math.Max(line + 4 - 76, 24), 76);
 
         const double box = 560;
         cv.Text("Reviewed / approved by", box, top, 7.2, true, PdfStyle.Teal);
@@ -254,10 +261,12 @@ public sealed class ProgressClaimPdf
     // ----- BOQ annex (portrait, 595 × 842) ------------------------------------------------------------------
 
     private const double PRight = 559;
+
+    /// <summary>The client's own BOQ sheet: one quantity a shutter type, its size and area, the unit rate and the total.</summary>
     private static readonly (string Head, double Right, bool Number)[] BoqCols =
     [
-        ("SL", 58, true), ("Floor", 128, false), ("Item", 178, false), ("Width", 216, true), ("Height", 254, true), ("Area/unit", 298, true),
-        ("Aligned", 338, true), ("Installed", 382, true), ("Aligned m²", 434, true), ("Installed m²", 490, true), ("Amount", PRight, true),
+        ("SL No", 76, false), ("Floor", 124, false), ("Item", 196, false), ("QTY", 236, true), ("Width", 288, true), ("Height", 340, true),
+        ("Area", 392, true), ("Unit Rate", 460, true), ("Total", PRight, true),
     ];
 
     private static void DrawBoq(Func<PdfCanvas> newPage, ProgressClaimResponse claim, byte[]? logo)
@@ -266,35 +275,47 @@ public sealed class ProgressClaimPdf
         var f = claim.Figures;
         var cv = newPage();
         var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", claim.Number, Badge(claim));
-        y -= 16;
-        cv.Text(cv.Fit($"{p.ProjectName}: {p.Scope}", PRight - Left, 9, true), Left, y, 9, true);
+
+        // Title band, as on the client's sheet: the project, then the scope.
         y -= 12;
-        cv.Text(cv.Fit($"{p.SectionTitle} · claim month {MonthName(claim.ClaimMonth)} · unit rate {Num(f.TotalRate)} AED/m² " +
-                       $"({Num(f.Stage1.Rate)} aligned + {Num(f.Stage2.Rate)} installed)", PRight - Left, 7.8), Left, y, 7.8, false, PdfStyle.Muted);
-        y -= 10;
+        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Panel);
+        Centre(cv, cv.Fit($"Project : {p.ProjectName}", PRight - Left - 12, 9, true), y - 12.5, 9, true);
+        y -= 18;
+        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.TealPale);
+        Centre(cv, cv.Fit(p.Scope, PRight - Left - 12, 9, true), y - 12.5, 9, true, PdfStyle.Teal);
+        y -= 18;
         y = BoqHeader(cv, y);
 
-        var rows = claim.Lines.Where(l => l.AlignedQty > 0 || l.InstalledQty > 0).ToList();
+        // A type marked for both stages is one row at the full rate. A type marked for one stage only, or for different counts,
+        // gets a row a stage at that stage's rate, so every row still reads QTY × Area × Unit Rate = Total.
+        var rows = claim.Lines.SelectMany(l =>
+        {
+            if (l.AlignedQty == l.InstalledQty)
+                return l.AlignedQty > 0 ? [(Line: l, Item: l.ItemCode, Qty: l.AlignedQty, Rate: f.TotalRate)] : Array.Empty<(ProgressClaimLineResponse Line, string Item, int Qty, decimal Rate)>();
+            return new[] { (Line: l, Item: $"{l.ItemCode} (aligned)", Qty: l.AlignedQty, Rate: f.Stage1.Rate), (Line: l, Item: $"{l.ItemCode} (installed)", Qty: l.InstalledQty, Rate: f.Stage2.Rate) }
+                .Where(r => r.Qty > 0).ToArray();
+        }).ToList();
+
         var sl = 0;
         string? floor = null;
-        decimal aligned = 0, installed = 0, amount = 0;
-        foreach (var l in rows)
+        decimal amount = 0;
+        var units = 0;
+        foreach (var (l, item, qty, rate) in rows)
         {
             if (y < 70) { cv = newPage(); y = BoqHeader(cv, 806); floor = null; }
-            var a = ProgressClaimCalculator.Money(l.AlignedQty * l.UnitArea);
-            var n = ProgressClaimCalculator.Money(l.InstalledQty * l.UnitArea);
-            var value = ProgressClaimCalculator.Money(a * f.Stage1.Rate) + ProgressClaimCalculator.Money(n * f.Stage2.Rate);
-            aligned += a; installed += n; amount += value;
+            var value = ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(qty * l.UnitArea) * rate);
+            amount += value;
+            units += qty;
             var newFloor = !string.Equals(l.Floor, floor, StringComparison.OrdinalIgnoreCase);
             if (newFloor && floor is not null) cv.Rule(Left, PRight, y, 0.8, PdfStyle.TealPale);
             if (newFloor) sl++;
             var cells = new[]
             {
-                newFloor ? sl.ToString(CultureInfo.InvariantCulture) : "", newFloor ? l.Floor : "", l.ItemCode, l.Width.ToString(CultureInfo.InvariantCulture),
-                l.Height.ToString(CultureInfo.InvariantCulture), l.UnitArea.ToString("0.00##", CultureInfo.InvariantCulture),
-                l.AlignedQty.ToString(CultureInfo.InvariantCulture), l.InstalledQty.ToString(CultureInfo.InvariantCulture), Num(a), Num(n), Num(value),
+                newFloor ? sl.ToString(CultureInfo.InvariantCulture) : "", newFloor ? FloorNumber(l.Floor) : "", item, qty.ToString(CultureInfo.InvariantCulture),
+                l.Width.ToString(CultureInfo.InvariantCulture), l.Height.ToString(CultureInfo.InvariantCulture),
+                l.UnitArea.ToString("0.00##", CultureInfo.InvariantCulture), Num0(rate), Num(value),
             };
-            BoqRow(cv, y, cells, strong: false);
+            BoqRow(cv, y, cells);
             floor = l.Floor;
             y -= 15;
             cv.Rule(Left, PRight, y, 0.3, PdfStyle.Hairline);
@@ -303,14 +324,19 @@ public sealed class ProgressClaimPdf
         if (y < 90) { cv = newPage(); y = 806; }
         cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Teal);
         cv.Text("Total", Left + 4, y - 12.5, 8, true, PdfStyle.White);
-        cv.RightText(f.AlignedUnits.ToString(CultureInfo.InvariantCulture), BoqCols[6].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
-        cv.RightText(f.InstalledUnits.ToString(CultureInfo.InvariantCulture), BoqCols[7].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
-        cv.RightText(Num(aligned), BoqCols[8].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
-        cv.RightText(Num(installed), BoqCols[9].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
-        cv.RightText(Num(amount), BoqCols[10].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
+        cv.RightText(units.ToString(CultureInfo.InvariantCulture), BoqCols[3].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
+        cv.RightText(Num(amount), BoqCols[8].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
         y -= 30;
-        cv.Text($"The total equals the progress invoice's amount without VAT ({Num(f.SubTotal)} AED).", Left, y, 7.4, false, PdfStyle.Muted);
+        cv.Text($"The total equals the progress invoice's amount without VAT ({Num(f.SubTotal)} AED). Claim month {MonthName(claim.ClaimMonth)}.",
+            Left, y, 7.4, false, PdfStyle.Muted);
     }
+
+    /// <summary>"Floor 16" prints as "16" under the Floor heading, as on the client's sheet.</summary>
+    private static string FloorNumber(string floor) =>
+        floor.StartsWith("Floor ", StringComparison.OrdinalIgnoreCase) ? floor[6..].Trim() : floor;
+
+    private static void Centre(PdfCanvas cv, string text, double baseline, double size, bool strong, PdfStyle.Rgb? color = null) =>
+        cv.Text(text, (Left + PRight) / 2 - cv.Width(text, size, strong) / 2, baseline, size, strong, color);
 
     private static double BoqHeader(PdfCanvas cv, double y)
     {
@@ -318,14 +344,14 @@ public sealed class ProgressClaimPdf
         var left = Left;
         foreach (var (head, right, number) in BoqCols)
         {
-            if (number) cv.RightText(head, right - 4, y - 12, 7, true, PdfStyle.White);
-            else cv.Text(head, left + 4, y - 12, 7, true, PdfStyle.White);
+            if (number) cv.RightText(head, right - 4, y - 12, 7.4, true, PdfStyle.White);
+            else cv.Text(head, left + 4, y - 12, 7.4, true, PdfStyle.White);
             left = right;
         }
         return y - 18;
     }
 
-    private static void BoqRow(PdfCanvas cv, double y, string[] cells, bool strong)
+    private static void BoqRow(PdfCanvas cv, double y, string[] cells)
     {
         var left = Left;
         for (var i = 0; i < BoqCols.Length; i++)
@@ -333,7 +359,7 @@ public sealed class ProgressClaimPdf
             var (_, right, number) = BoqCols[i];
             if (cells[i].Length > 0)
             {
-                if (number) cv.RightText(cells[i], right - 4, y - 10.5, 7.6, strong || i >= 9);
+                if (number) cv.RightText(cells[i], right - 4, y - 10.5, 7.6, i == 8);
                 else cv.Text(cv.Fit(cells[i], right - left - 8, 7.6, i == 1), left + 4, y - 10.5, 7.6, i == 1);
             }
             left = right;
