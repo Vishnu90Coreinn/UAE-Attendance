@@ -435,7 +435,11 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
               <div><dt className="text-ink-500">Pending</dt><dd className={cx("tabular-nums", s.pendingQty < 0 ? "font-semibold text-danger" : "text-ink-800")}>{qty(s.pendingQty)}</dd></div>
             </dl>
             <p className="mt-2 flex justify-between text-sm tabular-nums"><span className="text-ink-600">Amount</span><span className="font-semibold text-ink-900">{formatMoney(s.currentAmount)}</span></p>
-            {s.pendingQty < 0 && <p className="mt-1 text-xs text-danger">More than the LPO quantity of {qty(s.lpoQty)} m².</p>}
+            {s.pendingQty < 0 && (
+              <p className="mt-1 text-xs text-danger">
+                {qty(-s.pendingQty)} m² over the LPO quantity of {qty(s.lpoQty)} m². You can still submit, but the client can certify only up to the LPO quantity.
+              </p>
+            )}
           </div>
         );
       })}

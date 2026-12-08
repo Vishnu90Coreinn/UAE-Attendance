@@ -35,10 +35,10 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     private static object Floor(string name, string wir) =>
         new { floor = name, frames = 10, glass = 10, shutters = 10, alignment = "Complete", completion = "Completed", wirStatus = wir, remarks = "" };
 
-    private static object Lpo(int projectId, int clientId, string number, decimal rate = 120m, bool? isActive = null) => new
+    private static object Lpo(int projectId, int clientId, string number, decimal rate = 120m, bool? isActive = null, decimal lpoQty = 4250m) => new
     {
         projectId, clientId, lpoNumber = number, lpoDate = "2026-10-19", sectionTitle = "SLIDING DOOR SHUTTER", scope = "Installation of Sliding Door Shutter",
-        lpoQty = 4250m, rate, stage1Label = "Alignment of outer frames", stage1Percent = 15m, stage2Label = "Installation of shutters with glass",
+        lpoQty, rate, stage1Label = "Alignment of outer frames", stage1Percent = 15m, stage2Label = "Installation of shutters with glass",
         defaultWidth = 2400, defaultHeight = 3300, reviewer = "Binghatti Project manager / Site team", isActive,
         itemTypes = Codes.Select(code => new { code, width = 2400, height = 3300 }).ToArray(),
     };
@@ -277,6 +277,37 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("PI-00003", december.GetProperty("number").GetString());
         var next = december.GetProperty("earlier").EnumerateArray().Single(e => e.GetProperty("floor").GetString() == "16" && e.GetProperty("itemCode").GetString() == "CW01");
         Assert.Equal(16, next.GetProperty("installed").GetInt32());
+    }
+
+    [Fact]
+    public async Task AClaimPastTheLpoQuantity_CanBeSent_ButIsCertifiedOnlyUpToIt()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var projectId = lpo.GetProperty("projectId").GetInt32();
+        var clientId = lpo.GetProperty("clientId").GetInt32();
+        var number = lpo.GetProperty("lpoNumber").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", Lpo(projectId, clientId, number, isActive: true, lpoQty: 1000m), s.Manager)).StatusCode);
+
+        var october = await NewClaimAsync(s);
+        await MarkAsync(s, october, October());
+        await api.PostAsync($"/api/progress-claims/{october}/submit", new { }, s.Manager);
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, october, 887.04m, 887.04m)).StatusCode);
+
+        // November claims 1,964.16 m², far past the 112.96 m² the LPO has left: it can still be sent to the client.
+        var november = await NewClaimAsync(s);
+        var marked = await Json(await MarkAsync(s, november, November(), "2026-11"));
+        Assert.True(marked.GetProperty("figures").GetProperty("stage1").GetProperty("pendingQty").GetDecimal() < 0);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{november}/submit", new { }, s.Manager)).StatusCode);
+
+        // But the certificate can't go past the LPO quantity.
+        var refused = await CertifyAsync(s, november, 1000m, 0m);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("112.96", await refused.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, november, 112.96m, 112.96m)).StatusCode);
+
+        // Nor can the LPO shrink below what is certified on it.
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", Lpo(projectId, clientId, number, isActive: true, lpoQty: 900m), s.Manager)).StatusCode);
     }
 
     [Fact]

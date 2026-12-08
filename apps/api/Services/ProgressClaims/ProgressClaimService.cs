@@ -113,6 +113,14 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             errors["openingQty1"] = ["The quantities certified before the app are the \"previous\" of the claims already submitted, so they can no longer change."];
         if (hasClaims && firstNumber != lpo.FirstSequence)
             errors["firstNumber"] = ["Claims are already numbered on this LPO, so the first number can no longer change."];
+        if (!creating && r.LpoQty is { } newQty && !errors.ContainsKey("lpoQty"))
+        {
+            // The LPO can't shrink below what the client has already certified on it.
+            var certified = await db.ProgressClaims.Where(c => c.LpoId == lpo.Id && c.Status == ProgressClaimStatuses.Certified)
+                .Select(c => new { c.CertifiedQty1, c.CertifiedQty2 }).ToListAsync(ct);
+            var most = Math.Max(opening1 + certified.Sum(c => c.CertifiedQty1 ?? 0), opening2 + certified.Sum(c => c.CertifiedQty2 ?? 0));
+            if (newQty < most) errors["lpoQty"] = [$"{M2(most)} m² is already certified on this LPO, so its quantity can't be less."];
+        }
 
         var types = new List<ProgressItemType>();
         var requested = r.ItemTypes ?? [];
@@ -476,8 +484,12 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         if (pc.Length == 0) errors["pcRef"] = ["Enter the certificate reference (PC ref)."];
         else if (pc.Length > 80) errors["pcRef"] = ["The PC ref must be 80 characters or fewer."];
         if (request.CertifiedDate is null) errors["certifiedDate"] = ["Enter the certificate date."];
-        CheckCertified(request.CertifiedQty1, figures.Stage1, "certifiedQty1", errors);
-        CheckCertified(request.CertifiedQty2, figures.Stage2, "certifiedQty2", errors);
+        // The client certifies at most the LPO quantity of each stage, counting what was certified before.
+        var others = await db.ProgressClaims.Where(c => c.LpoId == claim.LpoId && c.Id != id && c.Status == ProgressClaimStatuses.Certified)
+            .Select(c => new { c.CertifiedQty1, c.CertifiedQty2 }).ToListAsync(ct);
+        var lpo = claim.Lpo;
+        CheckCertified(request.CertifiedQty1, figures.Stage1, lpo.LpoQty, lpo.OpeningQty1 + others.Sum(c => c.CertifiedQty1 ?? 0), "certifiedQty1", errors);
+        CheckCertified(request.CertifiedQty2, figures.Stage2, lpo.LpoQty, lpo.OpeningQty2 + others.Sum(c => c.CertifiedQty2 ?? 0), "certifiedQty2", errors);
         if (errors.Count > 0) return new(400, Errors: errors);
 
         claim.PcRef = pc;
@@ -494,11 +506,16 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         return await GetClaimAsync(id, ct);
     }
 
-    private static void CheckCertified(decimal? qty, ProgressStageFigures stage, string key, Dictionary<string, string[]> errors)
+    private static void CheckCertified(decimal? qty, ProgressStageFigures stage, decimal lpoQty, decimal certifiedBefore, string key, Dictionary<string, string[]> errors)
     {
+        var left = Math.Max(0, lpoQty - certifiedBefore);
         if (qty is not { } q || q < 0 || decimal.Round(q, 2) != q) errors[key] = ["Enter the certified m², with at most 2 decimal places."];
-        else if (q > stage.CurrentQty) errors[key] = [$"The certificate cannot be for more than the {stage.CurrentQty.ToString("N2", CultureInfo.InvariantCulture)} m² claimed."];
+        else if (q > stage.CurrentQty) errors[key] = [$"The certificate cannot be for more than the {M2(stage.CurrentQty)} m² claimed."];
+        else if (q > left)
+            errors[key] = [$"Only {M2(left)} m² of the LPO's {M2(lpoQty)} m² is left to certify. If the client agreed a variation, raise the LPO quantity first."];
     }
+
+    private static string M2(decimal qty) => qty.ToString("N2", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Creates a draft tax invoice for the certified amount: one line at the full rate when both stages were certified for the
