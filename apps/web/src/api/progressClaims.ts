@@ -1,0 +1,195 @@
+import { apiDelete, apiGet, apiGetBlob, apiPost, apiPut } from "./client";
+import type { Invoice } from "./invoices";
+
+export type ClaimStatus = "Draft" | "Submitted" | "Certified";
+
+export interface ItemType {
+  code: string;
+  width: number;
+  height: number;
+}
+
+export interface Lpo {
+  id: number;
+  projectId: number;
+  projectName: string;
+  clientId: number;
+  clientName: string;
+  lpoNumber: string;
+  lpoDate: string | null;
+  sectionTitle: string;
+  scope: string;
+  lpoQty: number;
+  rate: number;
+  stage1Label: string;
+  stage1Percent: number;
+  stage2Label: string;
+  rate1: number;
+  rate2: number;
+  defaultWidth: number;
+  defaultHeight: number;
+  reviewer: string;
+  isActive: boolean;
+  itemTypes: ItemType[];
+  claimCount: number;
+  certifiedQty1: number;
+  certifiedQty2: number;
+  certifiedAmount: number;
+  /** True once a claim is submitted: the rate and stage split can no longer change. */
+  hasSubmittedClaims: boolean;
+  /** The draft or submitted claim, if there is one. Only one claim is open at a time. */
+  openClaimId: number | null;
+}
+
+export interface LpoInput {
+  projectId: number | null;
+  clientId: number | null;
+  lpoNumber: string;
+  lpoDate: string | null;
+  sectionTitle: string;
+  scope: string;
+  lpoQty: number | null;
+  rate: number | null;
+  stage1Label: string;
+  stage1Percent: number | null;
+  stage2Label: string;
+  defaultWidth: number | null;
+  defaultHeight: number | null;
+  reviewer: string;
+  isActive: boolean | null;
+  itemTypes: ItemType[];
+}
+
+export interface FloorsInfo {
+  /** Date of the Site Progress report the WIR statuses come from; null when the project has none. */
+  reportDate: string | null;
+  approved: { floor: string; wirStatus: string }[];
+  notApproved: string[];
+}
+
+export interface ClaimLine {
+  floor: string;
+  itemCode: string;
+  alignedQty: number;
+  installedQty: number;
+  width: number;
+  height: number;
+  unitArea: number;
+}
+
+export interface StageFigures {
+  label: string;
+  weight: number;
+  rate: number;
+  lpoQty: number;
+  lpoAmount: number;
+  paidAmount: number;
+  pendingAmount: number;
+  overallQty: number;
+  previousQty: number;
+  currentQty: number;
+  pendingQty: number;
+  currentAmount: number;
+}
+
+export interface ClaimFigures {
+  stage1: StageFigures;
+  stage2: StageFigures;
+  totalRate: number;
+  lpoAmount: number;
+  paidAmount: number;
+  pendingAmount: number;
+  subTotal: number;
+  vat: number;
+  total: number;
+  alignedUnits: number;
+  installedUnits: number;
+}
+
+export interface ClaimParties {
+  companyName: string;
+  companyMobile: string;
+  companyEmail: string;
+  companyAddress: string;
+  companyTrn: string;
+  signerName: string;
+  signerTitle: string;
+  reviewer: string;
+  clientName: string;
+  projectName: string;
+  lpoNumber: string;
+  sectionTitle: string;
+  scope: string;
+}
+
+interface ClaimCommon {
+  id: number;
+  lpoId: number;
+  number: string;
+  status: ClaimStatus;
+  claimDate: string;
+  /** yyyy-MM */
+  claimMonth: string;
+  pcRef: string;
+  certifiedQty1: number | null;
+  certifiedQty2: number | null;
+  certifiedAmount: number | null;
+  invoiceId: number | null;
+  invoiceNumber: string | null;
+  invoiceStatus: string | null;
+}
+
+export interface ClaimSummary extends ClaimCommon {
+  currentQty1: number;
+  currentQty2: number;
+  subTotal: number;
+  total: number;
+}
+
+export interface Claim extends ClaimCommon {
+  lines: ClaimLine[];
+  figures: ClaimFigures;
+  parties: ClaimParties;
+  submittedUtc: string | null;
+  submittedBy: string | null;
+  certifiedDate: string | null;
+  createdBy: string;
+  updatedUtc: string;
+}
+
+export interface ClaimLineInput {
+  floor: string;
+  itemCode: string;
+  alignedQty: number;
+  installedQty: number;
+}
+
+export const listLpos = (includeInactive = false) => apiGet<Lpo[]>(`/api/progress-lpos${includeInactive ? "?includeInactive=true" : ""}`);
+export const createLpo = (input: LpoInput) => apiPost<Lpo>("/api/progress-lpos", input);
+export const updateLpo = (id: number, input: LpoInput) => apiPut<Lpo>(`/api/progress-lpos/${id}`, input);
+export const getLpoFloors = (id: number) => apiGet<FloorsInfo>(`/api/progress-lpos/${id}/floors`);
+export const listClaims = (lpoId: number) => apiGet<ClaimSummary[]>(`/api/progress-lpos/${lpoId}/claims`);
+
+export const getClaim = (id: number) => apiGet<Claim>(`/api/progress-claims/${id}`);
+export const createClaim = (lpoId: number) => apiPost<Claim>("/api/progress-claims", { lpoId });
+export const updateClaim = (id: number, input: { claimDate: string; claimMonth: string; lines: ClaimLineInput[] }) =>
+  apiPut<Claim>(`/api/progress-claims/${id}`, input);
+export const deleteClaim = (id: number) => apiDelete(`/api/progress-claims/${id}`);
+export const submitClaim = (id: number) => apiPost<Claim>(`/api/progress-claims/${id}/submit`, {});
+export const reopenClaim = (id: number) => apiPost<Claim>(`/api/progress-claims/${id}/reopen`, {});
+export const certifyClaim = (id: number, input: { pcRef: string; certifiedDate: string; certifiedQty1: number; certifiedQty2: number }) =>
+  apiPost<Claim>(`/api/progress-claims/${id}/certify`, input);
+export const createClaimTaxInvoice = (id: number) => apiPost<Invoice>(`/api/progress-claims/${id}/tax-invoice`, {});
+export const getClaimPdf = (id: number) => apiGetBlob(`/api/progress-claims/${id}/pdf`);
+export const getClaimBoqPdf = (id: number) => apiGetBlob(`/api/progress-claims/${id}/boq/pdf`);
+
+/** Area of one unit in m², as the server works it out (4 decimals). */
+export function unitArea(width: number, height: number): number {
+  return Math.round((width * height) / 100) / 10000;
+}
+
+/** "2026-11" → "November 2026". */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}

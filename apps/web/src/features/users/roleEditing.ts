@@ -48,6 +48,7 @@ export function pageOf(key: string): string {
   if (area === "finance") return `finance-${dashed(part)}`;
   // Roles are a tab of the User Manager.
   if (area === "roles") return "users";
+  if (area === "claims") return "progress-claims";
   return area === "staffAttendance" ? "staff" : dashed(area);
 }
 
