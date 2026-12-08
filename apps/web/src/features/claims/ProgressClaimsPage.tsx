@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
-import { ClipboardList, FilePlus2, Pencil, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronRight, ClipboardList, FilePlus2, Pencil, Plus } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { createClaim, listClaims, listLpos, monthLabel, type ClaimSummary, type Lpo } from "../../api/progressClaims";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
-import { Button, Card, EmptyState, LoadingState, PageHeader, Select, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, notify } from "../../ui";
+import { Button, Card, EmptyState, IconButton, LoadingState, PageHeader, Select, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, notify } from "../../ui";
 import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
@@ -22,7 +23,17 @@ export function ProgressClaimsPage() {
   // Chosen once the LPOs are loaded, so a remembered LPO that no longer exists is never asked for.
   const [lpoId, setLpoId] = useState<number | null>(null);
   const [claims, setClaims] = useState<ClaimSummary[] | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // The open claim lives in the address, so a refresh, the back button or a layout change keeps it open.
+  const [params, setParams] = useSearchParams();
+  const openId = Number(params.get("claim")) || null;
+  const setOpenId = useCallback((id: number | null) => {
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      if (id) next.set("claim", String(id)); else next.delete("claim");
+      return next;
+    }, { replace: id == null });
+  }, [setParams]);
+  const shownLpo = useRef<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lpoDialog, setLpoDialog] = useState<"new" | "edit" | null>(null);
   const [starting, setStarting] = useState(false);
@@ -48,10 +59,12 @@ export function ProgressClaimsPage() {
   useEffect(loadLpos, [loadLpos]);
   useEffect(() => {
     setClaims(null);
-    setOpenId(null);
+    // Switching LPO closes the claim; the first LPO shown keeps a claim opened from the address.
+    if (shownLpo.current != null && shownLpo.current !== lpoId) setOpenId(null);
+    shownLpo.current = lpoId;
     if (lpoId) localStorage.setItem(LPO_KEY, String(lpoId));
     loadClaims();
-  }, [lpoId, loadClaims]);
+  }, [lpoId, loadClaims, setOpenId]);
 
   const lpo = lpos?.find((l) => l.id === lpoId) ?? null;
   const refresh = () => { loadLpos(); loadClaims(); };
@@ -80,20 +93,14 @@ export function ProgressClaimsPage() {
         title="Progress Claims"
         description="Mark the BOQ each month, send the progress invoice, then raise the tax invoice for what the client certifies."
         actions={
-          <div className="flex flex-wrap items-end gap-2">
-            {lpos.length > 0 && (
-              <div className="min-w-64"><Select label="LPO" hideLabel value={lpoId ?? ""} onChange={(e) => setLpoId(Number(e.target.value))}>
-                {lpos.map((l) => <option key={l.id} value={l.id}>{l.lpoNumber} · {l.projectName}{l.isActive ? "" : " (closed)"}</option>)}
-              </Select></div>
-            )}
-            {rights.lpos && lpo && <Button variant="secondary" icon={Pencil} onClick={() => setLpoDialog("edit")}>Edit LPO</Button>}
+          <>
             {rights.lpos && <Button variant="secondary" icon={Plus} onClick={() => setLpoDialog("new")}>Add LPO</Button>}
             {rights.edit && lpo && (
               <Button icon={FilePlus2} disabled={starting || !lpo.isActive || lpo.openClaimId != null || lpo.itemTypes.length === 0}
                 title={lpo.openClaimId != null ? "Finish the open claim first: one claim is open at a time." : undefined}
                 onClick={start}>{starting ? "Starting…" : "Start claim"}</Button>
             )}
-          </div>
+          </>
         }
       />
 
@@ -105,9 +112,10 @@ export function ProgressClaimsPage() {
         </Card>
       ) : (
         <>
-          <ContractStrip lpo={lpo} />
+          <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} />
           {openId ? (
-            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onChanged={refresh} />
+            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onChanged={refresh}
+              onOtherLpo={(id) => { shownLpo.current = id; setLpoId(id); }} />
           ) : (
             <ClaimsTable claims={claims} onOpen={setOpenId} />
           )}
@@ -124,37 +132,61 @@ export function ProgressClaimsPage() {
   );
 }
 
-/** How far the LPO has been certified: each stage's m² and the money against the order value. */
-function ContractStrip({ lpo }: { lpo: Lpo }) {
+/**
+ * The contract the page is about: which LPO (and the switch to another), then how far each stage and the money has been
+ * certified against it.
+ */
+function ContractStrip({ lpo, lpos, onPick, onEdit }: { lpo: Lpo; lpos: Lpo[]; onPick: (id: number) => void; onEdit?: () => void }) {
   const value = lpo.lpoQty * lpo.rate;
   const meters = [
-    { label: `${lpo.stage1Percent}% ${lpo.stage1Label}`, done: lpo.certifiedQty1, of: lpo.lpoQty, unit: "m²" },
-    { label: `${100 - lpo.stage1Percent}% ${lpo.stage2Label}`, done: lpo.certifiedQty2, of: lpo.lpoQty, unit: "m²" },
-    { label: "Certified value, excl. VAT", done: lpo.certifiedAmount, of: value, unit: "AED" },
+    { label: lpo.stage1Label, share: lpo.stage1Percent, done: lpo.certifiedQty1, of: lpo.lpoQty, money: false },
+    { label: lpo.stage2Label, share: 100 - lpo.stage1Percent, done: lpo.certifiedQty2, of: lpo.lpoQty, money: false },
+    { label: "Certified value, excl. VAT", share: null, done: lpo.certifiedAmount, of: value, money: true },
   ];
   return (
-    <Card className="grid gap-px overflow-hidden bg-line p-0 md:grid-cols-[1.1fr_1fr_1fr_1fr]">
-      <div className="bg-white p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">{lpo.clientName}</p>
-        <p className="mt-1 font-display font-semibold text-ink-900">{lpo.projectName}</p>
-        <p className="mt-1 text-sm text-ink-600 tabular-nums">{qty(lpo.lpoQty)} m² at {formatMoney(lpo.rate)} · {lpo.itemTypes.length} shutter types</p>
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line p-4">
+        <div className="min-w-0 flex-1 sm:w-auto sm:min-w-72 sm:flex-none">
+          <Select label="LPO" hideLabel value={lpo.id} onChange={(e) => onPick(Number(e.target.value))}>
+            {lpos.map((l) => <option key={l.id} value={l.id}>{l.lpoNumber} · {l.projectName}{l.isActive ? "" : " (closed)"}</option>)}
+          </Select>
+        </div>
+        <p className="order-last w-full text-sm text-ink-600 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
+          <span className="block font-medium text-ink-900 sm:inline">{lpo.clientName}</span>
+          <span className="whitespace-nowrap tabular-nums"><span className="hidden sm:inline"> · </span>{qty(lpo.lpoQty)} m² at AED {formatMoney(lpo.rate)}</span>{" "}
+          <span className="whitespace-nowrap">· {lpo.itemTypes.length} shutter types</span>
+          {!lpo.isActive && <span className="ml-2 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">Closed</span>}
+        </p>
+        {onEdit && (
+          <>
+            <span className="hidden sm:contents"><Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit LPO</Button></span>
+            <span className="sm:hidden"><IconButton icon={Pencil} label="Edit LPO" onClick={onEdit} /></span>
+          </>
+        )}
       </div>
-      {meters.map((m) => {
-        const pct = m.of > 0 ? Math.min(100, (m.done / m.of) * 100) : 0;
-        return (
-          <div key={m.label} className="bg-white p-4">
-            <p className="truncate text-xs text-ink-600" title={m.label}>{m.label}</p>
-            <p className="mt-1 tabular-nums">
-              <span className="font-display text-xl font-semibold text-ink-900">{m.unit === "AED" ? formatMoney(m.done) : qty(m.done)}</span>
-              <span className="text-sm text-ink-500"> / {m.unit === "AED" ? formatMoney(m.of) : qty(m.of)} {m.unit === "m²" ? "m²" : ""}</span>
-            </p>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-100" role="img" aria-label={`${Math.round(pct)}% certified`}>
-              <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+      <div className="grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {meters.map((m) => {
+          const pct = m.of > 0 ? Math.min(100, (m.done / m.of) * 100) : 0;
+          const fmt = m.money ? formatMoney : qty;
+          return (
+            <div key={m.label} className="px-4 py-2.5 sm:py-3">
+              <div className="flex items-start justify-between gap-2 text-xs leading-4 sm:min-h-8">
+                <p className="line-clamp-2 min-w-0 text-ink-600" title={m.label}>
+                  {m.share != null && <span className="mr-1 font-semibold text-ink-800">{m.share}%</span>}{m.label}
+                </p>
+                <p className="shrink-0 tabular-nums font-medium text-ink-700">{Math.round(pct)}%</p>
+              </div>
+              <p className="mt-1 tabular-nums">
+                <span className="font-display text-base font-semibold text-ink-900 sm:text-lg">{fmt(m.done)}</span>
+                <span className="text-sm text-ink-500"> / {fmt(m.of)}{m.money ? "" : " m²"}</span>
+              </p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-100" role="img" aria-label={`${Math.round(pct)}% certified`}>
+                <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+              </div>
             </div>
-            <p className="mt-1 text-xs tabular-nums text-ink-500">{Math.round(pct)}% certified</p>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </Card>
   );
 }
@@ -164,9 +196,36 @@ function ClaimsTable({ claims, onOpen }: { claims: ClaimSummary[] | null; onOpen
   if (claims.length === 0) {
     return <Card><EmptyState icon={ClipboardList} title="No claims on this LPO yet" description="Start a claim to mark the shutters done this month." /></Card>;
   }
+  const rows = [...claims].reverse();
+  const invoiceText = (c: ClaimSummary) =>
+    c.invoiceId ? `${c.invoiceNumber ?? "Tax invoice"} · ${c.invoiceStatus}` : c.status === "Certified" ? "Tax invoice not raised" : null;
   return (
     <Card className="p-0">
-      <TableScroll>
+      {/* Phones: one row per claim, the figures that matter on the right. */}
+      <ul className="divide-y divide-line md:hidden">
+        {rows.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => onOpen(c.id)}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-brand-500">
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2">
+                  <span className="font-semibold text-brand-700">{c.number}</span>
+                  <StatusBadge tone={claimTone(c.status)}>{c.status}</StatusBadge>
+                </p>
+                <p className="mt-0.5 truncate text-sm text-ink-600">
+                  {monthLabel(c.claimMonth)}{invoiceText(c) && <> · <span className={c.invoiceId ? "" : "text-warning"}>{invoiceText(c)}</span></>}
+                </p>
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <p className="font-semibold text-ink-900">{formatMoney(c.certifiedAmount ?? c.subTotal)}</p>
+                <p className="text-xs text-ink-500">{c.certifiedAmount != null ? "certified" : "claimed"}, excl. VAT</p>
+              </div>
+              <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-ink-400" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <TableScroll className="hidden md:block">
         <Table>
           <THead>
             <tr>
@@ -175,7 +234,7 @@ function ClaimsTable({ claims, onOpen }: { claims: ClaimSummary[] | null; onOpen
             </tr>
           </THead>
           <tbody>
-            {[...claims].reverse().map((c) => (
+            {rows.map((c) => (
               <TRow key={c.id} className="cursor-pointer" onClick={() => onOpen(c.id)}>
                 <Td>
                   <button type="button" className="font-semibold text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500" onClick={(e) => { e.stopPropagation(); onOpen(c.id); }}>

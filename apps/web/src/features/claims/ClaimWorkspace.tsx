@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, CheckCheck, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
+import { BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   createClaimTaxInvoice, deleteClaim, getClaim, getClaimBoqPdf, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
@@ -31,6 +31,8 @@ interface ClaimWorkspaceProps {
   onClose: () => void;
   /** After anything that changes the claim list or the LPO totals. */
   onChanged: () => void;
+  /** The claim opened belongs to another LPO (opened from an address): show that LPO. */
+  onOtherLpo?: (lpoId: number) => void;
 }
 
 
@@ -47,7 +49,7 @@ function toGrid(claim: Claim): { floors: string[]; grid: Grid } {
 }
 
 /** One claim: the BOQ marks by floor and shutter type, the progress invoice they make, and its next step. */
-export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: ClaimWorkspaceProps) {
+export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOtherLpo }: ClaimWorkspaceProps) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [floorsInfo, setFloorsInfo] = useState<FloorsInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,9 +63,12 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<"delete" | "submit" | "reopen" | null>(null);
   const [certifying, setCertifying] = useState(false);
+  // Floors shown open with their shutter boxes; the rest show one summary line each.
+  const [open, setOpen] = useState<Set<string>>(new Set());
 
   const adopt = useCallback((c: Claim) => {
     const g = toGrid(c);
+    setOpen((o) => (o.size > 0 ? o : new Set(g.floors.length <= 2 ? g.floors : [])));
     setClaim(c);
     setFloors(g.floors);
     setGrid(g.grid);
@@ -77,9 +82,13 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     setLoadError(null);
     setClaim(null);
     Promise.all([getClaim(claimId), getLpoFloors(lpo.id)])
-      .then(([c, f]) => { adopt(c); setFloorsInfo(f); })
+      .then(([c, f]) => {
+        if (c.lpoId !== lpo.id) { onOtherLpo?.(c.lpoId); return; }
+        adopt(c);
+        setFloorsInfo(f);
+      })
       .catch((e) => setLoadError(errorMessage(e)));
-  }, [adopt, claimId, lpo.id]);
+  }, [adopt, claimId, lpo.id, onOtherLpo]);
 
   useEffect(load, [load]);
 
@@ -104,6 +113,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const addFloors = (names: string[]) => {
     if (names.length === 0) return;
     setFloors((f) => [...f, ...names]);
+    // One floor added by hand opens for marking; a batch stays folded so the list stays short.
+    if (names.length === 1) setOpen((o) => new Set(o).add(names[0]));
     setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, Object.fromEntries(floorCodes(lpo).map((c) => [c, { aligned: 0, installed: 0 }]))])) }));
     setDirty(true);
   };
@@ -116,6 +127,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, next(floor, g[floor])])) }));
     setDirty(true);
   };
+  const toggle = (floor: string) => setOpen((o) => { const n = new Set(o); if (n.has(floor)) n.delete(floor); else n.add(floor); return n; });
+  const allOpen = floors.length > 0 && floors.every((f) => open.has(f));
   const fillRest = (names: string[]) => change(names, (floor, marks) => restOfFloor(lpo, earlier, floor, marks, stage));
   const copyAligned = (names: string[]) => change(names, (floor, marks) => installAligned(lpo, earlier, floor, marks));
   const clearFloor = (floor: string) => change([floor], (_, marks) => Object.fromEntries(Object.entries(marks ?? {}).map(([c, cell]) => [c, { ...cell, [stage]: 0 }])));
@@ -152,65 +165,72 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     <div className="space-y-4">
       <UnsavedChangesGuard dirty={dirty} pending={busy === "save"} subject={`changes to ${claim.number}`} />
 
-      {/* Claim bar: identity, status and the next step */}
-      <Card className="flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-semibold text-ink-900">{claim.number}</h2>
-            <StatusBadge tone={claimTone(status)}>{status}</StatusBadge>
+      {/* Claim bar: identity, the next step, and where the claim is on its way to a tax invoice */}
+      <Card className="overflow-hidden p-0">
+        <div className="flex flex-wrap items-center gap-3 p-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-semibold text-ink-900">{claim.number}</h2>
+              <StatusBadge tone={claimTone(status)}>{status}</StatusBadge>
+            </div>
+            <p className="text-sm text-ink-600">{monthLabel(claim.claimMonth)} · {lpo.lpoNumber}</p>
           </div>
-          <p className="text-sm text-ink-600">
-            {monthLabel(claim.claimMonth)} · {lpo.lpoNumber}
-            {claim.submittedUtc && ` · submitted ${formatDate(claim.submittedUtc.slice(0, 10))}`}
-            {claim.certifiedDate && ` · certified ${formatDate(claim.certifiedDate)}${claim.pcRef ? ` (${claim.pcRef})` : ""}`}
-          </p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {rights.download && status !== "Draft" && (
-            <>
-              <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("invoice")}>{isPending("invoice") ? "Preparing…" : "Progress invoice"}</Button>
-              <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("boq")}>{isPending("boq") ? "Preparing…" : "BOQ annex"}</Button>
-            </>
-          )}
-          {editable && (
-            <>
-              <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>
-              <Button variant="secondary" size="sm" icon={Save} disabled={!dirty || !!busy} onClick={save}>{isPending("save") ? "Saving…" : "Save"}</Button>
-              <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
-                title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
-            </>
-          )}
-          {status === "Submitted" && rights.edit && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
-          {status === "Submitted" && rights.certify && <Button size="sm" icon={BadgeCheck} disabled={!!busy} onClick={() => setCertifying(true)}>Record certification</Button>}
-          {status === "Certified" && (claim.invoiceId ? (
-            <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
-              <FileText aria-hidden="true" size={16} /> {claim.invoiceNumber ?? "Tax invoice"} · {claim.invoiceStatus}
-            </Link>
-          ) : rights.certify && (
-            <Button size="sm" icon={FileText} disabled={!!busy} onClick={() => run("invoice-create", () => createClaimTaxInvoice(claim.id), (inv) => { notify.success(`Draft tax invoice created for AED ${formatMoney(inv.total)}.`); load(); })}>
-              {isPending("invoice-create") ? "Creating…" : "Create tax invoice"}
-            </Button>
-          ))}
+          <div className="order-last flex w-full flex-wrap items-center gap-2 lg:order-none lg:w-auto">
+            {rights.download && status !== "Draft" && (
+              <>
+                <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("invoice")}>{isPending("invoice") ? "Preparing…" : "Progress invoice"}</Button>
+                <Button variant="secondary" size="sm" icon={FileDown} disabled={!!busy} onClick={() => download("boq")}>{isPending("boq") ? "Preparing…" : "BOQ annex"}</Button>
+              </>
+            )}
+            {editable && (
+              <>
+                <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>
+                {/* Below xl the sticky total bar carries Save. */}
+                <span className="hidden xl:contents">
+                  <Button variant="secondary" size="sm" icon={Save} disabled={!dirty || !!busy} onClick={save}>{isPending("save") ? "Saving…" : "Save"}</Button>
+                </span>
+                <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
+                  title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
+              </>
+            )}
+            {status === "Submitted" && rights.edit && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
+            {status === "Submitted" && rights.certify && <Button size="sm" icon={BadgeCheck} disabled={!!busy} onClick={() => setCertifying(true)}>Record certification</Button>}
+            {status === "Certified" && (claim.invoiceId ? (
+              <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
+                <FileText aria-hidden="true" size={16} /> {claim.invoiceNumber ?? "Tax invoice"} · {claim.invoiceStatus}
+              </Link>
+            ) : rights.certify && (
+              <Button size="sm" icon={FileText} disabled={!!busy} onClick={() => run("invoice-create", () => createClaimTaxInvoice(claim.id), (inv) => { notify.success(`Draft tax invoice created for AED ${formatMoney(inv.total)}.`); load(); })}>
+                {isPending("invoice-create") ? "Creating…" : "Create tax invoice"}
+              </Button>
+            ))}
+          </div>
           <IconButton icon={X} label="Close the claim" onClick={onClose} />
         </div>
+        <ClaimSteps claim={claim} />
       </Card>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* BOQ marking grid */}
         <Card className="min-w-0 p-0">
           <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
-            <div>
+            <div className="min-w-0">
               <h3 className="font-display text-base font-semibold text-ink-900">BOQ marks</h3>
               <p className="text-sm text-ink-600">
                 {editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
               </p>
             </div>
-            <div className={cx(segmentGroupClass, "ml-auto")} role="group" aria-label="Stage shown">
-              {(["aligned", "installed"] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={stage === s} className={segmentClass(stage === s)} onClick={() => setStage(s)}>
-                  {s === "aligned" ? `${lpo.stage1Percent}% ${lpo.stage1Label}` : `${100 - lpo.stage1Percent}% ${lpo.stage2Label}`}
-                </button>
-              ))}
+            <div className={cx(segmentGroupClass, "flex w-full flex-nowrap sm:ml-auto sm:w-auto")} role="group" aria-label="Stage shown">
+              {(["aligned", "installed"] as const).map((s) => {
+                const label = s === "aligned" ? lpo.stage1Label : lpo.stage2Label;
+                const share = s === "aligned" ? lpo.stage1Percent : 100 - lpo.stage1Percent;
+                return (
+                  <button key={s} type="button" aria-pressed={stage === s} title={`${share}% ${label}`}
+                    className={cx(segmentClass(stage === s), "min-w-0 flex-1 py-1.5 text-left leading-tight sm:flex-none sm:text-center")} onClick={() => setStage(s)}>
+                    <span className="tabular-nums">{share}%</span> {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -228,7 +248,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
 
           {editable && (
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3" role="group" aria-label="Mark several floors">
-              <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-500">All floors</span>
+              <span className="mr-1 hidden text-xs font-semibold uppercase tracking-wide text-ink-500 sm:inline">All floors</span>
               <Button variant="secondary" size="sm" icon={Layers} disabled={withWork.length === 0} onClick={() => addFloors(withWork)}
                 title="Adds every WIR-approved floor that still has shutters to claim">
                 Add {withWork.length || ""} approved floor{withWork.length === 1 ? "" : "s"}
@@ -243,7 +263,14 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
                   Install what is aligned
                 </Button>
               )}
-              <span className="ml-auto text-xs text-ink-500">Marking: {stage === "aligned" ? lpo.stage1Label : lpo.stage2Label}</span>
+            </div>
+          )}
+
+          {floors.length > 0 && (
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-ink-50/60 px-4 py-2 text-xs text-ink-600">
+              <span>{floors.length} floor{floors.length === 1 ? "" : "s"}<span className="hidden sm:inline"> · open a floor to count each shutter type</span></span>
+              <Button variant="ghost" size="sm" icon={allOpen ? ChevronsDownUp : ChevronsUpDown}
+                onClick={() => setOpen(allOpen ? new Set() : new Set(floors))}>{allOpen ? "Fold all" : "Open all"}</Button>
             </div>
           )}
 
@@ -254,11 +281,20 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
             </div>
           ) : (
             <FloorList floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved} earlier={earlier}
-              onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onCopyAligned={(f) => copyAligned([f])} onClear={clearFloor} />
+              open={open} onToggle={toggle} onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onCopyAligned={(f) => copyAligned([f])} onClear={clearFloor} />
           )}
         </Card>
 
         <FiguresPanel figures={figures} lpo={lpo} live={editable && dirty} certified={claim.certifiedAmount} />
+      </div>
+
+      {/* Below the two-column layout the figures sit under a long list: keep the total, and Save, in reach. */}
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-2xl border border-line bg-white/95 p-2 pl-4 shadow-pop backdrop-blur md:bottom-3 xl:hidden">
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => document.getElementById("claim-figures")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+          <span className="block text-xs text-ink-600">This claim, excl. VAT{editable && dirty ? " · not saved" : ""}</span>
+          <span className="block truncate font-display text-lg font-semibold tabular-nums text-ink-900">AED {formatMoney(figures.subTotal)}</span>
+        </button>
+        {editable && <Button size="sm" icon={Save} disabled={!dirty || !!busy} onClick={save}>{isPending("save") ? "Saving…" : "Save"}</Button>}
       </div>
 
       <ConfirmDialog
@@ -295,6 +331,8 @@ interface FloorListProps {
   editable: boolean;
   approved: Set<string>;
   earlier: Map<string, Cell>;
+  open: Set<string>;
+  onToggle: (floor: string) => void;
   onCell: (floor: string, code: string, value: number) => void;
   onRemove: (floor: string) => void;
   onFillRest: (floor: string) => void;
@@ -303,81 +341,90 @@ interface FloorListProps {
 }
 
 /**
- * One block per floor showing every shutter type, each with what is left to claim, so a whole
- * floor is marked in one click. A count can go above what is left: a floor may hold more than the LPO says.
+ * One row per floor: a strip with a tick for each shutter type (marked, partly marked, open, or claimed before), how many
+ * are marked of what is left, and the floor's quick actions. Opening a floor shows a box per type to count by hand.
  */
-function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
+function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, open, onToggle, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
   const sizes = new Map(lpo.itemTypes.map((t) => [t.code, t]));
-  const area = (floor: string, codes: string[]) => codes.reduce((sum, c) => {
-    const t = sizes.get(c);
-    return sum + (grid[floor]?.[c]?.[stage] ?? 0) * (t ? areaOf(t.width, t.height) : 0);
-  }, 0);
+  const codes = floorCodes(lpo);
   let totalUnits = 0, totalArea = 0;
 
-  const blocks = floors.map((floor) => {
-    const codes = floorCodes(lpo);
-    const units = codes.reduce((sum, c) => sum + (grid[floor]?.[c]?.[stage] ?? 0), 0);
-    const m2 = area(floor, codes);
+  const rows = floors.map((floor) => {
+    const marks = grid[floor];
+    const units = codes.reduce((sum, c) => sum + (marks?.[c]?.[stage] ?? 0), 0);
+    const m2 = codes.reduce((sum, c) => {
+      const t = sizes.get(c);
+      return sum + (marks?.[c]?.[stage] ?? 0) * (t ? areaOf(t.width, t.height) : 0);
+    }, 0);
     totalUnits += units;
     totalArea += m2;
     const leftTotal = codes.reduce((sum, c) => sum + leftOf(lpo, earlier, floor, c, stage), 0);
     const ok = approved.has(floor.toLowerCase());
+    const isOpen = open.has(floor);
+    const panelId = `floor-${floor}`.replace(/\s+/g, "-");
     return (
-      <section key={floor} aria-label={`Floor ${floor}`} className="border-b border-line px-4 py-3 last:border-b-0">
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h4 className="font-display font-semibold text-ink-900">{floor}</h4>
+      <section key={floor} aria-label={`Floor ${floor}`} className="border-b border-line last:border-b-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+          <button type="button" onClick={() => onToggle(floor)} aria-expanded={isOpen} aria-controls={panelId}
+            className="group flex min-w-0 flex-1 basis-64 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
+            <ChevronDown aria-hidden="true" size={18} className={cx("shrink-0 text-ink-400 transition-transform group-hover:text-ink-700", isOpen ? "" : "-rotate-90")} />
+            <span className="w-20 shrink-0 truncate font-display font-semibold text-ink-900" title={floor}>{floor}</span>
+            <ShutterStrip codes={codes} lpo={lpo} earlier={earlier} floor={floor} marks={marks} stage={stage} />
+            <span className="w-28 shrink-0 text-right text-sm tabular-nums text-ink-600">
+              {leftTotal === 0 && units === 0
+                ? <span className="text-ink-500">All claimed</span>
+                : <><span className="font-semibold text-ink-900">{units}</span> of {leftTotal}<span className="block text-xs text-ink-500">{qty(m2)} m²</span></>}
+            </span>
+          </button>
           {!ok && <span className="inline-flex items-center gap-1 text-xs text-danger"><Lock aria-hidden="true" size={12} /> WIR not approved</span>}
-          <span className="text-sm tabular-nums text-ink-600">
-            <span className="font-semibold text-ink-900">{units}</span> marked, {leftTotal} left · {qty(m2)} m²
-          </span>
           {editable && (
-            <span className="ml-auto flex flex-wrap gap-1">
-              <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => onFillRest(floor)}>Fill rest</Button>
+            <span className={cx("ml-auto items-center gap-0.5", isOpen ? "flex" : "hidden sm:flex")}>
+              <Button variant="ghost" size="sm" icon={CheckCheck} disabled={leftTotal === 0} onClick={() => onFillRest(floor)}>Fill rest</Button>
               {stage === "installed" && <Button variant="ghost" size="sm" icon={Copy} onClick={() => onCopyAligned(floor)}>Install aligned</Button>}
-              <Button variant="ghost" size="sm" icon={Eraser} disabled={units === 0} onClick={() => onClear(floor)}>Clear</Button>
+              <IconButton icon={Eraser} label={`Clear ${floor}`} disabled={units === 0} onClick={() => onClear(floor)} />
               <IconButton icon={X} label={`Remove ${floor}`} onClick={() => onRemove(floor)} />
             </span>
           )}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {codes.map((code) => {
-            const value = grid[floor]?.[code]?.[stage] ?? 0;
-            const left = leftOf(lpo, earlier, floor, code, stage);
-            const t = sizes.get(code);
-            const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
-            const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
-            return (
-              <div key={code} className="w-[4.75rem]">
-                <label htmlFor={id} className="block text-center text-xs font-semibold text-ink-700" title={t ? `${t.width} × ${t.height} mm` : undefined}>
-                  {code}{odd && <span className="text-warning">*</span>}
-                </label>
-                {editable ? (
-                  <input id={id} type="number" min={0} max={999} inputMode="numeric"
-                    aria-label={`${floor} ${code} ${stage}`}
-                    value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
-                    onChange={(e) => onCell(floor, code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
-                    className={cx(
-                      "mt-0.5 h-10 w-full rounded-md border text-center tabular-nums outline-none transition-colors focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200",
-                      "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                      value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
-                    )} />
-                ) : (
-                  <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
-                )}
-                <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">
-                  {left} left
-                </p>
-              </div>
-            );
-          })}
-        </div>
+        {isOpen && (
+          <div id={panelId} className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2 px-4 pb-4">
+            {codes.map((code) => {
+              const value = marks?.[code]?.[stage] ?? 0;
+              const left = leftOf(lpo, earlier, floor, code, stage);
+              const t = sizes.get(code);
+              const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
+              const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
+              return (
+                <div key={code}>
+                  <label htmlFor={id} className="block text-center text-xs font-semibold text-ink-700" title={t ? `${t.width} × ${t.height} mm` : undefined}>
+                    {code}{odd && <span className="text-warning">*</span>}
+                  </label>
+                  {editable ? (
+                    <input id={id} type="number" min={0} max={999} inputMode="numeric"
+                      aria-label={`${floor} ${code} ${stage}`}
+                      value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
+                      onChange={(e) => onCell(floor, code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
+                      className={cx(
+                        "mt-0.5 h-11 w-full rounded-md border text-center tabular-nums outline-none transition-colors focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200 md:h-10",
+                        "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                        value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
+                      )} />
+                  ) : (
+                    <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
+                  )}
+                  <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">{left > 0 ? `of ${left}` : "claimed"}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     );
   });
 
   return (
     <div>
-      <div className="max-h-[42rem] overflow-y-auto">{blocks}</div>
+      {rows}
       <div className="flex justify-between border-t-2 border-ink-300 bg-ink-50 px-4 py-2 text-sm font-semibold tabular-nums text-ink-900">
         <span>Total this claim</span>
         <span>{totalUnits} units · {qty(totalArea)} m²</span>
@@ -386,11 +433,81 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
   );
 }
 
-/** The progress invoice as the client will read it: this claim against the LPO, both stages. */
+/**
+ * A tick per shutter type on one floor, for the stage shown: full for what is marked, half for part of it, grey for
+ * what was claimed before, outline for what is still open. Reads as a floor's progress at a glance.
+ */
+function ShutterStrip({ codes, lpo, earlier, floor, marks, stage }: {
+  codes: string[]; lpo: Lpo; earlier: Map<string, Cell>; floor: string; marks: Record<string, Cell> | undefined; stage: Stage;
+}) {
+  let done = 0, before = 0;
+  const ticks = codes.map((code) => {
+    const left = leftOf(lpo, earlier, floor, code, stage);
+    const value = marks?.[code]?.[stage] ?? 0;
+    const kind = left === 0 ? "before" : value >= left ? "full" : value > 0 ? "part" : "open";
+    if (kind === "full") done++;
+    if (kind === "before") before++;
+    return { code, kind, value, left };
+  });
+  return (
+    <span className="flex h-6 min-w-0 flex-1 items-center gap-[2px]" role="img"
+      aria-label={`${done} of ${codes.length} types marked in full${before ? `, ${before} claimed before` : ""}`}>
+      {ticks.map((t) => (
+        <span key={t.code} title={`${t.code}: ${t.kind === "before" ? "claimed before" : `${t.value} of ${t.left}`}`}
+          className={cx("h-full min-w-[3px] max-w-3 flex-1 rounded-[2px]",
+            t.kind === "full" && "bg-brand-500",
+            t.kind === "part" && "bg-brand-200",
+            t.kind === "before" && "bg-ink-300",
+            t.kind === "open" && "border border-ink-200 bg-white")} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Where the claim is on its way from marks to a tax invoice. Done steps carry their date or reference; the current
+ * one says what to do next.
+ */
+function ClaimSteps({ claim }: { claim: Claim }) {
+  const s = claim.status;
+  const invoiced = claim.invoiceId != null;
+  const current = s === "Draft" ? 0 : s === "Submitted" ? 2 : invoiced ? 4 : 3;
+  const steps = [
+    { label: "Marked", done: "BOQ marked", next: "Mark the floors, save, then submit" },
+    { label: "Sent", done: claim.submittedUtc ? `Sent ${formatDate(claim.submittedUtc.slice(0, 10))}` : "Sent to the client", next: "Submit to the client" },
+    { label: "Certified", done: claim.certifiedDate ? `${formatDate(claim.certifiedDate)}${claim.pcRef ? ` · ${claim.pcRef}` : ""}` : "Certified", next: "Record the client's certificate" },
+    { label: "Invoiced", done: claim.invoiceNumber ?? (invoiced ? `Draft · ${claim.invoiceStatus ?? ""}` : ""), next: "Create the tax invoice" },
+  ];
+  return (
+    <ol className="grid grid-cols-4 border-t border-line bg-ink-50/60" aria-label="Claim progress">
+      {steps.map((step, i) => {
+        const isDone = i < current;
+        const isNow = i === current;
+        return (
+          <li key={step.label} aria-current={isNow ? "step" : undefined}
+            className={cx("relative min-w-0 px-2.5 py-2.5 sm:px-4", i > 0 && "border-l border-line", isNow && "bg-white")}>
+            {isNow && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-brand-500" />}
+            <p className="flex flex-col items-start gap-1 text-xs font-semibold sm:flex-row sm:items-center sm:gap-1.5">
+              <span aria-hidden="true" className={cx("grid size-4 shrink-0 place-items-center rounded-full",
+                isDone ? "bg-brand-600 text-white" : isNow ? "border-2 border-brand-500" : "border border-ink-300")}>
+                {isDone && <Check size={10} strokeWidth={3} />}
+              </span>
+              <span className={cx("truncate", isDone || isNow ? "text-ink-900" : "text-ink-500")}>{step.label}</span>
+            </p>
+            <p className={cx("mt-0.5 hidden truncate text-xs sm:block", isNow ? "text-brand-700" : "text-ink-500")}>
+              {isDone ? step.done || "\u00a0" : isNow ? step.next : "\u00a0"}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures; lpo: Lpo; live: boolean; certified: number | null }) {
   const rows = [figures.stage1, figures.stage2];
   return (
-    <Card className="h-fit p-0 xl:sticky xl:top-4">
+    <Card id="claim-figures" className="h-fit scroll-mt-4 p-0 xl:sticky xl:top-4">
       <div className="border-b border-line p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-500">This claim, excl. VAT</p>
         <p className="mt-1 font-display text-3xl font-semibold tabular-nums text-ink-900">
