@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useOutletContext } from "react-router-dom";
-import { LoadingState } from "./ui";
+import { AppToaster, LoadingState } from "./ui";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./features/auth/LoginPage";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
@@ -36,6 +36,9 @@ const LeavePage = lazy(() =>
 );
 const InvoicesPage = lazy(() =>
   import("./features/invoices/InvoicesPage").then((m) => ({ default: m.InvoicesPage })),
+);
+const ProgressClaimsPage = lazy(() =>
+  import("./features/claims/ProgressClaimsPage").then((m) => ({ default: m.ProgressClaimsPage })),
 );
 const LettersPage = lazy(() =>
   import("./features/letters/LettersPage").then((m) => ({ default: m.LettersPage })),
@@ -96,7 +99,9 @@ function Home() {
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <AppToaster />
+      <Routes>
       {/* Public. LoginPage itself redirects away when the user is already signed in. */}
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
@@ -170,6 +175,14 @@ export default function App() {
                 </RequireRole>
               }
             />
+            <Route
+              path="progress-claims"
+              element={
+                <RequireRole roles={VIEW_ALL_ROLES}>
+                  <ProgressClaimsPage />
+                </RequireRole>
+              }
+            />
             <Route path="letters" element={<LettersPage />} />
             <Route
               path="progress"
@@ -199,6 +212,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }

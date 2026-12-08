@@ -16,8 +16,8 @@ interface DialogProps {
   descriptionId?: string;
   /** "sheet" slides up from the bottom edge of a phone screen; the default is a centred modal. */
   variant?: "center" | "sheet";
-  /** Width of the centred modal; "wide" suits long forms. */
-  size?: "default" | "wide";
+  /** Width of the centred modal; "wide" suits long forms, "xl" a long table. */
+  size?: "default" | "wide" | "xl";
 }
 
 const CENTER_CLASS =
@@ -79,7 +79,7 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       onClick={handleBackdropClick}
-      className={variant === "sheet" ? SHEET_CLASS : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
+      className={variant === "sheet" ? SHEET_CLASS : size === "xl" ? CENTER_CLASS.replace("max-w-md", "max-w-5xl") : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
     >
       {variant === "sheet" ? (
         <div className="flex items-center justify-between gap-3">
