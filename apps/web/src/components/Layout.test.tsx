@@ -24,6 +24,7 @@ const MODULES = [
   "Deductions",
   "Leave Management",
   "Tax Invoices",
+  "Progress Claims",
   "HR Letters",
   "Site Progress",
 ];
@@ -123,6 +124,7 @@ describe("Layout", () => {
       "Deductions",
       "Leave Management",
       "Tax Invoices",
+      "Progress Claims",
       "HR Letters",
       "Site Progress",
       "User Manager",

@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Banknote,
   Building2,
   CalendarCheck,
@@ -36,6 +37,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   leave: CalendarDays,
   deductions: ReceiptText,
   invoices: FileText,
+  "progress-claims": ClipboardList,
   letters: FileSignature,
   progress: HardHat,
   users: UserCog,
@@ -49,7 +51,7 @@ export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[] 
   { label: "Workforce", keys: ["workers", "attendance"] },
   { label: "Office staff", keys: ["staff", "staff-leave"] },
   { label: "Pay & leave", keys: ["payroll", "staff-payroll", "deductions", "leave"] },
-  { label: "Documents", keys: ["invoices", "letters"] },
+  { label: "Documents", keys: ["invoices", "progress-claims", "letters"] },
   { label: "Site", keys: ["progress"] },
   { label: "Administration", keys: ["users", "settings"] },
 ];

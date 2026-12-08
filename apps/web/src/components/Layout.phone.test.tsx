@@ -128,6 +128,7 @@ describe("Layout on a phone", () => {
       ["Staff Leave", "/staff-leave"],
       ["Site Progress", "/progress"],
       ["Tax Invoices", "/invoices"],
+      ["Progress Claims", "/progress-claims"],
       ["HR Letters", "/letters"],
       ["User Manager", "/users"],
       ["Settings", "/settings"],

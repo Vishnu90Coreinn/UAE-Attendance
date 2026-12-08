@@ -34,6 +34,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "deductions", label: "Deductions", shortLabel: "Deductions", roles: VIEW_ALL_ROLES, path: "/deductions" },
   { key: "leave", label: "Leave Management", shortLabel: "Leave", roles: ALL_ROLES, path: "/leave" },
   { key: "invoices", label: "Tax Invoices", shortLabel: "Invoices", roles: VIEW_ALL_ROLES, path: "/invoices" },
+  { key: "progress-claims", label: "Progress Claims", shortLabel: "Claims", roles: VIEW_ALL_ROLES, path: "/progress-claims" },
   { key: "letters", label: "HR Letters", shortLabel: "Letters", roles: ALL_ROLES, path: "/letters" },
   { key: "progress", label: "Site Progress", shortLabel: "Progress", roles: SITE_PROGRESS_ROLES, path: "/progress" },
   { key: "users", label: "User Manager", shortLabel: "Users", roles: ADMIN_SCREEN_ROLES, path: "/users" },
@@ -45,7 +46,7 @@ export function navItemsForRole(role: Role, employeeId?: number | null): NavItem
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "invoices", "letters", "users", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "invoices", "progress-claims", "letters", "users", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 

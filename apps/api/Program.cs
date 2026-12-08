@@ -66,6 +66,7 @@ builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfi
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Push.IPushNotifier, HrPayroll.Api.Services.Push.PushNotifier>();
 builder.Services.AddScoped<WorkerService>();
+builder.Services.AddProgressClaims();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<WageRedactor>();
 builder.Services.AddScoped<AttendanceService>();

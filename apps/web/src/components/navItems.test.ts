@@ -11,6 +11,7 @@ const MODULES = [
   "Deductions",
   "Leave Management",
   "Tax Invoices",
+  "Progress Claims",
   "HR Letters",
   "Site Progress",
 ];
@@ -70,6 +71,7 @@ describe("navItemsForRole", () => {
       "Staff Payroll Summary": "/staff-payroll",
       "Staff Leave": "/staff-leave",
       "Tax Invoices": "/invoices",
+      "Progress Claims": "/progress-claims",
       "HR Letters": "/letters",
       "Site Progress": "/progress",
       "User Manager": "/users",
@@ -105,6 +107,7 @@ describe("phoneNavFor", () => {
       "Staff Leave",
       "Site Progress",
       "Tax Invoices",
+      "Progress Claims",
       "HR Letters",
       "User Manager",
       "Settings",
