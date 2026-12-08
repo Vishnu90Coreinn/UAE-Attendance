@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClaimFigures, Lpo, StageFigures } from "../../api/progressClaims";
-import { claimTone, earlierMap, floorCodes, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
+import { claimTone, earlierMap, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
 
 const types = [{ code: "CW01", width: 2400, height: 3300, perFloor: 1 }, { code: "CW02", width: 2400, height: 3300, perFloor: 1 }];
 
@@ -78,5 +78,48 @@ describe("shutters per floor", () => {
     ]);
     expect(hasWorkLeft(lpo, done, "P1")).toBe(false);
     expect(hasWorkLeft(lpo, done, "14")).toBe(true);
+  });
+});
+
+describe("site progress counts", () => {
+  // 26 shutter types, one of each per floor; Site Progress counts 25 frames and 25 shutters on floor 14.
+  const codes = Array.from({ length: 26 }, (_, i) => `CW${String(i + 1).padStart(2, "0")}`);
+  const lpo = { itemTypes: codes.map((code) => ({ code, width: 2400, height: 3300, perFloor: 1 })), floors: [] } as unknown as Lpo;
+  const site = { frames: 25, shutters: 25 };
+  const none = earlierMap([]);
+  const total = (marks: Record<string, { aligned: number; installed: number }>, stage: "aligned" | "installed") =>
+    Object.values(marks).reduce((sum, c) => sum + c[stage], 0);
+
+  it("fills a floor only up to the frames on site, not every type the LPO has", () => {
+    const marks = restOfFloor(lpo, none, "14", undefined, "aligned", site);
+    expect(total(marks, "aligned")).toBe(25);
+    expect(marks.CW26.aligned).toBe(0);
+    expect(floorLeft(lpo, none, "14", "aligned", site)).toBe(25);
+    // Without a site count the whole floor is filled, as before.
+    expect(total(restOfFloor(lpo, none, "14", undefined, "aligned"), "aligned")).toBe(26);
+  });
+
+  it("keeps a type marked by hand and fills the others around it", () => {
+    const marks = restOfFloor(lpo, none, "14", { CW26: { aligned: 1, installed: 0 } }, "aligned", site);
+    expect(marks.CW26.aligned).toBe(1);
+    expect(marks.CW25.aligned).toBe(0);
+    expect(total(marks, "aligned")).toBe(25);
+  });
+
+  it("claims the one the site adds later on the next claim", () => {
+    // The first invoice took CW01–CW25; now the site counts 26.
+    const first = earlierMap(codes.slice(0, 25).map((code) => ({ floor: "14", itemCode: code, aligned: 1, installed: 1 })));
+    const later = { frames: 26, shutters: 26 };
+    expect(hasWorkLeft(lpo, first, "14", site)).toBe(false);
+    expect(hasWorkLeft(lpo, first, "14", later)).toBe(true);
+    const marks = restOfFloor(lpo, first, "14", undefined, "aligned", later);
+    expect(total(marks, "aligned")).toBe(1);
+    expect(marks.CW26.aligned).toBe(1);
+  });
+
+  it("installs what is aligned only up to the shutters on site", () => {
+    const aligned = Object.fromEntries(codes.map((code) => [code, { aligned: 1, installed: 0 }]));
+    const marks = installAligned(lpo, none, "14", aligned, { frames: 26, shutters: 20 });
+    expect(total(marks, "installed")).toBe(20);
   });
 });

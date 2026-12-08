@@ -82,7 +82,8 @@ export interface LpoInput {
 export interface FloorsInfo {
   /** Date of the Site Progress report the WIR statuses come from; null when the project has none. */
   reportDate: string | null;
-  approved: { floor: string; wirStatus: string }[];
+  /** WIR-approved floors, with the frames and shutters Site Progress counts on each: the most a claim can align and install. */
+  approved: { floor: string; wirStatus: string; frames: number; shutters: number }[];
   notApproved: string[];
 }
 

@@ -78,25 +78,61 @@ export function leftOf(lpo: Lpo, map: Map<string, Cell>, floor: string, code: st
   return Math.max(0, perFloorOf(lpo, code) - earlierOf(map, floor, code)[stage]);
 }
 
-/** Marks for the rest of a floor's stage: every shutter on it not claimed before. */
-export function restOfFloor(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined, stage: Stage): Record<string, Cell> {
-  const next: Record<string, Cell> = { ...marks };
-  for (const code of floorCodes(lpo)) next[code] = { ...(marks?.[code] ?? { aligned: 0, installed: 0 }), [stage]: leftOf(lpo, map, floor, code, stage) };
-  return next;
+/** What Site Progress counts on a floor: its frames bound what can be aligned, its shutters what can be installed. */
+export interface SiteCount {
+  frames: number;
+  shutters: number;
 }
 
-/** Installs what is aligned: everything aligned on the floor, before or now, that is not installed yet. */
-export function installAligned(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined): Record<string, Cell> {
+/** The site count that bounds a stage; no limit when the floor has none. */
+export function siteCap(site: SiteCount | undefined, stage: Stage): number {
+  return site ? (stage === "aligned" ? site.frames : site.shutters) : Infinity;
+}
+
+/** Shutters claimed on a floor before this claim, for a stage, all types together. */
+export function claimedBefore(lpo: Lpo, map: Map<string, Cell>, floor: string, stage: Stage): number {
+  return floorCodes(lpo).reduce((sum, code) => sum + earlierOf(map, floor, code)[stage], 0);
+}
+
+/** How many more shutters a floor can be claimed for in a stage: what its types have left, up to the site count. */
+export function floorLeft(lpo: Lpo, map: Map<string, Cell>, floor: string, stage: Stage, site?: SiteCount): number {
+  const left = floorCodes(lpo).reduce((sum, code) => sum + leftOf(lpo, map, floor, code, stage), 0);
+  return Math.max(0, Math.min(left, siteCap(site, stage) - claimedBefore(lpo, map, floor, stage)));
+}
+
+/**
+ * Marks for the rest of a floor's stage: what is marked stays, then the open types are filled in the LPO's order until the
+ * floor reaches what Site Progress counts on it, so a floor with 25 frames on site is never claimed for 26.
+ */
+export function restOfFloor(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined, stage: Stage, site?: SiteCount): Record<string, Cell> {
+  const codes = floorCodes(lpo);
+  const kept = new Map(codes.map((code) => [code, Math.min(marks?.[code]?.[stage] ?? 0, leftOf(lpo, map, floor, code, stage))]));
+  let room = siteCap(site, stage) - claimedBefore(lpo, map, floor, stage) - [...kept.values()].reduce((a, b) => a + b, 0);
   const next: Record<string, Cell> = { ...marks };
-  for (const code of floorCodes(lpo)) {
-    const before = earlierOf(map, floor, code);
-    const cell = marks?.[code] ?? { aligned: 0, installed: 0 };
-    next[code] = { ...cell, installed: Math.max(cell.installed, before.aligned + cell.aligned - before.installed) };
+  for (const code of codes) {
+    const add = Math.max(0, Math.min(leftOf(lpo, map, floor, code, stage) - kept.get(code)!, room));
+    room -= add;
+    next[code] = { ...(marks?.[code] ?? { aligned: 0, installed: 0 }), [stage]: kept.get(code)! + add };
   }
   return next;
 }
 
-/** True when a floor still has shutters to claim in either stage. */
-export function hasWorkLeft(lpo: Lpo, map: Map<string, Cell>, floor: string): boolean {
-  return floorCodes(lpo).some((code) => leftOf(lpo, map, floor, code, "aligned") > 0 || leftOf(lpo, map, floor, code, "installed") > 0);
+/** Installs what is aligned: everything aligned on the floor, before or now, that is not installed yet, up to the shutters on site. */
+export function installAligned(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined, site?: SiteCount): Record<string, Cell> {
+  const codes = floorCodes(lpo);
+  let room = siteCap(site, "installed") - claimedBefore(lpo, map, floor, "installed") - codes.reduce((sum, code) => sum + (marks?.[code]?.installed ?? 0), 0);
+  const next: Record<string, Cell> = { ...marks };
+  for (const code of codes) {
+    const before = earlierOf(map, floor, code);
+    const cell = marks?.[code] ?? { aligned: 0, installed: 0 };
+    const add = Math.max(0, Math.min(before.aligned + cell.aligned - before.installed - cell.installed, room));
+    room -= add;
+    next[code] = { ...cell, installed: cell.installed + add };
+  }
+  return next;
+}
+
+/** True when a floor still has shutters to claim in either stage, within what Site Progress counts on it. */
+export function hasWorkLeft(lpo: Lpo, map: Map<string, Cell>, floor: string, site?: SiteCount): boolean {
+  return floorLeft(lpo, map, floor, "aligned", site) > 0 || floorLeft(lpo, map, floor, "installed", site) > 0;
 }

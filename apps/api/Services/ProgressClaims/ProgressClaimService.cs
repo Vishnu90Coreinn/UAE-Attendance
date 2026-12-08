@@ -200,6 +200,36 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         return result;
     }
 
+    /// <summary>
+    /// Floors where this claim would take the shutters claimed past what Site Progress counts there: aligned past its frames,
+    /// or installed past its shutters. A floor is only checked for a stage this claim marks on it, so a floor claimed in full
+    /// before the app is not held against a lower site count.
+    /// </summary>
+    private static List<(string Floor, string Text)> OverSite(ProgressClaim claim, IEnumerable<ProgressClaimLine> lines, IEnumerable<ProgressClaim> others,
+        ProgressFloorsResponse floors)
+    {
+        var earlier = Earlier(claim.Lpo, claim.Lpo.ItemTypes.ToList(), others, claim);
+        var result = new List<(string, string)>();
+        foreach (var group in lines.GroupBy(l => l.Floor, StringComparer.OrdinalIgnoreCase))
+        {
+            var site = floors.Approved.FirstOrDefault(f => string.Equals(f.Floor, group.Key, StringComparison.OrdinalIgnoreCase));
+            if (site is null) continue;
+            var before = earlier.Where(e => string.Equals(e.Floor, group.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            var aligned = group.Sum(l => l.AlignedQty);
+            var installed = group.Sum(l => l.InstalledQty);
+            var alignedTotal = before.Sum(e => e.Aligned) + aligned;
+            var installedTotal = before.Sum(e => e.Installed) + installed;
+            if (aligned > 0 && alignedTotal > site.Frames)
+                result.Add((site.Floor, $"{FloorName(site.Floor)}: Site Progress counts {site.Frames} frames, but {alignedTotal} would be aligned. Lower the marks or update Site Progress first."));
+            if (installed > 0 && installedTotal > site.Shutters)
+                result.Add((site.Floor, $"{FloorName(site.Floor)}: Site Progress counts {site.Shutters} shutters, but {installedTotal} would be installed. Lower the marks or update Site Progress first."));
+        }
+        return result;
+    }
+
+    /// <summary>"Floor 27" as Site Progress names it, or "Floor 14" for a floor named just "14".</summary>
+    private static string FloorName(string floor) => floor.StartsWith("floor", StringComparison.OrdinalIgnoreCase) ? floor : $"Floor {floor}";
+
     private static List<ProgressFloorSetupDto> FloorSetup(ProgressLpo lpo) =>
         JsonSerializer.Deserialize<List<ProgressFloorSetupDto>>(lpo.FloorsJson, JsonOptions) ?? [];
 
@@ -249,7 +279,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         if (report is null) return new(null, [], []);
         var floors = report.Floors.OrderBy(f => f.SortOrder).ToList();
         return new(report.ReportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            floors.Where(f => ApprovedWir.Contains(f.WirStatus)).Select(f => new ProgressFloorOption(f.Floor, f.WirStatus)).ToList(),
+            floors.Where(f => ApprovedWir.Contains(f.WirStatus)).Select(f => new ProgressFloorOption(f.Floor, f.WirStatus, f.Frames, f.Shutters)).ToList(),
             floors.Where(f => !ApprovedWir.Contains(f.WirStatus)).Select(f => f.Floor).ToList());
     }
 
@@ -358,6 +388,12 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 });
             }
         }
+        if (errors.Count == 0)
+        {
+            var others = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines).Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
+            var over = OverSite(claim, lines, others, floors);
+            for (var i = 0; i < over.Count; i++) errors[$"site[{i}]"] = [over[i].Text];
+        }
         if (errors.Count > 0) return new(400, Errors: errors);
 
         claim.ClaimDate = request.ClaimDate!.Value;
@@ -390,17 +426,20 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     public async Task<DocumentResult> SubmitClaimAsync(int id, CancellationToken ct)
     {
         var claim = await db.ProgressClaims.Include(c => c.Lines).Include(c => c.Lpo).ThenInclude(l => l.Project)
-            .Include(c => c.Lpo).ThenInclude(l => l.Client).SingleOrDefaultAsync(c => c.Id == id, ct);
+            .Include(c => c.Lpo).ThenInclude(l => l.Client).Include(c => c.Lpo).ThenInclude(l => l.ItemTypes).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (claim is null) return new(404);
         if (claim.Status != ProgressClaimStatuses.Draft) return NotDraft(claim);
         if (!claim.Lines.Any(l => l.AlignedQty > 0 || l.InstalledQty > 0))
             return new(409, Message: "Mark at least one shutter as aligned or installed before submitting.");
-        var approved = (await FloorsForProjectAsync(claim.Lpo.ProjectId, ct)).Approved.Select(f => f.Floor).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var floorsNow = await FloorsForProjectAsync(claim.Lpo.ProjectId, ct);
+        var approved = floorsNow.Approved.Select(f => f.Floor).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var notApproved = claim.Lines.Select(l => l.Floor).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => !approved.Contains(f)).ToList();
         if (notApproved.Count > 0)
             return new(409, Message: $"The WIR of floor {string.Join(", ", notApproved)} is no longer approved in Site Progress. Remove those lines or update the WIR first.");
 
-        var others = await db.ProgressClaims.AsNoTracking().Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
+        var others = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines).Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
+        var over = OverSite(claim, claim.Lines, others, floorsNow);
+        if (over.Count > 0) return new(409, Message: string.Join(" ", over.Select(o => o.Text)));
         var figures = LiveFigures(claim.Lpo, others.Append(claim).ToList(), claim);
         var settings = await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct);
         var parties = Parties(claim.Lpo, settings);

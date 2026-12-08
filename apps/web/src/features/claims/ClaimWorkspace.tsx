@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   createClaimTaxInvoice, deleteClaim, getClaim, getClaimBoqPdf, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
@@ -14,7 +14,8 @@ import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import {
-  areaOf, claimTone, earlierMap, earlierOf, floorCodes, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor,
+  areaOf, claimTone, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, siteCap,
+  type SiteCount,
   type Cell, type Grid, type Stage,
 } from "./claimMath";
 
@@ -99,9 +100,11 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
     [claim, editable, grid, types],
   );
   const approved = useMemo(() => new Set(floorsInfo?.approved.map((f) => f.floor.toLowerCase()) ?? []), [floorsInfo]);
+  const sites = useMemo(() => new Map<string, SiteCount>((floorsInfo?.approved ?? []).map((f) => [f.floor.toLowerCase(), { frames: f.frames, shutters: f.shutters }])), [floorsInfo]);
+  const siteOf = (floor: string) => sites.get(floor.toLowerCase());
   const earlier = useMemo(() => earlierMap(claim?.earlier ?? []), [claim]);
   const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()));
-  const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor)).map((f) => f.floor);
+  const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor))).map((f) => f.floor);
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!claim || !figures) return <LoadingState label="Loading the claim" rows={8} />;
@@ -129,8 +132,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   };
   const toggle = (floor: string) => setOpen((o) => { const n = new Set(o); if (n.has(floor)) n.delete(floor); else n.add(floor); return n; });
   const allOpen = floors.length > 0 && floors.every((f) => open.has(f));
-  const fillRest = (names: string[]) => change(names, (floor, marks) => restOfFloor(lpo, earlier, floor, marks, stage));
-  const copyAligned = (names: string[]) => change(names, (floor, marks) => installAligned(lpo, earlier, floor, marks));
+  const fillRest = (names: string[]) => change(names, (floor, marks) => restOfFloor(lpo, earlier, floor, marks, stage, siteOf(floor)));
+  const copyAligned = (names: string[]) => change(names, (floor, marks) => installAligned(lpo, earlier, floor, marks, siteOf(floor)));
   const clearFloor = (floor: string) => change([floor], (_, marks) => Object.fromEntries(Object.entries(marks ?? {}).map(([c, cell]) => [c, { ...cell, [stage]: 0 }])));
 
   async function run<T>(label: string, action: () => Promise<T>, after: (value: T) => void) {
@@ -241,7 +244,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
               <Select label="Add a floor" value="" onChange={(e) => addFloors(e.target.value ? [e.target.value] : [])} disabled={addable.length === 0}
                 hint={floorsInfo?.reportDate ? `WIR approved, Site Progress of ${formatDate(floorsInfo.reportDate)}` : "No Site Progress report for this project yet"}>
                 <option value="">{addable.length ? `${addable.length} approved floor${addable.length === 1 ? "" : "s"}` : "No more approved floors"}</option>
-                {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}{hasWorkLeft(lpo, earlier, f.floor) ? "" : " (all claimed)"}</option>)}
+                {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}{hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor)) ? "" : " (all claimed)"}</option>)}
               </Select>
             </div>
           )}
@@ -280,7 +283,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
               {editable ? "Add a floor whose WIR is approved, then mark its shutters." : "Nothing was marked on this claim."}
             </div>
           ) : (
-            <FloorList floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved} earlier={earlier}
+            <FloorList floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved} sites={sites} earlier={earlier}
               open={open} onToggle={toggle} onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onCopyAligned={(f) => copyAligned([f])} onClear={clearFloor} />
           )}
         </Card>
@@ -330,6 +333,7 @@ interface FloorListProps {
   stage: Stage;
   editable: boolean;
   approved: Set<string>;
+  sites: Map<string, SiteCount>;
   earlier: Map<string, Cell>;
   open: Set<string>;
   onToggle: (floor: string) => void;
@@ -344,7 +348,7 @@ interface FloorListProps {
  * One row per floor: a strip with a tick for each shutter type (marked, partly marked, open, or claimed before), how many
  * are marked of what is left, and the floor's quick actions. Opening a floor shows a box per type to count by hand.
  */
-function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, open, onToggle, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
+function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlier, open, onToggle, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
   const sizes = new Map(lpo.itemTypes.map((t) => [t.code, t]));
   const codes = floorCodes(lpo);
   let totalUnits = 0, totalArea = 0;
@@ -358,7 +362,11 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, open
     }, 0);
     totalUnits += units;
     totalArea += m2;
-    const leftTotal = codes.reduce((sum, c) => sum + leftOf(lpo, earlier, floor, c, stage), 0);
+    const site = sites.get(floor.toLowerCase());
+    const leftTotal = floorLeft(lpo, earlier, floor, stage, site);
+    const cap = siteCap(site, stage);
+    const over = units > 0 ? claimedBefore(lpo, earlier, floor, stage) + units - cap : 0;
+    const what = stage === "aligned" ? "frames" : "shutters";
     const ok = approved.has(floor.toLowerCase());
     const isOpen = open.has(floor);
     const panelId = `floor-${floor}`.replace(/\s+/g, "-");
@@ -377,6 +385,9 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, open
             </span>
           </button>
           {!ok && <span className="inline-flex items-center gap-1 text-xs text-danger"><Lock aria-hidden="true" size={12} /> WIR not approved</span>}
+          {site && (over > 0
+            ? <span className="inline-flex items-center gap-1 text-xs font-medium text-danger"><AlertTriangle aria-hidden="true" size={12} /> {over} over the {cap} {what} on site</span>
+            : <span className="text-xs tabular-nums text-ink-500" title="From the latest Site Progress report">Site: {cap} {what}</span>)}
           {editable && (
             <span className={cx("ml-auto items-center gap-0.5", isOpen ? "flex" : "hidden sm:flex")}>
               <Button variant="ghost" size="sm" icon={CheckCheck} disabled={leftTotal === 0} onClick={() => onFillRest(floor)}>Fill rest</Button>

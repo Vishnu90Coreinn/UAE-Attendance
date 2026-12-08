@@ -31,7 +31,8 @@ public sealed record ProgressLpoResponse(
     decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressFloorSetupDto> Floors);
 
 /// <summary>A floor of the LPO's project whose WIR is approved (with or without comments) in the latest Site Progress report.</summary>
-public sealed record ProgressFloorOption(string Floor, string WirStatus);
+/// <summary>A WIR-approved floor, with the frames and shutters Site Progress counts on it: the most a claim can align and install there.</summary>
+public sealed record ProgressFloorOption(string Floor, string WirStatus, int Frames, int Shutters);
 
 public sealed record ProgressFloorsResponse(string? ReportDate, IReadOnlyList<ProgressFloorOption> Approved, IReadOnlyList<string> NotApproved);
 

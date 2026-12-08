@@ -32,8 +32,8 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         return new((await Json(created)).GetProperty("id").GetInt32(), manager);
     }
 
-    private static object Floor(string name, string wir) =>
-        new { floor = name, frames = 10, glass = 10, shutters = 10, alignment = "Complete", completion = "Completed", wirStatus = wir, remarks = "" };
+    private static object Floor(string name, string wir, int frames = 999, int shutters = 999) =>
+        new { floor = name, frames, glass = frames, shutters, alignment = "Complete", completion = "Completed", wirStatus = wir, remarks = "" };
 
     private static object Lpo(int projectId, int clientId, string number, decimal rate = 120m, bool? isActive = null, decimal lpoQty = 4250m) => new
     {
@@ -336,6 +336,46 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         var tooMuch = Body();
         tooMuch["openingQty1"] = 5000m;
         Assert.Equal(HttpStatusCode.BadRequest, (await Put(tooMuch)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AFloor_IsClaimedOnlyUpTo_TheFramesAndShutters_SiteProgressCounts()
+    {
+        var s = await SetupAsync();
+        var projectId = (await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager))).GetProperty("projectId").GetInt32();
+        Task<HttpResponseMessage> Report(string date, int frames, int shutters) => api.SendAsync(HttpMethod.Put, $"/api/site-progress/{projectId}/{date}",
+            new { floors = new[] { Floor("14", "Approved", frames, shutters), Floor("16", "Approved") } }, s.Manager);
+        Assert.Equal(HttpStatusCode.OK, (await Report("2026-11-10", 3, 2)).StatusCode);
+
+        // The floor list carries the site counts, so the screen can fill up to them.
+        var floors = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}/floors", s.Manager));
+        var fourteen = floors.GetProperty("approved").EnumerateArray().Single(f => f.GetProperty("floor").GetString() == "14");
+        Assert.Equal(3, fourteen.GetProperty("frames").GetInt32());
+        Assert.Equal(2, fourteen.GetProperty("shutters").GetInt32());
+
+        var claim = await NewClaimAsync(s);
+        object[] Marks(int aligned, int installed) => Codes.Take(Math.Max(aligned, installed))
+            .Select((code, i) => Line("14", code, i < aligned ? 1 : 0, i < installed ? 1 : 0)).ToArray();
+
+        // Four frames aligned where the site counts three, or three shutters installed where it counts two: refused.
+        var over = await MarkAsync(s, claim, Marks(4, 2));
+        Assert.Equal(HttpStatusCode.BadRequest, over.StatusCode);
+        Assert.Contains("3 frames", (await over.Content.ReadAsStringAsync()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(s, claim, Marks(3, 3))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, claim, Marks(3, 2))).StatusCode);
+
+        // Site Progress corrected down after the marks were saved: the claim cannot be sent until they match again.
+        Assert.Equal(HttpStatusCode.OK, (await Report("2026-11-11", 2, 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Report("2026-11-12", 3, 2)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, claim, 23.76m, 15.84m)).StatusCode);
+
+        // The next month the site counts one more of each: the next claim can take exactly that one.
+        Assert.Equal(HttpStatusCode.OK, (await Report("2026-12-01", 4, 3)).StatusCode);
+        var next = await NewClaimAsync(s);
+        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(s, next, [Line("14", "CW04", 1, 1), Line("14", "CW05", 1, 0)], "2026-11")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, next, [Line("14", "CW04", 1, 1)], "2026-11")).StatusCode);
     }
 
     private static async Task<JsonElement> Json(HttpResponseMessage response) => await TestWorkers.ReadJsonAsync(response);
