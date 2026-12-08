@@ -19,6 +19,9 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     public const int MaxUnits = 10_000;
     public const int MaxSize = 20_000;
     public const decimal MaxQty = 9_999_999.99m;
+    public const int MaxLayouts = 20;
+    public const int MaxFloors = 300;
+    public const int MaxFirstNumber = 99_999;
     private static readonly TimeZoneInfo CompanyTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dubai");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] ApprovedWir = [WirStatuses.Approved, WirStatuses.ApprovedWithComments];
@@ -40,7 +43,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     public async Task<DocumentResult> CreateLpoAsync(ProgressLpoRequest request, CancellationToken ct)
     {
         var lpo = new ProgressLpo { CreatedBy = Actor, CreatedUtc = Now, UpdatedUtc = Now, IsActive = true };
-        var errors = await ApplyLpoAsync(lpo, request, creating: true, locked: false, ct);
+        var errors = await ApplyLpoAsync(lpo, request, creating: true, locked: false, hasClaims: false, ct);
         if (errors.Count > 0) return new(400, Errors: errors);
         db.ProgressLpos.Add(lpo);
         audit.Write("ProgressLpoCreated", entityType: nameof(ProgressLpo), entityId: "new", details: new { lpo.LpoNumber, lpo.LpoQty, lpo.Rate });
@@ -54,7 +57,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         var lpo = await db.ProgressLpos.Include(l => l.ItemTypes).SingleOrDefaultAsync(l => l.Id == id, ct);
         if (lpo is null) return new(404);
         var locked = await db.ProgressClaims.AnyAsync(c => c.LpoId == id && c.Status != ProgressClaimStatuses.Draft, ct);
-        var errors = await ApplyLpoAsync(lpo, request, creating: false, locked, ct);
+        var hasClaims = await db.ProgressClaims.AnyAsync(c => c.LpoId == id, ct);
+        var errors = await ApplyLpoAsync(lpo, request, creating: false, locked, hasClaims, ct);
         if (errors.Count > 0) return new(400, Errors: errors);
         lpo.UpdatedUtc = Now;
         audit.Write("ProgressLpoUpdated", entityType: nameof(ProgressLpo), entityId: Id(id), details: new { lpo.LpoNumber, lpo.LpoQty, lpo.Rate, lpo.IsActive });
@@ -71,9 +75,10 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
 
     /// <summary>
     /// Validates the request and copies it onto <paramref name="lpo"/>. Once a claim is submitted the rate and stage split
-    /// price that claim, so they can no longer change (<paramref name="locked"/>).
+    /// price that claim, so they can no longer change (<paramref name="locked"/>); nor can the opening quantities, which are its
+    /// "previous". The first claim number is fixed once any claim exists (<paramref name="hasClaims"/>).
     /// </summary>
-    private async Task<Dictionary<string, string[]>> ApplyLpoAsync(ProgressLpo lpo, ProgressLpoRequest r, bool creating, bool locked, CancellationToken ct)
+    private async Task<Dictionary<string, string[]>> ApplyLpoAsync(ProgressLpo lpo, ProgressLpoRequest r, bool creating, bool locked, bool hasClaims, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
         if (r.ProjectId is not { } projectId || !await db.SiteProjects.AnyAsync(p => p.Id == projectId, ct))
@@ -98,6 +103,16 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         if (!creating && r.IsActive is null) errors["isActive"] = ["Say whether the LPO is active."];
         if (locked && errors.Count == 0 && (r.Rate != lpo.Rate || r.Stage1Percent != lpo.Stage1Percent))
             errors["rate"] = ["The rate and stage split price the claims already submitted, so they can no longer change."];
+        var opening1 = r.OpeningQty1 ?? 0;
+        var opening2 = r.OpeningQty2 ?? 0;
+        var firstNumber = r.FirstNumber ?? 1;
+        CheckOpening(opening1, r.LpoQty, "openingQty1", errors);
+        CheckOpening(opening2, r.LpoQty, "openingQty2", errors);
+        if (firstNumber < 1 || firstNumber > MaxFirstNumber) errors["firstNumber"] = [$"Enter a number from 1 to {MaxFirstNumber}."];
+        if (locked && (opening1 != lpo.OpeningQty1 || opening2 != lpo.OpeningQty2))
+            errors["openingQty1"] = ["The quantities certified before the app are the \"previous\" of the claims already submitted, so they can no longer change."];
+        if (hasClaims && firstNumber != lpo.FirstSequence)
+            errors["firstNumber"] = ["Claims are already numbered on this LPO, so the first number can no longer change."];
 
         var types = new List<ProgressItemType>();
         var requested = r.ItemTypes ?? [];
@@ -116,6 +131,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 types.Add(new ProgressItemType { SortOrder = i, Code = code, Width = t?.Width ?? 0, Height = t?.Height ?? 0 });
             }
         }
+        var layouts = CheckLayouts(r.Layouts, types, errors);
+        var floorSetup = CheckFloors(r.Floors, layouts, errors);
         if (errors.Count > 0) return errors;
 
         lpo.ProjectId = r.ProjectId!.Value;
@@ -133,6 +150,11 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         lpo.DefaultHeight = r.DefaultHeight!.Value;
         lpo.Reviewer = reviewer;
         if (!creating) lpo.IsActive = r.IsActive!.Value;
+        lpo.OpeningQty1 = opening1;
+        lpo.OpeningQty2 = opening2;
+        lpo.FirstSequence = firstNumber;
+        lpo.LayoutsJson = JsonSerializer.Serialize(layouts, JsonOptions);
+        lpo.FloorsJson = JsonSerializer.Serialize(floorSetup, JsonOptions);
 
         // Item types are matched by code so their rows are kept, and the claims already marked keep their own copied sizes.
         var byCode = lpo.ItemTypes.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
@@ -143,6 +165,98 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         }
         foreach (var gone in byCode.Values) { lpo.ItemTypes.Remove(gone); db.ProgressItemTypes.Remove(gone); }
         return errors;
+    }
+
+    private static void CheckOpening(decimal qty, decimal? lpoQty, string key, Dictionary<string, string[]> errors)
+    {
+        if (qty < 0 || decimal.Round(qty, 2) != qty) errors[key] = ["Enter the m² certified before, with at most 2 decimal places."];
+        else if (lpoQty is { } total && qty > total) errors[key] = ["This is more than the LPO quantity."];
+    }
+
+    /// <summary>Layout names are unique; each count is for a shutter type of the LPO.</summary>
+    private static List<ProgressLayoutDto> CheckLayouts(List<ProgressLayoutDto?>? requested, List<ProgressItemType> types, Dictionary<string, string[]> errors)
+    {
+        var result = new List<ProgressLayoutDto>();
+        requested ??= [];
+        if (requested.Count > MaxLayouts) { errors["layouts"] = [$"An LPO can have at most {MaxLayouts} floor layouts."]; return result; }
+        var codes = types.Select(t => t.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < requested.Count; i++)
+        {
+            var name = (requested[i]?.Name ?? "").Trim();
+            if (name.Length == 0 || name.Length > 40) errors[$"layouts[{i}].name"] = ["Name the layout, in up to 40 characters."];
+            else if (!names.Add(name)) errors[$"layouts[{i}].name"] = [$"There are two layouts called {name}."];
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (rawCode, count) in requested[i]?.Counts ?? [])
+            {
+                var code = rawCode.Trim().ToUpperInvariant();
+                if (count == 0) continue;
+                if (!codes.Contains(code)) errors[$"layouts[{i}].counts"] = [$"{code} is not a shutter type of this LPO."];
+                else if (count < 0 || count > 999) errors[$"layouts[{i}].counts"] = [$"Enter a count from 0 to 999 for {code}."];
+                else counts[types.First(t => string.Equals(t.Code, code, StringComparison.OrdinalIgnoreCase)).Code] = count;
+            }
+            result.Add(new(name, counts));
+        }
+        return result;
+    }
+
+    private static List<ProgressFloorSetupDto> CheckFloors(List<ProgressFloorSetupDto?>? requested, List<ProgressLayoutDto> layouts, Dictionary<string, string[]> errors)
+    {
+        var result = new List<ProgressFloorSetupDto>();
+        requested ??= [];
+        if (requested.Count > MaxFloors) { errors["floors"] = [$"An LPO can list at most {MaxFloors} floors."]; return result; }
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < requested.Count; i++)
+        {
+            var f = requested[i];
+            var floor = (f?.Floor ?? "").Trim();
+            var layout = (f?.Layout ?? "").Trim();
+            if (floor.Length == 0 || floor.Length > 60) { errors[$"floors[{i}].floor"] = ["Enter the floor name."]; continue; }
+            if (!seen.Add(floor)) { errors[$"floors[{i}].floor"] = [$"{floor} is listed twice."]; continue; }
+            if (layout.Length > 0 && !layouts.Any(l => string.Equals(l.Name, layout, StringComparison.OrdinalIgnoreCase)))
+                errors[$"floors[{i}].layout"] = [$"There is no layout called {layout}."];
+            // A floor with the first layout and nothing claimed before needs no row.
+            if (layout.Length == 0 && !f!.AlignedBefore && !f.InstalledBefore) continue;
+            result.Add(new(floor, layout, f!.AlignedBefore, f.InstalledBefore));
+        }
+        return result;
+    }
+
+    private static List<ProgressLayoutDto> Layouts(ProgressLpo lpo) =>
+        JsonSerializer.Deserialize<List<ProgressLayoutDto>>(lpo.LayoutsJson, JsonOptions) ?? [];
+
+    private static List<ProgressFloorSetupDto> FloorSetup(ProgressLpo lpo) =>
+        JsonSerializer.Deserialize<List<ProgressFloorSetupDto>>(lpo.FloorsJson, JsonOptions) ?? [];
+
+    /// <summary>
+    /// Shutters of each type on each floor claimed before <paramref name="claim"/>: on the earlier claims, plus whole floors
+    /// marked as claimed before the app (their layout's counts).
+    /// </summary>
+    private static List<ProgressEarlierCount> Earlier(ProgressLpo lpo, IEnumerable<ProgressClaim> others, ProgressClaim claim)
+    {
+        var totals = new Dictionary<(string Floor, string Code), (int Aligned, int Installed)>();
+        void Add(string floor, string code, int aligned, int installed)
+        {
+            var key = (floor.ToUpperInvariant(), code.ToUpperInvariant());
+            var (a, n) = totals.GetValueOrDefault(key);
+            totals[key] = (a + aligned, n + installed);
+        }
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var layouts = Layouts(lpo);
+        foreach (var f in FloorSetup(lpo).Where(f => f.AlignedBefore || f.InstalledBefore))
+        {
+            names.TryAdd(f.Floor!.ToUpperInvariant(), f.Floor!);
+            var layout = string.IsNullOrEmpty(f.Layout) ? layouts.FirstOrDefault() : layouts.FirstOrDefault(l => string.Equals(l.Name, f.Layout, StringComparison.OrdinalIgnoreCase));
+            foreach (var (code, count) in layout?.Counts ?? [])
+                Add(f.Floor!, code, f.AlignedBefore ? count : 0, f.InstalledBefore ? count : 0);
+        }
+        foreach (var line in others.Where(c => c.Sequence < claim.Sequence).SelectMany(c => c.Lines))
+        {
+            names[line.Floor.ToUpperInvariant()] = line.Floor;
+            Add(line.Floor, line.ItemCode, line.AlignedQty, line.InstalledQty);
+        }
+        return totals.Where(t => t.Value.Aligned > 0 || t.Value.Installed > 0)
+            .Select(t => new ProgressEarlierCount(names[t.Key.Floor], t.Key.Code, t.Value.Aligned, t.Value.Installed)).ToList();
     }
 
     /// <summary>
@@ -214,7 +328,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             .Select(c => (int?)c.Sequence).FirstOrDefaultAsync(ct);
         if (open is { } openSequence)
             return new(409, Message: $"{Number(openSequence)} is not certified yet. Record its certificate before starting the next claim.");
-        var sequence = (await db.ProgressClaims.Where(c => c.LpoId == lpoId).MaxAsync(c => (int?)c.Sequence, ct) ?? 0) + 1;
+        var last = await db.ProgressClaims.Where(c => c.LpoId == lpoId).MaxAsync(c => (int?)c.Sequence, ct);
+        var sequence = last is { } n ? n + 1 : lpo.FirstSequence;
         var today = Today;
         var claim = new ProgressClaim
         {
@@ -423,13 +538,16 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     private static ClaimSnapshot Snapshot(ProgressClaim claim) =>
         JsonSerializer.Deserialize<ClaimSnapshot>(claim.SnapshotJson!, JsonOptions)!;
 
-    /// <summary>A draft's figures from its lines and the certified claims before it, at the LPO's current rate.</summary>
+    /// <summary>
+    /// A draft's figures from its lines and what was certified before it (the claims before the app, then the certified claims
+    /// here), at the LPO's current rate.
+    /// </summary>
     private static ProgressClaimFigures LiveFigures(ProgressLpo lpo, IReadOnlyList<ProgressClaim> claims, ProgressClaim claim)
     {
         var earlier = claims.Where(c => c.Sequence < claim.Sequence && c.Status == ProgressClaimStatuses.Certified).ToList();
         var (aligned, installed) = ProgressClaimCalculator.Areas(claim.Lines.Select(l => (l.AlignedQty, l.InstalledQty, l.Width, l.Height)));
         return ProgressClaimCalculator.Compute(lpo.LpoQty, lpo.Rate, lpo.Stage1Percent, lpo.Stage1Label, lpo.Stage2Label,
-            earlier.Sum(c => c.CertifiedQty1 ?? 0), earlier.Sum(c => c.CertifiedQty2 ?? 0), aligned, installed,
+            lpo.OpeningQty1 + earlier.Sum(c => c.CertifiedQty1 ?? 0), lpo.OpeningQty2 + earlier.Sum(c => c.CertifiedQty2 ?? 0), aligned, installed,
             claim.Lines.Sum(l => l.AlignedQty), claim.Lines.Sum(l => l.InstalledQty));
     }
 
@@ -446,6 +564,9 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     private async Task<ProgressClaimResponse> ToResponseAsync(ProgressClaim claim, CancellationToken ct)
     {
         var lpo = await db.ProgressLpos.AsNoTracking().Include(l => l.Project).Include(l => l.Client).SingleAsync(l => l.Id == claim.LpoId, ct);
+        var earlierClaims = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines)
+            .Where(c => c.LpoId == claim.LpoId && c.Sequence < claim.Sequence).ToListAsync(ct);
+        var earlier = Earlier(lpo, earlierClaims, claim);
         ProgressClaimFigures figures;
         ProgressClaimParties parties;
         if (claim.SnapshotJson is not null)
@@ -466,7 +587,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             .ToList();
         return new(claim.Id, claim.LpoId, Number(claim.Sequence), claim.Status, claim.ClaimDate, Month(claim.ClaimMonth), lines, figures, parties,
             claim.SubmittedUtc, claim.SubmittedBy, claim.PcRef, claim.CertifiedDate, claim.CertifiedQty1, claim.CertifiedQty2, Certified(lpo, claim),
-            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc);
+            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc, earlier);
     }
 
     private IQueryable<ProgressLpo> LposQuery() =>
@@ -476,14 +597,17 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     {
         var (rate1, rate2) = ProgressClaimCalculator.StageRates(l.Rate, l.Stage1Percent);
         var certified = l.Claims.Where(c => c.Status == ProgressClaimStatuses.Certified).ToList();
-        var q1 = certified.Sum(c => c.CertifiedQty1 ?? 0);
-        var q2 = certified.Sum(c => c.CertifiedQty2 ?? 0);
+        var q1 = l.OpeningQty1 + certified.Sum(c => c.CertifiedQty1 ?? 0);
+        var q2 = l.OpeningQty2 + certified.Sum(c => c.CertifiedQty2 ?? 0);
+        var amount = ProgressClaimCalculator.CertifiedAmount(l.Rate, l.Stage1Percent, l.OpeningQty1, l.OpeningQty2)
+            + certified.Sum(c => ProgressClaimCalculator.CertifiedAmount(l.Rate, l.Stage1Percent, c.CertifiedQty1 ?? 0, c.CertifiedQty2 ?? 0));
         return new(l.Id, l.ProjectId, l.Project.Name, l.ClientId, l.Client.Name, l.LpoNumber, l.LpoDate, l.SectionTitle, l.Scope, l.LpoQty, l.Rate,
             l.Stage1Label, l.Stage1Percent, l.Stage2Label, rate1, rate2, l.DefaultWidth, l.DefaultHeight, l.Reviewer, l.IsActive,
             l.ItemTypes.OrderBy(t => t.SortOrder).Select(t => new ProgressItemTypeResponse(t.Code, t.Width, t.Height)).ToList(),
-            l.Claims.Count, q1, q2, certified.Sum(c => ProgressClaimCalculator.CertifiedAmount(l.Rate, l.Stage1Percent, c.CertifiedQty1 ?? 0, c.CertifiedQty2 ?? 0)),
+            l.Claims.Count, q1, q2, amount,
             l.Claims.Any(c => c.Status != ProgressClaimStatuses.Draft),
-            l.Claims.Where(c => c.Status != ProgressClaimStatuses.Certified).Select(c => (int?)c.Id).FirstOrDefault());
+            l.Claims.Where(c => c.Status != ProgressClaimStatuses.Certified).Select(c => (int?)c.Id).FirstOrDefault(),
+            l.OpeningQty1, l.OpeningQty2, l.FirstSequence, Layouts(l), FloorSetup(l));
     }
 
     // ----- helpers ------------------------------------------------------------------------------------------

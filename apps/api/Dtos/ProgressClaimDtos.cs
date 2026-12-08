@@ -8,7 +8,18 @@ public sealed record ProgressItemTypeRequest(string? Code, int? Width, int? Heig
 public sealed record ProgressLpoRequest(
     int? ProjectId, int? ClientId, string? LpoNumber, DateOnly? LpoDate, string? SectionTitle, string? Scope,
     decimal? LpoQty, decimal? Rate, string? Stage1Label, decimal? Stage1Percent, string? Stage2Label,
-    int? DefaultWidth, int? DefaultHeight, string? Reviewer, bool? IsActive, List<ProgressItemTypeRequest?>? ItemTypes);
+    int? DefaultWidth, int? DefaultHeight, string? Reviewer, bool? IsActive, List<ProgressItemTypeRequest?>? ItemTypes,
+    decimal? OpeningQty1 = null, decimal? OpeningQty2 = null, int? FirstNumber = null,
+    List<ProgressLayoutDto?>? Layouts = null, List<ProgressFloorSetupDto?>? Floors = null);
+
+/// <summary>A kind of floor and how many shutters of each type it has. Types not listed are not on that floor.</summary>
+public sealed record ProgressLayoutDto(string? Name, Dictionary<string, int>? Counts);
+
+/// <summary>
+/// One floor's layout (a layout name; empty means the first layout), and whether the whole floor's alignment or installation
+/// was claimed before the app.
+/// </summary>
+public sealed record ProgressFloorSetupDto(string? Floor, string? Layout, bool AlignedBefore, bool InstalledBefore);
 
 public sealed record ProgressItemTypeResponse(string Code, int Width, int Height);
 
@@ -21,7 +32,8 @@ public sealed record ProgressLpoResponse(
     string SectionTitle, string Scope, decimal LpoQty, decimal Rate, string Stage1Label, decimal Stage1Percent, string Stage2Label,
     decimal Rate1, decimal Rate2, int DefaultWidth, int DefaultHeight, string Reviewer, bool IsActive,
     IReadOnlyList<ProgressItemTypeResponse> ItemTypes, int ClaimCount, decimal CertifiedQty1, decimal CertifiedQty2,
-    decimal CertifiedAmount, bool HasSubmittedClaims, int? OpenClaimId);
+    decimal CertifiedAmount, bool HasSubmittedClaims, int? OpenClaimId,
+    decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressLayoutDto> Layouts, IReadOnlyList<ProgressFloorSetupDto> Floors);
 
 /// <summary>A floor of the LPO's project whose WIR is approved (with or without comments) in the latest Site Progress report.</summary>
 public sealed record ProgressFloorOption(string Floor, string WirStatus);
@@ -40,6 +52,9 @@ public sealed record ProgressClaimUpdateRequest(DateOnly? ClaimDate, string? Cla
 public sealed record ProgressCertifyRequest(string? PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2);
 
 public sealed record ProgressClaimLineResponse(string Floor, string ItemCode, int AlignedQty, int InstalledQty, int Width, int Height, decimal UnitArea);
+
+/// <summary>Shutters of one type on one floor claimed before this claim: on the earlier claims, or before the app.</summary>
+public sealed record ProgressEarlierCount(string Floor, string ItemCode, int Aligned, int Installed);
 
 /// <summary>One stage row of the progress invoice. Quantities are m², amounts AED excluding VAT.</summary>
 public sealed record ProgressStageFigures(
@@ -68,4 +83,5 @@ public sealed record ProgressClaimResponse(
     int Id, int LpoId, string Number, string Status, DateOnly ClaimDate, string ClaimMonth, IReadOnlyList<ProgressClaimLineResponse> Lines,
     ProgressClaimFigures Figures, ProgressClaimParties Parties, DateTime? SubmittedUtc, string? SubmittedBy,
     string PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2, decimal? CertifiedAmount,
-    int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus, string CreatedBy, DateTime UpdatedUtc);
+    int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus, string CreatedBy, DateTime UpdatedUtc,
+    IReadOnlyList<ProgressEarlierCount> Earlier);

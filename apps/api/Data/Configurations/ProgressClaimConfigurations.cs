@@ -9,7 +9,8 @@ public sealed class ProgressLpoConfiguration : IEntityTypeConfiguration<Progress
     public void Configure(EntityTypeBuilder<ProgressLpo> b)
     {
         b.ToTable(t => t.HasCheckConstraint("CK_ProgressLpos_Figures",
-            "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0"));
+            "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0"
+            + " AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1"));
         b.HasOne(l => l.Project).WithMany().HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(l => l.Client).WithMany().HasForeignKey(l => l.ClientId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(l => l.LpoNumber).IsUnique();
@@ -23,6 +24,11 @@ public sealed class ProgressLpoConfiguration : IEntityTypeConfiguration<Progress
         b.Property(l => l.Stage1Percent).HasPrecision(5, 2);
         b.Property(l => l.Stage2Label).HasMaxLength(120).IsRequired();
         b.Property(l => l.Reviewer).HasMaxLength(120).IsRequired();
+        b.Property(l => l.OpeningQty1).HasPrecision(14, 2);
+        b.Property(l => l.OpeningQty2).HasPrecision(14, 2);
+        b.Property(l => l.FirstSequence).HasDefaultValue(1);
+        b.Property(l => l.LayoutsJson).IsRequired().HasDefaultValue("[]");
+        b.Property(l => l.FloorsJson).IsRequired().HasDefaultValue("[]");
         b.Property(l => l.CreatedBy).HasMaxLength(50).IsRequired();
         b.Property(l => l.CreatedUtc).HasColumnType("datetime2");
         b.Property(l => l.UpdatedUtc).HasColumnType("datetime2");

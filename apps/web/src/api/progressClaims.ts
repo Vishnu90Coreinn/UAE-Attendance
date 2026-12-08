@@ -9,6 +9,20 @@ export interface ItemType {
   height: number;
 }
 
+/** A kind of floor and how many shutters of each type it has ("Typical": CW02 ×1, CW06 ×3…). */
+export interface Layout {
+  name: string;
+  counts: Record<string, number>;
+}
+
+/** A floor's layout ("" = the first layout) and whether its alignment or installation was claimed before the app. */
+export interface FloorSetup {
+  floor: string;
+  layout: string;
+  alignedBefore: boolean;
+  installedBefore: boolean;
+}
+
 export interface Lpo {
   id: number;
   projectId: number;
@@ -39,6 +53,13 @@ export interface Lpo {
   hasSubmittedClaims: boolean;
   /** The draft or submitted claim, if there is one. Only one claim is open at a time. */
   openClaimId: number | null;
+  /** m² of each stage certified before the app (the paper claims). */
+  openingQty1: number;
+  openingQty2: number;
+  /** The number the first claim here takes. */
+  firstNumber: number;
+  layouts: Layout[];
+  floors: FloorSetup[];
 }
 
 export interface LpoInput {
@@ -58,6 +79,11 @@ export interface LpoInput {
   reviewer: string;
   isActive: boolean | null;
   itemTypes: ItemType[];
+  openingQty1: number | null;
+  openingQty2: number | null;
+  firstNumber: number | null;
+  layouts: Layout[];
+  floors: FloorSetup[];
 }
 
 export interface FloorsInfo {
@@ -90,6 +116,14 @@ export interface StageFigures {
   currentQty: number;
   pendingQty: number;
   currentAmount: number;
+}
+
+/** Shutters of a type on a floor claimed before this claim: earlier claims, or before the app. */
+export interface EarlierCount {
+  floor: string;
+  itemCode: string;
+  aligned: number;
+  installed: number;
 }
 
 export interface ClaimFigures {
@@ -155,6 +189,7 @@ export interface Claim extends ClaimCommon {
   certifiedDate: string | null;
   createdBy: string;
   updatedUtc: string;
+  earlier: EarlierCount[];
 }
 
 export interface ClaimLineInput {

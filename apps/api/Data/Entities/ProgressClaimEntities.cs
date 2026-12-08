@@ -46,6 +46,25 @@ public sealed class ProgressLpo
     /// <summary>Who reviews the progress invoice on the client's side, printed in the "Reviewed / Approved By" box.</summary>
     public string Reviewer { get; set; } = "";
 
+    /// <summary>
+    /// m² of each stage certified before claims were made in the app (the claims done on paper). They count as "previous" on the
+    /// first claim here, so the pending quantities and the amount paid are right from the start.
+    /// </summary>
+    public decimal OpeningQty1 { get; set; }
+    public decimal OpeningQty2 { get; set; }
+
+    /// <summary>The number the first claim in the app takes, so it carries on from the paper claims (PI-00003 after two).</summary>
+    public int FirstSequence { get; set; } = 1;
+
+    /// <summary>
+    /// Floor layouts as JSON: how many shutters of each type a kind of floor has ("Typical": CW02 ×1, CW06 ×3…). The first is
+    /// the layout of any floor not listed in <see cref="FloorsJson"/>.
+    /// </summary>
+    public string LayoutsJson { get; set; } = "[]";
+
+    /// <summary>Floors as JSON: each floor's layout, and whether its alignment or installation was claimed before the app.</summary>
+    public string FloorsJson { get; set; } = "[]";
+
     public bool IsActive { get; set; } = true;
     public string CreatedBy { get; set; } = "";
     public DateTime CreatedUtc { get; set; }

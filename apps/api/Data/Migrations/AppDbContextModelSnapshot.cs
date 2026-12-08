@@ -2825,8 +2825,25 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<int>("DefaultWidth")
                         .HasColumnType("int");
 
+                    b.Property<int>("FirstSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("FloorsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
+
+                    b.Property<string>("LayoutsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
 
                     b.Property<DateOnly?>("LpoDate")
                         .HasColumnType("date");
@@ -2837,6 +2854,14 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("nvarchar(80)");
 
                     b.Property<decimal>("LpoQty")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("OpeningQty1")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("OpeningQty2")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
@@ -2890,7 +2915,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressLpos", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0");
+                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1");
                         });
                 });
 

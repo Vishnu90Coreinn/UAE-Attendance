@@ -209,5 +209,98 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync("/api/progress-claims", new { lpoId = s.Lpo }, hr)).StatusCode);
     }
 
+    /// <summary>The LPO as the client has it mid-contract: October claimed on paper, floors set up with their layouts.</summary>
+    private static System.Text.Json.Nodes.JsonObject MidContract(object lpo, int firstNumber = 2, decimal opening = 887.04m)
+    {
+        var body = JsonSerializer.SerializeToNode(lpo)!.AsObject();
+        body["openingQty1"] = opening;
+        body["openingQty2"] = opening;
+        body["firstNumber"] = firstNumber;
+        body["layouts"] = JsonSerializer.SerializeToNode(new object[]
+        {
+            new { name = "Typical", counts = new Dictionary<string, int> { ["CW01"] = 2, ["CW02"] = 3 } },
+            new { name = "Podium", counts = new Dictionary<string, int> { ["CW18"] = 18 } },
+        });
+        body["floors"] = JsonSerializer.SerializeToNode(new object[]
+        {
+            new { floor = "14", layout = "", alignedBefore = true, installedBefore = true },
+            new { floor = "16", layout = "Podium", alignedBefore = true, installedBefore = false },
+        });
+        return body;
+    }
+
+    [Fact]
+    public async Task AnLpoTakenOverMidContract_CarriesOnFromThePaperClaims_AndKnowsWhatEachFloorHasLeft()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var projectId = lpo.GetProperty("projectId").GetInt32();
+        var clientId = lpo.GetProperty("clientId").GetInt32();
+        var number = lpo.GetProperty("lpoNumber").GetString()!;
+        var body = MidContract(Lpo(projectId, clientId, number, isActive: true));
+
+        var saved = await Json(await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", body, s.Manager));
+        Assert.Equal(887.04m, saved.GetProperty("certifiedQty1").GetDecimal());
+        Assert.Equal(106444.80m, saved.GetProperty("certifiedAmount").GetDecimal());
+        Assert.Equal(2, saved.GetProperty("firstNumber").GetInt32());
+        Assert.Equal(["Typical", "Podium"], saved.GetProperty("layouts").EnumerateArray().Select(l => l.GetProperty("name").GetString()!).ToArray());
+        Assert.Equal(2, saved.GetProperty("floors").GetArrayLength());
+
+        // The November claim is PI-00002, with October as its "previous", as on the client's paper invoice.
+        var november = await NewClaimAsync(s);
+        var marked = await Json(await MarkAsync(s, november, November(), "2026-11"));
+        Assert.Equal("PI-00002", marked.GetProperty("number").GetString());
+        var f = marked.GetProperty("figures");
+        Assert.Equal(887.04m, f.GetProperty("stage1").GetProperty("previousQty").GetDecimal());
+        Assert.Equal(1398.80m, f.GetProperty("stage1").GetProperty("pendingQty").GetDecimal());
+        Assert.Equal(106444.80m, f.GetProperty("paidAmount").GetDecimal());
+        Assert.Equal(247484.16m, f.GetProperty("total").GetDecimal());
+
+        // What was claimed before, floor by floor: floor 14 whole (Typical), floor 16 aligned only (Podium).
+        var earlier = marked.GetProperty("earlier").EnumerateArray()
+            .ToDictionary(e => e.GetProperty("floor").GetString() + "/" + e.GetProperty("itemCode").GetString(), e => (e.GetProperty("aligned").GetInt32(), e.GetProperty("installed").GetInt32()));
+        Assert.Equal((2, 2), earlier["14/CW01"]);
+        Assert.Equal((3, 3), earlier["14/CW02"]);
+        Assert.Equal((18, 0), earlier["16/CW18"]);
+        Assert.Equal(3, earlier.Count);
+
+        // Claims are numbered now, and once one is submitted the paper quantities are its "previous": both are fixed.
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", MidContract(Lpo(projectId, clientId, number, isActive: true), firstNumber: 5), s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{november}/submit", new { }, s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", MidContract(Lpo(projectId, clientId, number, isActive: true), opening: 900m), s.Manager)).StatusCode);
+
+        // The next claim counts November's lines as earlier too.
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, november, 1964.16m, 1964.16m)).StatusCode);
+        var december = await Json(await api.GetAsync($"/api/progress-claims/{await NewClaimAsync(s)}", s.Manager));
+        Assert.Equal("PI-00003", december.GetProperty("number").GetString());
+        var next = december.GetProperty("earlier").EnumerateArray().Single(e => e.GetProperty("floor").GetString() == "16" && e.GetProperty("itemCode").GetString() == "CW01");
+        Assert.Equal(16, next.GetProperty("installed").GetInt32());
+    }
+
+    [Fact]
+    public async Task Layouts_AreChecked_AgainstTheShutterTypesAndEachOther()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        System.Text.Json.Nodes.JsonObject Body() => MidContract(Lpo(lpo.GetProperty("projectId").GetInt32(), lpo.GetProperty("clientId").GetInt32(), lpo.GetProperty("lpoNumber").GetString()!, isActive: true));
+        Task<HttpResponseMessage> Put(System.Text.Json.Nodes.JsonObject b) => api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", b, s.Manager);
+
+        var unknownType = Body();
+        unknownType["layouts"]![0]!["counts"]!["CW99"] = 1;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(unknownType)).StatusCode);
+
+        var unknownLayout = Body();
+        unknownLayout["floors"]![1]!["layout"] = "Roof";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(unknownLayout)).StatusCode);
+
+        var twice = Body();
+        twice["layouts"]![1]!["name"] = "typical";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(twice)).StatusCode);
+
+        var tooMuch = Body();
+        tooMuch["openingQty1"] = 5000m;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(tooMuch)).StatusCode);
+    }
+
     private static async Task<JsonElement> Json(HttpResponseMessage response) => await TestWorkers.ReadJsonAsync(response);
 }

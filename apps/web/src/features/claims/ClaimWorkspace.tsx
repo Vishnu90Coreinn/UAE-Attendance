@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, FileDown, FileText, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
+import { BadgeCheck, CheckCheck, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   createClaimTaxInvoice, deleteClaim, getClaim, getClaimBoqPdf, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
@@ -13,7 +13,10 @@ import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
-import { areaOf, claimTone, liveFigures, type Cell, type Grid } from "./claimMath";
+import {
+  areaOf, claimTone, earlierMap, earlierOf, floorCodes, hasWorkLeft, installAligned, layoutOf, leftOf, liveFigures, restOfFloor,
+  type Cell, type Grid, type Stage,
+} from "./claimMath";
 
 interface Rights {
   edit: boolean;
@@ -30,7 +33,6 @@ interface ClaimWorkspaceProps {
   onChanged: () => void;
 }
 
-type Stage = "aligned" | "installed";
 
 const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -88,7 +90,10 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     [claim, editable, grid, types],
   );
   const approved = useMemo(() => new Set(floorsInfo?.approved.map((f) => f.floor.toLowerCase()) ?? []), [floorsInfo]);
+  const earlier = useMemo(() => earlierMap(claim?.earlier ?? []), [claim]);
   const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()));
+  const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor)).map((f) => f.floor);
+  const hasLayouts = lpo.layouts.length > 0;
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!claim || !figures) return <LoadingState label="Loading the claim" rows={8} />;
@@ -97,10 +102,10 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     setGrid((g) => ({ ...g, [floor]: { ...g[floor], [code]: { ...(g[floor]?.[code] ?? { aligned: 0, installed: 0 }), [stage]: value } } }));
     setDirty(true);
   };
-  const addFloor = (floor: string) => {
-    if (!floor) return;
-    setFloors((f) => [...f, floor]);
-    setGrid((g) => ({ ...g, [floor]: Object.fromEntries(types.map((t) => [t.code, { aligned: 0, installed: 0 }])) }));
+  const addFloors = (names: string[]) => {
+    if (names.length === 0) return;
+    setFloors((f) => [...f, ...names]);
+    setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, Object.fromEntries(floorCodes(lpo, floor, undefined).map((c) => [c, { aligned: 0, installed: 0 }]))])) }));
     setDirty(true);
   };
   const removeFloor = (floor: string) => {
@@ -108,14 +113,13 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
     setGrid((g) => Object.fromEntries(Object.entries(g).filter(([k]) => k !== floor)));
     setDirty(true);
   };
-  const fillFloor = (floor: string) => {
-    // Everything aligned on the floor is now installed: the usual second-stage mark.
-    setGrid((g) => ({ ...g, [floor]: Object.fromEntries(types.map((t) => {
-      const c = g[floor]?.[t.code] ?? { aligned: 0, installed: 0 };
-      return [t.code, stage === "installed" ? { ...c, installed: Math.max(c.installed, c.aligned) } : c];
-    })) }));
+  const change = (names: string[], next: (floor: string, marks: Record<string, Cell> | undefined) => Record<string, Cell>) => {
+    setGrid((g) => ({ ...g, ...Object.fromEntries(names.map((floor) => [floor, next(floor, g[floor])])) }));
     setDirty(true);
   };
+  const fillRest = (names: string[]) => change(names, (floor, marks) => restOfFloor(lpo, earlier, floor, marks, stage));
+  const copyAligned = (names: string[]) => change(names, (floor, marks) => installAligned(lpo, earlier, floor, marks));
+  const clearFloor = (floor: string) => change([floor], (_, marks) => Object.fromEntries(Object.entries(marks ?? {}).map(([c, cell]) => [c, { ...cell, [stage]: 0 }])));
 
   async function run<T>(label: string, action: () => Promise<T>, after: (value: T) => void) {
     setBusy(label);
@@ -135,7 +139,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   const save = () =>
     run("save", () => updateClaim(claim.id, {
       claimDate, claimMonth,
-      lines: floors.flatMap((floor) => types.map((t) => ({ floor, itemCode: t.code, alignedQty: grid[floor]?.[t.code]?.aligned ?? 0, installedQty: grid[floor]?.[t.code]?.installed ?? 0 }))),
+      lines: floors.flatMap((floor) => floorCodes(lpo, floor, grid[floor]).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
     }), (c) => { adopt(c); notify.success(`${c.number} saved.`); });
 
   const download = (kind: "invoice" | "boq") =>
@@ -215,11 +219,34 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
             <div className="grid gap-3 border-b border-line bg-ink-50/60 p-4 sm:grid-cols-3">
               <Input label="Claim date" type="date" value={claimDate} onChange={(e) => { setClaimDate(e.target.value); setDirty(true); }} error={errors.claimDate} />
               <Input label="Work done in" type="month" value={claimMonth} onChange={(e) => { setClaimMonth(e.target.value); setDirty(true); }} error={errors.claimMonth} />
-              <Select label="Add a floor" value="" onChange={(e) => addFloor(e.target.value)} disabled={addable.length === 0}
+              <Select label="Add a floor" value="" onChange={(e) => addFloors(e.target.value ? [e.target.value] : [])} disabled={addable.length === 0}
                 hint={floorsInfo?.reportDate ? `WIR approved, Site Progress of ${formatDate(floorsInfo.reportDate)}` : "No Site Progress report for this project yet"}>
                 <option value="">{addable.length ? `${addable.length} approved floor${addable.length === 1 ? "" : "s"}` : "No more approved floors"}</option>
-                {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}</option>)}
+                {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}{hasWorkLeft(lpo, earlier, f.floor) ? "" : " (all claimed)"}</option>)}
               </Select>
+            </div>
+          )}
+
+          {editable && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3" role="group" aria-label="Mark several floors">
+              <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-500">All floors</span>
+              <Button variant="secondary" size="sm" icon={Layers} disabled={withWork.length === 0} onClick={() => addFloors(withWork)}
+                title="Adds every WIR-approved floor that still has shutters to claim">
+                Add {withWork.length || ""} approved floor{withWork.length === 1 ? "" : "s"}
+              </Button>
+              {hasLayouts && (
+                <Button variant="secondary" size="sm" icon={CheckCheck} disabled={floors.length === 0} onClick={() => fillRest(floors)}
+                  title={`Marks every shutter not yet claimed for ${stage === "aligned" ? lpo.stage1Label.toLowerCase() : lpo.stage2Label.toLowerCase()}`}>
+                  Fill the rest
+                </Button>
+              )}
+              {stage === "installed" && (
+                <Button variant="secondary" size="sm" icon={Copy} disabled={floors.length === 0} onClick={() => copyAligned(floors)}
+                  title="Marks everything aligned, now or before, as installed">
+                  Install what is aligned
+                </Button>
+              )}
+              <span className="ml-auto text-xs text-ink-500">Marking: {stage === "aligned" ? lpo.stage1Label : lpo.stage2Label}</span>
             </div>
           )}
 
@@ -229,8 +256,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
               {editable ? "Add a floor whose WIR is approved, then mark its shutters." : "Nothing was marked on this claim."}
             </div>
           ) : (
-            <BoqGrid floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved}
-              onCell={setCell} onRemoveFloor={removeFloor} onFillFloor={fillFloor} />
+            <FloorList floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved} earlier={earlier}
+              onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onCopyAligned={(f) => copyAligned([f])} onClear={clearFloor} />
           )}
         </Card>
 
@@ -263,98 +290,105 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged }: Cla
   );
 }
 
-interface BoqGridProps {
+interface FloorListProps {
   floors: string[];
   grid: Grid;
   lpo: Lpo;
   stage: Stage;
   editable: boolean;
   approved: Set<string>;
+  earlier: Map<string, Cell>;
   onCell: (floor: string, code: string, value: number) => void;
-  onRemoveFloor: (floor: string) => void;
-  onFillFloor: (floor: string) => void;
+  onRemove: (floor: string) => void;
+  onFillRest: (floor: string) => void;
+  onCopyAligned: (floor: string) => void;
+  onClear: (floor: string) => void;
 }
 
-/** Floors down, shutter types across, like the client's BOQ sheet; one stage at a time keeps the cells readable. */
-function BoqGrid({ floors, grid, lpo, stage, editable, approved, onCell, onRemoveFloor, onFillFloor }: BoqGridProps) {
-  const types = lpo.itemTypes;
-  const count = (c: Cell | undefined) => (c ? c[stage] : 0);
-  const colTotals = types.map((t) => floors.reduce((sum, f) => sum + count(grid[f]?.[t.code]), 0));
-  const area = (floor: string) => types.reduce((sum, t) => sum + count(grid[floor]?.[t.code]) * areaOf(t.width, t.height), 0);
-  const total = colTotals.reduce((a, b) => a + b, 0);
+/**
+ * One block per floor showing only that floor's shutter types (its layout), each with what is left to claim, so a whole
+ * floor is marked in one click and a count above what the floor has stands out.
+ */
+function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
+  const sizes = new Map(lpo.itemTypes.map((t) => [t.code, t]));
+  const area = (floor: string, codes: string[]) => codes.reduce((sum, c) => {
+    const t = sizes.get(c);
+    return sum + (grid[floor]?.[c]?.[stage] ?? 0) * (t ? areaOf(t.width, t.height) : 0);
+  }, 0);
+  let totalUnits = 0, totalArea = 0;
 
-  return (
-    <div className="max-h-[38rem] overflow-auto">
-      <table className="w-full border-separate border-spacing-0 text-sm">
-        <thead>
-          <tr className="text-xs text-ink-600">
-            <th scope="col" className="sticky left-0 top-0 z-20 border-b border-line bg-white px-3 py-2 text-left font-semibold">Floor</th>
-            {types.map((t) => (
-              <th key={t.code} scope="col" className="sticky top-0 z-10 border-b border-line bg-white px-1 py-2 text-center font-semibold" title={`${t.width} × ${t.height} mm`}>
-                {t.code}
-                {(t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight) && <span className="block text-[10px] font-normal text-warning">{areaOf(t.width, t.height)} m²</span>}
-              </th>
-            ))}
-            <th scope="col" className="sticky right-0 top-0 z-20 border-b border-l border-line bg-white whitespace-nowrap px-3 py-2 text-right font-semibold">Units</th>
-          </tr>
-        </thead>
-        <tbody>
-          {floors.map((floor) => {
-            const units = types.reduce((sum, t) => sum + count(grid[floor]?.[t.code]), 0);
-            const ok = approved.has(floor.toLowerCase());
+  const blocks = floors.map((floor) => {
+    const codes = floorCodes(lpo, floor, grid[floor]);
+    const layout = layoutOf(lpo, floor);
+    const units = codes.reduce((sum, c) => sum + (grid[floor]?.[c]?.[stage] ?? 0), 0);
+    const m2 = area(floor, codes);
+    totalUnits += units;
+    totalArea += m2;
+    const leftTotal = layout ? codes.reduce((sum, c) => sum + (leftOf(lpo, earlier, floor, c, stage) ?? 0), 0) : null;
+    const ok = approved.has(floor.toLowerCase());
+    return (
+      <section key={floor} aria-label={`Floor ${floor}`} className="border-b border-line px-4 py-3 last:border-b-0">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h4 className="font-display font-semibold text-ink-900">{floor}</h4>
+          {layout && <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-700">{layout.name}</span>}
+          {!ok && <span className="inline-flex items-center gap-1 text-xs text-danger"><Lock aria-hidden="true" size={12} /> WIR not approved</span>}
+          <span className="text-sm tabular-nums text-ink-600">
+            <span className="font-semibold text-ink-900">{units}</span> marked{leftTotal != null && <>, {leftTotal} left</>} · {qty(m2)} m²
+          </span>
+          {editable && (
+            <span className="ml-auto flex flex-wrap gap-1">
+              {layout && <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => onFillRest(floor)}>Fill rest</Button>}
+              {stage === "installed" && <Button variant="ghost" size="sm" icon={Copy} onClick={() => onCopyAligned(floor)}>Install aligned</Button>}
+              <Button variant="ghost" size="sm" icon={Eraser} disabled={units === 0} onClick={() => onClear(floor)}>Clear</Button>
+              <IconButton icon={X} label={`Remove ${floor}`} onClick={() => onRemove(floor)} />
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {codes.map((code) => {
+            const value = grid[floor]?.[code]?.[stage] ?? 0;
+            const left = leftOf(lpo, earlier, floor, code, stage);
+            const before = earlierOf(earlier, floor, code)[stage];
+            const over = left != null && value > left;
+            const t = sizes.get(code);
+            const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
+            const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
             return (
-              <tr key={floor} className="group">
-                <th scope="row" className="sticky left-0 z-10 whitespace-nowrap border-b border-line bg-white px-3 py-1 text-left font-medium text-ink-900 group-hover:bg-ink-50">
-                  <div className="flex items-center gap-1">
-                    <span>{floor}</span>
-                    {!ok && <Lock aria-label="WIR not approved" size={12} className="text-danger" />}
-                    {editable && (
-                      <span className="ml-auto flex opacity-60 group-hover:opacity-100">
-                        {stage === "installed" && <button type="button" className="rounded px-1 text-[11px] text-brand-700 hover:underline" onClick={() => onFillFloor(floor)} title="Mark everything aligned on this floor as installed">= aligned</button>}
-                        <button type="button" aria-label={`Remove ${floor}`} className="rounded p-0.5 text-ink-500 hover:text-danger" onClick={() => onRemoveFloor(floor)}><X size={14} aria-hidden="true" /></button>
-                      </span>
-                    )}
-                  </div>
-                </th>
-                {types.map((t) => {
-                  const value = count(grid[floor]?.[t.code]);
-                  return (
-                    <td key={t.code} className="border-b border-line px-0.5 py-1 text-center group-hover:bg-ink-50">
-                      {editable ? (
-                        <input
-                          type="number" min={0} max={999} inputMode="numeric" aria-label={`${floor} ${t.code} ${stage}`}
-                          value={value === 0 ? "" : value} placeholder="0"
-                          onChange={(e) => onCell(floor, t.code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
-                          onFocus={(e) => e.target.select()}
-                          className={cx(
-                            "h-9 w-11 rounded-md border text-center tabular-nums outline-none transition-colors focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200",
-                            "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                            value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
-                          )}
-                        />
-                      ) : (
-                        <span className={cx("inline-block min-w-8 rounded py-1 tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
-                      )}
-                    </td>
-                  );
-                })}
-                <td className="sticky right-0 whitespace-nowrap border-b border-l border-line bg-white px-3 py-1 text-right tabular-nums group-hover:bg-ink-50">
-                  <span className="block font-semibold text-ink-900">{units}</span><span className="block text-xs text-ink-500">{qty(area(floor))} m²</span>
-                </td>
-              </tr>
+              <div key={code} className="w-[4.75rem]">
+                <label htmlFor={id} className="block text-center text-xs font-semibold text-ink-700" title={t ? `${t.width} × ${t.height} mm` : undefined}>
+                  {code}{odd && <span className="text-warning">*</span>}
+                </label>
+                {editable ? (
+                  <input id={id} type="number" min={0} max={999} inputMode="numeric"
+                    aria-label={`${floor} ${code} ${stage}`} aria-invalid={over || undefined}
+                    value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
+                    onChange={(e) => onCell(floor, code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
+                    className={cx(
+                      "mt-0.5 h-10 w-full rounded-md border text-center tabular-nums outline-none transition-colors focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200",
+                      "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                      over ? "border-danger bg-red-50 font-semibold text-danger" : value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
+                    )} />
+                ) : (
+                  <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
+                )}
+                <p className={cx("mt-0.5 text-center text-[11px] tabular-nums", over ? "font-semibold text-danger" : "text-ink-500")}>
+                  {left != null ? (over ? `only ${left} left` : `${left} left`) : before > 0 ? `${before} before` : "\u00a0"}
+                </p>
+              </div>
             );
           })}
-        </tbody>
-        <tfoot>
-          <tr className="font-semibold text-ink-900">
-            <th scope="row" className="sticky bottom-0 left-0 z-20 border-t-2 border-ink-300 bg-ink-50 px-3 py-2 text-left">Total</th>
-            {colTotals.map((n, i) => <td key={types[i].code} className="sticky bottom-0 border-t-2 border-ink-300 bg-ink-50 px-1 py-2 text-center tabular-nums">{n || ""}</td>)}
-            <td className="sticky bottom-0 right-0 z-20 whitespace-nowrap border-l border-t-2 border-ink-300 bg-ink-50 px-3 py-2 text-right tabular-nums">
-              <span className="block">{total}</span><span className="block text-xs font-medium text-ink-600">{qty(floors.reduce((s, f) => s + area(f), 0))} m²</span>
-            </td>
-          </tr>
-        </tfoot>
-      </table>
+        </div>
+      </section>
+    );
+  });
+
+  return (
+    <div>
+      <div className="max-h-[42rem] overflow-y-auto">{blocks}</div>
+      <div className="flex justify-between border-t-2 border-ink-300 bg-ink-50 px-4 py-2 text-sm font-semibold tabular-nums text-ink-900">
+        <span>Total this claim</span>
+        <span>{totalUnits} units · {qty(totalArea)} m²</span>
+      </div>
     </div>
   );
 }
