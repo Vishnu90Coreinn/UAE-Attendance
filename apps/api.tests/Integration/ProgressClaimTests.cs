@@ -223,7 +223,8 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         });
         body["floors"] = JsonSerializer.SerializeToNode(new object[]
         {
-            new { floor = "14", layout = "", alignedBefore = true, installedBefore = true },
+            // Installed before the app: aligned before it too, though only "installed" is ticked.
+            new { floor = "14", layout = "", alignedBefore = false, installedBefore = true },
             new { floor = "16", layout = "Podium", alignedBefore = true, installedBefore = false },
         });
         return body;
@@ -245,6 +246,7 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(2, saved.GetProperty("firstNumber").GetInt32());
         Assert.Equal(["Typical", "Podium"], saved.GetProperty("layouts").EnumerateArray().Select(l => l.GetProperty("name").GetString()!).ToArray());
         Assert.Equal(2, saved.GetProperty("floors").GetArrayLength());
+        Assert.True(saved.GetProperty("floors").EnumerateArray().Single(x => x.GetProperty("floor").GetString() == "14").GetProperty("alignedBefore").GetBoolean());
 
         // The November claim is PI-00002, with October as its "previous", as on the client's paper invoice.
         var november = await NewClaimAsync(s);

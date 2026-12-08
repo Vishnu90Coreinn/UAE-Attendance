@@ -217,7 +217,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 errors[$"floors[{i}].layout"] = [$"There is no layout called {layout}."];
             // A floor with the first layout and nothing claimed before needs no row.
             if (layout.Length == 0 && !f!.AlignedBefore && !f.InstalledBefore) continue;
-            result.Add(new(floor, layout, f!.AlignedBefore, f.InstalledBefore));
+            // A shutter is aligned before it is installed, so a floor installed before the app was aligned before it too.
+            result.Add(new(floor, layout, f!.AlignedBefore || f.InstalledBefore, f.InstalledBefore));
         }
         return result;
     }
@@ -248,7 +249,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             names.TryAdd(f.Floor!.ToUpperInvariant(), f.Floor!);
             var layout = string.IsNullOrEmpty(f.Layout) ? layouts.FirstOrDefault() : layouts.FirstOrDefault(l => string.Equals(l.Name, f.Layout, StringComparison.OrdinalIgnoreCase));
             foreach (var (code, count) in layout?.Counts ?? [])
-                Add(f.Floor!, code, f.AlignedBefore ? count : 0, f.InstalledBefore ? count : 0);
+                Add(f.Floor!, code, f.AlignedBefore || f.InstalledBefore ? count : 0, f.InstalledBefore ? count : 0);
         }
         foreach (var line in others.Where(c => c.Sequence < claim.Sequence).SelectMany(c => c.Lines))
         {

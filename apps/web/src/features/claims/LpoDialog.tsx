@@ -131,7 +131,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
     for (const f of form.floors) {
       const layout = f.layout ? form.layouts.find((l) => l.name === f.layout) : form.layouts[0];
       const m2 = Object.entries(layout?.counts ?? {}).reduce((sum, [code, n]) => sum + n * (area.get(code.toUpperCase()) ?? 0), 0);
-      if (f.alignedBefore) aligned += m2;
+      if (f.alignedBefore || f.installedBefore) aligned += m2;
       if (f.installedBefore) installed += m2;
     }
     return { aligned: round2(aligned), installed: round2(installed) };
@@ -343,10 +343,10 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
                         </Select>
                       </td>
                       <td className="px-3 py-1 text-center">
-                        <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} aligned before the app`} checked={f.alignedBefore} onChange={(e) => setFloor(floor, { alignedBefore: e.target.checked })} />
+                        <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} aligned before the app`} checked={f.alignedBefore || f.installedBefore} onChange={(e) => setFloor(floor, e.target.checked ? { alignedBefore: true } : { alignedBefore: false, installedBefore: false })} />
                       </td>
                       <td className="px-3 py-1 text-center">
-                        <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} installed before the app`} checked={f.installedBefore} onChange={(e) => setFloor(floor, { installedBefore: e.target.checked })} />
+                        <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} installed before the app`} checked={f.installedBefore} onChange={(e) => setFloor(floor, e.target.checked ? { alignedBefore: true, installedBefore: true } : { installedBefore: false })} />
                       </td>
                     </tr>
                   );
