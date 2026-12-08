@@ -19,7 +19,8 @@ export function ProgressClaimsPage() {
   const { user } = useAuth();
   const rights = { edit: can(user, "claims.edit"), certify: can(user, "claims.certify"), download: can(user, "claims.export"), lpos: can(user, "claims.lpos") };
   const [lpos, setLpos] = useState<Lpo[] | null>(null);
-  const [lpoId, setLpoId] = useState<number | null>(() => Number(localStorage.getItem(LPO_KEY)) || null);
+  // Chosen once the LPOs are loaded, so a remembered LPO that no longer exists is never asked for.
+  const [lpoId, setLpoId] = useState<number | null>(null);
   const [claims, setClaims] = useState<ClaimSummary[] | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -31,7 +32,10 @@ export function ProgressClaimsPage() {
     listLpos(true)
       .then((list) => {
         setLpos(list);
-        setLpoId((id) => (id && list.some((l) => l.id === id) ? id : (list.find((l) => l.isActive) ?? list[0])?.id ?? null));
+        setLpoId((id) => {
+          const wanted = id ?? (Number(localStorage.getItem(LPO_KEY)) || null);
+          return wanted && list.some((l) => l.id === wanted) ? wanted : (list.find((l) => l.isActive) ?? list[0])?.id ?? null;
+        });
       })
       .catch((e) => setLoadError(errorMessage(e)));
   }, []);
