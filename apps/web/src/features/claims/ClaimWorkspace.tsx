@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Link2, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   createClaimTaxInvoice, deleteClaim, getClaim, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
@@ -13,6 +13,7 @@ import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
+import { LinkInvoiceDialog } from "./LinkInvoiceDialog";
 import {
   areaOf, claimTone, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, siteCap,
   type SiteCount,
@@ -64,6 +65,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<"delete" | "submit" | "reopen" | null>(null);
   const [certifying, setCertifying] = useState(false);
+  const [linking, setLinking] = useState(false);
   // Floors shown open with their shutter boxes; the rest show one summary line each.
   const [open, setOpen] = useState<Set<string>>(new Set());
 
@@ -207,9 +209,13 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
                 <FileText aria-hidden="true" size={16} /> {claim.invoiceNumber ?? "Tax invoice"} · {claim.invoiceStatus}
               </Link>
             ) : rights.certify && (
-              <Button size="sm" icon={FileText} disabled={!!busy} onClick={() => run("invoice-create", () => createClaimTaxInvoice(claim.id), (inv) => { notify.success(`Draft tax invoice created for AED ${formatMoney(inv.total)}.`); load(); })}>
-                {isPending("invoice-create") ? "Creating…" : "Create tax invoice"}
-              </Button>
+              <>
+                <Button variant="secondary" size="sm" icon={Link2} disabled={!!busy} onClick={() => setLinking(true)}
+                  title="For a tax invoice already raised for this claim">Link existing invoice</Button>
+                <Button size="sm" icon={FileText} disabled={!!busy} onClick={() => run("invoice-create", () => createClaimTaxInvoice(claim.id), (inv) => { notify.success(`Draft tax invoice created for AED ${formatMoney(inv.total)}.`); load(); })}>
+                  {isPending("invoice-create") ? "Creating…" : "Create tax invoice"}
+                </Button>
+              </>
             ))}
           </div>
           <IconButton icon={X} label="Close the claim" onClick={onClose} />
@@ -328,6 +334,10 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
       {certifying && (
         <CertifyDialog claim={claim} lpo={lpo} onClose={() => setCertifying(false)}
           onCertified={(c) => { setCertifying(false); adopt(c); onChanged(); }} />
+      )}
+      {linking && (
+        <LinkInvoiceDialog claim={claim} lpo={lpo} onClose={() => setLinking(false)}
+          onLinked={(c) => { setLinking(false); adopt(c); onChanged(); }} />
       )}
     </div>
   );

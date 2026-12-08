@@ -120,6 +120,46 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task ACertifiedClaim_CanBeLinked_ToTheTaxInvoiceAlreadyRaisedForIt()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var clientId = lpo.GetProperty("clientId").GetInt32();
+        var claim = await NewClaimAsync(s);
+        Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, claim, October())).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
+
+        async Task<int> InvoiceAsync(decimal qty)
+        {
+            var created = await api.PostAsync("/api/invoices", new
+            {
+                clientId, invoiceDate = "2026-11-13", dueDate = "2026-12-13", project = "One By Binghatti",
+                lines = new[] { new { description = "Installation of Sliding Door Shutter", quantity = qty, rate = 120m } },
+            }, s.Manager);
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            return (await Json(created)).GetProperty("id").GetInt32();
+        }
+        var right = await InvoiceAsync(887.04m);
+        var wrong = await InvoiceAsync(800m);
+        Task<HttpResponseMessage> Link(int invoiceId) => api.PostAsync($"/api/progress-claims/{claim}/link-invoice", new { invoiceId }, s.Manager);
+
+        // Not before the certificate.
+        Assert.Equal(HttpStatusCode.Conflict, (await Link(right)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, claim, 887.04m, 887.04m)).StatusCode);
+        // Not an invoice for another amount, and HR only reads.
+        Assert.Equal(HttpStatusCode.Conflict, (await Link(wrong)).StatusCode);
+        var (_, hr) = await TestWorkers.SignInAsync(api, Roles.HR);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/link-invoice", new { invoiceId = right }, hr)).StatusCode);
+
+        var linked = await Link(right);
+        Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
+        Assert.Equal(right, (await Json(linked)).GetProperty("invoiceId").GetInt32());
+        // Linked once: neither a second link nor a new invoice.
+        Assert.Equal(HttpStatusCode.Conflict, (await Link(right)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await api.PostAsync($"/api/progress-claims/{claim}/tax-invoice", new { }, s.Manager)).StatusCode);
+    }
+
+    [Fact]
     public async Task Marking_IsRefused_OnAFloorWithoutAnApprovedWir_OrAnUnknownItem()
     {
         var s = await SetupAsync();

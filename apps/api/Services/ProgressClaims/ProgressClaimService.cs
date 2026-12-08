@@ -551,6 +551,39 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         return new(201, invoice);
     }
 
+    /// <summary>
+    /// Ties a certified claim to a tax invoice that was raised for it outside the claim (one made before claims were kept here):
+    /// same client, not cancelled, not already another claim's, and for the certified amount before VAT.
+    /// </summary>
+    public async Task<DocumentResult> LinkTaxInvoiceAsync(int id, ProgressLinkInvoiceRequest request, CancellationToken ct)
+    {
+        var claim = await db.ProgressClaims.Include(c => c.Invoice).Include(c => c.Lpo).SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (claim is null) return new(404);
+        if (claim.Status != ProgressClaimStatuses.Certified) return new(409, Message: "Record the certificate before linking the tax invoice.");
+        if (claim.Invoice is { } existing && existing.Status != InvoiceStatuses.Cancelled)
+            return new(409, Message: $"This claim already has tax invoice {existing.Number ?? "(draft)"}.");
+        if (request.InvoiceId is not { } invoiceId)
+            return new(400, Errors: new Dictionary<string, string[]> { ["invoiceId"] = ["Choose the tax invoice."] });
+        var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.Id == invoiceId, ct);
+        if (invoice is null)
+            return new(400, Errors: new Dictionary<string, string[]> { ["invoiceId"] = ["That tax invoice was not found."] });
+        if (invoice.Status == InvoiceStatuses.Cancelled)
+            return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} is cancelled.");
+        if (invoice.ClientId is { } clientId && clientId != claim.Lpo.ClientId)
+            return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} is for {invoice.ClientName}, not this LPO's client.");
+        if (await db.ProgressClaims.AnyAsync(c => c.InvoiceId == invoiceId && c.Id != id, ct))
+            return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} already belongs to another claim.");
+        var lpo = claim.Lpo;
+        var certified = ProgressClaimCalculator.CertifiedAmount(lpo.Rate, lpo.Stage1Percent, claim.CertifiedQty1 ?? 0, claim.CertifiedQty2 ?? 0);
+        if (Math.Abs(invoice.SubTotal - certified) > 0.01m)
+            return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} is AED {invoice.SubTotal.ToString("N2", CultureInfo.InvariantCulture)} before VAT, but the certified amount is AED {certified.ToString("N2", CultureInfo.InvariantCulture)}.");
+        claim.InvoiceId = invoice.Id;
+        claim.UpdatedUtc = Now;
+        audit.Write("ProgressClaimInvoiceLinked", entityType: nameof(ProgressClaim), entityId: Id(id), details: new { number = Number(claim.Sequence), invoiceId = invoice.Id });
+        await db.SaveChangesAsync(ct);
+        return await GetClaimAsync(id, ct);
+    }
+
     // ----- figures ------------------------------------------------------------------------------------------
 
     private sealed record ClaimSnapshot(ProgressClaimFigures Figures, ProgressClaimParties Parties);

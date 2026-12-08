@@ -45,6 +45,9 @@ public sealed record ProgressClaimLineRequest(string? Floor, string? ItemCode, i
 /// <summary><c>ClaimMonth</c> is yyyy-MM.</summary>
 public sealed record ProgressClaimUpdateRequest(DateOnly? ClaimDate, string? ClaimMonth, List<ProgressClaimLineRequest?>? Lines);
 
+/// <summary>An existing tax invoice to tie a certified claim to.</summary>
+public sealed record ProgressLinkInvoiceRequest(int? InvoiceId);
+
 public sealed record ProgressCertifyRequest(string? PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2);
 
 public sealed record ProgressClaimLineResponse(string Floor, string ItemCode, int AlignedQty, int InstalledQty, int Width, int Height, decimal UnitArea);

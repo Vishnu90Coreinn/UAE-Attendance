@@ -71,6 +71,10 @@ public sealed class ProgressClaimsController(ProgressClaimService claims, Progre
     [RequirePermission(Permissions.ProgressClaims.Certify)]
     public async Task<IActionResult> TaxInvoice(int id, CancellationToken ct) => Map(await claims.CreateTaxInvoiceAsync(id, ct));
 
+    [HttpPost("{id:int}/link-invoice")]
+    [RequirePermission(Permissions.ProgressClaims.Certify)]
+    public async Task<IActionResult> LinkInvoice(int id, ProgressLinkInvoiceRequest request, CancellationToken ct) => Map(await claims.LinkTaxInvoiceAsync(id, request, ct));
+
     [HttpGet("{id:int}/pdf")]
     [RequirePermission(Permissions.ProgressClaims.Export)]
     public Task<IActionResult> InvoicePdf(int id, CancellationToken ct) =>

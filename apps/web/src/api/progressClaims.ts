@@ -209,6 +209,7 @@ export const reopenClaim = (id: number) => apiPost<Claim>(`/api/progress-claims/
 export const certifyClaim = (id: number, input: { pcRef: string; certifiedDate: string; certifiedQty1: number; certifiedQty2: number }) =>
   apiPost<Claim>(`/api/progress-claims/${id}/certify`, input);
 export const createClaimTaxInvoice = (id: number) => apiPost<Invoice>(`/api/progress-claims/${id}/tax-invoice`, {});
+export const linkClaimInvoice = (id: number, invoiceId: number) => apiPost<Claim>(`/api/progress-claims/${id}/link-invoice`, { invoiceId });
 export const getClaimPdf = (id: number) => apiGetBlob(`/api/progress-claims/${id}/pdf`);
 
 /** Area of one unit in m², as the server works it out (4 decimals). */
