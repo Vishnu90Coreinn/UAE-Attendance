@@ -181,8 +181,8 @@ POST /api/progress-claims                                   -           yes     
 DELETE /api/progress-claims/{id}                            -           yes         yes         -           -           -           -           -           -           -
 GET /api/progress-claims/{id}                               -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/progress-claims/{id}                               -           yes         yes         -           -           -           -           -           -           -
-GET /api/progress-claims/{id}/boq/pdf                       -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/progress-claims/{id}/certify                      -           yes         yes         -           -           -           -           -           -           -
+POST /api/progress-claims/{id}/link-invoice                 -           yes         yes         -           -           -           -           -           -           -
 GET /api/progress-claims/{id}/pdf                           -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/progress-claims/{id}/reopen                       -           yes         yes         -           -           -           -           -           -           -
 POST /api/progress-claims/{id}/submit                       -           yes         yes         -           -           -           -           -           -           -
