@@ -5,7 +5,10 @@ import {
   deleteInvoice, duplicateInvoice, getInvoice, getInvoicePdf, getInvoicesCsv, listInvoiceClients, listInvoices,
   type Invoice, type InvoiceClient, type InvoiceFilters, type InvoiceStatusFilter, type InvoiceSummary,
 } from "../../api/invoices";
+import { useSearchParams } from "react-router-dom";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { useAuth } from "../../contexts/AuthContext";
+import { useInnerView } from "../../utils/useInnerView";
 import { can } from "../../permissions";
 import { Arrive, LoadingState, Mark, notify, Button, Card, Pager, SortTh, usePaging, useSort, EmptyState, PageHeader, Select, StatCard, Table, TableScroll, THead, TRow, Td } from "../../ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -57,8 +60,27 @@ export function InvoicesPage() {
   };
   const canWrite = rights.create;
   const canPay = can(user, "invoices.payment.add");   // HR, the accountant, records payments but does not write invoices
-  const [mode, setMode] = useState<Mode>(() => (canWrite && hasNewParam() ? { kind: "new" } : { kind: "list" }));
-  useEffect(clearNewParam, []);
+  // The editor lives in the address (?invoice=new or ?invoice=<id>), so the browser's Back button returns to the list.
+  const [invoiceView, openInvoiceView, closeInvoiceView] = useInnerView("invoice");
+  const [, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Invoice | null>(null);
+  const editId = invoiceView && invoiceView !== "new" ? Number(invoiceView) || null : null;
+  const mode: Mode = invoiceView === "new" && canWrite ? { kind: "new" }
+    : editId && editing?.id === editId ? { kind: "edit", invoice: editing } : { kind: "list" };
+  useEffect(() => {
+    // The dashboard's "New invoice" arrives as ?new=1: open the editor in its place.
+    if (!hasNewParam()) return;
+    if (!canWrite) { clearNewParam(); return; }
+    setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); next.set("invoice", "new"); return next; }, { replace: true });
+  }, [canWrite, setParams]);
+  useEffect(() => {
+    if (!editId || editing?.id === editId) return;
+    let cancelled = false;
+    getInvoice(editId).then((found) => { if (!cancelled) setEditing(found); })
+      .catch((e: unknown) => { if (!cancelled) { notify.error(errorMessage(e)); closeInvoiceView(); } });
+    return () => { cancelled = true; };
+  }, [editId, editing?.id, closeInvoiceView]);
+  useInnerCrumb(mode.kind === "new" ? "New tax invoice" : editId ? `Edit ${editing?.number ?? "draft invoice"}` : null, closeInvoiceView);
   // "?q=INV-…" is how the top bar opens the list on one invoice.
   const [filters, setFilters] = useState<InvoiceFilters>(() => {
     const q = new URLSearchParams(window.location.search).get("q");
@@ -120,7 +142,7 @@ export function InvoicesPage() {
     if (action === "download") return downloadPdf(row);
     if (action === "payment" || action === "issue" || action === "cancel" || action === "delete") return setAsking({ kind: action, row });
     try {
-      if (action === "edit") setMode({ kind: "edit", invoice: await getInvoice(row.id) });
+      if (action === "edit") { setEditing(await getInvoice(row.id)); openInvoiceView(String(row.id)); }
       else {
         setPreviewing(await duplicateInvoice(row.id));
         notify.success("Copied to a new draft.");
@@ -186,6 +208,8 @@ export function InvoicesPage() {
   const thClass = "border-b border-line px-4 py-3 font-semibold";
   const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} rights={rights} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
 
+  if (editId && mode.kind === "list") return <LoadingState label="Opening the invoice..." />;
+
   if (mode.kind === "new" || mode.kind === "edit") {
     return (
       <Arrive key={mode.kind}>
@@ -197,11 +221,11 @@ export function InvoicesPage() {
               loadClients();   // a name typed on the invoice has just joined the list
               notify.success("Invoice saved.");
               setPreviewing(invoice);
-              setMode({ kind: "list" });
+              closeInvoiceView();
             }}
             onCancel={() => {
               if (mode.kind === "edit") setPreviewing(mode.invoice);
-              setMode({ kind: "list" });
+              closeInvoiceView();
             }}
           />
         </section>
@@ -218,7 +242,7 @@ export function InvoicesPage() {
           <>
             <Button variant="secondary" icon={Users} onClick={() => setClientsOpen(true)}>Clients</Button>
             {rights.download && <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>}
-            {canWrite && <Button icon={FilePlus2} onClick={() => setMode({ kind: "new" })}>New invoice</Button>}
+            {canWrite && <Button icon={FilePlus2} onClick={() => openInvoiceView("new")}>New invoice</Button>}
           </>
         }
       />
@@ -360,7 +384,7 @@ export function InvoicesPage() {
               rights={rights}
               canPay={canPay}
               onChanged={(invoice) => { setPreviewing(invoice); void load(); }}
-              onEdit={() => { setPreviewing(null); setMode({ kind: "edit", invoice: previewing }); }}
+              onEdit={() => { setEditing(previewing); setPreviewing(null); openInvoiceView(String(previewing.id)); }}
               onDeleted={() => { setPreviewing(null); void load(); }}
               onOpen={(invoice) => { setPreviewing(invoice); void load(); }}
             />

@@ -57,7 +57,9 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
   const [pending, setPending] = useState(false);
   const draft = JSON.stringify({ clientChoice, clientName, clientTrn, clientAddress, invoiceDate, dueDate, lpoRef, pcRef, project, scope, vatTreatment, lines });
   const [originalDraft] = useState(draft);
-  const dirty = draft !== originalDraft || paymentTerms !== originalPaymentTerms || notes !== originalNotes;
+  /** Set once the invoice is stored, so the unsaved-changes guard lets the page go back to the list. */
+  const [stored, setStored] = useState(false);
+  const dirty = !stored && (draft !== originalDraft || paymentTerms !== originalPaymentTerms || notes !== originalNotes);
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
@@ -125,7 +127,10 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
     };
     setPending(true);
     try {
-      onSaved(invoice ? await updateInvoice(invoice.id, body) : await createInvoice(body));
+      const result = invoice ? await updateInvoice(invoice.id, body) : await createInvoice(body);
+      setStored(true);
+      setPending(false);
+      onSaved(result);
     } catch (error) {
       const server = fieldErrors(error);
       setErrors(server);

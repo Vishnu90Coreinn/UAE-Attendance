@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { listLeave, type LeaveRequest } from "../../api/leave";
 import { getWorkerPhoto, getWorkerProfilePdf, listWorkers, type Worker } from "../../api/workers";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
 import { LoadingState, Button, Card, StatusBadge, cx } from "../../ui";
@@ -161,6 +162,7 @@ export function WorkerProfilePage() {
   const desktop = useIsDesktop();
 
   const [worker, setWorker] = useState<Worker | null>(null);
+  useInnerCrumb(worker?.fullName ?? null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("overview");
   const [editing, setEditing] = useState(false);

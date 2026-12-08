@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, ClipboardList, FilePlus2, Pencil, Plus } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useInnerView } from "../../utils/useInnerView";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { createClaim, listClaims, listLpos, monthLabel, type ClaimSummary, type Lpo } from "../../api/progressClaims";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
@@ -24,15 +25,11 @@ export function ProgressClaimsPage() {
   const [lpoId, setLpoId] = useState<number | null>(null);
   const [claims, setClaims] = useState<ClaimSummary[] | null>(null);
   // The open claim lives in the address, so a refresh, the back button or a layout change keeps it open.
-  const [params, setParams] = useSearchParams();
-  const openId = Number(params.get("claim")) || null;
+  const [claimParam, openClaim, closeClaim] = useInnerView("claim");
+  const openId = Number(claimParam) || null;
   const setOpenId = useCallback((id: number | null) => {
-    setParams((p) => {
-      const next = new URLSearchParams(p);
-      if (id) next.set("claim", String(id)); else next.delete("claim");
-      return next;
-    }, { replace: id == null });
-  }, [setParams]);
+    if (id) openClaim(String(id)); else if (claimParam) closeClaim();
+  }, [claimParam, openClaim, closeClaim]);
   const shownLpo = useRef<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lpoDialog, setLpoDialog] = useState<"new" | "edit" | null>(null);
@@ -67,6 +64,8 @@ export function ProgressClaimsPage() {
   }, [lpoId, loadClaims, setOpenId]);
 
   const lpo = lpos?.find((l) => l.id === lpoId) ?? null;
+  const closeOpen = useCallback(() => setOpenId(null), [setOpenId]);
+  useInnerCrumb(openId ? claims?.find((c) => c.id === openId)?.number ?? "Claim" : null, closeOpen);
   const refresh = () => { loadLpos(); loadClaims(); };
 
   async function start() {
