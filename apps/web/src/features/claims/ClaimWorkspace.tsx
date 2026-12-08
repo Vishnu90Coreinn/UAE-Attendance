@@ -378,7 +378,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
     const isOpen = open.has(floor);
     const panelId = `floor-${floor}`.replace(/\s+/g, "-");
     return (
-      <section key={floor} aria-label={`Floor ${floor}`} className="border-b border-line last:border-b-0">
+      <section key={floor} aria-label={/^floor/i.test(floor) ? floor : `Floor ${floor}`} className="border-b border-line last:border-b-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <button type="button" onClick={() => onToggle(floor)} aria-expanded={isOpen} aria-controls={panelId}
             className="group flex min-w-0 flex-1 basis-64 items-center gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
