@@ -24,12 +24,15 @@ Accounts the app makes and keeps (their codes are fixed; the names can be change
 | 2450 | Accrued wages | Liability | By manual or monthly journal |
 | 2500 | Loans payable | Liability | By manual journal |
 | 2550 | Customer advances | Liability | Money received before the work is invoiced. By manual journal |
+| 2600 | End-of-service benefits provision | Liability | Gratuity owed to staff under UAE labour law. Built up by a monthly journal, used when a worker leaves |
+| 2650 | Corporate tax payable | Liability | UAE Corporate Tax owed for the year. By manual journal |
 | 3100 and up | One capital account per partner | Equity | Capital put in and paid back. Made automatically |
 | 3800 | Retained earnings | Equity | Year-end close moves each year's profit or loss here |
 | 3900 | Opening balance equity | Equity | The balancing line of the opening journal. Should be zero once the opening is entered |
 | 4100 | Other income | Revenue | The "Other income" category |
 | 4900 | Sales (tax invoices) | Revenue | Issued tax invoices, before VAT |
 | 5100 | Salaries and wages | Expense | "Monthly Salary" |
+| 5110 | End-of-service benefits | Expense | The month's gratuity charge (direct cost). Monthly journal |
 | 5200 | Worker accommodation rent | Expense | "Worker Accommodation Rent" |
 | 5210 | Worker transportation | Expense | "Worker Transportation" |
 | 5220 | Office rent | Expense | "Office Rent" |
@@ -40,6 +43,7 @@ Accounts the app makes and keeps (their codes are fixed; the names can be change
 | 5500 | Depreciation | Expense | Monthly depreciation journal |
 | 5600 | Bank charges | Expense | A category can be pointed here |
 | 5700 | Other expenses | Expense | A category can be pointed here |
+| 5900 | Corporate tax | Expense (tax) | The year's Corporate Tax, shown below profit before tax. By manual journal |
 
 A new category the client adds gets its own account automatically (the next free code, 4000s for income and 5000s for expenses) unless it is pointed at an existing one.
 
@@ -58,6 +62,8 @@ A new category the client adds gets its own account automatically (the next free
 - **Customer advances (2550)** is for money received before the work is invoiced. Nothing posts there by itself.
 - **Journals and the books check.** The Books banner compares each bank, cash and partner account, receivables and payables with the finance screens, journals posted by hand included. A manual or monthly journal that touches one of those accounts turns the banner red: record the money as an entry, transfer or capital movement instead. The one planned exception is clearing an old invoice payment (see the cut-over runbook, section 3).
 - **Prepaid and spread items, depreciation, accruals.** Use **Books > Monthly journals**: set up the debit and credit once, with a day of the month and a first and last month, then press **Post due months** each month. Nothing posts in the background, and a locked month is left and reported. Example: AED 12,000 of insurance paid in January: pay it as an expense to *Prepaid expenses (1700)* using a category pointed there, then a monthly journal debits *Insurance (5310)* and credits *Prepaid expenses (1700)* for AED 1,000 from January to December.
+- **End-of-service gratuity.** Set up a monthly journal: debit *End-of-service benefits (5110)*, credit *End-of-service benefits provision (2600)*, for the month's accrual the accountant works out from basic salaries and service. When a worker leaves and is paid, the payment is an expense entry from a category pointed at 2600, so it clears the provision instead of being a second cost.
+- **Corporate Tax.** The Profit & Loss shows a rough 9% estimate until the real figure is booked. Once the accountant has it, a manual journal debits *Corporate tax (5900)* and credits *Corporate tax payable (2650)*; the estimate then disappears and the statement shows profit before tax, the tax and net profit. Paying the FTA is an expense entry from the bank with a category pointed at 2650.
 - **Year end.** Books > Year end closes each finished year (31 December): locks the months and moves the result to retained earnings.
 
 ## 3. Crosswalk from Daftra (used once, for the opening balances)

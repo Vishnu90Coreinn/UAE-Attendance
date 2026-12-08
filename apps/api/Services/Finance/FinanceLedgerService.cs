@@ -111,6 +111,12 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
         ("5500", "Depreciation", LedgerTypes.Expense, null),
         ("5600", "Bank charges", LedgerTypes.Expense, null),
         ("5700", "Other expenses", LedgerTypes.Expense, null),
+        // UAE end-of-service gratuity, owed under the labour law and built up month by month with a monthly journal.
+        ("2600", "End-of-service benefits provision", LedgerTypes.Liability, null),
+        ("5110", "End-of-service benefits", LedgerTypes.Expense, null),
+        // UAE Corporate Tax, booked by the accountant once the figure is known. 5900 sits above the range new expense accounts are numbered in.
+        ("2650", "Corporate tax payable", LedgerTypes.Liability, null),
+        ("5900", "Corporate tax", LedgerTypes.Expense, null),
     ];
 
     /// <summary>
@@ -120,11 +126,13 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
     public static readonly IReadOnlyDictionary<string, string> StandardPnlGroups = new Dictionary<string, string>
     {
         ["5100"] = PnlGroups.CostOfRevenue,
+        ["5110"] = PnlGroups.CostOfRevenue,
         ["5200"] = PnlGroups.CostOfRevenue,
         ["5210"] = PnlGroups.CostOfRevenue,
         ["5300"] = PnlGroups.CostOfRevenue,
         ["5320"] = PnlGroups.CostOfRevenue,
         ["5600"] = PnlGroups.FinanceCost,
+        ["5900"] = PnlGroups.IncomeTax,
     };
 
     /// <summary>The categories that hold the cost of the workers themselves: the accounts they post to are direct costs on the Profit &amp; Loss.</summary>

@@ -57,8 +57,13 @@ public class FinanceStandardChartTests(ApiFixture api) : IClassFixture<ApiFixtur
         Assert.Equal("4100", PostsTo("Other income"));
 
         // The accounts the accountant needs for things with no screen are there from the start, under their own types.
-        foreach (var (code, type) in new[] { ("1700", "Asset"), ("1750", "Asset"), ("1800", "Asset"), ("1850", "Asset"), ("2400", "Liability"), ("2450", "Liability"), ("2500", "Liability"), ("5500", "Expense"), ("5600", "Expense"), ("5700", "Expense") })
+        foreach (var (code, type) in new[] { ("1700", "Asset"), ("1750", "Asset"), ("1800", "Asset"), ("1850", "Asset"), ("2400", "Liability"), ("2450", "Liability"), ("2500", "Liability"), ("5500", "Expense"), ("5600", "Expense"), ("5700", "Expense"),
+                     ("2600", "Liability"), ("2650", "Liability"), ("5110", "Expense"), ("5900", "Expense") })
             Assert.Equal(type, chart.Single(a => a.GetProperty("code").GetString() == code).GetProperty("type").GetString());
+
+        // Gratuity is a cost of the workers; Corporate Tax sits below the profit before tax.
+        Assert.Equal("CostOfRevenue", chart.Single(a => a.GetProperty("code").GetString() == "5110").GetProperty("pnlGroup").GetString());
+        Assert.Equal("IncomeTax", chart.Single(a => a.GetProperty("code").GetString() == "5900").GetProperty("pnlGroup").GetString());
 
         // Capital is posted through the partner, so the two capital categories make no empty expense accounts.
         Assert.DoesNotContain(chart, a => a.GetProperty("name").GetString() is "Capital contribution" or "Capital returned");
