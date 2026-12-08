@@ -304,7 +304,7 @@ interface FloorListProps {
 
 /**
  * One block per floor showing every shutter type, each with what is left to claim, so a whole
- * floor is marked in one click and a count above what the floor has stands out.
+ * floor is marked in one click. A count can go above what is left: a floor may hold more than the LPO says.
  */
 function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
   const sizes = new Map(lpo.itemTypes.map((t) => [t.code, t]));
@@ -343,7 +343,6 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
           {codes.map((code) => {
             const value = grid[floor]?.[code]?.[stage] ?? 0;
             const left = leftOf(lpo, earlier, floor, code, stage);
-            const over = value > left;
             const t = sizes.get(code);
             const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
             const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
@@ -354,19 +353,19 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, earlier, onCe
                 </label>
                 {editable ? (
                   <input id={id} type="number" min={0} max={999} inputMode="numeric"
-                    aria-label={`${floor} ${code} ${stage}`} aria-invalid={over || undefined}
+                    aria-label={`${floor} ${code} ${stage}`}
                     value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
                     onChange={(e) => onCell(floor, code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
                     className={cx(
                       "mt-0.5 h-10 w-full rounded-md border text-center tabular-nums outline-none transition-colors focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-200",
                       "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                      over ? "border-danger bg-red-50 font-semibold text-danger" : value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
+                      value > 0 ? "border-brand-300 bg-brand-50 font-semibold text-brand-800" : "border-line bg-white text-ink-700 placeholder:text-ink-300",
                     )} />
                 ) : (
                   <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
                 )}
-                <p className={cx("mt-0.5 text-center text-[11px] tabular-nums", over ? "font-semibold text-danger" : "text-ink-500")}>
-                  {over ? `only ${left} left` : `${left} left`}
+                <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">
+                  {left} left
                 </p>
               </div>
             );
