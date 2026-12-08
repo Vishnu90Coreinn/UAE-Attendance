@@ -84,6 +84,12 @@ public static class PermissionRules
         // A lock is saved with the floors, which takes editing them.
         Need(Permissions.SiteProgress.Lock, Permissions.SiteProgress.Edit);
 
+        // A claim is marked against the project's WIR-approved floors; an LPO names a project and a client.
+        Need(Permissions.ProgressClaims.Edit, Permissions.SiteProgress.View);
+        Need(Permissions.ProgressClaims.Lpos, Permissions.SiteProgress.View, Permissions.Invoices.View);
+        // Certifying a claim leads straight to its tax invoice.
+        Need(Permissions.ProgressClaims.Certify, Permissions.Invoices.Create);
+
         // Nobody changes pay they cannot see.
         Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);
         // Payroll reports contain individual salaries. Removing salary visibility must remove these routes too.

@@ -13,6 +13,7 @@ import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
+import { InnerCrumbProvider } from "./InnerCrumb";
 import { activeNavItem, navItemsFor, isHiddenOnPhone } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
 import { NotOnPhone } from "./NotOnPhone";
@@ -172,8 +173,10 @@ export function Layout() {
         {/* "relative" keeps screen-reader-only elements inside this scroll area, so focusing one cannot scroll the whole app. */}
         <div className="relative min-w-0 flex-1 overflow-y-auto">
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-8 outline-none lg:px-8">
-            <Breadcrumbs items={tabs} />
-            {page}
+            <InnerCrumbProvider>
+              <Breadcrumbs items={tabs} />
+              {page}
+            </InnerCrumbProvider>
           </main>
         </div>
       </div>

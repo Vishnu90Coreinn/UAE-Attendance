@@ -2632,6 +2632,292 @@ namespace HrPayroll.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressClaim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CertifiedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateOnly?>("CertifiedDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("CertifiedQty1")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal?>("CertifiedQty2")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<DateTime?>("CertifiedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("ClaimDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("ClaimMonth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("InvoiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LpoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PcRef")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SnapshotJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("SubmittedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("LpoId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("ProgressClaims", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgressClaims_Certified", "([CertifiedQty1] IS NULL OR [CertifiedQty1] >= 0) AND ([CertifiedQty2] IS NULL OR [CertifiedQty2] >= 0)");
+                        });
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressClaimLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlignedQty")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClaimId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Floor")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<int>("InstalledQty")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimId", "Floor", "ItemCode")
+                        .IsUnique();
+
+                    b.ToTable("ProgressClaimLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgressClaimLines_Figures", "[AlignedQty] >= 0 AND [InstalledQty] >= 0 AND [Width] > 0 AND [Height] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressItemType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LpoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PerFloor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LpoId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("ProgressItemTypes", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgressItemTypes_Size", "[Width] > 0 AND [Height] > 0 AND [PerFloor] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressLpo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DefaultHeight")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DefaultWidth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FirstSequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("FloorsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("[]");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly?>("LpoDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LpoNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<decimal>("LpoQty")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("OpeningQty1")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("OpeningQty2")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<string>("Reviewer")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("SectionTitle")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Stage1Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("Stage1Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("Stage2Label")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("LpoNumber")
+                        .IsUnique();
+
+                    b.HasIndex("ProjectId");
+
+                    b.ToTable("ProgressLpos", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.PublicHoliday", b =>
                 {
                     b.Property<int>("Id")
@@ -4041,6 +4327,65 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Navigation("Period");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressClaim", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.Invoice", "Invoice")
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("HrPayroll.Api.Data.Entities.ProgressLpo", "Lpo")
+                        .WithMany("Claims")
+                        .HasForeignKey("LpoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Invoice");
+
+                    b.Navigation("Lpo");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressClaimLine", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.ProgressClaim", "Claim")
+                        .WithMany("Lines")
+                        .HasForeignKey("ClaimId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Claim");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressItemType", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.ProgressLpo", "Lpo")
+                        .WithMany("ItemTypes")
+                        .HasForeignKey("LpoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lpo");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressLpo", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.InvoiceClient", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HrPayroll.Api.Data.Entities.SiteProject", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+
+                    b.Navigation("Project");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.PushDevice", b =>
                 {
                     b.HasOne("HrPayroll.Api.Data.Entities.User", "User")
@@ -4245,6 +4590,18 @@ namespace HrPayroll.Api.Data.Migrations
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.PayrollPeriod", b =>
                 {
                     b.Navigation("Details");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressClaim", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.ProgressLpo", b =>
+                {
+                    b.Navigation("Claims");
+
+                    b.Navigation("ItemTypes");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.RecurringJournal", b =>

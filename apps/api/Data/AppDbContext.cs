@@ -35,6 +35,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<SiteProject> SiteProjects => Set<SiteProject>();
     public DbSet<SiteProgressReport> SiteProgressReports => Set<SiteProgressReport>();
     public DbSet<SiteProgressFloor> SiteProgressFloors => Set<SiteProgressFloor>();
+    public DbSet<ProgressLpo> ProgressLpos => Set<ProgressLpo>();
+    public DbSet<ProgressItemType> ProgressItemTypes => Set<ProgressItemType>();
+    public DbSet<ProgressClaim> ProgressClaims => Set<ProgressClaim>();
+    public DbSet<ProgressClaimLine> ProgressClaimLines => Set<ProgressClaimLine>();
 
     // Office employees (Phase 3, stages 1 and 2).
     public DbSet<StaffPunch> StaffPunches => Set<StaffPunch>();

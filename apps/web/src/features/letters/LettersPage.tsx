@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, Loader2, Search } from "lucide-react";
 import { letterTypeLabel, LETTER_TYPES, getLetter, listLetters, type LetterRecord, type LetterSummary, type LetterType } from "../../api/letters";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { useAuth } from "../../contexts/AuthContext";
+import { useInnerView } from "../../utils/useInnerView";
 import { LoadingState, Button, Card, EmptyState, Input, PageHeader, Select, Table, TableScroll, Td, Th, THead, TRow, cx } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { messageOf, usePdfDownload } from "./letterUi";
@@ -246,29 +248,40 @@ export function LettersPage() {
     canOpen: can(user, "letters.download"),
   };
   const [tab, setTab] = useState<Tab>("requests");
-  const [opened, setOpened] = useState<LetterRecord | null>(null);
+  // The open letter lives in the address (?letter=<id>), so the browser's Back button returns to the list.
+  const [letterParam, openLetter, closeLetter] = useInnerView("letter");
+  const letterId = Number(letterParam) || null;
+  const [loaded, setLoaded] = useState<LetterRecord | null>(null);
+  const opened = letterId && loaded?.id === letterId ? loaded : null;
   const [openError, setOpenError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!letterId || loaded?.id === letterId) return;
+    let cancelled = false;
+    setOpenError(null);
+    getLetter(letterId).then((found) => { if (!cancelled) setLoaded(found); })
+      .catch((e: unknown) => { if (!cancelled) { setOpenError(messageOf(e)); closeLetter(); } });
+    return () => { cancelled = true; };
+  }, [letterId, loaded?.id, closeLetter]);
+  useInnerCrumb(letterId ? opened?.refNo ?? "Letter" : null, closeLetter);
   // Where the requests list puts "New request": level with the page title, while the list keeps the state it opens.
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
 
-  async function open(id: number) {
+  function open(id: number) {
     setOpenError(null);
-    try {
-      setOpened(await getLetter(id));
-    } catch (e) {
-      setOpenError(messageOf(e));
-    }
+    openLetter(String(id));
   }
 
   useEffect(() => {
     if (!roles.canOpen && tab === "issued") setTab("requests");
   }, [roles.canOpen, tab]);
 
+  if (letterId && !opened && !openError) return <LoadingState label="Opening the letter..." />;
+
   if (opened) {
     return (
       <div className="letters-page">
         {desktop ? <PageHeader title="HR Letters" description="Approved certificates and letters." /> : <div className="mb-5"><PhoneTitle title="HR Letters" /></div>}
-        <LetterDetail record={opened} onBack={() => setOpened(null)} backLabel="Back to letters" />
+        <LetterDetail record={opened} onBack={closeLetter} backLabel="Back to letters" />
       </div>
     );
   }

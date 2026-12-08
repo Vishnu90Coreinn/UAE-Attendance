@@ -121,6 +121,15 @@ public static class Permissions
         public const string Delete = "progress.delete";
     }
 
+    public static class ProgressClaims
+    {
+        public const string View = "claims.view";
+        public const string Export = "claims.export";
+        public const string Edit = "claims.edit";
+        public const string Certify = "claims.certify";
+        public const string Lpos = "claims.lpos";
+    }
+
     public static class Finance
     {
         public const string OverviewView = "finance.overview.view";
@@ -262,6 +271,11 @@ public static class Permissions
         new(SiteProgress.Lock, "Site Progress", "Lock or unlock floors"),
         new(SiteProgress.Projects, "Site Progress", "Add or change projects"),
         new(SiteProgress.Delete, "Site Progress", "Delete a day's report"),
+        new(ProgressClaims.View, "Progress Claims", "See LPOs and progress claims"),
+        new(ProgressClaims.Export, "Progress Claims", "Download progress invoices and BOQ annexes"),
+        new(ProgressClaims.Edit, "Progress Claims", "Mark installed shutters and submit claims"),
+        new(ProgressClaims.Certify, "Progress Claims", "Record certificates and create the tax invoice"),
+        new(ProgressClaims.Lpos, "Progress Claims", "Add or change LPOs and shutter types"),
         new(Finance.OverviewView, "Finance: Overview", "See the finance overview"),
         new(Finance.AccountsView, "Finance: Accounts", "See accounts and balances"),
         new(Finance.AccountsManage, "Finance: Accounts", "Add or change accounts"),

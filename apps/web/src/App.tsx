@@ -39,6 +39,9 @@ const LeavePage = lazy(() =>
 const InvoicesPage = lazy(() =>
   import("./features/invoices/InvoicesPage").then((m) => ({ default: m.InvoicesPage })),
 );
+const ProgressClaimsPage = lazy(() =>
+  import("./features/claims/ProgressClaimsPage").then((m) => ({ default: m.ProgressClaimsPage })),
+);
 const LettersPage = lazy(() =>
   import("./features/letters/LettersPage").then((m) => ({ default: m.LettersPage })),
 );
@@ -122,7 +125,7 @@ const SettingsPage = lazy(() =>
 );
 
 /** The screens that show money or charts: moving between them fades the new one in. */
-const MONEY_SCREENS = /^\/(dashboard|finance(?!\/setup)(\/|$)|my-expenses|invoices|payroll|staff-payroll|deductions)/;
+const MONEY_SCREENS = /^\/(dashboard|finance(?!\/setup)(\/|$)|my-expenses|invoices|progress-claims|payroll|staff-payroll|deductions)/;
 
 /** One loading state for every lazily loaded screen, shown inside the layout so the navigation stays in place. */
 function Screens() {
@@ -242,6 +245,14 @@ function AppRoutes() {
               element={
                 <RequirePermission anyOf={["invoices.view"]}>
                   <InvoicesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="progress-claims"
+              element={
+                <RequirePermission anyOf={["claims.view"]}>
+                  <ProgressClaimsPage />
                 </RequirePermission>
               }
             />

@@ -128,6 +128,7 @@ describe("Layout on a phone", () => {
       ["Bills", "/finance/bills"],
       ["Income", "/finance/income"],
       ["Tax Invoices", "/invoices"],
+      ["Progress Claims", "/progress-claims"],
       ["Petty Cash", "/finance/petty-cash"],
       ["Cheques", "/finance/cheques"],
       ["Vouchers", "/finance/vouchers"],

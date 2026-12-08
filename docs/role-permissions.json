@@ -118,7 +118,12 @@
     "settings.view",
     "settings.company",
     "settings.documents",
-    "settings.staff"
+    "settings.staff",
+    "claims.view",
+    "claims.export",
+    "claims.edit",
+    "claims.certify",
+    "claims.lpos"
   ],
   "Manager": [
     "dashboard.view",
@@ -235,7 +240,12 @@
     "settings.view",
     "settings.company",
     "settings.documents",
-    "settings.staff"
+    "settings.staff",
+    "claims.view",
+    "claims.export",
+    "claims.edit",
+    "claims.certify",
+    "claims.lpos"
   ],
   "Supervisor": [
     "workers.view",
@@ -326,7 +336,9 @@
     "finance.setup.taxPeriod",
     "finance.setup.monthLock",
     "finance.setup.staff",
-    "finance.setup.numbering"
+    "finance.setup.numbering",
+    "claims.view",
+    "claims.export"
   ],
   "Viewer": [
     "dashboard.view",
@@ -368,7 +380,9 @@
     "finance.books.view",
     "finance.books.export",
     "finance.reports.view",
-    "finance.reports.export"
+    "finance.reports.export",
+    "claims.view",
+    "claims.export"
   ],
   "Employee": []
 }

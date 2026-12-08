@@ -15,6 +15,8 @@ import {
 import { letterTypeLabel, LETTER_TYPES, type LetterType } from "../../api/letters";
 import { listWorkers, type Worker } from "../../api/workers";
 import { Dialog } from "../../components/Dialog";
+import { useInnerCrumb } from "../../components/InnerCrumb";
+import { useInnerView } from "../../utils/useInnerView";
 import { LoadingState, Button, Card, EmptyState, Select, StatusBadge, Table, TableScroll, Td, Textarea, Th, THead, TRow } from "../../ui";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
 import { fieldErrorsOf, messageOf, usePdfDownload } from "./letterUi";
@@ -347,7 +349,11 @@ export function RequestsPanel({ roles, defaultStatus, headerSlot }: { roles: Req
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [raising, setRaising] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // The open request lives in the address (?request=<id>), so the browser's Back button returns to the list.
+  const [requestParam, openRequest, closeRequest] = useInnerView("request");
+  const openId = Number(requestParam) || null;
+  const setOpenId = useCallback((id: number | null) => { if (id) openRequest(String(id)); else if (requestParam) closeRequest(); }, [requestParam, openRequest, closeRequest]);
+  useInnerCrumb(openId ? "Request" : null, closeRequest);
   const [notice, setNotice] = useState<string | null>(null);
   const { pending, error: pdfError, download } = usePdfDownload();
   const first = useRef(true);
