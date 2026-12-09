@@ -137,4 +137,12 @@ describe("claiming a shutter whole", () => {
     const before = earlierMap([{ floor: "14", itemCode: "CW01", aligned: 2, installed: 1 }]);
     expect(claimWhole(before, "14", { CW01: { aligned: 0, installed: 1 } })).toEqual({ CW01: { aligned: 0, installed: 1 } });
   });
+
+  it("matches earlier aligned-only shutters across the floor, whichever type is installed now", () => {
+    // 8 aligned and 4 installed earlier on floor 14: 4 are aligned only. Installing 14 now aligns just 10 more.
+    const before = earlierMap([{ floor: "14", itemCode: "CW01", aligned: 4, installed: 4 }, { floor: "14", itemCode: "CW02", aligned: 4, installed: 0 }]);
+    const marked = claimWhole(before, "14", { CW05: { aligned: 0, installed: 8 }, CW06: { aligned: 0, installed: 6 } });
+    expect(marked.CW05.aligned + marked.CW06.aligned).toBe(10);
+    expect(marked.CW05.installed + marked.CW06.installed).toBe(14);
+  });
 });
