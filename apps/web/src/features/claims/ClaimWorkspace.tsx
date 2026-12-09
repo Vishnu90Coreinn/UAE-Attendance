@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Copy, Eraser, FileDown, FileText, Layers, Link2, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Check, CheckCheck, ChevronDown, ChevronsDownUp, ChevronsUpDown, Eraser, FileDown, FileText, Layers, Link2, Lock, Plus, RotateCcw, Save, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   createClaimTaxInvoice, deleteClaim, getClaim, getClaimPdf, getLpoFloors, monthLabel, reopenClaim, submitClaim, updateClaim,
@@ -7,7 +7,7 @@ import {
 } from "../../api/progressClaims";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
-import { Button, Card, IconButton, Input, LoadingState, Select, StatusBadge, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
+import { Button, Card, IconButton, Input, LoadingState, Select, StatusBadge, cx, notify } from "../../ui";
 import { downloadFile } from "../invoices/download";
 import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
@@ -15,7 +15,7 @@ import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import { LinkInvoiceDialog } from "./LinkInvoiceDialog";
 import {
-  areaOf, claimTone, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, siteCap,
+  areaOf, claimTone, claimWhole, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, liveFigures, restOfFloor, siteCap,
   type SiteCount,
   type Cell, type Grid, type Stage,
 } from "./claimMath";
@@ -60,7 +60,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   const [claimDate, setClaimDate] = useState("");
   const [claimMonth, setClaimMonth] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [stage, setStage] = useState<Stage>("aligned");
+  // A shutter is claimed whole: one count a type, kept as installed, with aligned following it (see claimWhole).
+  const stage: Stage = "installed";
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState<"delete" | "submit" | "reopen" | null>(null);
@@ -105,7 +106,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   const sites = useMemo(() => new Map<string, SiteCount>((floorsInfo?.approved ?? []).map((f) => [f.floor.toLowerCase(), { frames: f.frames, shutters: f.shutters }])), [floorsInfo]);
   const siteOf = (floor: string) => sites.get(floor.toLowerCase());
   const marked = gridAreas(grid, types);
-  const units = { aligned: marked.alignedUnits, installed: marked.installedUnits };
   const earlier = useMemo(() => earlierMap(claim?.earlier ?? []), [claim]);
   const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()));
   const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor))).map((f) => f.floor);
@@ -114,7 +114,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   if (!claim || !figures) return <LoadingState label="Loading the claim" rows={8} />;
 
   const setCell = (floor: string, code: string, value: number) => {
-    setGrid((g) => ({ ...g, [floor]: { ...g[floor], [code]: { ...(g[floor]?.[code] ?? { aligned: 0, installed: 0 }), [stage]: value } } }));
+    setGrid((g) => ({ ...g, [floor]: claimWhole(earlier, floor, { ...g[floor], [code]: { aligned: 0, installed: value } }) }));
     setDirty(true);
   };
   const addFloors = (names: string[]) => {
@@ -136,12 +136,9 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
   };
   const toggle = (floor: string) => setOpen((o) => { const n = new Set(o); if (n.has(floor)) n.delete(floor); else n.add(floor); return n; });
   const allOpen = floors.length > 0 && floors.every((f) => open.has(f));
-  // Both stages at once: a month's claim usually has frames aligned and shutters installed, and filling only the stage on
-  // screen left installation at nothing on a claim that went out.
   const fillRest = (names: string[]) => change(names, (floor, marks) =>
-    restOfFloor(lpo, earlier, floor, restOfFloor(lpo, earlier, floor, marks, "aligned", siteOf(floor)), "installed", siteOf(floor)));
-  const copyAligned = (names: string[]) => change(names, (floor, marks) => installAligned(lpo, earlier, floor, marks, siteOf(floor)));
-  const clearFloor = (floor: string) => change([floor], (_, marks) => Object.fromEntries(Object.entries(marks ?? {}).map(([c, cell]) => [c, { ...cell, [stage]: 0 }])));
+    claimWhole(earlier, floor, restOfFloor(lpo, earlier, floor, marks, "installed", siteOf(floor))));
+  const clearFloor = (floor: string) => change([floor], () => ({}));
 
   async function run<T>(label: string, action: () => Promise<T>, after: (value: T) => void) {
     setBusy(label);
@@ -233,21 +230,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
                 {editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
               </p>
             </div>
-            <div className={cx(segmentGroupClass, "flex w-full flex-nowrap sm:ml-auto sm:w-auto")} role="group" aria-label="Stage shown">
-              {(["aligned", "installed"] as const).map((s) => {
-                const label = s === "aligned" ? lpo.stage1Label : lpo.stage2Label;
-                const share = s === "aligned" ? lpo.stage1Percent : 100 - lpo.stage1Percent;
-                return (
-                  <button key={s} type="button" aria-pressed={stage === s} title={`${share}% ${label}`}
-                    className={cx(segmentClass(stage === s), "min-w-0 flex-1 py-1.5 text-left leading-tight sm:flex-none sm:text-center")} onClick={() => setStage(s)}>
-                    <span className="tabular-nums">{share}%</span> {label}
-                    <span className={cx("ml-1.5 inline-block rounded-full px-1.5 text-xs font-semibold tabular-nums",
-                      stage === s ? "bg-white/20" : units[s] === 0 && units[s === "aligned" ? "installed" : "aligned"] > 0 ? "bg-amber-100 text-amber-900" : "bg-ink-100 text-ink-600")}
-                      aria-label={`${units[s]} marked`}>{units[s]}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           {editable && (
@@ -270,15 +252,9 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
                 Add {withWork.length || ""} approved floor{withWork.length === 1 ? "" : "s"}
               </Button>
               <Button variant="secondary" size="sm" icon={CheckCheck} disabled={floors.length === 0} onClick={() => fillRest(floors)}
-                title="Marks both stages on every floor: frames aligned and shutters installed, up to what Site Progress counts">
+                title="Claims every shutter still open on each floor, up to what Site Progress counts">
                 Fill the rest
               </Button>
-              {stage === "installed" && (
-                <Button variant="secondary" size="sm" icon={Copy} disabled={floors.length === 0} onClick={() => copyAligned(floors)}
-                  title="Marks everything aligned, now or before, as installed">
-                  Install what is aligned
-                </Button>
-              )}
             </div>
           )}
 
@@ -297,7 +273,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
             </div>
           ) : (
             <FloorList floors={floors} grid={grid} lpo={lpo} stage={stage} editable={editable} approved={approved} sites={sites} earlier={earlier}
-              open={open} onToggle={toggle} onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onCopyAligned={(f) => copyAligned([f])} onClear={clearFloor} />
+              open={open} onToggle={toggle} onCell={setCell} onRemove={removeFloor} onFillRest={(f) => fillRest([f])} onClear={clearFloor} />
           )}
         </Card>
 
@@ -357,7 +333,6 @@ interface FloorListProps {
   onCell: (floor: string, code: string, value: number) => void;
   onRemove: (floor: string) => void;
   onFillRest: (floor: string) => void;
-  onCopyAligned: (floor: string) => void;
   onClear: (floor: string) => void;
 }
 
@@ -365,7 +340,7 @@ interface FloorListProps {
  * One row per floor: a strip with a tick for each shutter type (marked, partly marked, open, or claimed before), how many
  * are marked of what is left, and the floor's quick actions. Opening a floor shows a box per type to count by hand.
  */
-function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlier, open, onToggle, onCell, onRemove, onFillRest, onCopyAligned, onClear }: FloorListProps) {
+function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlier, open, onToggle, onCell, onRemove, onFillRest, onClear }: FloorListProps) {
   const sizes = new Map(lpo.itemTypes.map((t) => [t.code, t]));
   const codes = floorCodes(lpo);
   let totalUnits = 0, totalArea = 0;
@@ -408,8 +383,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
           {editable && (
             <span className={cx("ml-auto items-center gap-0.5", isOpen ? "flex" : "hidden sm:flex")}>
               <Button variant="ghost" size="sm" icon={CheckCheck} disabled={!hasWorkLeft(lpo, earlier, floor, site)} onClick={() => onFillRest(floor)}
-                title="Marks both stages on this floor, up to what Site Progress counts">Fill rest</Button>
-              {stage === "installed" && <Button variant="ghost" size="sm" icon={Copy} onClick={() => onCopyAligned(floor)}>Install aligned</Button>}
+                title="Claims every shutter still open on this floor, up to what Site Progress counts">Fill rest</Button>
               <IconButton icon={Eraser} label={`Clear ${floor}`} disabled={units === 0} onClick={() => onClear(floor)} />
               <IconButton icon={X} label={`Remove ${floor}`} onClick={() => onRemove(floor)} />
             </span>
@@ -419,7 +393,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
           <div id={panelId} className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2 px-4 pb-4">
             {codes.map((code) => {
               const value = marks?.[code]?.[stage] ?? 0;
-              const left = leftOf(lpo, earlier, floor, code, stage);
+              const claimed = earlierOf(earlier, floor, code)[stage];
               const t = sizes.get(code);
               const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
               const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
@@ -430,7 +404,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
                   </label>
                   {editable ? (
                     <input id={id} type="number" min={0} max={999} inputMode="numeric"
-                      aria-label={`${floor} ${code} ${stage}`}
+                      aria-label={`${floor} ${code}`}
                       value={value === 0 ? "" : value} placeholder="0" onFocus={(e) => e.target.select()}
                       onChange={(e) => onCell(floor, code, Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))}
                       className={cx(
@@ -441,7 +415,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
                   ) : (
                     <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
                   )}
-                  <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">{left > 0 ? `of ${left}` : "claimed"}</p>
+                  <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">{claimed > 0 ? `${claimed} before` : " "}</p>
                 </div>
               );
             })}
@@ -471,21 +445,20 @@ function ShutterStrip({ codes, lpo, earlier, floor, marks, stage }: {
 }) {
   let done = 0, before = 0;
   const ticks = codes.map((code) => {
-    const left = leftOf(lpo, earlier, floor, code, stage);
     const value = marks?.[code]?.[stage] ?? 0;
-    const kind = left === 0 ? "before" : value >= left ? "full" : value > 0 ? "part" : "open";
+    const claimed = earlierOf(earlier, floor, code)[stage];
+    const kind = value > 0 ? "full" : claimed > 0 ? "before" : "open";
     if (kind === "full") done++;
     if (kind === "before") before++;
-    return { code, kind, value, left };
+    return { code, kind, value, claimed };
   });
   return (
     <span className="flex h-6 min-w-0 flex-1 items-center gap-[2px]" role="img"
-      aria-label={`${done} of ${codes.length} types marked in full${before ? `, ${before} claimed before` : ""}`}>
+      aria-label={`${done} of ${codes.length} types marked${before ? `, ${before} claimed before` : ""}`}>
       {ticks.map((t) => (
-        <span key={t.code} title={`${t.code}: ${t.kind === "before" ? "claimed before" : `${t.value} of ${t.left}`}`}
+        <span key={t.code} title={`${t.code}: ${t.value} now${t.claimed > 0 ? `, ${t.claimed} claimed before` : ""}`}
           className={cx("h-full min-w-[3px] max-w-3 flex-1 rounded-[2px]",
             t.kind === "full" && "bg-brand-500",
-            t.kind === "part" && "bg-brand-200",
             t.kind === "before" && "bg-ink-300",
             t.kind === "open" && "border border-ink-200 bg-white")} />
       ))}
@@ -586,7 +559,7 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
       <dl className="space-y-1.5 p-4 text-sm tabular-nums">
         <div className="flex justify-between"><dt className="text-ink-600">LPO value</dt><dd className="text-ink-900">{formatMoney(figures.lpoAmount)}</dd></div>
         <div className="flex justify-between"><dt className="text-ink-600">Certified before</dt><dd className="text-ink-900">{formatMoney(figures.paidAmount)}</dd></div>
-        <div className="flex justify-between"><dt className="text-ink-600">Units this claim</dt><dd className="text-ink-900">{figures.alignedUnits} aligned · {figures.installedUnits} installed</dd></div>
+        <div className="flex justify-between"><dt className="text-ink-600">Units this claim</dt><dd className="text-ink-900">{figures.installedUnits} shutters</dd></div>
         <div className="flex justify-between"><dt className="text-ink-600">LPO quantity</dt><dd className="text-ink-900">{qty(lpo.lpoQty)} m²</dd></div>
       </dl>
     </Card>

@@ -139,6 +139,9 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
     /// number. The counter is read under an update lock inside a serialisable transaction so two automatic issues can never
     /// share or skip a number. A typed number is checked for being unused and does not move the counter.
     /// </summary>
+    /// <summary>The automatic number for a counter value, shared by issuing and by the number a progress claim keeps ahead.</summary>
+    public static string FormatNumber(int next) => "INV-" + next.ToString("000000", CultureInfo.InvariantCulture);
+
     public async Task<DocumentResult> IssueAsync(int id, string? typedNumber, CancellationToken ct)
     {
         var typed = (typedNumber ?? "").Trim();
@@ -171,8 +174,19 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
             }
             else
             {
-                invoice.Number = "INV-" + settings.NextInvoiceNumber.ToString("000000", CultureInfo.InvariantCulture);
-                settings.NextInvoiceNumber++;
+                var reserved = await db.ProgressClaims.Where(c => c.InvoiceId == id && c.ReservedInvoiceNumber != null).Select(c => c.ReservedInvoiceNumber).FirstOrDefaultAsync(ct);
+                if (reserved is not null)
+                {
+                    // The number the client already saw on the progress invoice.
+                    if (await db.Invoices.AnyAsync(i => i.Number == reserved && i.Id != id, ct))
+                        return new(409, Message: $"The number {reserved} kept for this claim is already used by another invoice. Type another number to issue with.");
+                    invoice.Number = reserved;
+                }
+                else
+                {
+                    invoice.Number = FormatNumber(settings.NextInvoiceNumber);
+                    settings.NextInvoiceNumber++;
+                }
             }
             invoice.Status = InvoiceStatuses.Issued;
             invoice.IssuedUtc = Now;
