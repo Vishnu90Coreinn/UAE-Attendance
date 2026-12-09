@@ -25,7 +25,7 @@ export function ProgressClaimsPage() {
   const [lpoId, setLpoId] = useState<number | null>(null);
   const [claims, setClaims] = useState<ClaimSummary[] | null>(null);
   // The open claim lives in the address, so a refresh, the back button or a layout change keeps it open.
-  const [claimParam, openClaim, closeClaim] = useInnerView("claim");
+  const [claimParam, openClaim, closeClaim, discardClaim] = useInnerView("claim");
   const openId = Number(claimParam) || null;
   const setOpenId = useCallback((id: number | null) => {
     if (id) openClaim(String(id)); else if (claimParam) closeClaim();
@@ -113,7 +113,7 @@ export function ProgressClaimsPage() {
         <>
           <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} />
           {openId ? (
-            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onChanged={refresh}
+            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onDeleted={discardClaim} onChanged={refresh}
               onOtherLpo={(id) => { shownLpo.current = id; setLpoId(id); }} />
           ) : (
             <ClaimsTable claims={claims} onOpen={setOpenId} />
