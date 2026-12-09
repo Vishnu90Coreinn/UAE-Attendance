@@ -382,7 +382,9 @@ public sealed class ProgressClaimPdf
             textLeft = Left + 82;
         }
         var y = top - 11;
-        foreach (var l in cv.Wrap(p.CompanyName, 280, 11.5, true)) { cv.Text(l, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
+        // The name wraps before the document title on the right, so a long company name never runs into it.
+        var nameWidth = Math.Clamp(right - cv.Width(title, 16, true) - 16 - textLeft, 120, 280);
+        foreach (var l in cv.Wrap(p.CompanyName, nameWidth, 11.5, true)) { cv.Text(l, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
         foreach (var l in new[]
                  {
                      p.CompanySubtitle, p.CompanyMobile.Length > 0 ? "Mobile: " + p.CompanyMobile : "", p.CompanyEmail.Length > 0 ? "Email: " + p.CompanyEmail : "",
