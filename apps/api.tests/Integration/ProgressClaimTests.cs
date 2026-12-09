@@ -244,7 +244,8 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
             var application = document.GetPage(2);
             Assert.True(application.Height > application.Width);
             Assert.Contains("PAYMENTAPPLICATION", application.Text.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("PANo.0001", application.Text.Replace(" ", ""), StringComparison.Ordinal);
+            Assert.Matches(@"InvoiceNo\.INV-[0-9]{6}", application.Text.Replace(" ", ""));
+            Assert.DoesNotContain("PANo", application.Text.Replace(" ", ""), StringComparison.Ordinal);
             Assert.Contains("BOQ", string.Concat(document.GetPages().Skip(2).Select(p => p.Text)), StringComparison.OrdinalIgnoreCase);
             Assert.True(document.GetPage(3).Height > document.GetPage(3).Width);
         }
