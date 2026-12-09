@@ -98,6 +98,12 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(111767.04m, tax.GetProperty("total").GetDecimal());
         Assert.Equal(HttpStatusCode.Conflict, (await api.PostAsync($"/api/progress-claims/{october}/tax-invoice", new { }, s.Manager)).StatusCode);
 
+        // The progress invoice printed the number kept at submission, and the tax invoice is issued under that same number.
+        var reserved = submitted.GetProperty("reservedInvoiceNumber").GetString();
+        Assert.Matches(@"^INV-[0-9]{6}$", reserved);
+        var issuedTax = await Json(await api.PostAsync($"/api/invoices/{tax.GetProperty("id").GetInt32()}/issue", new { }, s.Manager));
+        Assert.Equal(reserved, issuedTax.GetProperty("number").GetString());
+
         var november = await NewClaimAsync(s);
         var marked = await Json(await MarkAsync(s, november, November(), "2026-11"));
         Assert.Equal("PI-00002", marked.GetProperty("number").GetString());

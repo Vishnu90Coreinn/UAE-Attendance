@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text.Json;
 using HrPayroll.Api.Data;
@@ -444,13 +445,23 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         var settings = await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct);
         var parties = Parties(claim.Lpo, settings);
         claim.SnapshotJson = JsonSerializer.Serialize(new ClaimSnapshot(figures, parties), JsonOptions);
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        if (claim.ReservedInvoiceNumber is null)
+        {
+            // Keep the next tax invoice number now: the progress invoice prints it, and the tax invoice raised after the
+            // certificate is issued under the same number. A reopened and resubmitted claim keeps its number.
+            var counter = await db.DocumentSettings.FromSqlRaw("SELECT * FROM DocumentSettings WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1").SingleAsync(ct);
+            claim.ReservedInvoiceNumber = InvoiceService.FormatNumber(counter.NextInvoiceNumber);
+            counter.NextInvoiceNumber++;
+        }
         claim.Status = ProgressClaimStatuses.Submitted;
         claim.SubmittedUtc = Now;
         claim.SubmittedBy = Actor;
         claim.UpdatedUtc = Now;
         audit.Write("ProgressClaimSubmitted", entityType: nameof(ProgressClaim), entityId: Id(id),
-            details: new { number = Number(claim.Sequence), figures.SubTotal, figures.Vat, figures.Total });
+            details: new { number = Number(claim.Sequence), figures.SubTotal, figures.Vat, figures.Total, invoiceNumber = claim.ReservedInvoiceNumber });
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetClaimAsync(id, ct);
     }
 
@@ -642,7 +653,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             .ToList();
         return new(claim.Id, claim.LpoId, Number(claim.Sequence), claim.Status, claim.ClaimDate, Month(claim.ClaimMonth), lines, figures, parties,
             claim.SubmittedUtc, claim.SubmittedBy, claim.PcRef, claim.CertifiedDate, claim.CertifiedQty1, claim.CertifiedQty2, Certified(lpo, claim),
-            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc, earlier);
+            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc, earlier, claim.ReservedInvoiceNumber);
     }
 
     private IQueryable<ProgressLpo> LposQuery() =>

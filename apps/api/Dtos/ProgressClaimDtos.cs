@@ -93,4 +93,4 @@ public sealed record ProgressClaimResponse(
     ProgressClaimFigures Figures, ProgressClaimParties Parties, DateTime? SubmittedUtc, string? SubmittedBy,
     string PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2, decimal? CertifiedAmount,
     int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus, string CreatedBy, DateTime UpdatedUtc,
-    IReadOnlyList<ProgressEarlierCount> Earlier);
+    IReadOnlyList<ProgressEarlierCount> Earlier, string? ReservedInvoiceNumber = null);

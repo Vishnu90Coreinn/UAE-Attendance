@@ -80,7 +80,7 @@ public sealed class ProgressClaimPdf
         Pair(cv, "Project", p.ProjectName, Left + 10, y - 28, 330);
         Pair(cv, "LPO reference", p.LpoNumber, Left + 10, y - 42, 330);
         Pair(cv, "Date", claim.ClaimDate.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture), 470, y - 14, 300);
-        Pair(cv, "Invoice no.", claim.Number, 470, y - 28, 300);
+        Pair(cv, "Invoice no.", claim.InvoiceNumber ?? claim.ReservedInvoiceNumber ?? claim.Number, 470, y - 28, 300);
         Pair(cv, "Claim month", MonthName(claim.ClaimMonth), 470, y - 42, 300);
         y -= 66;
 
@@ -286,24 +286,25 @@ public sealed class ProgressClaimPdf
         y -= 18;
         y = BoqHeader(cv, y);
 
-        // A type marked for both stages is one row at the full rate. A type marked for one stage only, or for different counts,
-        // gets a row a stage at that stage's rate, so every row still reads QTY × Area × Unit Rate = Total.
-        var rows = claim.Lines.SelectMany(l =>
+        // One row a shutter type, as the client asks: aligned and installed are not claimed apart, so they are never split into
+        // two rows. QTY is the shutters of that type in the claim; the rate is the blended rate (the full rate when every shutter
+        // is both aligned and installed), so the row still reads QTY x Area x Unit Rate = Total and the rows sum to the invoice.
+        var rows = claim.Lines.Where(l => l.AlignedQty > 0 || l.InstalledQty > 0).Select(l =>
         {
-            if (l.AlignedQty == l.InstalledQty)
-                return l.AlignedQty > 0 ? [(Line: l, Item: l.ItemCode, Qty: l.AlignedQty, Rate: f.TotalRate)] : Array.Empty<(ProgressClaimLineResponse Line, string Item, int Qty, decimal Rate)>();
-            return new[] { (Line: l, Item: $"{l.ItemCode} (aligned)", Qty: l.AlignedQty, Rate: f.Stage1.Rate), (Line: l, Item: $"{l.ItemCode} (installed)", Qty: l.InstalledQty, Rate: f.Stage2.Rate) }
-                .Where(r => r.Qty > 0).ToArray();
+            var qty = Math.Max(l.AlignedQty, l.InstalledQty);
+            var value = ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(l.AlignedQty * l.UnitArea) * f.Stage1.Rate)
+                      + ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(l.InstalledQty * l.UnitArea) * f.Stage2.Rate);
+            var rate = l.AlignedQty == l.InstalledQty ? f.TotalRate : value / (qty * l.UnitArea);
+            return (Line: l, Item: l.ItemCode, Qty: qty, Rate: rate, Value: value);
         }).ToList();
 
         var sl = 0;
         string? floor = null;
         decimal amount = 0;
         var units = 0;
-        foreach (var (l, item, qty, rate) in rows)
+        foreach (var (l, item, qty, rate, value) in rows)
         {
             if (y < 70) { cv = newPage(); y = BoqHeader(cv, 806); floor = null; }
-            var value = ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(qty * l.UnitArea) * rate);
             amount += value;
             units += qty;
             var newFloor = !string.Equals(l.Floor, floor, StringComparison.OrdinalIgnoreCase);
