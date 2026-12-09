@@ -1,6 +1,6 @@
 import { BrandLogo } from "./BrandLogo";
 import { useEffect, useState } from "react";
-import { Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COMPANY_NAME, SHORT_NAME } from "../branding";
 import { forgetDeviceOnSignOut } from "../push";
@@ -126,15 +126,6 @@ export function Layout() {
       </a>
 
       <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white px-4">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-          aria-expanded={!sidebarCollapsed}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-        >
-          {sidebarCollapsed ? <PanelLeftOpen aria-hidden="true" size={20} /> : <PanelLeftClose aria-hidden="true" size={20} />}
-        </button>
         <BrandLogo fallback="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
         <div className="min-w-0 max-w-[30rem] shrink">
           <h1 className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
@@ -169,7 +160,18 @@ export function Layout() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} />
+        <div className="relative shrink-0">
+          <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} />
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-expanded={!sidebarCollapsed}
+            className="absolute -right-3 top-5 z-10 inline-flex size-7 items-center justify-center rounded-full border border-line bg-white text-ink-500 shadow-sm transition-colors hover:text-ink-900 hover:shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300"
+          >
+            {sidebarCollapsed ? <ChevronRight aria-hidden="true" size={14} /> : <ChevronLeft aria-hidden="true" size={14} />}
+          </button>
+        </div>
         {/* "relative" keeps screen-reader-only elements inside this scroll area, so focusing one cannot scroll the whole app. */}
         <div className="relative min-w-0 flex-1 overflow-y-auto">
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-8 outline-none lg:px-8">
