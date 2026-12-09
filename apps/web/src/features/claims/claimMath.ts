@@ -132,6 +132,18 @@ export function installAligned(lpo: Lpo, map: Map<string, Cell>, floor: string, 
   return next;
 }
 
+/**
+ * A shutter is claimed whole, never aligned and installed apart: each type's installed count stands and its aligned count
+ * follows it, less the shutters already claimed as aligned in an earlier claim, so those are not billed for alignment twice.
+ */
+export function claimWhole(map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined): Record<string, Cell> {
+  return Object.fromEntries(Object.entries(marks ?? {}).map(([code, cell]) => {
+    const before = earlierOf(map, floor, code);
+    const carried = Math.max(0, before.aligned - before.installed);
+    return [code, { aligned: Math.max(0, cell.installed - carried), installed: cell.installed }];
+  }));
+}
+
 /** True when a floor still has shutters to claim in either stage, within what Site Progress counts on it. */
 export function hasWorkLeft(lpo: Lpo, map: Map<string, Cell>, floor: string, site?: SiteCount): boolean {
   return floorLeft(lpo, map, floor, "aligned", site) > 0 || floorLeft(lpo, map, floor, "installed", site) > 0;

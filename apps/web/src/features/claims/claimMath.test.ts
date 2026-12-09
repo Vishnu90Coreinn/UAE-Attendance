@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClaimFigures, Lpo, StageFigures } from "../../api/progressClaims";
-import { claimTone, earlierMap, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
+import { claimTone, claimWhole, earlierMap, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
 
 const types = [{ code: "CW01", width: 2400, height: 3300, perFloor: 1 }, { code: "CW02", width: 2400, height: 3300, perFloor: 1 }];
 
@@ -121,5 +121,18 @@ describe("site progress counts", () => {
     const aligned = Object.fromEntries(codes.map((code) => [code, { aligned: 1, installed: 0 }]));
     const marks = installAligned(lpo, none, "14", aligned, { frames: 26, shutters: 20 });
     expect(total(marks, "installed")).toBe(20);
+  });
+});
+
+describe("claiming a shutter whole", () => {
+  it("counts a shutter once, aligned and installed together", () => {
+    const none = earlierMap([]);
+    expect(claimWhole(none, "14", { CW01: { aligned: 0, installed: 3 } })).toEqual({ CW01: { aligned: 3, installed: 3 } });
+  });
+
+  it("does not bill alignment again for shutters aligned in an earlier claim", () => {
+    // 2 of CW01 were aligned before and 1 of those installed: 1 is already billed as aligned only.
+    const before = earlierMap([{ floor: "14", itemCode: "CW01", aligned: 2, installed: 1 }]);
+    expect(claimWhole(before, "14", { CW01: { aligned: 0, installed: 1 } })).toEqual({ CW01: { aligned: 0, installed: 1 } });
   });
 });
