@@ -17,7 +17,7 @@ import { VoidDialog } from "./VoidDialog";
 import { saveBlob } from "../payroll/downloadPdf";
 import { entriesCsv } from "./entriesCsv";
 import { formatDay, formatMoney, parseMoneyInput, todayInUae } from "./financeFormat";
-import { EntryWorkspace, type EntryView, type FilterChip } from "./EntryWorkspace";
+import { EntryWorkspace, type EntryLayout, type EntryView, type FilterChip } from "./EntryWorkspace";
 import { EntryDetails } from "./EntryDetails";
 
 type Preset = "month" | "30" | "year" | "all";
@@ -37,6 +37,17 @@ function presetRange(preset: Preset): { from: string; to: string } {
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
+
+const LAYOUT_KEY = "hrpayroll.entriesLayout";
+function initialLayout(): EntryLayout {
+  try {
+    const saved = localStorage.getItem(LAYOUT_KEY);
+    if (saved === "table" || saved === "card") return saved;
+  } catch {
+    // Storage may be unavailable; default to table.
+  }
+  return "table";
 }
 
 /** What to say when an entry has no file. Advances and salaries are made by the app: their paper is the signed voucher or the bank's report. */
@@ -189,6 +200,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const [correcting, setCorrecting] = useState<FinEntry | null>(null);
   const [lockedMonths, setLockedMonths] = useState<string[]>([]);
   const [view, setView] = useState<EntryView>("all");
+  const [layout, setLayout] = useState<EntryLayout>(initialLayout);
   const [page, setPage] = useState(1);
   const [details, setDetails] = useState<FinEntry | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -280,6 +292,15 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     setLists((current) => current && { ...current, categories: [...current.categories, category].sort((a, b) => a.name.localeCompare(b.name)) });
   }
 
+  function chooseLayout(next: EntryLayout) {
+    setLayout(next);
+    try {
+      localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // Not persisting is harmless.
+    }
+  }
+
   function choose(next: Preset) {
     const range = presetRange(next);
     setPreset(next);
@@ -347,7 +368,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     <section className="space-y-4">
       <EntryWorkspace
         income={income} result={result} period={periodLabel} preset={preset} onPeriod={choose} view={view}
-        onView={next => { setView(next); setPage(1); }} search={search} onSearch={setSearch}
+        onView={next => { setView(next); setPage(1); }} layout={layout} onLayout={chooseLayout} showLayoutToggle={desktop} search={search} onSearch={setSearch}
         filtersOpen={showFilters} onFilters={() => setShowFilters(v => !v)} filters={filters} chips={chips} clearFilters={clearFilters}
         toolsOpen={tools} onTools={() => setTools(v => !v)} canAdd={canAdd && !!lists} canImport={canImport && !!lists}
         onAdd={() => setAdding(true)} onImport={() => setImporting(true)} onExport={() => void downloadCsv()} exporting={exporting}
@@ -369,7 +390,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
         </Card>
       )}
 
-      {result && result.items.length > 0 && (desktop ? (
+      {result && result.items.length > 0 && (desktop && layout === "table" ? (
         <Arrive>
           <Card>
             <TableScroll>
@@ -419,7 +440,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
           </Card>
         </Arrive>
       ) : (
-        <ul className="space-y-3">
+        <ul className={desktop ? "grid gap-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "space-y-3"}>
           {result.items.map((e, index) => (
             <Arrive as="li" order={index} key={e.id}>
               <article aria-label={`${e.party} ${e.entryNo}`} className={cx("rounded-card border border-line p-4 shadow-card", e.status === "Voided" ? "bg-ink-50" : "bg-white")}>

@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Download, FileUp, Lock, MoreHorizontal, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { Download, FileUp, LayoutGrid, Lock, MoreHorizontal, Plus, Search, SlidersHorizontal, TableIcon, X } from "lucide-react";
 import { Button, cx, segmentClass, segmentGroupClass } from "../../ui";
 import { TextField } from "../../components/TextField";
 import type { FinEntryList } from "../../api/finance";
 import { formatMoney } from "./financeFormat";
 
 export type EntryView = "all" | "pending" | "voided";
+export type EntryLayout = "table" | "card";
 export interface FilterChip { label: string; clear: () => void }
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
   onPeriod: (value: "month" | "30" | "year" | "all") => void;
   view: EntryView;
   onView: (view: EntryView) => void;
+  layout: EntryLayout;
+  onLayout: (layout: EntryLayout) => void;
+  showLayoutToggle: boolean;
   search: string;
   onSearch: (value: string) => void;
   filtersOpen: boolean;
@@ -93,6 +97,16 @@ export function EntryWorkspace(p: Props) {
             <Search aria-hidden="true" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-400" />
           </div>
           <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={p.filtersOpen} aria-controls="expense-filters" onClick={p.onFilters}>Filters{p.chips.length > 0 ? ` (${p.chips.length})` : ""}</Button>
+          {p.showLayoutToggle && (
+            <div role="group" aria-label="View" className={cx(segmentGroupClass, "shrink-0")}>
+              <button type="button" aria-pressed={p.layout === "table"} aria-label="Table view" title="Table view" onClick={() => p.onLayout("table")} className={cx(segmentClass(p.layout === "table"), "px-2.5!")}>
+                <TableIcon aria-hidden="true" size={16} />
+              </button>
+              <button type="button" aria-pressed={p.layout === "card"} aria-label="Card view" title="Card view" onClick={() => p.onLayout("card")} className={cx(segmentClass(p.layout === "card"), "px-2.5!")}>
+                <LayoutGrid aria-hidden="true" size={16} />
+              </button>
+            </div>
+          )}
           <div role="group" aria-label="Period" className={cx(segmentGroupClass, "col-span-2 grid w-full grid-cols-4 xl:flex xl:w-auto")}>
             {([{ key: "month", label: "This month" }, { key: "30", label: "30 days" }, { key: "year", label: "This year" }, { key: "all", label: "All time" }] as const).map(v => (
               <button key={v.key} type="button" aria-pressed={p.preset === v.key} onClick={() => p.onPeriod(v.key)} className={cx(segmentClass(p.preset === v.key), "px-2! text-xs! sm:text-sm!")}>{v.label}</button>
