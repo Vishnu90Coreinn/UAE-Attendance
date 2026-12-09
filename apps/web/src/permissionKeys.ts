@@ -12,7 +12,7 @@ export const PERMISSION_KEYS = [
   "invoices.payment.remove", "invoices.clients", "letters.view", "letters.request", "letters.prepareOwn",
   "letters.prepareAll", "letters.prepareEmployee", "letters.approve", "letters.download", "progress.view",
   "progress.export", "progress.edit", "progress.lock", "progress.projects", "progress.delete", "claims.view",
-  "claims.export", "claims.edit", "claims.certify", "claims.lpos",
+  "claims.export", "claims.edit", "claims.certify", "claims.invoice", "claims.lpos",
   "finance.overview.view", "finance.accounts.view", "finance.accounts.manage", "finance.accounts.transfer",
   "finance.expenses.view", "finance.expenses.create", "finance.expenses.edit", "finance.expenses.void",
   "finance.expenses.approve", "finance.expenses.import", "finance.income.view", "finance.income.create",

@@ -130,6 +130,7 @@ public static class Permissions
         public const string Export = "claims.export";
         public const string Edit = "claims.edit";
         public const string Certify = "claims.certify";
+        public const string Invoice = "claims.invoice";
         public const string Lpos = "claims.lpos";
     }
 
@@ -279,8 +280,9 @@ public static class Permissions
         new(SiteProgress.Delete, "Site Progress", "Delete a day's report"),
         new(ProgressClaims.View, "Progress Claims", "See LPOs and progress claims"),
         new(ProgressClaims.Export, "Progress Claims", "Download progress invoices and BOQ annexes"),
-        new(ProgressClaims.Edit, "Progress Claims", "Mark installed shutters and submit claims"),
-        new(ProgressClaims.Certify, "Progress Claims", "Record certificates and create the tax invoice"),
+        new(ProgressClaims.Edit, "Progress Claims", "Mark shutters, submit, reopen or delete a claim"),
+        new(ProgressClaims.Certify, "Progress Claims", "Record the client's certificate"),
+        new(ProgressClaims.Invoice, "Progress Claims", "Create or link the tax invoice for a certified claim"),
         new(ProgressClaims.Lpos, "Progress Claims", "Add or change LPOs and shutter types"),
         new(Finance.OverviewView, "Finance: Overview", "See the finance overview"),
         new(Finance.AccountsView, "Finance: Accounts", "See accounts and balances"),

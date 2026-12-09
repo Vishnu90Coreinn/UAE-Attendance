@@ -19,7 +19,7 @@ const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2,
 /** Progress claims against an LPO: mark the BOQ, send the progress invoice, record what the client certified, raise the tax invoice. */
 export function ProgressClaimsPage() {
   const { user } = useAuth();
-  const rights = { edit: can(user, "claims.edit"), certify: can(user, "claims.certify"), download: can(user, "claims.export"), lpos: can(user, "claims.lpos") };
+  const rights = { edit: can(user, "claims.edit"), certify: can(user, "claims.certify"), invoice: can(user, "claims.invoice"), download: can(user, "claims.export"), lpos: can(user, "claims.lpos") };
   const [lpos, setLpos] = useState<Lpo[] | null>(null);
   // Chosen once the LPOs are loaded, so a remembered LPO that no longer exists is never asked for.
   const [lpoId, setLpoId] = useState<number | null>(null);

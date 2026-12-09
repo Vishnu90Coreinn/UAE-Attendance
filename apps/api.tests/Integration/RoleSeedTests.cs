@@ -81,6 +81,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["claims.export"] = "GET /api/progress-claims/{id}/pdf",
         ["claims.edit"] = "POST /api/progress-claims",
         ["claims.certify"] = "POST /api/progress-claims/{id}/certify",
+        ["claims.invoice"] = "POST /api/progress-claims/{id}/tax-invoice",
         ["claims.lpos"] = "POST /api/progress-lpos",
         ["finance.overview.view"] = "GET /api/finance/dashboard",
         ["finance.accounts.view"] = "GET /api/finance/accounts",

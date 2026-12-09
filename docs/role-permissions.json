@@ -126,6 +126,7 @@
     "claims.export",
     "claims.edit",
     "claims.certify",
+    "claims.invoice",
     "claims.lpos"
   ],
   "Manager": [
@@ -251,6 +252,7 @@
     "claims.export",
     "claims.edit",
     "claims.certify",
+    "claims.invoice",
     "claims.lpos"
   ],
   "Supervisor": [
