@@ -1,0 +1,334 @@
+{
+  "date": "2026-11-26",
+  "role": "Manager",
+  "checks": [
+    {
+      "route": "workers",
+      "width": 390,
+      "innerWidth": 390,
+      "scrollWidth": 521,
+      "overflow": true,
+      "elements": [
+        {
+          "tag": "SELECT",
+          "role": null,
+          "class": "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 border-ink-300 bg-white text-ink-900 active:bg-ink-100 appearance-auto pr-2",
+          "left": 326,
+          "right": 496
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 border-ink-300 bg-white text-ink-900 active:bg-ink-100",
+          "left": 504,
+          "right": 632
+        },
+        {
+          "tag": "SPAN",
+          "role": null,
+          "class": "sr-only",
+          "left": 520,
+          "right": 521
+        }
+      ]
+    },
+    {
+      "route": "workers",
+      "width": 768,
+      "innerWidth": 768,
+      "scrollWidth": 1001,
+      "overflow": true,
+      "elements": [
+        {
+          "tag": "TABLE",
+          "role": null,
+          "class": "block w-full border-collapse text-left text-sm md:table",
+          "left": 97,
+          "right": 1232
+        },
+        {
+          "tag": "THEAD",
+          "role": null,
+          "class": "sr-only md:not-sr-only md:table-header-group",
+          "left": 97,
+          "right": 1232
+        },
+        {
+          "tag": "TR",
+          "role": null,
+          "class": "border-b border-line bg-ink-50/80 text-[0.6875rem] font-semibold uppercase tracking-wider text-ink-500",
+          "left": 97,
+          "right": 1232
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3 xl:whitespace-nowrap",
+          "left": 745,
+          "right": 931
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "group inline-flex items-center gap-1 rounded uppercase tracking-[inherit] hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
+          "left": 757,
+          "right": 834
+        },
+        {
+          "tag": "svg",
+          "role": null,
+          "class": "lucide lucide-arrow-up-down text-ink-300 group-hover:text-ink-500",
+          "left": 822,
+          "right": 834
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 828,
+          "right": 832
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 830,
+          "right": 830
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 823,
+          "right": 827
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 825,
+          "right": 825
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3",
+          "left": 931,
+          "right": 1052
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "group inline-flex items-center gap-1 rounded uppercase tracking-[inherit] hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
+          "left": 943,
+          "right": 1040
+        },
+        {
+          "tag": "svg",
+          "role": null,
+          "class": "lucide lucide-arrow-up-down text-ink-300 group-hover:text-ink-500",
+          "left": 1028,
+          "right": 1040
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1034,
+          "right": 1038
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1036,
+          "right": 1036
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1029,
+          "right": 1033
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1031,
+          "right": 1031
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3",
+          "left": 1052,
+          "right": 1140
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "group inline-flex items-center gap-1 rounded uppercase tracking-[inherit] hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500",
+          "left": 1064,
+          "right": 1126
+        },
+        {
+          "tag": "svg",
+          "role": null,
+          "class": "lucide lucide-arrow-up-down text-ink-300 group-hover:text-ink-500",
+          "left": 1114,
+          "right": 1126
+        }
+      ]
+    },
+    {
+      "route": "progress",
+      "width": 768,
+      "innerWidth": 768,
+      "scrollWidth": 1171,
+      "overflow": true,
+      "elements": [
+        {
+          "tag": "TABLE",
+          "role": null,
+          "class": "payroll-table w-full border-collapse text-left text-sm",
+          "left": 97,
+          "right": 1183
+        },
+        {
+          "tag": "THEAD",
+          "role": null,
+          "class": "border-b border-slate-200 bg-slate-50",
+          "left": 97,
+          "right": 1183
+        },
+        {
+          "tag": "TR",
+          "role": null,
+          "class": "",
+          "left": 97,
+          "right": 1183
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-slate-500",
+          "left": 749,
+          "right": 957
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-slate-500",
+          "left": 957,
+          "right": 1043
+        },
+        {
+          "tag": "TH",
+          "role": null,
+          "class": "px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-slate-500 text-right print:hidden",
+          "left": 1043,
+          "right": 1183
+        },
+        {
+          "tag": "SPAN",
+          "role": null,
+          "class": "sr-only",
+          "left": 1170,
+          "right": 1171
+        },
+        {
+          "tag": "TBODY",
+          "role": null,
+          "class": "divide-y divide-slate-100",
+          "left": 97,
+          "right": 1183
+        },
+        {
+          "tag": "TR",
+          "role": null,
+          "class": "transition-colors hover:bg-slate-50/70",
+          "left": 97,
+          "right": 1183
+        },
+        {
+          "tag": "TD",
+          "role": null,
+          "class": "min-w-52 px-3 py-3",
+          "left": 749,
+          "right": 957
+        },
+        {
+          "tag": "SELECT",
+          "role": null,
+          "class": "h-11 w-full cursor-pointer rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500 md:h-9 print:hidden border-emerald-200 bg-emerald-50 text-emerald-800",
+          "left": 761,
+          "right": 945
+        },
+        {
+          "tag": "TD",
+          "role": null,
+          "class": "max-w-64 break-words px-3 py-3 text-slate-600",
+          "left": 957,
+          "right": 1043
+        },
+        {
+          "tag": "TD",
+          "role": null,
+          "class": "px-3 py-3 print:hidden",
+          "left": 1043,
+          "right": 1183
+        },
+        {
+          "tag": "DIV",
+          "role": null,
+          "class": "flex items-center justify-end gap-1",
+          "left": 1055,
+          "right": 1171
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "inline-flex size-11 items-center justify-center rounded-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 md:size-9 text-ink-600 hover:bg-ink-100 hover:text-ink-900",
+          "left": 1055,
+          "right": 1091
+        },
+        {
+          "tag": "svg",
+          "role": null,
+          "class": "lucide lucide-pencil",
+          "left": 1064,
+          "right": 1082
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1066,
+          "right": 1081
+        },
+        {
+          "tag": "path",
+          "role": null,
+          "class": "",
+          "left": 1075,
+          "right": 1078
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "class": "inline-flex size-11 items-center justify-center rounded-lg transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 md:size-9 text-danger hover:bg-red-50",
+          "left": 1095,
+          "right": 1131
+        },
+        {
+          "tag": "svg",
+          "role": null,
+          "class": "lucide lucide-trash lucide-trash-2",
+          "left": 1104,
+          "right": 1122
+        }
+      ]
+    }
+  ]
+}

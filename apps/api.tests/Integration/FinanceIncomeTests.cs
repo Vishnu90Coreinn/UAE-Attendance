@@ -45,6 +45,26 @@ public class FinanceIncomeTests(ReceiptsFixture api) : IClassFixture<ReceiptsFix
     private async Task<int> AccountAsync(decimal opening = 100m) => (await TestFinance.AddAccountAsync(api.ConnectionString, opening: opening)).Id;
 
     [Fact]
+    public async Task List_IncomeViewsAndPaginationPreserveRecordedTotals()
+    {
+        var account = await AccountAsync();
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Income, 100m);
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Income, 300m);
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Income, 900m, status: FinStatuses.Voided);
+        var token = await ManagerAsync();
+        var page = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/finance/income?accountId={account}&page=2&pageSize=1&sortBy=amount&sortDirection=desc", token));
+        Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.Equal(100m, page.GetProperty("items")[0].GetProperty("amount").GetDecimal());
+        Assert.Equal(400m, page.GetProperty("total").GetDecimal());
+        Assert.Equal(2, page.GetProperty("matchingCount").GetInt32());
+        var voided = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/finance/income?accountId={account}&status=Voided&page=1&pageSize=50", token));
+        Assert.Equal(1, voided.GetProperty("matchingCount").GetInt32());
+        Assert.Equal("Voided", voided.GetProperty("items")[0].GetProperty("status").GetString());
+        Assert.Equal(400m, voided.GetProperty("total").GetDecimal());
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.GetAsync("/api/finance/income?page=0", token)).StatusCode);
+    }
+
+    [Fact]
     public async Task Create_NeedsNoAttachment_NumbersItIncAndAuditsIt()
     {
         var response = await PostAsync(Form(await AccountAsync()), await ManagerAsync());

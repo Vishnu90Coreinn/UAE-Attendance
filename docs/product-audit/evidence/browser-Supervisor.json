@@ -1,0 +1,1471 @@
+{
+  "date": "2026-11-26",
+  "accountLabel": "Supervisor",
+  "engine": "Playwright 1.65.1 / installed Chrome (MCP unavailable)",
+  "visits": [
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/dashboard",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 889
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 983
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 995
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1065
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1092
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 881
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 820
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 916
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1003
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1093
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 812
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 841
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1396
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1836
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1354
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1414
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1067
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1199
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1072
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1143
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 919
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 917
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 964
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 989
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1055
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 875
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 882
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 959
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 981
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 881
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 866
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 941
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 943
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 864
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 935
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 872
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 871
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 944
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 838
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 820
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 980
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 839
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 855
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 855
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 881
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 991
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 989
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1010
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 975
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 913
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 839
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 883
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 908
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 825
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 827
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 871
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 876
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 813
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 905
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 850
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 855
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 830
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 876
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 898
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 838
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 911
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 938
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1091
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1221
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1216
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 978
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2484
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 801
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1163
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1148
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1660
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 853
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 827
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 912
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2074
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 962
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1603
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 954
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1266
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 989
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1095
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1048
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 992
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 981
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 854
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 939
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 874
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 868
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 975
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 800
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/login",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 806
+    }
+  ],
+  "errors": [],
+  "failedRequests": [
+    {
+      "path": "/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/auth/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/auth/me",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "loginAlert": [],
+  "login": {
+    "passed": true,
+    "path": "/"
+  }
+}

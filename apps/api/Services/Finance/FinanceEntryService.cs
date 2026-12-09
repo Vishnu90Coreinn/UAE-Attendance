@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HrPayroll.Api.Services.Finance;
 
-public sealed record FinEntryFilter(string? From, string? To, int? CategoryId, int? AccountId, decimal? Min, decimal? Max, string? Search, bool IncludeVoided, int? PartnerId = null, int? PayeeId = null, string? CreatedBy = null);
+public sealed record FinEntryFilter(string? From, string? To, int? CategoryId, int? AccountId, decimal? Min, decimal? Max, string? Search, bool IncludeVoided, int? PartnerId = null, int? PayeeId = null, string? CreatedBy = null,
+    string? Status = null, int? Page = null, int PageSize = 50, string? SortBy = null, string? SortDirection = null);
 
 /// <summary>Expenses and income (one table, two kinds): recording them with their receipts, and listing them with filters.</summary>
 public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHttpContextAccessor http, TimeProvider time, IReceiptStore store, FinancePeriodService periods)
@@ -78,14 +79,27 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         var pendingCount = await pending.CountAsync(ct);
         var pendingTotal = await pending.SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
         var shown = f.IncludeVoided ? query : query.Where(e => e.Status != FinStatuses.Voided);
-        var rows = await shown.OrderByDescending(e => e.EntryDate).ThenByDescending(e => e.Id).Take(ListCap + 1).ToListAsync(ct);
-        var truncated = rows.Count > ListCap;
-        rows = rows.Take(ListCap).ToList();
+        if (f.Status is { } status) shown = query.Where(e => e.Status == status);
+        var matchingCount = await shown.CountAsync(ct);
+        var missingDocumentCount = await query.CountAsync(e => e.Status != FinStatuses.Voided && !db.FinAttachments.Any(a => a.EntryId == e.Id), ct);
+        var asc = f.SortDirection == "asc";
+        var ordered = f.SortBy switch
+        {
+            "amount" => asc ? shown.OrderBy(e => e.Amount) : shown.OrderByDescending(e => e.Amount),
+            "party" => asc ? shown.OrderBy(e => e.Party) : shown.OrderByDescending(e => e.Party),
+            "category" => asc ? shown.OrderBy(e => e.Category.Name) : shown.OrderByDescending(e => e.Category.Name),
+            "account" => asc ? shown.OrderBy(e => e.Account.Name) : shown.OrderByDescending(e => e.Account.Name),
+            _ => asc ? shown.OrderBy(e => e.EntryDate) : shown.OrderByDescending(e => e.EntryDate),
+        };
+        var size = f.Page is null ? ListCap : Math.Clamp(f.PageSize, 1, ListCap);
+        var page = Math.Clamp(f.Page ?? 1, 1, 100000);
+        var rows = await ordered.ThenByDescending(e => e.Id).Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        var truncated = f.Page is null && matchingCount > size;
 
         var ids = rows.Select(r => r.Id).ToList();
         var files = (await db.FinAttachments.AsNoTracking().Where(x => ids.Contains(x.EntryId)).OrderBy(x => x.Id).ToListAsync(ct)).ToLookup(x => x.EntryId);
         var (replaces, replacedBy) = await ChainAsync(rows, ct);
-        return new(rows.Select(r => ToResponse(r, files[r.Id], r.ReplacesEntryId is { } o ? replaces.GetValueOrDefault(o) : null, replacedBy.GetValueOrDefault(r.Id))).ToList(), total, count, truncated, pendingCount, pendingTotal);
+        return new(rows.Select(r => ToResponse(r, files[r.Id], r.ReplacesEntryId is { } o ? replaces.GetValueOrDefault(o) : null, replacedBy.GetValueOrDefault(r.Id))).ToList(), total, count, truncated, pendingCount, pendingTotal, matchingCount, missingDocumentCount);
     }
 
     public async Task<FinResult<FinEntryResponse>> GetAsync(string kind, int id, CancellationToken ct)

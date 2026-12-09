@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-26",
+  "label": "Supervisor",
+  "login": {
+    "status": 200,
+    "role": "Supervisor",
+    "linkedEmployee": false,
+    "canSubmitExpenses": false
+  },
+  "pages": [
+    {
+      "requested": "/workers",
+      "path": "/workers",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/attendance",
+      "path": "/attendance",
+      "headingCount": 7,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/leave",
+      "path": "/leave",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/progress",
+      "path": "/progress",
+      "headingCount": 7,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/dashboard",
+      "path": "/dashboard",
+      "headingCount": 3,
+      "denied": true,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance",
+      "path": "/finance",
+      "headingCount": 3,
+      "denied": true,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    }
+  ],
+  "dialogs": [],
+  "errors": []
+}

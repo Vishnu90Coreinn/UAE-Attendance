@@ -100,8 +100,13 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.ChequesView)]
     public async Task<IActionResult> Cheques(
         [FromQuery] string? direction, [FromQuery] string? status, [FromQuery] bool openOnly, [FromQuery] string? from, [FromQuery] string? to,
-        [FromQuery] int? accountId, [FromQuery] string? q, CancellationToken ct) =>
-        Ok(await cheques.ListAsync(new FinChequeFilter(direction, status, openOnly, from, to, accountId, q), ct));
+        [FromQuery] int? accountId, [FromQuery] string? q, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+    {
+        if (page is < 1 or > 100000) ModelState.AddModelError("page", "Page must be between 1 and 100000.");
+        if (pageSize is < 1 or > 500) ModelState.AddModelError("pageSize", "Page size must be between 1 and 500.");
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        return Ok(await cheques.ListAsync(new FinChequeFilter(direction, status, openOnly, from, to, accountId, q, page, pageSize ?? 50), ct));
+    }
 
     [HttpGet("cheques/summary")]
     [RequirePermission(Permissions.Finance.ChequesView, Permissions.Finance.OverviewView, Permissions.Finance.AccountsView)]
@@ -279,8 +284,22 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.ExpensesView)]
     public async Task<IActionResult> Expenses(
         [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? categoryId, [FromQuery] int? accountId,
-        [FromQuery] decimal? min, [FromQuery] decimal? max, [FromQuery] string? q, [FromQuery] bool includeVoided, [FromQuery] int? payeeId, CancellationToken ct) =>
-        Ok(await entries.ListAsync(FinEntryKinds.Expense, new FinEntryFilter(from, to, categoryId, accountId, min, max, q, includeVoided, null, payeeId), ct));
+        [FromQuery] decimal? min, [FromQuery] decimal? max, [FromQuery] string? q, [FromQuery] bool includeVoided, [FromQuery] int? payeeId,
+        [FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? sortBy, [FromQuery] string? sortDirection, CancellationToken ct) =>
+        await ListEntriesAsync(FinEntryKinds.Expense, new FinEntryFilter(from, to, categoryId, accountId, min, max, q, includeVoided, null, payeeId,
+            Status: status, Page: page, PageSize: pageSize ?? 50, SortBy: sortBy, SortDirection: sortDirection), ct);
+
+    private async Task<IActionResult> ListEntriesAsync(string kind, FinEntryFilter filter, CancellationToken ct)
+    {
+        if (filter.Status is not null && filter.Status is not ("Active" or "Pending" or "Voided")) ModelState.AddModelError("status", "Choose a valid status.");
+        if (kind == FinEntryKinds.Income && filter.Status == "Pending") ModelState.AddModelError("status", "Income has no pending approval view.");
+        if (filter.Page is < 1 or > 100000) ModelState.AddModelError("page", "Page must be between 1 and 100000.");
+        if (filter.PageSize is < 1 or > 500) ModelState.AddModelError("pageSize", "Page size must be between 1 and 500.");
+        if (filter.SortBy is not null && filter.SortBy is not ("date" or "party" or "category" or "account" or "amount")) ModelState.AddModelError("sortBy", "Choose a valid sort column.");
+        if (filter.SortDirection is not null && filter.SortDirection is not ("asc" or "desc")) ModelState.AddModelError("sortDirection", "Choose ascending or descending order.");
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        return Ok(await entries.ListAsync(kind, filter, ct));
+    }
 
     [HttpGet("expenses/{id:int}")]
     [RequirePermission(Permissions.Finance.ExpensesView)]
@@ -313,8 +332,10 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.IncomeView)]
     public async Task<IActionResult> Income(
         [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? categoryId, [FromQuery] int? accountId,
-        [FromQuery] decimal? min, [FromQuery] decimal? max, [FromQuery] string? q, [FromQuery] bool includeVoided, [FromQuery] int? payeeId, CancellationToken ct) =>
-        Ok(await entries.ListAsync(FinEntryKinds.Income, new FinEntryFilter(from, to, categoryId, accountId, min, max, q, includeVoided, null, payeeId), ct));
+        [FromQuery] decimal? min, [FromQuery] decimal? max, [FromQuery] string? q, [FromQuery] bool includeVoided, [FromQuery] int? payeeId,
+        [FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? sortBy, [FromQuery] string? sortDirection, CancellationToken ct) =>
+        await ListEntriesAsync(FinEntryKinds.Income, new FinEntryFilter(from, to, categoryId, accountId, min, max, q, includeVoided, null, payeeId,
+            Status: status, Page: page, PageSize: pageSize ?? 50, SortBy: sortBy, SortDirection: sortDirection), ct);
 
     [HttpGet("income/{id:int}")]
     [RequirePermission(Permissions.Finance.IncomeView)]

@@ -1,0 +1,47 @@
+{
+  "at": "2026-11-27T04:43:17.102Z",
+  "exports": [
+    {
+      "type": "Excel",
+      "downloadStarted": true,
+      "extension": "xlsx"
+    },
+    {
+      "type": "PDF",
+      "downloadStarted": true,
+      "extension": "pdf"
+    },
+    {
+      "type": "CSV",
+      "downloadStarted": true,
+      "extension": "csv"
+    }
+  ],
+  "apiPaths": [
+    {
+      "path": "/api/finance/reports/summary",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "status": 200,
+      "method": "GET"
+    }
+  ]
+}

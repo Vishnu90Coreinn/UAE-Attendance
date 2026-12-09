@@ -82,7 +82,7 @@ public sealed record FinEntryResponse(
     int? TaxTypeId = null, decimal TaxRate = 0m, decimal TaxAmount = 0m, bool TaxInclusive = true, int? InvoiceId = null, int? BillId = null, decimal RecoverableTaxPercent = 100m, int? ClientId = null, int? AdvanceWorkerId = null, bool IsSalary = false);
 
 /// <summary>The filtered expenses, newest first, with their total. Voided rows are listed only when asked for and never counted in the total.</summary>
-public sealed record FinEntryList(IReadOnlyList<FinEntryResponse> Items, decimal Total, int Count, bool Truncated, int PendingCount = 0, decimal PendingTotal = 0m);
+public sealed record FinEntryList(IReadOnlyList<FinEntryResponse> Items, decimal Total, int Count, bool Truncated, int PendingCount = 0, decimal PendingTotal = 0m, int MatchingCount = 0, int MissingDocumentCount = 0);
 
 /// <summary>Multipart form: the fields plus the receipt files.</summary>
 public sealed class FinExpenseForm
@@ -212,7 +212,7 @@ public sealed record FinChequeResponse(
     IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null);
 
 /// <summary>Open cheques are money already committed (issued) or expected (received). Totals cover every match, not just the rows shown.</summary>
-public sealed record FinChequeList(IReadOnlyList<FinChequeResponse> Items, int Count, decimal OpenIssued, decimal OpenReceived, bool Truncated);
+public sealed record FinChequeList(IReadOnlyList<FinChequeResponse> Items, int Count, decimal OpenIssued, decimal OpenReceived, bool Truncated, int OverdueCount = 0);
 
 /// <summary>What the overview shows: open issued cheques due soon and overdue, and the later post-dated ones.</summary>
 public sealed record FinChequeSummary(

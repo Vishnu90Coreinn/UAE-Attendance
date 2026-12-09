@@ -22,6 +22,24 @@ public class FinanceChequeTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private async Task<int> BankAsync() => (await TestFinance.AddAccountAsync(api.ConnectionString, opening: 30_000m)).Id;
 
+    [Fact]
+    public async Task List_PagesKeepFilteredCommitmentsAndOverdueCount()
+    {
+        var token = await ManagerAsync();
+        var account = await BankAsync();
+        await IssueAsync(token, account, "PAGE-1", 100m, dueInDays: -1);
+        await IssueAsync(token, account, "PAGE-2", 200m, dueInDays: 2);
+        var response = await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques?accountId={account}&page=2&pageSize=1", token));
+        var body = await TestWorkers.ReadJsonAsync(response);
+        Assert.Single(body.GetProperty("items").EnumerateArray());
+        Assert.Equal("PAGE-2", body.GetProperty("items")[0].GetProperty("serial").GetString());
+        Assert.Equal(2, body.GetProperty("count").GetInt32());
+        Assert.Equal(300m, body.GetProperty("openIssued").GetDecimal());
+        Assert.Equal(1, body.GetProperty("overdueCount").GetInt32());
+        Assert.False(body.GetProperty("truncated").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.SendAsync(Req(HttpMethod.Get, "/api/finance/cheques?page=0", token))).StatusCode);
+    }
+
     private async Task<(HttpResponseMessage Response, JsonElement Body)> PostAsync(string token, string url, object body)
     {
         var response = await api.Client.SendAsync(Req(HttpMethod.Post, url, token, JsonContent.Create(body)));

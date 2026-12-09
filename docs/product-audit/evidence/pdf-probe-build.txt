@@ -1,0 +1,9 @@
+  Determining projects to restore...
+  Restored D:\GitHubRepository\UAE-Attendance\docs\product-audit\evidence\pdf-content-probe\PdfContentProbe.csproj (in 2.88 sec).
+  PdfContentProbe -> D:\GitHubRepository\UAE-Attendance\docs\product-audit\evidence\pdf-content-probe\bin\Release\net10.0\PdfContentProbe.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:08.38

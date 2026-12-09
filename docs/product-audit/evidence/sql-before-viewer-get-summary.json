@@ -1,0 +1,26 @@
+{
+  "provenance": "Condensed transcription of actual SELECT-only probe stdout captured in the tool transcript; the full before stdout was not redirected to disk.",
+  "database": "HrPayroll_AuditExec_20261126_mwxki4kz",
+  "startedUtc": "2026-11-26T13:12:20.8371969+00:00",
+  "completedUtc": "2026-11-26T13:12:20.8552009+00:00",
+  "migrationCount": 50,
+  "tables": [
+    {
+      "table": "LedgerAccounts",
+      "count": 0
+    },
+    {
+      "table": "Journals",
+      "count": 0
+    },
+    {
+      "table": "JournalLines",
+      "count": 0
+    },
+    {
+      "table": "AuditLogs",
+      "count": 5,
+      "orderedRowsSha256": "726ab4ad40ac1ee3b06c7338e6ac7af3bd64c3a42a9d65dbf985683b3d37080f"
+    }
+  ]
+}

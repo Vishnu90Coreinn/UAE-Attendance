@@ -1,0 +1,7 @@
+VAT return,2026-11-01,2026-11-26,AED
+Section,Type,Rate %,Entries,Net,VAT
+Sales,Standard Rated (VAT),5,2,400.00,20.00
+Purchases,Standard Rated (VAT),5,2,300.00,15.00
+Summary,VAT charged (output),,,,20.00
+Summary,VAT reclaimable (input),,,,15.00
+Summary,Net VAT payable,,,,5.00

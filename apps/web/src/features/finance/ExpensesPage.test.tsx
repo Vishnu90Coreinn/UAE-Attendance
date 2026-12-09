@@ -8,9 +8,13 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { ExpensesPage } from "./ExpensesPage";
 import { AppToaster } from "../../ui";
+import { useIsDesktop } from "../../utils/useIsDesktop";
+import { saveBlob } from "../payroll/downloadPdf";
 
 vi.mock("../../api/finance");
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("../../utils/useIsDesktop", () => ({ useIsDesktop: vi.fn() }));
+vi.mock("../payroll/downloadPdf", () => ({ saveBlob: vi.fn() }));
 
 const account: FinAccount = { id: 1, name: "RAKBANK Current", kind: "Bank", bankName: null, accountNumber: null, iban: null, openingBalance: 0, openingDate: "2026-06-01", isActive: true, sortOrder: 0, balance: 900, entryCount: 2 };
 const categories: FinCategory[] = [
@@ -36,6 +40,7 @@ beforeEach(() => {
 beforeEach(() => {
   vi.resetAllMocks();
   signIn("Manager");
+  vi.mocked(useIsDesktop).mockReturnValue(true);
   vi.mocked(financeApi.listFinAccounts).mockResolvedValue([account]);
   vi.mocked(financeApi.listFinCategories).mockResolvedValue(categories);
   vi.mocked(financeApi.listFinMonthLocks).mockResolvedValue([]);
@@ -45,6 +50,81 @@ beforeEach(() => {
   vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [entry(), entry({ id: 2, entryNo: "EXP-000002", party: "Dubai Insurance", amount: 40, attachments: [] })], total: 515.65, count: 2, truncated: false });
 });
 
+for (const desktop of [true, false]) {
+  const layout = desktop ? "desktop table" : "phone cards";
+
+  function pendingExpense() {
+    vi.mocked(useIsDesktop).mockReturnValue(desktop);
+    vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [entry({ status: "Pending" })], total: 0, count: 0, truncated: false, pendingCount: 1, pendingTotal: 475.65 });
+  }
+
+  it(`approves a pending expense and refreshes its status and total in ${layout}`, async () => {
+    pendingExpense();
+    let finishApproval!: (value: FinEntry) => void;
+    vi.mocked(financeApi.approveFinExpense).mockImplementation(() => new Promise((resolve) => { finishApproval = resolve; }));
+    const user = userEvent.setup();
+    render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+    expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Correct EXP-000001" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Void EXP-000001" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table") !== null).toBe(desktop);
+
+    await user.click(screen.getByRole("button", { name: "Approve EXP-000001" }));
+    expect(financeApi.approveFinExpense).toHaveBeenCalledExactlyOnceWith(1);
+    expect(screen.getByRole("button", { name: "Approve EXP-000001" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reject EXP-000001" })).toBeDisabled();
+    vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [entry()], total: 475.65, count: 1, truncated: false });
+    finishApproval(entry());
+    expect(await screen.findByText(/was approved and now counts/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Voucher for EXP-000001" })).toBeInTheDocument();
+  });
+
+  it(`requires a reason before rejecting and refreshes the list in ${layout}`, async () => {
+    pendingExpense();
+    vi.mocked(financeApi.rejectFinExpense).mockResolvedValue(entry({ status: "Voided", voidReason: "Rejected: Duplicate receipt" }));
+    const user = userEvent.setup();
+    render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "Reject EXP-000001" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    expect(await within(dialog).findByText("Enter the reason. It is kept with the record.")).toBeInTheDocument();
+    expect(financeApi.rejectFinExpense).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText("Reason"), "Duplicate receipt");
+    vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [], total: 0, count: 0, truncated: false });
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    expect(financeApi.rejectFinExpense).toHaveBeenCalledExactlyOnceWith(1, "Duplicate receipt");
+    expect(await screen.findByText("EXP-000001 was rejected.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText("Waiting for approval")).not.toBeInTheDocument();
+  });
+
+  it(`does not offer pending expense decisions to a Viewer in ${layout}`, async () => {
+    pendingExpense();
+    signIn("Viewer");
+    render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+    expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Approve|Reject) EXP-/ })).not.toBeInTheDocument();
+  });
+
+  it(`keeps a failed rejection open for retry and allows cancellation in ${layout}`, async () => {
+    pendingExpense();
+    vi.mocked(financeApi.rejectFinExpense).mockRejectedValue(new ApiError(409, "This expense was already reviewed."));
+    const user = userEvent.setup();
+    render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "Reject EXP-000001" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Reason"), "Duplicate receipt");
+    await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+    expect(await within(dialog).findByText("This expense was already reviewed.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Reject" })).toBeEnabled();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(financeApi.rejectFinExpense).toHaveBeenCalledTimes(1);
+    expect(financeApi.approveFinExpense).not.toHaveBeenCalled();
+  });
+}
+
 it("shows the server's total and each expense with its receipt button", async () => {
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
 
@@ -53,6 +133,74 @@ it("shows the server's total and each expense with its receipt button", async ()
   expect(screen.getByText("EXP-000001")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "View receipt for EXP-000001" })).toBeInTheDocument();
   expect(screen.getByText("No receipt")).toBeInTheDocument();
+});
+
+it("requests workflow views from the server and resets pagination when changing views", async () => {
+  vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [entry()], total: 475.65, count: 101, matchingCount: 101, truncated: false, pendingCount: 2, pendingTotal: 100 });
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await screen.findByText("Recorded payments");
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ page: 2, pageSize: 50 })));
+  await user.click(screen.getByRole("button", { name: /^Needs approval/ }));
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ status: "Pending", page: 1 })));
+  await user.click(screen.getByRole("button", { name: "Voided" }));
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ status: "Voided", page: 1 })));
+});
+
+it("opens full expense details without changing the record", async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "View details for EXP-000001" }));
+  const dialog = await screen.findByRole("dialog", { name: "Expense EXP-000001" });
+  expect(within(dialog).getByText("Entry permit")).toBeInTheDocument();
+  expect(within(dialog).getByText("IN2630722")).toBeInTheDocument();
+  expect(within(dialog).getByText("m")).toBeInTheDocument();
+});
+
+it("closes the detail panel from its header and restores focus to the expense", async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  const opener = await screen.findByRole("button", { name: "View details for EXP-000001" });
+  await user.click(opener);
+  const dialog = await screen.findByRole("dialog", { name: "Expense EXP-000001" });
+  await user.click(within(dialog).getByRole("button", { name: "Close panel" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+});
+
+it("shows document metadata in the detail panel and opens the receipt", async () => {
+  vi.mocked(financeApi.getFinReceipt).mockResolvedValue(new Blob(["pdf"], { type: "application/pdf" }));
+  URL.createObjectURL = vi.fn(() => "blob:detail-receipt");
+  URL.revokeObjectURL = vi.fn();
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "View details for EXP-000001" }));
+  const dialog = await screen.findByRole("dialog", { name: "Expense EXP-000001" });
+  expect(within(dialog).getByText("permit.pdf")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("button", { name: "Open receipt" }));
+  expect(await screen.findByRole("dialog", { name: "Receipt · Royal Palm Business Center" })).toBeInTheDocument();
+  expect(financeApi.getFinReceipt).toHaveBeenCalledWith(5, false);
+});
+
+it("exports every page of the selected workflow view rather than only the displayed rows", async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await screen.findByText("Royal Palm Business Center");
+  await user.click(screen.getByRole("button", { name: "Needs approval" }));
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ status: "Pending" })));
+  const first = Array.from({ length: 500 }, (_, i) => entry({ id: i + 1, entryNo: `EXP-EXPORT-${i}`, status: "Pending" }));
+  vi.mocked(financeApi.listFinEntries).mockResolvedValueOnce({ items: first, total: 0, count: 0, truncated: false, matchingCount: 501 });
+  vi.mocked(financeApi.listFinEntries).mockResolvedValueOnce({ items: [entry({ id: 501, entryNo: "EXP-EXPORT-LAST", status: "Pending" })], total: 0, count: 0, truncated: false, matchingCount: 501 });
+  await user.click(screen.getByRole("button", { name: "More tools" }));
+  await user.click(screen.getByRole("button", { name: "Export view to CSV" }));
+  await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+  expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ status: "Pending", page: 2, pageSize: 500 }));
+  const [blob, filename] = vi.mocked(saveBlob).mock.calls[0];
+  expect(filename).toContain("Expenses_pending_");
+  const text = await new Promise<string>(resolve => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.readAsText(blob); });
+  expect(text).toContain("EXP-EXPORT-0,");
+  expect(text).toContain("EXP-EXPORT-LAST,");
 });
 
 it("asks the server again, with the filter, when a category is chosen", async () => {
@@ -72,7 +220,7 @@ it("searches after the person stops typing", async () => {
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
   await screen.findByText("515.65");
 
-  await user.type(screen.getByPlaceholderText(/search paid to/i), "palm");
+  await user.type(screen.getByPlaceholderText(/search payee/i), "palm");
 
   await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ q: "palm" })));
 });
@@ -255,10 +403,10 @@ it("shows voided rows only on request, with the word Voided and the reason, and 
   const user = userEvent.setup();
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
 
-  await user.click(await screen.findByLabelText(/Show voided expenses/));
+  await user.click(await screen.findByRole("button", { name: "Voided" }));
 
-  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ includeVoided: true })));
-  expect(screen.getByText("Voided")).toBeInTheDocument();
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ status: "Voided" })));
+  expect(screen.getAllByText("Voided").length).toBeGreaterThan(0);
   expect(screen.getByText(/manager1: Entered twice/)).toBeInTheDocument();
   expect(screen.getByText("Replaced by EXP-000004")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Void EXP-000003" })).not.toBeInTheDocument();

@@ -1,0 +1,26 @@
+[
+  {
+    "table": "LedgerAccounts",
+    "before": 34,
+    "after": 34,
+    "unchanged": true
+  },
+  {
+    "table": "Journals",
+    "before": 18,
+    "after": 18,
+    "unchanged": true
+  },
+  {
+    "table": "JournalLines",
+    "before": 42,
+    "after": 42,
+    "unchanged": true
+  },
+  {
+    "table": "AuditLogs",
+    "before": 98,
+    "after": 98,
+    "unchanged": true
+  }
+]

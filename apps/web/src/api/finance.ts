@@ -185,6 +185,9 @@ export interface FinEntryList {
   /** Expenses waiting for approval: they are listed but are not in the total. */
   pendingCount?: number;
   pendingTotal?: number;
+  /** Exact counts across the date/search filters, before paging. Summary totals ignore the selected workflow view. */
+  matchingCount?: number;
+  missingDocumentCount?: number;
 }
 
 export interface FinEntryFilter {
@@ -197,6 +200,11 @@ export interface FinEntryFilter {
   q?: string;
   includeVoided?: boolean;
   payeeId?: number;
+  status?: "Active" | "Pending" | "Voided";
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortDirection?: "asc" | "desc";
 }
 
 export interface FinEntryInput {
@@ -613,9 +621,13 @@ export interface FinChequeList {
   openIssued: number;
   openReceived: number;
   truncated: boolean;
+  /** Exact overdue open-cheque count across all matches, before paging. */
+  overdueCount?: number;
 }
 
 export interface FinChequeFilter {
+  page?: number;
+  pageSize?: number;
   direction?: FinChequeDirection;
   status?: FinChequeStatus;
   openOnly?: boolean;

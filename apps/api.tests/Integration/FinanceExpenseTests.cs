@@ -178,6 +178,45 @@ public class FinanceExpenseTests(ReceiptsFixture api) : IClassFixture<ReceiptsFi
 
     // --- list and filters -----------------------------------------------------------------------------------
 
+    [Fact]
+    public async Task List_ViewsAndPagesKeepWholePeriodSummaries_AndSortBeforePaging()
+    {
+        var account = await AccountIdAsync();
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Expense, 300m);
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Expense, 100m);
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Expense, 50m, status: FinStatuses.Pending);
+        await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Expense, 900m, status: FinStatuses.Voided);
+
+        var pending = await ListAsync($"?accountId={account}&status=Pending&page=1&pageSize=1");
+        Assert.Equal(400m, pending.GetProperty("total").GetDecimal());
+        Assert.Equal(50m, pending.GetProperty("pendingTotal").GetDecimal());
+        Assert.Equal(1, pending.GetProperty("matchingCount").GetInt32());
+        Assert.Equal(3, pending.GetProperty("missingDocumentCount").GetInt32());
+        Assert.Equal("Pending", pending.GetProperty("items")[0].GetProperty("status").GetString());
+
+        var page1 = await ListAsync($"?accountId={account}&page=1&pageSize=1&sortBy=amount&sortDirection=asc");
+        var page2 = await ListAsync($"?accountId={account}&page=2&pageSize=1&sortBy=amount&sortDirection=asc");
+        Assert.Equal(3, page1.GetProperty("matchingCount").GetInt32());
+        Assert.Equal(50m, page1.GetProperty("items")[0].GetProperty("amount").GetDecimal());
+        Assert.Equal(100m, page2.GetProperty("items")[0].GetProperty("amount").GetDecimal());
+        Assert.Equal(400m, page2.GetProperty("total").GetDecimal());
+
+        var voided = await ListAsync($"?accountId={account}&status=Voided&page=1&pageSize=50");
+        Assert.Equal(1, voided.GetProperty("matchingCount").GetInt32());
+        Assert.Equal("Voided", voided.GetProperty("items")[0].GetProperty("status").GetString());
+    }
+
+    [Theory]
+    [InlineData("status=Wrong")]
+    [InlineData("page=0")]
+    [InlineData("pageSize=501")]
+    [InlineData("sortBy=not-a-column")]
+    [InlineData("sortDirection=sideways")]
+    public async Task List_RejectsInvalidViewAndPagingParameters(string query)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.GetAsync("/api/finance/expenses?" + query, await ManagerAsync())).StatusCode);
+    }
+
     private async Task<(int Account, JsonElement Json)> SeedAsync()
     {
         var account = (await TestFinance.AddAccountAsync(api.ConnectionString, opening: 0m)).Id;

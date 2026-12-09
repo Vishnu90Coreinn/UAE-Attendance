@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Services.Finance;
 
-public sealed record FinChequeFilter(string? Direction, string? Status, bool OpenOnly, string? From, string? To, int? AccountId, string? Search);
+public sealed record FinChequeFilter(string? Direction, string? Status, bool OpenOnly, string? From, string? To, int? AccountId, string? Search, int? Page = null, int PageSize = 50);
 
 /// <summary>
 /// The cheque register: cheques written and received, their dates and where each one stands. Tracking only. A cheque changes no balance;
@@ -54,12 +54,14 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         var openIssued = await open.Where(c => c.Direction == FinChequeDirections.Issued).SumAsync(c => (decimal?)c.Amount, ct) ?? 0m;
         var openReceived = await open.Where(c => c.Direction == FinChequeDirections.Received).SumAsync(c => (decimal?)c.Amount, ct) ?? 0m;
         var count = await query.CountAsync(ct);
-        var rows = await query.OrderBy(c => c.DueDate).ThenBy(c => c.Id).Take(ListCap + 1).ToListAsync(ct);
-        var truncated = rows.Count > ListCap;
-        rows = rows.Take(ListCap).ToList();
-        var numbers = await EntryNumbersAsync(rows, ct);
         var today = FinanceRules.Today(time);
-        return new(rows.Select(c => ToResponse(c, c.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, today)).ToList(), count, openIssued, openReceived, truncated);
+        var overdueCount = await open.CountAsync(c => c.DueDate < today, ct);
+        var size = f.Page is null ? ListCap : Math.Clamp(f.PageSize, 1, ListCap);
+        var page = Math.Clamp(f.Page ?? 1, 1, 100000);
+        var rows = await query.OrderBy(c => c.DueDate).ThenBy(c => c.Id).Skip((page - 1) * size).Take(size).ToListAsync(ct);
+        var truncated = f.Page is null && count > size;
+        var numbers = await EntryNumbersAsync(rows, ct);
+        return new(rows.Select(c => ToResponse(c, c.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, today)).ToList(), count, openIssued, openReceived, truncated, overdueCount);
     }
 
     public async Task<FinResult<FinChequeResponse>> GetAsync(int id, CancellationToken ct)
