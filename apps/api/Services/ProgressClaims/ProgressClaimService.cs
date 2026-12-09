@@ -461,8 +461,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             // Keep the next tax invoice number now: the progress invoice prints it, and the tax invoice raised after the
             // certificate is issued under the same number. A reopened and resubmitted claim keeps its number.
             var counter = await db.DocumentSettings.FromSqlRaw("SELECT * FROM DocumentSettings WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1").SingleAsync(ct);
-            claim.ReservedInvoiceNumber = InvoiceService.FormatNumber(counter.NextInvoiceNumber);
-            counter.NextInvoiceNumber++;
+            claim.ReservedInvoiceNumber = await InvoiceService.TakeNextNumberAsync(db, counter, ct);
         }
         claim.Status = ProgressClaimStatuses.Submitted;
         claim.SubmittedUtc = Now;

@@ -25,7 +25,7 @@ export interface DocumentSettings {
   hasSignature: boolean;
 }
 
-export type DocumentSettingsInput = Omit<DocumentSettings, "nextInvoiceNumber" | "hasLogo" | "hasSeal" | "hasSignature">;
+export type DocumentSettingsInput = Omit<DocumentSettings, "nextInvoiceNumber" | "hasLogo" | "hasSeal" | "hasSignature"> & { nextInvoiceNumber?: number };
 export type DocumentImageKind = "logo" | "seal" | "signature";
 
 export function getDocumentSettings(): Promise<DocumentSettings> {

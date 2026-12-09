@@ -140,6 +140,22 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
     /// share or skip a number. A typed number is checked for being unused and does not move the counter.
     /// </summary>
     /// <summary>The automatic number for a counter value, shared by issuing and by the number a progress claim keeps ahead.</summary>
+    /// <summary>
+    /// The next automatic number, moving the counter past it. A number already on an invoice, or kept for a progress claim, is
+    /// skipped, so a number typed in earlier, or a counter set back, never gives the same number twice.
+    /// </summary>
+    public static async Task<string> TakeNextNumberAsync(AppDbContext db, DocumentSettings settings, CancellationToken ct)
+    {
+        for (var i = 0; i < 100_000; i++)
+        {
+            var candidate = FormatNumber(settings.NextInvoiceNumber);
+            settings.NextInvoiceNumber++;
+            if (!await db.Invoices.AnyAsync(x => x.Number == candidate, ct) && !await db.ProgressClaims.AnyAsync(c => c.ReservedInvoiceNumber == candidate, ct))
+                return candidate;
+        }
+        throw new InvalidOperationException("No free invoice number was found.");
+    }
+
     public static string FormatNumber(int next) => "INV-" + next.ToString("000000", CultureInfo.InvariantCulture);
 
     public async Task<DocumentResult> IssueAsync(int id, string? typedNumber, CancellationToken ct)
@@ -184,8 +200,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
                 }
                 else
                 {
-                    invoice.Number = FormatNumber(settings.NextInvoiceNumber);
-                    settings.NextInvoiceNumber++;
+                    invoice.Number = await TakeNextNumberAsync(db, settings, ct);
                 }
             }
             invoice.Status = InvoiceStatuses.Issued;
