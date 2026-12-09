@@ -42,8 +42,20 @@ public sealed class SalaryAdvanceService(AppDbContext db, IAuditLogger audit, IH
             workers.Where(w => w.IsActive).Select(w => new SalaryAdvanceWorker(w.Id, w.WorkerCode, w.FullName, w.Category, w.EffectiveSalary, self is not null && w.UserId == self)).ToList());
     }
 
-    /// <summary>Records every line as its own advance (its own expense and voucher), all in one transaction.</summary>
-    public async Task<FinResult<SalaryAdvanceBatch>> CreateAsync(SalaryAdvanceRequest request, CancellationToken ct)
+    /// <summary>
+    /// Records every line as its own advance (its own expense and voucher), all in one transaction. Without the approve key
+    /// nothing is given yet: each line waits for a manager as a <see cref="DeductionRequest"/>.
+    /// </summary>
+    public Task<FinResult<SalaryAdvanceBatch>> CreateAsync(SalaryAdvanceRequest request, CancellationToken ct) => GiveAsync(request, null, ct);
+
+    /// <summary>Gives an advance a manager approved, and marks the request approved in the same transaction.</summary>
+    internal Task<FinResult<SalaryAdvanceBatch>> ApproveAsync(DeductionRequest approving, CancellationToken ct) => GiveAsync(new SalaryAdvanceRequest
+    {
+        Date = FinanceRules.Format(approving.AdvanceDate!.Value), Note = approving.Note.Length == 0 ? null : approving.Note,
+        Rows = [new SalaryAdvanceLine { WorkerId = approving.WorkerId, Amount = approving.Amount, AccountId = approving.AccountId }],
+    }, approving, ct);
+
+    private async Task<FinResult<SalaryAdvanceBatch>> GiveAsync(SalaryAdvanceRequest request, DeductionRequest? approving, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
         if (!FinanceRules.TryParseDate(request.Date, out var date)) errors["date"] = ["Enter the date."];
@@ -93,6 +105,30 @@ public sealed class SalaryAdvanceService(AppDbContext db, IAuditLogger audit, IH
 
         if (errors.Count > 0) return FinResult<SalaryAdvanceBatch>.Invalid(errors);
 
+        var actor = FinanceRules.Actor(http);
+        var now = time.GetUtcNow().UtcDateTime;
+        if (approving is null && !CanApprove())
+        {
+            foreach (var line in lines)
+                db.DeductionRequests.Add(new DeductionRequest
+                {
+                    Kind = DeductionRequest.KindAdvance, WorkerId = line.WorkerId!.Value, Year = month.Year, Month = month.Month,
+                    DeductionTypeId = DeductionType.AdvanceId, Amount = line.Amount!.Value, Note = note ?? "", AdvanceDate = date,
+                    AccountId = line.AccountId, RequestedByUserId = FinanceRules.UserId(http) ?? 0, RequestedBy = actor, RequestedUtc = now,
+                });
+            audit.Write("SalaryAdvancesRequested", entityType: nameof(DeductionRequest), entityId: DeductionService.Label(month),
+                details: new { month = DeductionService.Label(month), workers = workerIds.Order().ToArray() });
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return FinResult<SalaryAdvanceBatch>.Created(new([], lines.Count));
+        }
+
+        if (approving is not null)
+        {
+            await db.Entry(approving).ReloadAsync(ct);
+            if (approving.Status != DeductionRequest.Pending) return FinResult<SalaryAdvanceBatch>.Conflict("This request has already been decided.");
+        }
+
         var purpose = $"Salary advance for {MonthName(month)}" + (note is null ? "" : $": {note}");
         var made = new List<SalaryAdvanceCreated>();
         foreach (var line in lines)
@@ -109,6 +145,17 @@ public sealed class SalaryAdvanceService(AppDbContext db, IAuditLogger audit, IH
             await RefreshDeductionAsync(worker.Id, month, ct);
             await db.SaveChangesAsync(ct);
             made.Add(new(saved.Value!.Id, saved.Value.EntryNo, worker.Id));
+        }
+
+        if (approving is not null)
+        {
+            approving.Status = DeductionRequest.Approved;
+            approving.DecidedBy = actor;
+            approving.DecidedUtc = now;
+            approving.EntryId = made[0].EntryId;
+            audit.Write("SalaryAdvanceApproved", entityType: nameof(DeductionRequest), entityId: approving.Id.ToString(CultureInfo.InvariantCulture),
+                details: new { entryId = made[0].EntryId, requestedBy = approving.RequestedBy });
+            await db.SaveChangesAsync(ct);
         }
 
         await transaction.CommitAsync(ct);
@@ -196,6 +243,9 @@ public sealed class SalaryAdvanceService(AppDbContext db, IAuditLogger audit, IH
     private static string MonthName(DateOnly month) => month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>The signed-in user's id when they may give advances but not their own (HR), else null.</summary>
-    private int? HrCallerUserId() => http.HttpContext?.User is { } user && user.Can(Permissions.Deductions.Advances) && !user.Can(Permissions.Deductions.Own)
+    private int? HrCallerUserId() => http.HttpContext?.User is { } user
+        && (user.Can(Permissions.Deductions.Advances) || user.Can(Permissions.Deductions.AdvancesCancel)) && !user.Can(Permissions.Deductions.Own)
         ? FinanceRules.UserId(http) : null;
+
+    private bool CanApprove() => http.HttpContext?.User is { } user && user.Can(Permissions.Deductions.Approve);
 }

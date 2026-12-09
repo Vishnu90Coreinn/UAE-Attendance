@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as advancesApi from "../../api/advances";
 import type { SalaryAdvanceMonth } from "../../api/advances";
 import * as deductionsApi from "../../api/deductions";
+import * as requestsApi from "../../api/deductionRequests";
+import type { DeductionRequest } from "../../api/deductionRequests";
 import * as financeApi from "../../api/finance";
 import { ApiError } from "../../api/client";
 import type { MonthDeductions } from "../../api/deductions";
@@ -14,6 +16,7 @@ import { AppToaster } from "../../ui";
 import { downloadVouchers } from "../finance/voucherPdf";
 
 vi.mock("../../api/deductions");
+vi.mock("../../api/deductionRequests");
 vi.mock("../../api/advances");
 vi.mock("../../api/finance");
 vi.mock("../finance/voucherPdf", () => ({ downloadVouchers: vi.fn() }));
@@ -65,6 +68,7 @@ beforeEach(() => {
   });
   vi.mocked(deductionsApi.listDeductionTypes).mockResolvedValue(types);
   vi.mocked(deductionsApi.getDeductions).mockResolvedValue(monthData());
+  vi.mocked(requestsApi.getDeductionRequests).mockResolvedValue([]);
   vi.mocked(advancesApi.getAdvances).mockResolvedValue(advanceMonth());
   vi.mocked(financeApi.listFinAccounts).mockResolvedValue([{ id: 3, name: "Main cash", kind: "Cash", isActive: true } as financeApi.FinAccount]);
 });
@@ -112,7 +116,7 @@ it("shows the month's totals and one row for each person, and narrows the list",
 
 it("adds a deduction from the person's panel, keeping the advance figure", async () => {
   vi.mocked(deductionsApi.getDeductions).mockResolvedValue(people());
-  vi.mocked(deductionsApi.saveDeductions).mockResolvedValue(people());
+  vi.mocked(deductionsApi.addDeductions).mockResolvedValue({ applied: 1, pending: 0, month: people() });
   const user = userEvent.setup();
   renderPage();
   const panel = await openPerson(user, "Ahmed Khan");
@@ -121,13 +125,11 @@ it("adds a deduction from the person's panel, keeping the advance figure", async
   await user.type(within(panel).getByLabelText("Amount (AED)"), "50");
   await user.click(within(panel).getByRole("button", { name: "Save deduction" }));
   expect(within(panel).getByRole("alert")).toHaveTextContent("Enter the reason");
-  expect(deductionsApi.saveDeductions).not.toHaveBeenCalled();
+  expect(deductionsApi.addDeductions).not.toHaveBeenCalled();
 
   await user.type(within(panel).getByLabelText("Reason"), "Uniform");
   await user.click(within(panel).getByRole("button", { name: "Save deduction" }));
-  await waitFor(() => expect(deductionsApi.saveDeductions).toHaveBeenCalledWith("2026-10", [
-    { workerId: 1, entries: [{ deductionTypeId: 1, amount: 400, note: "Salary advance 02 Oct" }, { deductionTypeId: 2, amount: 50, note: "Uniform" }] },
-  ]));
+  await waitFor(() => expect(deductionsApi.addDeductions).toHaveBeenCalledWith("2026-10", 2, [{ workerId: 1, amount: 50, note: "Uniform" }]));
   expect(await screen.findByText("Deductions saved for Ahmed Khan.")).toBeInTheDocument();
 });
 
@@ -268,7 +270,7 @@ it("marks the row the server refused and keeps what was typed", async () => {
 
 it("adds a deduction to several people at once, on top of what they already have", async () => {
   vi.mocked(deductionsApi.getDeductions).mockResolvedValue(people());
-  vi.mocked(deductionsApi.saveDeductions).mockResolvedValue(people());
+  vi.mocked(deductionsApi.addDeductions).mockResolvedValue({ applied: 2, pending: 0, month: people() });
   const user = userEvent.setup();
   renderPage();
   await user.click(await screen.findByRole("button", { name: "Add deductions" }));
@@ -279,14 +281,67 @@ it("adds a deduction to several people at once, on top of what they already have
   await user.keyboard("15");
   expect(within(dialog).getByText(/will be 40.00/)).toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: "Save deductions" }));
-  expect(deductionsApi.saveDeductions).not.toHaveBeenCalled();
+  expect(deductionsApi.addDeductions).not.toHaveBeenCalled();
   expect(within(dialog).getAllByText("Enter the reason, above or on this row.")).toHaveLength(2);
 
   await user.type(within(dialog).getByLabelText("Reason for everyone"), "Damaged tool");
   await user.click(within(dialog).getByRole("button", { name: "Save deductions" }));
-  await waitFor(() => expect(deductionsApi.saveDeductions).toHaveBeenCalledWith("2026-10", [
-    { workerId: 1, entries: [{ deductionTypeId: 1, amount: 400, note: "Salary advance 02 Oct" }, { deductionTypeId: 2, amount: 10, note: "Damaged tool" }] },
-    { workerId: 2, entries: [{ deductionTypeId: 2, amount: 40, note: "Fine; Damaged tool" }] },
+  // Only the amounts typed are sent; the server adds them to what is there and keeps both reasons.
+  await waitFor(() => expect(deductionsApi.addDeductions).toHaveBeenCalledWith("2026-10", 2, [
+    { workerId: 1, amount: 10, note: "Damaged tool" },
+    { workerId: 2, amount: 15, note: "Damaged tool" },
   ]));
   expect(await screen.findByText("Deductions added for 2 people, AED 25.00.")).toBeInTheDocument();
+});
+
+const request = (over: Partial<DeductionRequest> = {}): DeductionRequest => ({
+  id: 5, kind: "Deduction", workerId: 1, workerCode: "EMP-001", workerName: "Ahmed Khan", typeName: "Other Deductions", amount: 30, note: "Lost helmet",
+  date: null, accountName: null, status: "Pending", requestedBy: "hr1", requestedUtc: "2026-10-10T08:00:00Z", decidedBy: null, decidedUtc: null,
+  decisionNote: null, entryId: null, mine: false, canDecide: true, ...over,
+});
+
+it("lets HR send deductions for approval, and withdraw one", async () => {
+  signIn("HR");
+  vi.mocked(deductionsApi.getDeductions).mockResolvedValue(people());
+  vi.mocked(deductionsApi.addDeductions).mockResolvedValue({ applied: 0, pending: 1, month: people() });
+  vi.mocked(requestsApi.getDeductionRequests).mockResolvedValue([request({ mine: true, canDecide: false, requestedBy: "u" })]);
+  vi.mocked(requestsApi.withdrawDeductionRequest).mockResolvedValue({});
+  const user = userEvent.setup();
+  renderPage();
+
+  const waiting = await screen.findByRole("region", { name: "Waiting for approval" });
+  expect(within(waiting).getByText("Added by you")).toBeInTheDocument();
+  expect(within(waiting).queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
+  await user.click(within(waiting).getByRole("button", { name: "Withdraw Other Deductions for Ahmed Khan" }));
+  await waitFor(() => expect(requestsApi.withdrawDeductionRequest).toHaveBeenCalledWith(5));
+
+  await user.click(screen.getByRole("button", { name: "Add deductions" }));
+  const dialog = await screen.findByRole("dialog", { name: "Add deductions" });
+  expect(within(dialog).getByText(/A manager approves these/)).toBeInTheDocument();
+  await user.type(within(dialog).getByLabelText("Reason for everyone"), "Damaged tool");
+  await user.type(within(dialog).getByLabelText("Amount for Ahmed Khan"), "10");
+  await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+  expect(await screen.findByText("Deductions for 1 person, AED 10.00 sent to a manager for approval.")).toBeInTheDocument();
+});
+
+it("lets a manager approve, or reject with a reason", async () => {
+  vi.mocked(requestsApi.getDeductionRequests).mockResolvedValue([
+    request(),
+    request({ id: 6, kind: "Advance", typeName: "Advance / Loan", amount: 200, note: "", date: "2026-10-09", accountName: "Main cash" }),
+  ]);
+  vi.mocked(requestsApi.approveDeductionRequest).mockResolvedValue({});
+  vi.mocked(requestsApi.rejectDeductionRequest).mockResolvedValue({});
+  const user = userEvent.setup();
+  renderPage();
+
+  const waiting = await screen.findByRole("region", { name: "Waiting for your approval" });
+  expect(within(waiting).getByText("2 items · AED 230.00")).toBeInTheDocument();
+  await user.click(within(waiting).getByRole("button", { name: "Approve Other Deductions for Ahmed Khan" }));
+  await waitFor(() => expect(requestsApi.approveDeductionRequest).toHaveBeenCalledWith(5));
+
+  await user.click(within(waiting).getByRole("button", { name: "Reject Salary advance for Ahmed Khan" }));
+  const reject = await screen.findByRole("dialog", { name: /Reject salary advance/ });
+  await user.type(within(reject).getByRole("textbox"), "Already paid in cash");
+  await user.click(within(reject).getByRole("button", { name: "Reject" }));
+  await waitFor(() => expect(requestsApi.rejectDeductionRequest).toHaveBeenCalledWith(6, "Already paid in cash"));
 });

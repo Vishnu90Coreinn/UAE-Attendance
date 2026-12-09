@@ -58,9 +58,12 @@ These are also the starting values for each current role, chosen to match today 
 | `payroll.pay` | Record or void salary payments, attach files | M H |
 | `payroll.finalise` | Finalise or reopen month | M |
 | `deductions.view` | See deductions and advances | M H P |
-| `deductions.edit` | Add or change deductions | M H |
+| `deductions.add` | Add deductions (waits for approval without `deductions.approve`) | M H |
+| `deductions.edit` | Change or remove deductions already there | M H |
 | `deductions.types` | Manage deduction types | M H |
-| `deductions.advances` | Give or void advances, attach files | M H |
+| `deductions.advances` | Give advances, attach files (waits for approval without `deductions.approve`) | M H |
+| `deductions.advances.cancel` | Void advances | M H |
+| `deductions.approve` | Approve or reject deductions and advances others added | M |
 | `deductions.own` | Change one's own deductions and advances | M |
 | `staffAttendance.view` | Roll call, day, report | M H P |
 | `staffAttendance.edit` | Add or void punches | M H |

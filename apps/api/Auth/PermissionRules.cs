@@ -10,7 +10,8 @@ public static class PermissionRules
     public static readonly IReadOnlySet<string> Sensitive = new HashSet<string>
     {
         Permissions.Workers.PayView, Permissions.Workers.PayEdit, Permissions.Workers.Delete, Permissions.Workers.LoginManage,
-        Permissions.Leave.Delete, Permissions.Payroll.Pay, Permissions.Payroll.Finalise, Permissions.Deductions.Own,
+        Permissions.Leave.Delete, Permissions.Payroll.Pay, Permissions.Payroll.Finalise, Permissions.Deductions.Own, Permissions.Deductions.Approve,
+        Permissions.Deductions.AdvancesCancel,
         Permissions.StaffPayroll.Finalise, Permissions.Invoices.Delete, Permissions.Invoices.Cancel, Permissions.Invoices.PaymentRemove,
         Permissions.SiteProgress.Delete, Permissions.Finance.BooksCloseYear, Permissions.Finance.BooksAdmin,
         Permissions.Finance.SetupMonthLock, Permissions.Users.Manage, Permissions.RolesAccess.Manage,

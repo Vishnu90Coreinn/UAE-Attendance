@@ -57,9 +57,12 @@ public static class Permissions
     public static class Deductions
     {
         public const string View = "deductions.view";
+        public const string Add = "deductions.add";
         public const string Edit = "deductions.edit";
         public const string Types = "deductions.types";
         public const string Advances = "deductions.advances";
+        public const string AdvancesCancel = "deductions.advances.cancel";
+        public const string Approve = "deductions.approve";
         public const string Own = "deductions.own";
     }
 
@@ -233,9 +236,12 @@ public static class Permissions
         new(Payroll.Pay, "Payroll Summary", "Record salary payments"),
         new(Payroll.Finalise, "Payroll Summary", "Finalise or reopen a month"),
         new(Deductions.View, "Deductions", "See deductions and advances"),
-        new(Deductions.Edit, "Deductions", "Add or change deductions"),
+        new(Deductions.Add, "Deductions", "Add deductions"),
+        new(Deductions.Edit, "Deductions", "Change or remove deductions"),
         new(Deductions.Types, "Deductions", "Manage deduction types"),
-        new(Deductions.Advances, "Deductions", "Give or cancel salary advances"),
+        new(Deductions.Advances, "Deductions", "Give salary advances"),
+        new(Deductions.AdvancesCancel, "Deductions", "Cancel salary advances"),
+        new(Deductions.Approve, "Deductions", "Approve deductions and advances others add"),
         new(Deductions.Own, "Deductions", "Change their own deductions and advances"),
         new(StaffAttendance.View, "Staff Attendance", "See staff attendance"),
         new(StaffAttendance.Edit, "Staff Attendance", "Add or remove sign-ins"),

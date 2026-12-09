@@ -1,12 +1,11 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Loader2, Save, Search } from "lucide-react";
-import { saveDeductions, type DeductionType, type MonthDeductions, type MonthDeductionWorker } from "../../api/deductions";
+import { addDeductions, type DeductionType, type MonthDeductions, type MonthDeductionWorker } from "../../api/deductions";
 import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { Button, Select, cx, inputClass } from "../../ui";
 import { formatMoney, parseMoneyInput } from "../finance/financeFormat";
-import { ADVANCE_TYPE_ID } from "./PersonPanel";
 
 const MAX_REASON = 200;
 
@@ -15,15 +14,15 @@ interface Props {
   workers: MonthDeductionWorker[];
   /** The types that can be typed: active ones, without Advance / Loan. */
   types: DeductionType[];
-  /** Every active type id, so a person's other figures are sent back unchanged. */
-  activeTypeIds: number[];
+  /** Without the approve key the amounts wait for a manager instead of counting at once. */
+  needsApproval?: boolean;
   variant: "center" | "sheet";
   onClose: () => void;
-  onSaved: (data: MonthDeductions, people: number, total: number) => void;
+  onSaved: (data: MonthDeductions, people: number, total: number, pending: number) => void;
 }
 
 /** One sheet for everyone: choose the type and reason once, type amounts down the list. An amount is added to what the person already has of that type. */
-export function AddDeductionsDialog({ month, workers, types, activeTypeIds, variant, onClose, onSaved }: Props) {
+export function AddDeductionsDialog({ month, workers, types, needsApproval = false, variant, onClose, onSaved }: Props) {
   const [typeId, setTypeId] = useState(types.length > 0 ? String(types[0].id) : "");
   const [reason, setReason] = useState("");
   const [amounts, setAmounts] = useState<Record<number, string>>({});
@@ -78,14 +77,8 @@ export function AddDeductionsDialog({ month, workers, types, activeTypeIds, vari
       if (value === null || value <= 0) problems[w.workerId] = "Enter an amount above zero with at most 2 decimals.";
       else if (!why) problems[w.workerId] = "Enter the reason, above or on this row.";
       else if (note.length > MAX_REASON) problems[w.workerId] = `With the reason already there this passes ${MAX_REASON} characters. Shorten it, or edit it from the person's panel.`;
-      const sum = (Math.round((existing?.amount ?? 0) * 100) + Math.round((value ?? 0) * 100)) / 100;
-      return {
-        workerId: w.workerId,
-        entries: [
-          ...w.entries.filter((e) => String(e.deductionTypeId) !== typeId && (activeTypeIds.includes(e.deductionTypeId) || e.deductionTypeId === ADVANCE_TYPE_ID)),
-          { deductionTypeId: Number(typeId), amount: sum, note },
-        ],
-      };
+      // The server adds the amount to what is there and keeps both reasons.
+      return { workerId: w.workerId, amount: value ?? 0, note: why };
     });
     setRowErrors(problems);
     setGeneral(!typeId ? "Choose the deduction type." : filled.length === 0 ? "Enter an amount for at least one person." : null);
@@ -94,7 +87,8 @@ export function AddDeductionsDialog({ month, workers, types, activeTypeIds, vari
 
     setPending(true);
     try {
-      onSaved(await saveDeductions(month, rows), filled.length, total);
+      const result = await addDeductions(month, Number(typeId), rows);
+      onSaved(result.month, filled.length, total, result.pending);
     } catch (failure) {
       if (failure instanceof ApiError && failure.fieldErrors) {
         const mapped: Record<number, string> = {};
@@ -177,6 +171,9 @@ export function AddDeductionsDialog({ month, workers, types, activeTypeIds, vari
           {visible.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-600">No one matches.</li>}
         </ul>
 
+        {needsApproval && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">A manager approves these before they are taken from pay.</p>
+        )}
         {general && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{general}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p aria-live="polite" className="text-sm font-semibold tabular-nums text-ink-900">
@@ -186,7 +183,7 @@ export function AddDeductionsDialog({ month, workers, types, activeTypeIds, vari
             <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
             <Button type="submit" disabled={pending || types.length === 0}>
               {pending ? <Loader2 aria-hidden="true" size={16} className="animate-spin" /> : <Save aria-hidden="true" size={16} />}
-              Save deductions
+              {needsApproval ? "Send for approval" : "Save deductions"}
             </Button>
           </div>
         </div>

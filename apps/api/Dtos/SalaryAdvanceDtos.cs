@@ -22,7 +22,8 @@ public sealed class SalaryAdvanceVoidRequest
 
 public sealed record SalaryAdvanceCreated(int EntryId, string EntryNo, int WorkerId = 0);
 
-public sealed record SalaryAdvanceBatch(IReadOnlyList<SalaryAdvanceCreated> Entries);
+/// <summary>Entries given now; <paramref name="Pending"/> counts the lines sent to a manager for approval instead.</summary>
+public sealed record SalaryAdvanceBatch(IReadOnlyList<SalaryAdvanceCreated> Entries, int Pending = 0);
 
 public sealed record SalaryAdvanceResponse(
     int EntryId, string EntryNo, int WorkerId, string WorkerCode, string WorkerName, string Date, decimal Amount, string AccountName, string? Purpose,

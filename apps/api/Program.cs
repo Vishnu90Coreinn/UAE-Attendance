@@ -86,6 +86,7 @@ builder.Services.AddScoped<LeaveExportService>();
 builder.Services.AddScoped<PayslipService>();
 builder.Services.AddScoped<DeductionService>();
 builder.Services.AddScoped<SalaryAdvanceService>();
+builder.Services.AddScoped<DeductionRequestService>();
 builder.Services.AddScoped<SalaryPaymentService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Staff.StaffPayrollFinalisationService>();
 builder.Services.AddScoped<IPayrollPeriodLock, PayrollPeriodLock>();

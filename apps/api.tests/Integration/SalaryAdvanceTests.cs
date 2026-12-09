@@ -219,7 +219,10 @@ public class SalaryAdvanceTests(ApiFixture api) : IClassFixture<ApiFixture>
         }
 
         var date = new DateOnly(2021, 8, 2);
-        await GivenAsync(hr, worker, account, 15m, date);
+        // HR has no approve key: the advance waits for a manager instead of being given.
+        var asked = await GiveAsync(hr, worker, account, 15m, date);
+        Assert.Equal(HttpStatusCode.Created, asked.StatusCode);
+        Assert.Equal(1, (await TestWorkers.ReadJsonAsync(asked)).GetProperty("pending").GetInt32());
         Assert.Equal(HttpStatusCode.BadRequest, (await GiveAsync(hr, own, account, 15m, date)).StatusCode);
         var mine = await GivenAsync(await TokenAsync(), own, account, 15m, date);
         Assert.Equal(HttpStatusCode.Conflict, (await VoidAsync(hr, mine)).StatusCode);
