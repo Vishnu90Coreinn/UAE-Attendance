@@ -88,8 +88,8 @@ public static class PermissionRules
         // A claim is marked against the project's WIR-approved floors; an LPO names a project and a client.
         Need(Permissions.ProgressClaims.Edit, Permissions.SiteProgress.View);
         Need(Permissions.ProgressClaims.Lpos, Permissions.SiteProgress.View, Permissions.Invoices.View);
-        // Certifying a claim leads straight to its tax invoice.
-        Need(Permissions.ProgressClaims.Certify, Permissions.Invoices.Create);
+        // Raising a claim's tax invoice creates an invoice, and linking one picks from the invoice list.
+        Need(Permissions.ProgressClaims.Invoice, Permissions.Invoices.Create, Permissions.Invoices.View);
 
         // Nobody changes pay they cannot see.
         Need(Permissions.Workers.PayEdit, Permissions.Workers.PayView);

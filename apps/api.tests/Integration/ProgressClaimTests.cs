@@ -338,6 +338,39 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(16, next.GetProperty("installed").GetInt32());
     }
 
+    private async Task<string> RoleUserAsync(params string[] keys)
+    {
+        var admin = (await TestWorkers.SignInAsync(api, Roles.Administrator)).Token;
+        var name = $"Role {Guid.NewGuid():N}"[..30];
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/roles", new { name, description = "", isReadOnly = false, assignableByUserManagers = false, permissions = keys }, admin)).StatusCode);
+        var username = TestUsers.UniqueName();
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/users", new { username, password = TestUsers.DefaultPassword, role = name }, admin)).StatusCode);
+        return await TestUsers.LoginAsync(api.Client, username);
+    }
+
+    [Fact]
+    public async Task EachClaimStep_FollowsItsOwnPermission()
+    {
+        var s = await SetupAsync();
+        var claim = await NewClaimAsync(s);
+        Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, claim, October())).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
+
+        // Someone who marks and submits claims can also take one back; certifying is a different permission.
+        var marker = await RoleUserAsync("claims.view", "claims.edit", "progress.view");
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/certify", new { pcRef = "X", certifiedDate = "2026-11-07", certifiedQty1 = 1, certifiedQty2 = 1 }, marker)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, marker)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, marker)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, claim, 887.04m, 887.04m)).StatusCode);
+
+        // Certifying does not raise the tax invoice; that takes its own permission.
+        var certifier = await RoleUserAsync("claims.view", "claims.certify");
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/tax-invoice", new { }, certifier)).StatusCode);
+        var finance = await RoleUserAsync("claims.view", "claims.invoice", "invoices.view", "invoices.create");
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync($"/api/progress-claims/{claim}/tax-invoice", new { }, finance)).StatusCode);
+    }
+
     [Fact]
     public async Task AFloorClaimedBeforeTheApp_CanHaveItsOwnShutterTotal()
     {

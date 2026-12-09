@@ -60,7 +60,7 @@ public sealed class ProgressClaimsController(ProgressClaimService claims, Progre
     public async Task<IActionResult> Submit(int id, CancellationToken ct) => Map(await claims.SubmitClaimAsync(id, ct));
 
     [HttpPost("{id:int}/reopen")]
-    [RequirePermission(Permissions.ProgressClaims.Certify)]
+    [RequirePermission(Permissions.ProgressClaims.Edit)]
     public async Task<IActionResult> Reopen(int id, CancellationToken ct) => Map(await claims.ReopenClaimAsync(id, ct));
 
     [HttpPost("{id:int}/certify")]
@@ -68,11 +68,11 @@ public sealed class ProgressClaimsController(ProgressClaimService claims, Progre
     public async Task<IActionResult> Certify(int id, ProgressCertifyRequest request, CancellationToken ct) => Map(await claims.CertifyClaimAsync(id, request, ct));
 
     [HttpPost("{id:int}/tax-invoice")]
-    [RequirePermission(Permissions.ProgressClaims.Certify)]
+    [RequirePermission(Permissions.ProgressClaims.Invoice)]
     public async Task<IActionResult> TaxInvoice(int id, CancellationToken ct) => Map(await claims.CreateTaxInvoiceAsync(id, ct));
 
     [HttpPost("{id:int}/link-invoice")]
-    [RequirePermission(Permissions.ProgressClaims.Certify)]
+    [RequirePermission(Permissions.ProgressClaims.Invoice)]
     public async Task<IActionResult> LinkInvoice(int id, ProgressLinkInvoiceRequest request, CancellationToken ct) => Map(await claims.LinkTaxInvoiceAsync(id, request, ct));
 
     [HttpGet("{id:int}/pdf")]

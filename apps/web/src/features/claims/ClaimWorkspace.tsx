@@ -23,6 +23,8 @@ import {
 interface Rights {
   edit: boolean;
   certify: boolean;
+  /** Create or link the tax invoice of a certified claim. */
+  invoice: boolean;
   download: boolean;
 }
 
@@ -205,7 +207,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
               <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
                 <FileText aria-hidden="true" size={16} /> {claim.invoiceNumber ?? "Tax invoice"} · {claim.invoiceStatus}
               </Link>
-            ) : rights.certify && (
+            ) : rights.invoice && (
               <>
                 <Button variant="secondary" size="sm" icon={Link2} disabled={!!busy} onClick={() => setLinking(true)}
                   title="For a tax invoice already raised for this claim">Link existing invoice</Button>
