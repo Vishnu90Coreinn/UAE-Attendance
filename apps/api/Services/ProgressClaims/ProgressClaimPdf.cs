@@ -274,7 +274,7 @@ public sealed class ProgressClaimPdf
         var p = claim.Parties;
         var f = claim.Figures;
         var cv = newPage();
-        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", claim.Number, Badge(claim));
+        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", "", Badge(claim));
 
         // Title band, as on the client's sheet: the project, then the scope.
         y -= 12;
@@ -396,7 +396,7 @@ public sealed class ProgressClaimPdf
             y -= 10.5;
         }
         cv.RightText(title, right, top - 11, 16, true, PdfStyle.Teal);
-        cv.RightText(number, right, top - 28, 10, true);
+        if (number.Length > 0) cv.RightText(number, right, top - 28, 10, true);
         if (badge.Length > 0)
         {
             var width = cv.Width(badge, 7, true) + 18;
