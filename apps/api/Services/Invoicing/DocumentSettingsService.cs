@@ -13,6 +13,7 @@ public sealed record DocumentImage(byte[] Data, string ContentType);
 public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit, TimeProvider time)
 {
     public const int MaxImageBytes = 1024 * 1024;
+    public const int MaxInvoiceNumber = 999_999;
     public static readonly string[] ImageKinds = ["logo", "seal", "signature"];
 
     private sealed record Field(string Key, int Max, bool Required, Func<DocumentSettingsRequest, string?> Read,
@@ -56,10 +57,19 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
         foreach (var key in new[] { "email", "financeEmail" })
             if (values.TryGetValue(key, out var email) && email.Length > 0 && (!email.Contains('@') || email.Contains(' ')))
                 errors[key] = ["Enter a valid email address."];
+        // Left out, the counter stays; given, it is where automatic numbers carry on from. Numbers already used are skipped
+        // when one is taken, so no number is issued twice.
+        if (request.NextInvoiceNumber is { } next && (next < 1 || next > MaxInvoiceNumber))
+            errors["nextInvoiceNumber"] = [$"Enter a number from 1 to {MaxInvoiceNumber}."];
         if (errors.Count > 0) return new(400, Errors: errors);
 
         var settings = await Load(ct, tracked: true);
         var changes = new Dictionary<string, FieldChange>();
+        if (request.NextInvoiceNumber is { } carryOn && carryOn != settings.NextInvoiceNumber)
+        {
+            changes["nextInvoiceNumber"] = new FieldChange(InvoiceService.FormatNumber(settings.NextInvoiceNumber), InvoiceService.FormatNumber(carryOn));
+            settings.NextInvoiceNumber = carryOn;
+        }
         foreach (var field in Fields)
         {
             var old = field.Get(settings);

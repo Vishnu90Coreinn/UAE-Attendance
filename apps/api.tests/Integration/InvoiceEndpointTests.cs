@@ -303,7 +303,7 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Issue_ParallelRequestsNeverShareOrSkipANumber()
     {
-        await ResetNumberAsync(500);
+        await ResetNumberAsync(5000);
         var token = await ManagerToken();
         var ids = new List<int>();
         for (var i = 0; i < 6; i++) ids.Add((await CreateAsync(token)).GetProperty("id").GetInt32());
@@ -315,10 +315,10 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
             numbers.Add((await TestWorkers.ReadJsonAsync(response)).GetProperty("number").GetString()!);
         Assert.All(responses, r => Assert.Contains(r.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }));
         Assert.Equal(numbers.Distinct().Count(), numbers.Count);
-        // No gaps: the numbers used are exactly 500..500+n-1 and the counter moved by the same amount.
-        var expected = Enumerable.Range(500, numbers.Count).Select(n => $"INV-{n:000000}").Order().ToList();
+        // No gaps: the numbers used are exactly 5000..5000+n-1 and the counter moved by the same amount.
+        var expected = Enumerable.Range(5000, numbers.Count).Select(n => $"INV-{n:000000}").Order().ToList();
         Assert.Equal(expected, numbers.Order().ToList());
-        Assert.Equal(500 + numbers.Count, await ScalarAsync("SELECT NextInvoiceNumber FROM DocumentSettings"));
+        Assert.Equal(5000 + numbers.Count, await ScalarAsync("SELECT NextInvoiceNumber FROM DocumentSettings"));
     }
 
     [Fact]
@@ -327,6 +327,29 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
         var token = await ManagerToken();
         var id = (await CreateAsync(token, Body(lines: [new { description = "free", quantity = 1m, rate = 0m }]))).GetProperty("id").GetInt32();
         Assert.Equal(HttpStatusCode.BadRequest, (await api.PostAsync($"/api/invoices/{id}/issue", new { }, token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task TheNextInvoiceNumber_CanBeSet_AndNumbersAlreadyUsedAreSkipped()
+    {
+        await ResetNumberAsync(185);
+        var token = await ManagerToken();
+        var settings = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/documents/settings", token));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, "/api/documents/settings", SettingsBody(settings, nextInvoiceNumber: 0), token)).StatusCode);
+        var saved = await TestWorkers.ReadJsonAsync(await api.SendAsync(HttpMethod.Put, "/api/documents/settings", SettingsBody(settings, nextInvoiceNumber: 800), token));
+        Assert.Equal(800, saved.GetProperty("nextInvoiceNumber").GetInt32());
+        // Left out, the counter is not touched.
+        await api.SendAsync(HttpMethod.Put, "/api/documents/settings", SettingsBody(settings), token);
+        Assert.Equal(800, await ScalarAsync("SELECT NextInvoiceNumber FROM DocumentSettings"));
+
+        // INV-000801 was typed in earlier, so the counter passes over it.
+        var typed = (await CreateAsync(token)).GetProperty("id").GetInt32();
+        await api.PostAsync($"/api/invoices/{typed}/issue", new { number = "INV-000801" }, token);
+        var one = await TestWorkers.ReadJsonAsync(await api.PostAsync($"/api/invoices/{(await CreateAsync(token)).GetProperty("id").GetInt32()}/issue", new { }, token));
+        var two = await TestWorkers.ReadJsonAsync(await api.PostAsync($"/api/invoices/{(await CreateAsync(token)).GetProperty("id").GetInt32()}/issue", new { }, token));
+        Assert.Equal("INV-000800", one.GetProperty("number").GetString());
+        Assert.Equal("INV-000802", two.GetProperty("number").GetString());
     }
 
     [Fact]
@@ -652,8 +675,9 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     // ----- document settings ------------------------------------------------------------------------------
 
-    private static object SettingsBody(JsonElement s, string? companyName = null, string? iban = null) => new
+    private static object SettingsBody(JsonElement s, string? companyName = null, string? iban = null, int? nextInvoiceNumber = null) => new
     {
+        nextInvoiceNumber,
         companyName = companyName ?? s.GetProperty("companyName").GetString(),
         companySubtitle = s.GetProperty("companySubtitle").GetString(), companyNameAr = s.GetProperty("companyNameAr").GetString(),
         mobile = s.GetProperty("mobile").GetString(), address1 = s.GetProperty("address1").GetString(), address2 = s.GetProperty("address2").GetString(),

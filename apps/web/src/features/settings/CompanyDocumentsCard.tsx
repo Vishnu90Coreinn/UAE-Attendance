@@ -11,7 +11,7 @@ import { trimLogo } from "./trimLogo";
 
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
-type TextKey = keyof DocumentSettingsInput;
+type TextKey = Exclude<keyof DocumentSettingsInput, "nextInvoiceNumber">;
 type Group = "company" | "hr" | "finance" | "bank" | "defaults";
 
 const FIELDS: { key: TextKey; label: string; max: number; group: Group }[] = [
@@ -41,8 +41,8 @@ const IMAGES: { kind: DocumentImageKind; label: string; flag: "hasLogo" | "hasSe
 ];
 
 function toInput(s: DocumentSettings): DocumentSettingsInput {
-  const { nextInvoiceNumber: _n, hasLogo: _l, hasSeal: _s, hasSignature: _g, ...rest } = s;
-  void _n; void _l; void _s; void _g;
+  const { hasLogo: _l, hasSeal: _s, hasSignature: _g, ...rest } = s;
+  void _l; void _s; void _g;
   return rest;
 }
 
@@ -150,7 +150,7 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
   return (
     <section aria-labelledby="company-documents-title" className="mt-10">
       <Card>
-        <CardHeader title="Company documents" description="Used on tax invoices and HR letters. The next invoice number is shown for information." />
+        <CardHeader title="Company documents" description="Used on tax invoices and HR letters." />
         <form onSubmit={save} noValidate className="space-y-5 p-5">
           <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <h3 id="company-documents-title" className="sr-only">Company documents settings</h3>
@@ -175,7 +175,12 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
               label="Default invoice notes" rows={2} maxLength={300} value={values.defaultInvoiceNotes}
               error={errors.defaultInvoiceNotes} onChange={(e) => setValues({ ...values, defaultInvoiceNotes: e.target.value })}
             />
-            <p className="text-sm text-ink-600">Next invoice number: INV-{String(settings.nextInvoiceNumber).padStart(6, "0")}</p>
+            <TextField
+              label="Next invoice number" type="number" inputMode="numeric" min={1} max={999999} value={values.nextInvoiceNumber ?? ""}
+              error={errors.nextInvoiceNumber}
+              hint={`The next one issued, or kept for a progress claim, is INV-${String(values.nextInvoiceNumber || settings.nextInvoiceNumber).padStart(6, "0")}. Numbers already used are skipped.`}
+              onChange={(e) => setValues({ ...values, nextInvoiceNumber: e.target.value === "" ? undefined : Math.trunc(Number(e.target.value)) })}
+            />
           </fieldset>
 
           <fieldset className="space-y-3">

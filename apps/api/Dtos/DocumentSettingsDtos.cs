@@ -5,7 +5,7 @@ public sealed record DocumentSettingsRequest(
     string? CompanyName, string? CompanySubtitle, string? CompanyNameAr, string? Mobile, string? Address1, string? Address2,
     string? Email, string? Trn, string? BankName, string? AccountName, string? AccountNumber, string? Iban,
     string? DefaultPaymentTerms, string? DefaultInvoiceNotes, string? SignerName, string? SignerTitle,
-    string? FinanceMobile = null, string? FinanceEmail = null);
+    string? FinanceMobile = null, string? FinanceEmail = null, int? NextInvoiceNumber = null);
 
 public sealed record DocumentSettingsResponse(
     string CompanyName, string CompanySubtitle, string CompanyNameAr, string Mobile, string Address1, string Address2,

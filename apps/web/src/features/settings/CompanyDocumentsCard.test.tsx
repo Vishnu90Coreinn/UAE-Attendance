@@ -20,7 +20,8 @@ beforeEach(() => {
 
 it("shows the next invoice number and which pictures exist", async () => {
   render(<CompanyDocumentsCard />);
-  expect(await screen.findByText("Next invoice number: INV-000185")).toBeInTheDocument();
+  expect(await screen.findByLabelText("Next invoice number")).toHaveValue(185);
+  expect(screen.getByText(/is INV-000185/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Replace company seal/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Upload company logo/ })).toBeInTheDocument();
 });
@@ -63,4 +64,17 @@ it("previews an uploaded picture and offers it for download, even when read only
   expect(screen.getByRole("link", { name: "Download company seal" })).toHaveAttribute("download", "company-seal.png");
   expect(screen.queryByRole("button", { name: /Replace company seal/ })).not.toBeInTheDocument();
   expect(api.getDocumentImage).toHaveBeenCalledTimes(1);
+});
+
+it("lets the next invoice number be changed and saves it", async () => {
+  vi.mocked(api.getDocumentSettings).mockResolvedValue({ ...settings, hasSeal: false });
+  vi.mocked(api.updateDocumentSettings).mockResolvedValue({ ...settings, hasSeal: false, nextInvoiceNumber: 3 });
+  const user = userEvent.setup();
+  render(<CompanyDocumentsCard />);
+  const next = await screen.findByLabelText("Next invoice number");
+  await user.clear(next);
+  await user.type(next, "3");
+  expect(screen.getByText(/is INV-000003/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Save company documents" }));
+  await waitFor(() => expect(api.updateDocumentSettings).toHaveBeenCalledWith(expect.objectContaining({ nextInvoiceNumber: 3 })));
 });
