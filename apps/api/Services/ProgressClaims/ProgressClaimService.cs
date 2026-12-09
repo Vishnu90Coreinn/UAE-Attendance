@@ -196,7 +196,8 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             if (!seen.Add(floor)) { errors[$"floors[{i}].floor"] = [$"{floor} is listed twice."]; continue; }
             if (!f!.AlignedBefore && !f.InstalledBefore) continue;
             // A shutter is aligned before it is installed, so a floor installed before the app was aligned before it too.
-            result.Add(new(floor, true, f.InstalledBefore));
+            if (f.Shutters is { } n && (n < 1 || n > MaxPerFloor * 40)) { errors[$"floors[{i}].shutters"] = [$"Enter how many shutters {floor} has, from 1 to {MaxPerFloor * 40}."]; continue; }
+            result.Add(new(floor, true, f.InstalledBefore, f.Shutters));
         }
         return result;
     }
@@ -251,7 +252,16 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         foreach (var f in FloorSetup(lpo).Where(f => f.AlignedBefore || f.InstalledBefore))
         {
             names.TryAdd(f.Floor!.ToUpperInvariant(), f.Floor!);
-            foreach (var t in types) Add(f.Floor!, t.Code, t.PerFloor, f.InstalledBefore ? t.PerFloor : 0);
+            if (f.Shutters is { } total && types.Count > 0)
+            {
+                // A floor with its own shutter total: spread it over the types, as no per-type split is kept for it.
+                for (var i = 0; i < types.Count; i++)
+                {
+                    var share = total / types.Count + (i < total % types.Count ? 1 : 0);
+                    if (share > 0) Add(f.Floor!, types[i].Code, share, f.InstalledBefore ? share : 0);
+                }
+            }
+            else foreach (var t in types) Add(f.Floor!, t.Code, t.PerFloor, f.InstalledBefore ? t.PerFloor : 0);
         }
         foreach (var line in others.Where(c => c.Sequence < claim.Sequence).SelectMany(c => c.Lines))
         {

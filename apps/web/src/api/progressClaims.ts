@@ -16,6 +16,8 @@ export interface FloorSetup {
   floor: string;
   alignedBefore: boolean;
   installedBefore: boolean;
+  /** How many shutters the floor has, when not the LPO's usual floor. */
+  shutters?: number;
 }
 
 export interface Lpo {

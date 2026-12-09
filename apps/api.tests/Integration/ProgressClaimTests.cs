@@ -339,6 +339,29 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task AFloorClaimedBeforeTheApp_CanHaveItsOwnShutterTotal()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var body = JsonSerializer.SerializeToNode(Lpo(lpo.GetProperty("projectId").GetInt32(), lpo.GetProperty("clientId").GetInt32(), lpo.GetProperty("lpoNumber").GetString()!, isActive: true))!.AsObject();
+        // The usual floor has 18 shutters; floor 14 had 25 and floor 16 the usual number.
+        body["floors"] = JsonSerializer.SerializeToNode(new object[]
+        {
+            new { floor = "14", alignedBefore = true, installedBefore = true, shutters = 25 },
+            new { floor = "16", alignedBefore = true, installedBefore = true },
+        });
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", body, s.Manager)).StatusCode);
+        var claim = await Json(await api.PostAsync("/api/progress-claims", new { lpoId = s.Lpo }, s.Manager));
+        var earlier = claim.GetProperty("earlier").EnumerateArray().ToList();
+        int Installed(string floor) => earlier.Where(e => e.GetProperty("floor").GetString() == floor).Sum(e => e.GetProperty("installed").GetInt32());
+        Assert.Equal(25, Installed("14"));
+        Assert.Equal(18, Installed("16"));
+
+        body["floors"]![0]!["shutters"] = 0;
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", body, s.Manager)).StatusCode);
+    }
+
+    [Fact]
     public async Task AClaimPastTheLpoQuantity_CanBeSent_ButIsCertifiedOnlyUpToIt()
     {
         var s = await SetupAsync();

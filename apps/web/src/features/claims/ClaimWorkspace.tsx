@@ -15,7 +15,7 @@ import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import { LinkInvoiceDialog } from "./LinkInvoiceDialog";
 import {
-  areaOf, claimTone, claimWhole, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, leftOf, liveFigures, restOfFloor, siteCap,
+  areaOf, claimTone, claimWhole, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, liveFigures, restOfFloor, siteCap,
   type SiteCount,
   type Cell, type Grid, type Stage,
 } from "./claimMath";
@@ -393,7 +393,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
           <div id={panelId} className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2 px-4 pb-4">
             {codes.map((code) => {
               const value = marks?.[code]?.[stage] ?? 0;
-              const left = leftOf(lpo, earlier, floor, code, stage);
+              const claimed = earlierOf(earlier, floor, code)[stage];
               const t = sizes.get(code);
               const odd = t && (t.width !== lpo.defaultWidth || t.height !== lpo.defaultHeight);
               const id = `cell-${floor}-${code}`.replace(/\s+/g, "-");
@@ -415,7 +415,7 @@ function FloorList({ floors, grid, lpo, stage, editable, approved, sites, earlie
                   ) : (
                     <span className={cx("mt-0.5 block rounded-md py-2 text-center tabular-nums", value > 0 ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-300")}>{value}</span>
                   )}
-                  <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">{left > 0 ? `of ${left}` : "claimed"}</p>
+                  <p className="mt-0.5 text-center text-[11px] tabular-nums text-ink-500">{claimed > 0 ? `${claimed} before` : " "}</p>
                 </div>
               );
             })}
@@ -445,21 +445,20 @@ function ShutterStrip({ codes, lpo, earlier, floor, marks, stage }: {
 }) {
   let done = 0, before = 0;
   const ticks = codes.map((code) => {
-    const left = leftOf(lpo, earlier, floor, code, stage);
     const value = marks?.[code]?.[stage] ?? 0;
-    const kind = left === 0 ? "before" : value >= left ? "full" : value > 0 ? "part" : "open";
+    const claimed = earlierOf(earlier, floor, code)[stage];
+    const kind = value > 0 ? "full" : claimed > 0 ? "before" : "open";
     if (kind === "full") done++;
     if (kind === "before") before++;
-    return { code, kind, value, left };
+    return { code, kind, value, claimed };
   });
   return (
     <span className="flex h-6 min-w-0 flex-1 items-center gap-[2px]" role="img"
-      aria-label={`${done} of ${codes.length} types marked in full${before ? `, ${before} claimed before` : ""}`}>
+      aria-label={`${done} of ${codes.length} types marked${before ? `, ${before} claimed before` : ""}`}>
       {ticks.map((t) => (
-        <span key={t.code} title={`${t.code}: ${t.kind === "before" ? "claimed before" : `${t.value} of ${t.left}`}`}
+        <span key={t.code} title={`${t.code}: ${t.value} now${t.claimed > 0 ? `, ${t.claimed} claimed before` : ""}`}
           className={cx("h-full min-w-[3px] max-w-3 flex-1 rounded-[2px]",
             t.kind === "full" && "bg-brand-500",
-            t.kind === "part" && "bg-brand-200",
             t.kind === "before" && "bg-ink-300",
             t.kind === "open" && "border border-ink-200 bg-white")} />
       ))}
