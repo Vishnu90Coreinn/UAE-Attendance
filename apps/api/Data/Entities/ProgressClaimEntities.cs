@@ -130,6 +130,12 @@ public sealed class ProgressClaim
     public int? InvoiceId { get; set; }
     public Invoice? Invoice { get; set; }
 
+    /// <summary>
+    /// The tax invoice number kept for this claim when it was first submitted. The progress invoice prints it, and the tax invoice
+    /// raised after the certificate is issued under the same number.
+    /// </summary>
+    public string? ReservedInvoiceNumber { get; set; }
+
     public string CreatedBy { get; set; } = "";
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
