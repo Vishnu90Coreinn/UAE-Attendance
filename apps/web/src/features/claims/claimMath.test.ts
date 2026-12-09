@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ClaimFigures, Lpo, StageFigures } from "../../api/progressClaims";
-import { claimTone, claimWhole, earlierMap, floorCodes, floorLeft, gridAreas, hasWorkLeft, installAligned, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
+import { claimTone, claimWhole, earlierMap, floorCodes, floorLeft, gridAreas, hasWorkLeft, leftOf, liveFigures, restOfFloor, type Grid } from "./claimMath";
 
 const types = [{ code: "CW01", width: 2400, height: 3300, perFloor: 1 }, { code: "CW02", width: 2400, height: 3300, perFloor: 1 }];
 
@@ -64,13 +64,6 @@ describe("shutters per floor", () => {
     });
   });
 
-  it("installs everything aligned, before or now, that is not installed yet", () => {
-    const marks = { CW01: { aligned: 1, installed: 0 } };
-    expect(installAligned(lpo, earlier, "14", marks)).toEqual({
-      CW01: { aligned: 1, installed: 2 }, CW02: { aligned: 0, installed: 2 }, CW50: { aligned: 0, installed: 0 },
-    });
-  });
-
   it("knows when a floor is all claimed", () => {
     const done = earlierMap([
       { floor: "P1", itemCode: "CW01", aligned: 2, installed: 2 }, { floor: "P1", itemCode: "CW02", aligned: 3, installed: 3 },
@@ -117,10 +110,19 @@ describe("site progress counts", () => {
     expect(marks.CW26.aligned).toBe(1);
   });
 
-  it("installs what is aligned only up to the shutters on site", () => {
-    const aligned = Object.fromEntries(codes.map((code) => [code, { aligned: 1, installed: 0 }]));
-    const marks = installAligned(lpo, none, "14", aligned, { frames: 26, shutters: 20 });
-    expect(total(marks, "installed")).toBe(20);
+
+  it("lets floors differ: each floor's own total is the limit, and any type can use it", () => {
+    const small = { frames: 18, shutters: 18 };
+    const big = { frames: 30, shutters: 30 };
+    expect(floorLeft(lpo, none, "5", "installed", small)).toBe(18);
+    expect(floorLeft(lpo, none, "6", "installed", big)).toBe(30);
+    expect(total(restOfFloor(lpo, none, "5", undefined, "installed", small), "installed")).toBe(18);
+    // More than the LPO's usual 26: the extra goes one by one across the types.
+    const filled = restOfFloor(lpo, none, "6", undefined, "installed", big);
+    expect(total(filled, "installed")).toBe(30);
+    expect(filled.CW01.installed).toBe(2);
+    expect(filled.CW04.installed).toBe(2);
+    expect(filled.CW05.installed).toBe(1);
   });
 });
 

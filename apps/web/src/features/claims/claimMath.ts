@@ -94,41 +94,38 @@ export function claimedBefore(lpo: Lpo, map: Map<string, Cell>, floor: string, s
   return floorCodes(lpo).reduce((sum, code) => sum + earlierOf(map, floor, code)[stage], 0);
 }
 
-/** How many more shutters a floor can be claimed for in a stage: what its types have left, up to the site count. */
+/**
+ * How many more shutters a floor can be claimed for. Floors differ, so with a Site Progress count the floor's own total is the
+ * only limit and any type can use it; without one, the LPO's usual floor (each type as many times as it says) is the limit.
+ */
 export function floorLeft(lpo: Lpo, map: Map<string, Cell>, floor: string, stage: Stage, site?: SiteCount): number {
-  const left = floorCodes(lpo).reduce((sum, code) => sum + leftOf(lpo, map, floor, code, stage), 0);
-  return Math.max(0, Math.min(left, siteCap(site, stage) - claimedBefore(lpo, map, floor, stage)));
+  if (site) return Math.max(0, siteCap(site, stage) - claimedBefore(lpo, map, floor, stage));
+  return floorCodes(lpo).reduce((sum, code) => sum + leftOf(lpo, map, floor, code, stage), 0);
 }
 
 /**
- * Marks for the rest of a floor's stage: what is marked stays, then the open types are filled in the LPO's order until the
- * floor reaches what Site Progress counts on it, so a floor with 25 frames on site is never claimed for 26.
+ * Marks for the rest of a floor's stage: what is marked stays, then each type is filled to its usual count in the LPO's order,
+ * and any room the floor has beyond that (a floor with 26 where the LPO's usual floor has 18) goes one by one across the
+ * types, until the floor reaches what Site Progress counts on it.
  */
 export function restOfFloor(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined, stage: Stage, site?: SiteCount): Record<string, Cell> {
   const codes = floorCodes(lpo);
-  const kept = new Map(codes.map((code) => [code, Math.min(marks?.[code]?.[stage] ?? 0, leftOf(lpo, map, floor, code, stage))]));
-  let room = siteCap(site, stage) - claimedBefore(lpo, map, floor, stage) - [...kept.values()].reduce((a, b) => a + b, 0);
-  const next: Record<string, Cell> = { ...marks };
+  const count = new Map(codes.map((code) => [code, marks?.[code]?.[stage] ?? 0]));
+  let room = floorLeft(lpo, map, floor, stage, site) - [...count.values()].reduce((a, b) => a + b, 0);
   for (const code of codes) {
-    const add = Math.max(0, Math.min(leftOf(lpo, map, floor, code, stage) - kept.get(code)!, room));
+    const add = Math.max(0, Math.min(leftOf(lpo, map, floor, code, stage) - count.get(code)!, room));
+    count.set(code, count.get(code)! + add);
     room -= add;
-    next[code] = { ...(marks?.[code] ?? { aligned: 0, installed: 0 }), [stage]: kept.get(code)! + add };
   }
-  return next;
-}
-
-/** Installs what is aligned: everything aligned on the floor, before or now, that is not installed yet, up to the shutters on site. */
-export function installAligned(lpo: Lpo, map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined, site?: SiteCount): Record<string, Cell> {
-  const codes = floorCodes(lpo);
-  let room = siteCap(site, "installed") - claimedBefore(lpo, map, floor, "installed") - codes.reduce((sum, code) => sum + (marks?.[code]?.installed ?? 0), 0);
+  while (site && room > 0 && codes.length > 0) {
+    for (const code of codes) {
+      if (room <= 0) break;
+      count.set(code, count.get(code)! + 1);
+      room--;
+    }
+  }
   const next: Record<string, Cell> = { ...marks };
-  for (const code of codes) {
-    const before = earlierOf(map, floor, code);
-    const cell = marks?.[code] ?? { aligned: 0, installed: 0 };
-    const add = Math.max(0, Math.min(before.aligned + cell.aligned - before.installed - cell.installed, room));
-    room -= add;
-    next[code] = { ...cell, installed: cell.installed + add };
-  }
+  for (const code of codes) next[code] = { ...(marks?.[code] ?? { aligned: 0, installed: 0 }), [stage]: count.get(code)! };
   return next;
 }
 

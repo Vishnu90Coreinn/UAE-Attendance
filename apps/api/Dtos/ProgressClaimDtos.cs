@@ -13,8 +13,11 @@ public sealed record ProgressLpoRequest(
     decimal? OpeningQty1 = null, decimal? OpeningQty2 = null, int? FirstNumber = null,
     List<ProgressFloorSetupDto?>? Floors = null);
 
-/// <summary>A floor whose whole alignment or installation was claimed before the app.</summary>
-public sealed record ProgressFloorSetupDto(string? Floor, bool AlignedBefore, bool InstalledBefore);
+/// <summary>
+/// A floor whose whole alignment or installation was claimed before the app. <c>Shutters</c> is how many the floor has when it
+/// differs from the LPO's usual floor; left out, the floor counts every type as many times as the LPO says.
+/// </summary>
+public sealed record ProgressFloorSetupDto(string? Floor, bool AlignedBefore, bool InstalledBefore, int? Shutters = null);
 
 public sealed record ProgressItemTypeResponse(string Code, int Width, int Height, int PerFloor);
 
