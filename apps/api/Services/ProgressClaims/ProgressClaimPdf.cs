@@ -80,7 +80,7 @@ public sealed class ProgressClaimPdf
         Pair(cv, "Project", p.ProjectName, Left + 10, y - 28, 330);
         Pair(cv, "LPO reference", p.LpoNumber, Left + 10, y - 42, 330);
         Pair(cv, "Date", claim.ClaimDate.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture), 470, y - 14, 300);
-        Pair(cv, "Invoice no.", claim.InvoiceNumber ?? claim.ReservedInvoiceNumber ?? claim.Number, 470, y - 28, 300);
+        Pair(cv, "Invoice no.", InvoiceNo(claim), 470, y - 28, 300);
         Pair(cv, "Claim month", MonthName(claim.ClaimMonth), 470, y - 42, 300);
         y -= 66;
 
@@ -175,8 +175,8 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         var f = claim.Figures;
-        var number = claim.Number.Length > 3 ? claim.Number[3..].TrimStart('0').PadLeft(4, '0') : claim.Number;
-        var y = Letterhead(cv, p, logo, PRight, 808, "PAYMENT APPLICATION", "PA No. " + number, Badge(claim));
+        var number = InvoiceNo(claim);
+        var y = Letterhead(cv, p, logo, PRight, 808, "PAYMENT APPLICATION", "Invoice No. " + number, Badge(claim));
 
         // To (the client) on the left; the application's references on the right, as the tax invoice lays out its parties.
         y -= 16;
@@ -193,7 +193,7 @@ public sealed class ProgressClaimPdf
         var ry = y - 16;
         foreach (var (label, value) in new[]
                  {
-                     ("PA no.", number), ("Date", claim.ClaimDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)), ("LPO no.", p.LpoNumber),
+                     ("Invoice no.", number), ("Date", claim.ClaimDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)), ("LPO no.", p.LpoNumber),
                      ("LPO date", p.LpoDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? ""), ("Work done in", MonthName(claim.ClaimMonth)),
                      ("VAT register no.", p.CompanyTrn), ("Project", p.ProjectName),
                  })
@@ -408,6 +408,9 @@ public sealed class ProgressClaimPdf
         cv.Rule(Left, Left + 64, rule, 2.4, PdfStyle.Teal);
         return rule;
     }
+
+    /// <summary>The tax invoice number the client sees: the linked invoice's, else the one kept at submission, else the claim's own.</summary>
+    private static string InvoiceNo(ProgressClaimResponse claim) => claim.InvoiceNumber ?? claim.ReservedInvoiceNumber ?? claim.Number;
 
     private static string Badge(ProgressClaimResponse claim) => claim.Status == ProgressClaimStatuses.Draft ? "DRAFT" : "";
 
