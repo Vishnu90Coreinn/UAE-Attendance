@@ -80,7 +80,7 @@ public sealed class ProgressClaimPdf
         Pair(cv, "Project", p.ProjectName, Left + 10, y - 28, 330);
         Pair(cv, "LPO reference", p.LpoNumber, Left + 10, y - 42, 330);
         Pair(cv, "Date", claim.ClaimDate.ToString("dd MMMM yyyy", CultureInfo.InvariantCulture), 470, y - 14, 300);
-        Pair(cv, "Invoice no.", claim.Number, 470, y - 28, 300);
+        Pair(cv, "Invoice no.", InvoiceNo(claim), 470, y - 28, 300);
         Pair(cv, "Claim month", MonthName(claim.ClaimMonth), 470, y - 42, 300);
         y -= 66;
 
@@ -175,8 +175,8 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         var f = claim.Figures;
-        var number = claim.Number.Length > 3 ? claim.Number[3..].TrimStart('0').PadLeft(4, '0') : claim.Number;
-        var y = Letterhead(cv, p, logo, PRight, 808, "PAYMENT APPLICATION", "PA No. " + number, Badge(claim));
+        var number = InvoiceNo(claim);
+        var y = Letterhead(cv, p, logo, PRight, 808, "PAYMENT APPLICATION", "Invoice No. " + number, Badge(claim));
 
         // To (the client) on the left; the application's references on the right, as the tax invoice lays out its parties.
         y -= 16;
@@ -193,7 +193,7 @@ public sealed class ProgressClaimPdf
         var ry = y - 16;
         foreach (var (label, value) in new[]
                  {
-                     ("PA no.", number), ("Date", claim.ClaimDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)), ("LPO no.", p.LpoNumber),
+                     ("Invoice no.", number), ("Date", claim.ClaimDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)), ("LPO no.", p.LpoNumber),
                      ("LPO date", p.LpoDate?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? ""), ("Work done in", MonthName(claim.ClaimMonth)),
                      ("VAT register no.", p.CompanyTrn), ("Project", p.ProjectName),
                  })
@@ -274,7 +274,7 @@ public sealed class ProgressClaimPdf
         var p = claim.Parties;
         var f = claim.Figures;
         var cv = newPage();
-        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", claim.Number, Badge(claim));
+        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", "", Badge(claim));
 
         // Title band, as on the client's sheet: the project, then the scope.
         y -= 12;
@@ -286,24 +286,25 @@ public sealed class ProgressClaimPdf
         y -= 18;
         y = BoqHeader(cv, y);
 
-        // A type marked for both stages is one row at the full rate. A type marked for one stage only, or for different counts,
-        // gets a row a stage at that stage's rate, so every row still reads QTY × Area × Unit Rate = Total.
-        var rows = claim.Lines.SelectMany(l =>
+        // One row a shutter type, as the client asks: aligned and installed are not claimed apart, so they are never split into
+        // two rows. QTY is the shutters of that type in the claim; the rate is the blended rate (the full rate when every shutter
+        // is both aligned and installed), so the row still reads QTY x Area x Unit Rate = Total and the rows sum to the invoice.
+        var rows = claim.Lines.Where(l => l.AlignedQty > 0 || l.InstalledQty > 0).Select(l =>
         {
-            if (l.AlignedQty == l.InstalledQty)
-                return l.AlignedQty > 0 ? [(Line: l, Item: l.ItemCode, Qty: l.AlignedQty, Rate: f.TotalRate)] : Array.Empty<(ProgressClaimLineResponse Line, string Item, int Qty, decimal Rate)>();
-            return new[] { (Line: l, Item: $"{l.ItemCode} (aligned)", Qty: l.AlignedQty, Rate: f.Stage1.Rate), (Line: l, Item: $"{l.ItemCode} (installed)", Qty: l.InstalledQty, Rate: f.Stage2.Rate) }
-                .Where(r => r.Qty > 0).ToArray();
+            var qty = Math.Max(l.AlignedQty, l.InstalledQty);
+            var value = ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(l.AlignedQty * l.UnitArea) * f.Stage1.Rate)
+                      + ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(l.InstalledQty * l.UnitArea) * f.Stage2.Rate);
+            var rate = l.AlignedQty == l.InstalledQty ? f.TotalRate : value / (qty * l.UnitArea);
+            return (Line: l, Item: l.ItemCode, Qty: qty, Rate: rate, Value: value);
         }).ToList();
 
         var sl = 0;
         string? floor = null;
         decimal amount = 0;
         var units = 0;
-        foreach (var (l, item, qty, rate) in rows)
+        foreach (var (l, item, qty, rate, value) in rows)
         {
             if (y < 70) { cv = newPage(); y = BoqHeader(cv, 806); floor = null; }
-            var value = ProgressClaimCalculator.Money(ProgressClaimCalculator.Money(qty * l.UnitArea) * rate);
             amount += value;
             units += qty;
             var newFloor = !string.Equals(l.Floor, floor, StringComparison.OrdinalIgnoreCase);
@@ -381,7 +382,9 @@ public sealed class ProgressClaimPdf
             textLeft = Left + 82;
         }
         var y = top - 11;
-        foreach (var l in cv.Wrap(p.CompanyName, 280, 11.5, true)) { cv.Text(l, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
+        // The name wraps before the document title on the right, so a long company name never runs into it.
+        var nameWidth = Math.Clamp(right - cv.Width(title, 16, true) - 16 - textLeft, 120, 280);
+        foreach (var l in cv.Wrap(p.CompanyName, nameWidth, 11.5, true)) { cv.Text(l, textLeft, y, 11.5, true, PdfStyle.Teal); y -= 13.5; }
         foreach (var l in new[]
                  {
                      p.CompanySubtitle, p.CompanyMobile.Length > 0 ? "Mobile: " + p.CompanyMobile : "", p.CompanyEmail.Length > 0 ? "Email: " + p.CompanyEmail : "",
@@ -393,7 +396,7 @@ public sealed class ProgressClaimPdf
             y -= 10.5;
         }
         cv.RightText(title, right, top - 11, 16, true, PdfStyle.Teal);
-        cv.RightText(number, right, top - 28, 10, true);
+        if (number.Length > 0) cv.RightText(number, right, top - 28, 10, true);
         if (badge.Length > 0)
         {
             var width = cv.Width(badge, 7, true) + 18;
@@ -405,6 +408,9 @@ public sealed class ProgressClaimPdf
         cv.Rule(Left, Left + 64, rule, 2.4, PdfStyle.Teal);
         return rule;
     }
+
+    /// <summary>The tax invoice number the client sees: the linked invoice's, else the one kept at submission, else the claim's own.</summary>
+    private static string InvoiceNo(ProgressClaimResponse claim) => claim.InvoiceNumber ?? claim.ReservedInvoiceNumber ?? claim.Number;
 
     private static string Badge(ProgressClaimResponse claim) => claim.Status == ProgressClaimStatuses.Draft ? "DRAFT" : "";
 

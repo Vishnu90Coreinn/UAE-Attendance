@@ -98,6 +98,12 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(111767.04m, tax.GetProperty("total").GetDecimal());
         Assert.Equal(HttpStatusCode.Conflict, (await api.PostAsync($"/api/progress-claims/{october}/tax-invoice", new { }, s.Manager)).StatusCode);
 
+        // The progress invoice printed the number kept at submission, and the tax invoice is issued under that same number.
+        var reserved = submitted.GetProperty("reservedInvoiceNumber").GetString();
+        Assert.Matches(@"^INV-[0-9]{6}$", reserved);
+        var issuedTax = await Json(await api.PostAsync($"/api/invoices/{tax.GetProperty("id").GetInt32()}/issue", new { }, s.Manager));
+        Assert.Equal(reserved, issuedTax.GetProperty("number").GetString());
+
         var november = await NewClaimAsync(s);
         var marked = await Json(await MarkAsync(s, november, November(), "2026-11"));
         Assert.Equal("PI-00002", marked.GetProperty("number").GetString());
@@ -238,7 +244,8 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
             var application = document.GetPage(2);
             Assert.True(application.Height > application.Width);
             Assert.Contains("PAYMENTAPPLICATION", application.Text.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("PANo.0001", application.Text.Replace(" ", ""), StringComparison.Ordinal);
+            Assert.Matches(@"InvoiceNo\.INV-[0-9]{6}", application.Text.Replace(" ", ""));
+            Assert.DoesNotContain("PANo", application.Text.Replace(" ", ""), StringComparison.Ordinal);
             Assert.Contains("BOQ", string.Concat(document.GetPages().Skip(2).Select(p => p.Text)), StringComparison.OrdinalIgnoreCase);
             Assert.True(document.GetPage(3).Height > document.GetPage(3).Width);
         }
@@ -329,6 +336,29 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal("PI-00003", december.GetProperty("number").GetString());
         var next = december.GetProperty("earlier").EnumerateArray().Single(e => e.GetProperty("floor").GetString() == "16" && e.GetProperty("itemCode").GetString() == "CW01");
         Assert.Equal(16, next.GetProperty("installed").GetInt32());
+    }
+
+    [Fact]
+    public async Task AFloorClaimedBeforeTheApp_CanHaveItsOwnShutterTotal()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var body = JsonSerializer.SerializeToNode(Lpo(lpo.GetProperty("projectId").GetInt32(), lpo.GetProperty("clientId").GetInt32(), lpo.GetProperty("lpoNumber").GetString()!, isActive: true))!.AsObject();
+        // The usual floor has 18 shutters; floor 14 had 25 and floor 16 the usual number.
+        body["floors"] = JsonSerializer.SerializeToNode(new object[]
+        {
+            new { floor = "14", alignedBefore = true, installedBefore = true, shutters = 25 },
+            new { floor = "16", alignedBefore = true, installedBefore = true },
+        });
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", body, s.Manager)).StatusCode);
+        var claim = await Json(await api.PostAsync("/api/progress-claims", new { lpoId = s.Lpo }, s.Manager));
+        var earlier = claim.GetProperty("earlier").EnumerateArray().ToList();
+        int Installed(string floor) => earlier.Where(e => e.GetProperty("floor").GetString() == floor).Sum(e => e.GetProperty("installed").GetInt32());
+        Assert.Equal(25, Installed("14"));
+        Assert.Equal(18, Installed("16"));
+
+        body["floors"]![0]!["shutters"] = 0;
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{s.Lpo}", body, s.Manager)).StatusCode);
     }
 
     [Fact]

@@ -120,11 +120,13 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
   const markedBefore = useMemo(() => {
     let aligned = 0, installed = 0;
     for (const f of form.floors) {
-      if (f.alignedBefore || f.installedBefore) aligned += perFloorM2;
-      if (f.installedBefore) installed += perFloorM2;
+      // A floor with its own shutter total counts at the average size of a shutter on the LPO's usual floor.
+      const m2 = f.shutters && perFloorUnits > 0 ? (f.shutters * perFloorM2) / perFloorUnits : perFloorM2;
+      if (f.alignedBefore || f.installedBefore) aligned += m2;
+      if (f.installedBefore) installed += m2;
     }
     return { aligned: round2(aligned), installed: round2(installed) };
-  }, [form.floors, perFloorM2]);
+  }, [form.floors, perFloorM2, perFloorUnits]);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -266,13 +268,13 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
       </Section>
 
       <Section title="Floors"
-        hint={lpo ? "Tick a stage when the paper claims already covered that whole floor." : "Save the LPO first; its project's floors are listed here then."}>
+        hint={lpo ? "Tick a stage when the paper claims already covered that whole floor. If the floor has a different number of shutters from the usual floor, enter it." : "Save the LPO first; its project's floors are listed here then."}>
         {floorError && <p className="text-sm text-danger">{floorError}</p>}
         {lpo && floorNames.length > 0 && (
           <div className="max-h-80 overflow-y-auto rounded-lg border border-line">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
-                <tr><th className="px-3 py-2 text-left">Floor</th><th className="px-3 py-2 text-center">Aligned before</th><th className="px-3 py-2 text-center">Installed before</th></tr>
+                <tr><th className="px-3 py-2 text-left">Floor</th><th className="px-3 py-2 text-center">Aligned before</th><th className="px-3 py-2 text-center">Installed before</th><th className="px-3 py-2 text-center">Shutters</th></tr>
               </thead>
               <tbody>
                 {floorNames.map((floor) => {
@@ -285,6 +287,14 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
                       </td>
                       <td className="px-3 py-1 text-center">
                         <input type="checkbox" className="size-5 accent-brand-600" aria-label={`${floor} installed before the app`} checked={f.installedBefore} onChange={(e) => setFloor(floor, e.target.checked ? { alignedBefore: true, installedBefore: true } : { installedBefore: false })} />
+                      </td>
+                      <td className="w-24 px-2 py-1">
+                        {(f.alignedBefore || f.installedBefore) && (
+                          <TextField label={`Shutters on ${floor}`} hideLabel type="number" inputMode="numeric" min={1} max={9999} placeholder={String(perFloorUnits)}
+                            value={f.shutters ?? ""} onFocus={(e) => e.target.select()}
+                            onChange={(e) => setFloor(floor, { shutters: Number(e.target.value) > 0 ? Math.min(9999, Math.trunc(Number(e.target.value))) : undefined })}
+                            error={errors[`floors[${form.floors.indexOf(f)}].shutters`]} />
+                        )}
                       </td>
                     </tr>
                   );

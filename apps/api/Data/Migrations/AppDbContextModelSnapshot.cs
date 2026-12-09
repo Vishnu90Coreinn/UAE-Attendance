@@ -1107,6 +1107,10 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("ReservedInvoiceNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<int>("Sequence")
                         .HasColumnType("int");
 

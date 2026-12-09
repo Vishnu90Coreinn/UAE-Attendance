@@ -55,6 +55,7 @@ public sealed class ProgressClaimConfiguration : IEntityTypeConfiguration<Progre
         b.HasOne(c => c.Invoice).WithMany().HasForeignKey(c => c.InvoiceId).OnDelete(DeleteBehavior.SetNull);
         b.HasIndex(c => new { c.LpoId, c.Sequence }).IsUnique();
         b.Property(c => c.Status).HasMaxLength(12).IsRequired();
+        b.Property(c => c.ReservedInvoiceNumber).HasMaxLength(40);
         b.Property(c => c.ClaimDate).HasColumnType("date");
         b.Property(c => c.ClaimMonth).HasColumnType("date");
         b.Property(c => c.SnapshotJson).HasColumnType("nvarchar(max)");
