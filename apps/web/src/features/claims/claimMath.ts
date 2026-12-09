@@ -131,14 +131,28 @@ export function restOfFloor(lpo: Lpo, map: Map<string, Cell>, floor: string, mar
 
 /**
  * A shutter is claimed whole, never aligned and installed apart: each type's installed count stands and its aligned count
- * follows it, less the shutters already claimed as aligned in an earlier claim, so those are not billed for alignment twice.
+ * follows it. Shutters already claimed as aligned only in earlier claims are counted once for the whole floor (any type can
+ * be installed, so the match is not made type by type), so alignment is not billed twice.
  */
 export function claimWhole(map: Map<string, Cell>, floor: string, marks: Record<string, Cell> | undefined): Record<string, Cell> {
-  return Object.fromEntries(Object.entries(marks ?? {}).map(([code, cell]) => {
+  const entries = Object.entries(marks ?? {});
+  let carried = 0;
+  for (const code of floorCodesOf(map, floor)) {
     const before = earlierOf(map, floor, code);
-    const carried = Math.max(0, before.aligned - before.installed);
-    return [code, { aligned: Math.max(0, cell.installed - carried), installed: cell.installed }];
+    carried += before.aligned - before.installed;
+  }
+  let toAlign = Math.max(0, entries.reduce((sum, [, cell]) => sum + cell.installed, 0) - Math.max(0, carried));
+  return Object.fromEntries(entries.map(([code, cell]) => {
+    const aligned = Math.min(cell.installed, toAlign);
+    toAlign -= aligned;
+    return [code, { aligned, installed: cell.installed }];
   }));
+}
+
+/** The types with something claimed before on a floor. */
+function floorCodesOf(map: Map<string, Cell>, floor: string): string[] {
+  const prefix = `${floor.toLowerCase()}|`;
+  return [...map.keys()].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
 }
 
 /** True when a floor still has shutters to claim in either stage, within what Site Progress counts on it. */
