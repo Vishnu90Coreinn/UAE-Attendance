@@ -99,7 +99,7 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media print{
   body{background:#fff;font-size:11pt}
-  nav,.search,.chips,.count,.linkbtn,#tab-practice{display:none!important}
+  nav,.search,.chips,.count,.linkbtn,#tab-practice,#tab-new{display:none!important}
   header{background:#fff;color:#000;padding:0}
   header .co,header .lead,.rules div,.rules strong{color:#000;background:#fff}
   section.tab{display:block!important;margin-bottom:24px}
@@ -115,7 +115,7 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
     <h1>Finance guide: what to enter where</h1>
     <p class="lead">For the business owner and the accountant. Find what happened, see which page records it, and what it does to the bank, the profit, the VAT and what is owed.</p>
     <div class="rules">
-      <div><strong>1. Enter money once</strong>A payment on a tax invoice or a supplier bill is recorded on that invoice or bill. Never again under Income or Expenses.</div>
+      <div><strong>1. Enter money once</strong>Pay a tax invoice, a supplier bill, a salary or an advance from its own screen. Never again under Income or Expenses.</div>
       <div><strong>2. Own money moving is a transfer</strong>Bank to cash, cash to petty cash: use Transfer. It is not an expense and not income.</div>
       <div><strong>3. Partners' money is capital</strong>Money a partner puts in or takes back goes under Partners, never under Income or Expenses.</div>
       <div><strong>4. Nothing is deleted</strong>Use Correct, Void, Take back or Reverse. The old record stays, with the reason.</div>
@@ -130,6 +130,7 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
     <button role="tab" data-tab="routine">Routines and go-live</button>
     <button role="tab" data-tab="accountant">For the accountant</button>
     <button role="tab" data-tab="practice">Practice</button>
+    <button role="tab" data-tab="new">What changed</button>
   </div>
 </nav>
 
@@ -148,6 +149,19 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
   <h2>The pages, one by one</h2>
   <p class="sub">The names match the menu. "Not here" says where the common wrong entry belongs.</p>
   <div class="grid" id="pages"></div>
+
+  <h3 class="h">Who can do what in finance</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>Login</th><th>In finance</th><th>Cannot</th></tr></thead>
+    <tbody>
+      <tr><td><b>Administrator</b></td><td>Everything, including Books &gt; Where records post and the Audit Log</td><td>-</td></tr>
+      <tr><td><b>Manager</b></td><td>Everything day to day; approves deductions and advances; finalises payroll</td><td>Change where records post</td></tr>
+      <tr><td><b>HR</b> (the accountant)</td><td>All finance pages, month lock and year end; pays salaries; records invoice payments</td><td>Create, issue or cancel tax invoices; finalise payroll; its deductions and advances wait for a Manager</td></tr>
+      <tr><td><b>Partner</b></td><td>Looks and downloads only</td><td>Enter or change anything</td></tr>
+      <tr><td><b>Office staff</b> (allowed by a Manager)</td><td>My Expenses</td><td>See company balances</td></tr>
+    </tbody>
+  </table></div>
+  <p>These are the built-in roles. A Manager or Administrator can create other roles, or change what a role may do, under User Manager &gt; Roles.</p>
 </section>
 
 <section class="tab" id="tab-routine">
@@ -174,6 +188,9 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
       <tr><td>Bill payment</td><td>2300</td><td>Bank or cash</td></tr>
       <tr><td>Tax invoice issued</td><td>1550 Accounts receivable</td><td>4900 Sales, plus 2200</td></tr>
       <tr><td>Invoice payment</td><td>Bank or cash</td><td>1550</td></tr>
+      <tr><td>Salary advance given</td><td>1510 Salary advances</td><td>Bank or cash</td></tr>
+      <tr><td>Salaries paid</td><td>5100 Salaries and wages (net pay)</td><td>Bank or cash</td></tr>
+      <tr><td>Advance taken back at pay</td><td>5100</td><td>1510</td></tr>
       <tr><td>Transfer / petty cash given</td><td>Receiving account</td><td>Giving account</td></tr>
       <tr><td>Partner adds capital</td><td>Bank or cash</td><td>That partner's capital (3100 and up)</td></tr>
       <tr><td>Capital returned</td><td>Partner's capital</td><td>Bank or cash</td></tr>
@@ -195,8 +212,16 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
   </table></div>
 
   <h3 class="h">Journals by hand (Books &gt; Journals &gt; Post a journal)</h3>
-  <div class="note info"><p>Use a journal for adjustments that move no money: quarter-end VAT netting, spreading prepaid costs, depreciation, accruals, salary advances deducted from pay, opening balances.</p></div>
-  <div class="note dont"><p><strong>Never post a journal to a bank, cash, petty-cash or partner capital account, to 1550 receivables or to 2300 payables.</strong> The Books banner turns red. Record the money as an entry, transfer or capital movement instead. The one planned exception is clearing an invoice payment received before go-live (cut-over runbook, section 3).</p></div>
+  <div class="note info"><p>Use a journal for adjustments that move no money: quarter-end VAT netting, spreading prepaid costs, depreciation, accruals (including end-of-service benefits, 5110 / 2600), Corporate Tax (5900 / 2650), opening balances. Salary advances are taken back by Pay salaries, so they need no journal.</p></div>
+  <div class="note dont"><p><strong>Never post a journal to a bank, cash, petty-cash or partner capital account, to 1550 receivables or to 2300 payables.</strong> The books check at the top of Books turns red. Record the money as an entry, transfer or capital movement instead. The one planned exception is clearing an invoice payment received before go-live (cut-over runbook, section 3).</p></div>
+
+  <h3 class="h">Profit &amp; loss (Books &gt; Statements)</h3>
+  <ul>
+    <li>Reads in steps: revenue, cost of revenue, gross profit, operating expenses, operating profit, other income, finance costs, profit before tax, corporate tax, net profit.</li>
+    <li>Which step an account falls in is set on the account, under Setup &gt; Chart of accounts.</li>
+    <li>Choose the period (this or last month, this or last year, or custom dates), what to compare with, or one column a month. Select an account to open its ledger.</li>
+    <li>A Corporate Tax estimate (9% above AED 375,000 a year, pro-rated) is shown as a note. It is not deducted until the real tax is journalled.</li>
+  </ul>
 
   <h3 class="h">Set up special categories before the first month lock</h3>
   <p>Money that is not a cost or revenue still moves through Expenses or Income, using a category pointed at a balance-sheet account. An <b>Administrator</b> points it under Books &gt; Setup &gt; Where records post. The change is refused while any month is locked.</p>
@@ -222,7 +247,7 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
     <li><b>Bad debt write-off.</b> There is no screen, and receivables cannot be journalled by hand.</li>
     <li><b>Bank reconciliation screen.</b> Compare the Accounts balance and the ledger with the statement yourself.</li>
     <li><b>Other currencies.</b> All amounts are in AED.</li>
-    <li><b>Payroll posting.</b> Payroll Summary does not write to the books. Record the salary you paid as an expense.</li>
+    <li><b>Salaries owed but not yet paid.</b> The books take salaries when you press Pay salaries, not when payroll is finalised. Journal an accrual if you need one at year end.</li>
     <li><b>Filing VAT.</b> The VAT page gives figures; the return is filed in EmaraTax. A manual journal to a VAT account does not change the VAT page.</li>
     <li><b>Excise tax</b> and <b>sharing out profit</b> between partners.</li>
     <li><b>Reading receipts automatically.</b> Receipts are attached, the figures are typed.</li>
@@ -231,23 +256,52 @@ footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
 
 <section class="tab" id="tab-practice">
   <h2>Practice: which page?</h2>
-  <p class="sub">Eight quick questions for anyone who will enter records.</p>
+  <p class="sub">Ten quick questions for anyone who will enter records.</p>
   <div class="quiz" id="quiz" aria-live="polite"></div>
+</section>
+
+<section class="tab" id="tab-new">
+  <h2>What changed since 26 November 2026</h2>
+  <p class="sub">The changes that affect how money is recorded or read. The rest of this guide already includes them.</p>
+  <div class="grid">
+    <article class="card"><h3>Do these differently</h3><ul>
+      <li><b>Salaries</b> are paid with Pay salaries on the payroll screens, not typed under Expenses.</li>
+      <li><b>Salary advances</b> are given under Deductions. The journal to take them back is no longer needed.</li>
+      <li>Deductions and advances added by HR wait for a Manager.</li>
+      <li><b>Customers</b> are one client list shared by Tax Invoices and Income. Payees now holds only who the company pays.</li>
+    </ul></article>
+    <article class="card"><h3>New</h3><ul>
+      <li><b>Vouchers:</b> numbered receipt and payment vouchers, made by themselves.</li>
+      <li><b>Progress Claims:</b> LPO, BOQ marking, progress invoice and tax invoice.</li>
+      <li>VAT choice per tax invoice, and a setting for the next invoice number.</li>
+      <li>Roles with permissions you can change, and an Audit Log.</li>
+      <li>HR (the accountant) now has the finance pages.</li>
+    </ul></article>
+    <article class="card"><h3>Looks and reading</h3><ul>
+      <li>Expenses, Income and Cheques redesigned: views, filters and a details panel; table or card view on Expenses and Income.</li>
+      <li>Tax Invoices moved into the Finance menu; actions sit on each row.</li>
+      <li>Profit &amp; loss in standard steps, with comparisons. Books has one grouped menu.</li>
+      <li>VAT totals open to show what is behind them.</li>
+      <li>One Export button for Excel, PDF and CSV.</li>
+      <li>Finance mobile and email can differ from HR's on invoices and vouchers; the uploaded company logo is used across the app.</li>
+    </ul></article>
+  </div>
 </section>
 
 </main>
 
-<footer class="wrap">Written from the app's screens and rules as built on 26 November 2026. It explains how to record things in this app; it is not tax or accounting advice. Items marked "Accountant to confirm" need the accountant's decision before use.</footer>
+<footer class="wrap">Written from the app's screens and rules as built on 10 December 2026. It explains how to record things in this app; it is not tax or accounting advice. Items marked "Accountant to confirm" need the accountant's decision before use.</footer>
 
 <script>
-const GROUPS = ["Money out", "Money in", "Own money and petty cash", "Cheques", "Partners", "VAT and period end", "Fixing mistakes"];
+const GROUPS = ["Money out", "Salaries and advances", "Money in", "Own money and petty cash", "Cheques", "Partners", "VAT and period end", "Fixing mistakes"];
 
 /* effect: [bank/cash, books profit, VAT, owed]; "-" means no change. journal: [["Dr","..."],["Cr","..."]] */
 const S = [
-{id:"buy",g:0,q:"I paid for something now and have the receipt",page:"Expenses",kw:"materials fuel purchase receipt office supplies glass aluminium",
+{id:"buy",g:0,q:"I paid for something now and have the receipt",page:"Expenses",kw:"materials fuel purchase receipt office supplies glass aluminium new category",
  eg:"Bought fittings for AED 1,050 including VAT, paid by bank card.",
- steps:["Expenses > <b>Add expense</b>.","Date, Paid to, Amount 1,050.00, Category, Paid from.","VAT type as the category suggests. Tick <b>The amount already includes VAT</b> if the receipt total includes it.","Attach the receipt (required). Save, or <b>Save and add another</b>."],
- effect:["Down 1,050","Cost 1,000","50 to reclaim","-"],journal:[["Dr","Expense category 1,000"],["Dr","1500 VAT recoverable 50"],["Cr","Bank 1,050"]]},
+ steps:["Expenses > <b>Add expense</b>.","Date, Paid to, Amount 1,050.00, Category, Paid from. If the category is missing, use <b>New category</b> inside the form.","VAT type as the category suggests. Tick <b>The amount already includes VAT</b> if the receipt total includes it.","Attach the receipt (required). Save, or <b>Save and add another</b>."],
+ effect:["Down 1,050","Cost 1,000","50 to reclaim","-"],journal:[["Dr","Expense category 1,000"],["Dr","1500 VAT recoverable 50"],["Cr","Bank 1,050"]],
+ note:"A payment voucher is issued by itself. Open it from the printer icon on the entry. A category added here has no VAT type or special ledger account yet: tell the accountant."},
 {id:"rent",g:0,q:"I paid office or accommodation rent by bank transfer",page:"Expenses",kw:"landlord rent transfer",
  eg:"Paid the month's office rent to the landlord.",
  steps:["Expenses > <b>Add expense</b>.","Pick the saved payee (landlord); the usual category fills in.","Category <b>Office Rent</b> or <b>Worker Accommodation Rent</b>.","Choose the VAT type the accountant set for that rent. Attach the transfer slip or invoice."],
@@ -267,16 +321,6 @@ const S = [
  steps:["Expenses > <b>Add expense</b>, amount 5,000.00.","Under Category choose <b>Split between categories</b>.","Line 1: Security deposit paid 2,000. Line 2: the commission category 3,000.","The lines must add up to the amount. Attach the receipt."],
  effect:["Down 5,000","Cost 3,000","Per VAT type","Deposit held 2,000"],
  note:"One VAT type applies to the whole entry. If the parts carry different VAT, record two entries."},
-{id:"salary",g:0,q:"I paid salaries",page:"Expenses",kw:"salary wages wps payroll",
- eg:"Salaries transferred for November.",
- steps:["Take the net amount from Payroll Summary or Staff Payroll Summary.","Expenses > <b>Add expense</b>, category <b>Monthly Salary</b>, the amount actually paid.","Attach the WPS report or transfer advice (an attachment is required)."],
- effect:["Down","Cost","No VAT","-"],journal:[["Dr","5100 Salaries and wages"],["Cr","Bank"]],
- dont:"Payroll does not post to finance by itself. If you do not enter it, the salary is missing."},
-{id:"advance",g:0,q:"I gave a worker a salary advance",page:"Expenses + journal",kw:"salary advance deduction loan to employee",
- eg:"AED 1,500 advance, to be deducted from the next pay.",
- steps:["Expenses > <b>Add expense</b>, category <b>Salary Advance</b>, 1,500.00.","After payroll deducts it, the accountant posts a journal: Books > Journals > <b>Post a journal</b>, debit 5100, credit 1510, for the amount deducted.","The salary entry stays the net amount actually paid."],
- effect:["Down 1,500","Nothing until the journal","No VAT","Worker owes 1,500"],journal:[["Dr","1510 Salary advances 1,500"],["Cr","Bank 1,500"]],
- note:"A fixed monthly instalment can be set up once under Books > Monthly journals."},
 {id:"fees",g:0,q:"I paid visa, labour card or other government fees",page:"Expenses",kw:"visa government labour permit medical fees workers",
  steps:["Expenses > <b>Add expense</b>, category <b>Government-related procedures for workers</b>.","This category is set to carry no VAT. If a service-centre receipt shows VAT, ask the accountant how to record it.","Attach the receipt."],
  effect:["Down","Cost","No VAT","-"]},
@@ -303,130 +347,174 @@ const S = [
  steps:["There is no reimbursement screen.","When you repay them, record <b>Add expense</b> with the real category, paid from the account you repaid them from.","Attach their receipt and write their name in Notes."],
  effect:["Down","Cost","Per VAT type","-"]},
 
-{id:"invoice",g:1,q:"We finished work and need to bill the customer",page:"Tax Invoices",kw:"sales invoice customer bill job",
- steps:["Tax Invoices > create the invoice.","Check client, lines and VAT, then <b>Issue invoice</b>."],
- effect:["-","Sale counted","VAT to pay","Customer owes"],journal:[["Dr","1550 Receivable"],["Cr","4900 Sales"],["Cr","2200 VAT payable"]],
- note:"Issuing posts to the books on the invoice date. A draft does not."},
-{id:"invpay",g:1,q:"The customer paid an invoice (all or part)",page:"Tax Invoices > Record payment",kw:"receipt collection customer payment",
- steps:["Open the invoice, <b>Record payment</b>.","Amount, Payment date, <b>Paid into</b> (bank or cash), Method, Reference."],
+{id:"voucher",g:0,q:"I need a receipt or payment voucher",page:"Vouchers",kw:"voucher print pdf receipt payment rv pv signature stamp number",
+ steps:["You do not create one: every payment and cheque gets a number (PV- paid, RV- received).","Press the printer icon on the entry or cheque, or open <b>Vouchers</b> and search by number, name, purpose or cheque number.","Preview, correct the purpose or method if needed, download the PDF and get it signed."],
+ effect:["-","-","-","-"],
+ note:"Voiding the payment voids its voucher; the number is not reused. Imported entries, expenses waiting for approval and payments recorded before vouchers started have none."},
+
+{id:"salary",g:1,q:"I am paying salaries",page:"Payroll Summary > Pay salaries",kw:"salary wages wps payroll cash bank office staff",
+ eg:"November net pay: AED 40,000 by WPS and AED 3,000 in cash.",
+ steps:["Payroll Summary (site workers) or Staff Payroll Summary (office staff): a Manager presses <b>Finalise month</b>.","Under <b>Salary payments</b> press <b>Pay salaries</b>.","Date paid, <b>Bank salaries from</b>, <b>Cash salaries from</b>, then check Bank or Cash against each person.","Afterwards attach the WPS report, and the signed vouchers for cash."],
+ effect:["Down by the net pay","Cost: net pay plus advances taken back","No VAT","-"],journal:[["Dr","5100 Salaries and wages (net pay)"],["Cr","Bank or cash"],["Dr","5100 (advance taken back)"],["Cr","1510 Salary advances"]],
+ note:"Everyone paid by bank makes one expense (the WPS transfer). Each cash payment makes its own expense and voucher.",
+ dont:"Do not also add the salary under Expenses. The cost would be counted twice, and advances would not be marked as taken back."},
+{id:"advance",g:1,q:"I am giving a salary advance",page:"Deductions > Give advances",kw:"salary advance deduction loan to employee voucher signed",
+ eg:"AED 1,500 advance, taken from this month's pay.",
+ steps:["Deductions > choose the month > <b>Give advances</b>.","Date, and an amount and paying account for each person. <b>Same as last month</b> copies last month's figures.","Save. Each advance becomes an expense, a payment voucher and the month's Advance / Loan deduction.","<b>Print vouchers</b>, have them signed, then <b>Attach signed copy</b>."],
+ effect:["Down 1,500","Nothing until salary is paid","No VAT","Worker owes 1,500"],journal:[["Dr","1510 Salary advances 1,500"],["Cr","Bank or cash 1,500"]],
+ note:"<b>Pay salaries</b> takes it back and posts the cost by itself. Do not post a journal for it. Added by HR, it waits for a Manager's approval and no money is recorded until then.",
+ dont:"Do not enter an advance under Expenses: it would not be deducted from pay."},
+{id:"dedapprove",g:1,q:"A deduction or advance is waiting for approval",page:"Deductions",kw:"approve reject request pending deduction hr manager",
+ steps:["Deductions > choose the month. Waiting items are listed on the page.","A Manager approves, or rejects with a reason.","The person who asked can withdraw it. Nobody approves their own."],
+ effect:["Advance: down when approved","-","-","Counts only when approved"]},
+{id:"salwrong",g:1,q:"A salary payment or advance was wrong",page:"Payroll / Deductions",kw:"void undo wrong salary advance payment again",
+ steps:["Salary: on the payroll screen, void the payment under <b>Salary payments</b> with a reason, then pay again.","Advance: on Deductions, <b>Void</b> the advance, then give it again. The expense, voucher and deduction go together.","An advance cannot be voided once that month's payroll is finalised."],
+ effect:["Added back","Reversed","-","Owed again"],
+ note:"A bank run is one transfer, so voiding it makes everyone paid by it unpaid together. Expenses will not let you Correct or Void these entries."},
+
+{id:"invoice",g:2,q:"We finished work and need to bill the customer",page:"Tax Invoices",kw:"sales invoice customer bill job zero rated exempt invoice number",
+ steps:["Tax Invoices > <b>New invoice</b>.","Pick the client, or type a new name (it joins the client list). Dates, LPO reference, project, lines.","Choose <b>VAT</b> for the whole invoice: Standard 5%, Zero rated or Exempt.","Save the draft, check it with Preview, then <b>Issue invoice</b>."],
+ effect:["-","Sale counted","Per the invoice VAT","Customer owes"],journal:[["Dr","1550 Receivable"],["Cr","4900 Sales"],["Cr","2200 VAT payable"]],
+ note:"Issuing posts to the books on the invoice date. A draft does not. The next invoice number can be set in Settings; used numbers are skipped. An exempt document is headed \"Invoice\"."},
+{id:"claim",g:2,q:"I am claiming this month's work against a client's LPO",page:"Progress Claims",kw:"progress claim boq lpo shutter floor wir certificate payment application",
+ steps:["Once per contract: <b>Add LPO</b> with quantity, rate, stage split, shutter types and anything certified before the app.","<b>Start claim</b>. Add WIR-approved floors and count the shutters done (<b>Fill rest</b> takes what Site Progress counts).","<b>Save</b>, <b>Submit to client</b>, then download <b>Progress invoice + BOQ</b>.","When the certificate arrives: <b>Record certification</b> with the certified quantities.","<b>Create tax invoice</b> (or <b>Link existing invoice</b>), then issue it under Tax Invoices."],
+ effect:["-","Counted when the tax invoice is issued","Same","Customer owes after issue"],
+ note:"One claim is open at a time. What is not certified stays pending for a later claim. A claim cannot go past a floor's Site Progress count, and certification cannot go past the LPO quantity.",
+ dont:"The progress invoice is not a tax invoice and posts nothing. Record money against the tax invoice."},
+
+{id:"invpay",g:2,q:"The customer paid an invoice (all or part)",page:"Tax Invoices > Record payment",kw:"receipt collection customer payment voucher",
+ steps:["Tax Invoices, find the row, press the wallet icon (<b>Record payment</b>).","Amount, Payment date, <b>Paid into</b> (bank or cash), Method, Reference."],
  effect:["Up","-","-","Customer owes less"],journal:[["Dr","Bank"],["Cr","1550 Receivable"]],
+ note:"A receipt voucher is issued by itself.",
  dont:"Do not also add it under Income. The app lists it there for you, marked as a payment on a tax invoice."},
-{id:"other",g:1,q:"Money came in that has no tax invoice",page:"Income",kw:"scrap sale misc other income interest",
+{id:"other",g:2,q:"Money came in that has no tax invoice",page:"Income",kw:"scrap sale misc other income interest client",
  eg:"Sold offcut scrap for cash.",
- steps:["Income > <b>Add income</b>.","Received from, Amount, Category (for example <b>Other income</b>), Received into, VAT type.","An attachment is optional."],
+ steps:["Income > <b>Add income</b>.","Pick a client or type who paid, then Amount, Category (for example <b>Other income</b>), Received into, VAT type.","An attachment is optional."],
  effect:["Up","Revenue","VAT if the type has it","-"],
- note:"If it is a sale to a customer who needs a tax invoice, use Tax Invoices instead."},
-{id:"custadv",g:1,q:"The customer paid an advance before the work",page:"Tax Invoices",kw:"advance deposit from customer down payment progress",
+ note:"If the client still owes on issued invoices, the form says so: record the money on the invoice instead. A sale that needs a tax invoice belongs under Tax Invoices."},
+{id:"custadv",g:2,q:"The customer paid an advance before the work",page:"Tax Invoices",kw:"advance deposit from customer down payment progress",
  steps:["Issue a tax invoice for the advance amount and <b>Record payment</b> on it.","When the work is done, invoice only the remainder."],
  effect:["Up","Counted as sales now","VAT on the advance","-"],
  ask:"Whether to invoice the advance (above) or hold it as a customer advance (2550). The app has no screen to apply a 2550 balance to a later invoice."},
-{id:"loan",g:1,q:"We received a loan, or are repaying one",page:"Income / Expenses",kw:"loan borrow finance repayment interest",
+{id:"loan",g:2,q:"We received a loan, or are repaying one",page:"Income / Expenses",kw:"loan borrow finance repayment interest",
  steps:["Money received: Income, category <b>Loan received</b> (points at 2500), no VAT.","Repayment: Expenses, category <b>Loan repayment</b> (points at 2500).","Interest is a cost: put it on a separate line or entry in a cost category."],
  effect:["In, later out","Only the interest","None","We owe the lender"],ask:"Set up and map the two categories first. A loan from a partner may belong here rather than under capital."},
-{id:"supref",g:1,q:"A supplier refunded us",page:"Income, or Correct",kw:"refund return credit note supplier money back",
+{id:"supref",g:2,q:"A supplier refunded us",page:"Income, or Correct",kw:"refund return credit note supplier money back",
  steps:["If the first entry was simply wrong, <b>Correct</b> it. Do not add income.","If it is a real refund of an earlier purchase: Income, in a category the accountant points at the same cost account, so the cost goes down."],
  effect:["Up","Cost reduced","Accountant adjusts","-"],ask:"The VAT adjustment. There is no credit-note screen, and the VAT page will not reduce reclaimed VAT by itself."},
 
-{id:"transfer",g:2,q:"I moved money between our own accounts (ATM withdrawal, cash deposit)",page:"Accounts > Transfer",kw:"transfer atm withdraw deposit bank to cash",
+{id:"transfer",g:3,q:"I moved money between our own accounts (ATM withdrawal, cash deposit)",page:"Accounts > Transfer",kw:"transfer atm withdraw deposit bank to cash",
  steps:["Accounts > <b>Transfer</b>.","From account, To account, Amount, Date, Reference."],
  effect:["Moves, total unchanged","-","-","-"],journal:[["Dr","Receiving account"],["Cr","Giving account"]],
  dont:"Never record this as an expense plus an income. A bank fee on the move is a separate expense."},
-{id:"petty",g:2,q:"I gave a staff member cash to spend for the company",page:"Petty Cash",kw:"petty cash custody float give",
+{id:"petty",g:3,q:"I gave a staff member cash to spend for the company",page:"Petty Cash",kw:"petty cash custody float give",
  steps:["First time: Petty Cash > <b>Add petty-cash account</b>, choose who holds it.","<b>Give cash</b>: from the bank or cash account, amount, date."],
  effect:["Moves, total unchanged","-","-","Staff holds it"],
  dont:"Giving cash is not an expense. It becomes one when the money is spent."},
-{id:"pettyspend",g:2,q:"Petty cash was spent, or the rest returned",page:"My Expenses / Petty Cash",kw:"petty cash spend return unused",
+{id:"pettyspend",g:3,q:"Petty cash was spent, or the rest returned",page:"My Expenses / Petty Cash",kw:"petty cash spend return unused",
  steps:["Spent: the staff member uses <b>My Expenses</b> > Add expense (or a Manager adds it under Expenses), paid from the petty-cash account, with the receipt.","Returned: Petty Cash > <b>Take back</b>."],
  effect:["Petty cash down","Cost for what was spent","Per VAT type","-"]},
-{id:"approve",g:2,q:"A staff member submitted an expense",page:"Expenses > Approve",kw:"approve reject pending staff",
- steps:["Finance Overview shows it under Needs attention.","Expenses, open the receipt, check amount, category and VAT.","<b>Approve</b>, or <b>Reject</b> with a reason. After approval, <b>Correct</b> fixes details."],
+{id:"approve",g:3,q:"A staff member submitted an expense",page:"Expenses > Approve",kw:"approve reject pending staff",
+ steps:["Finance Overview shows it under Needs attention.","Expenses > <b>Needs approval</b>. Open the receipt, check amount, category and VAT.","<b>Approve</b>, or <b>Reject</b> with a reason. After approval, <b>Correct</b> fixes details."],
  effect:["Counts only when approved","Same","Same","-"],note:"A pending expense counts nowhere: no balance, report or VAT figure."},
 
-{id:"chqnow",g:3,q:"I wrote a cheque for a cost that belongs to now",page:"Expenses, then Cheques",kw:"cheque issued payable post dated link",
+{id:"chqnow",g:4,q:"I wrote a cheque for a cost that belongs to now",page:"Expenses, then Cheques",kw:"cheque issued payable post dated link",
  eg:"AED 10,000 cheque written today for rent.",
  steps:["Expenses > <b>Add expense</b>, dated the day you wrote the cheque, paid from the cheque's bank account.","Cheques > <b>Add cheque</b>, Type Issued, same written date, and under <b>The expense it pays</b> choose that entry.","Later: <b>Mark as handed over</b>, then <b>Mark as cleared</b> on the day the bank pays."],
  effect:["Balance down at once; card shows cheques pending","Cost","Per VAT type","Cheques payable until cleared"],
  note:"The statement stays higher than the app until the cheque clears. The Accounts card says by how much. The cheque cannot exceed the expense, and both must use the same bank account."},
-{id:"chqfuture",g:3,q:"I gave post-dated cheques for future months",page:"Cheques (not linked)",kw:"post-dated rent future pdc 2027",
+{id:"chqfuture",g:4,q:"I gave post-dated cheques for future months",page:"Cheques, then Expenses",kw:"post-dated rent future pdc 2027",
  eg:"Two rent cheques of AED 10,000 dated January and May.",
- steps:["Cheques > <b>Add cheque</b> for each, with the date on the cheque. Leave <b>Not linked</b>.","They show as <b>Committed</b> and change no balance.","When the bank pays: <b>Mark as handed over</b> (if not already), <b>Mark as cleared</b>, and add the expense dated that day."],
+ steps:["Cheques > <b>Add cheque</b> for each, with the date on the cheque. Leave <b>Not linked</b>.","They show as <b>Committed</b> and change no balance.","When the bank pays: add the expense dated that day, from the same account.","Edit the cheque and choose it under <b>The expense it pays</b>. Then <b>Mark as handed over</b> (if not already) and <b>Mark as cleared</b> with the same date."],
  effect:["No change until paid","When recorded","When recorded","Committed"],
- dont:"Do not link that later expense to the cheque. The books would date the link to the day the cheque was written.",ask:"If the rent should be treated as prepaid instead."},
-{id:"chqrec",g:3,q:"A customer gave us a cheque",page:"Cheques (+ Record payment)",kw:"cheque received receivable customer",
- steps:["Dated today: on the invoice <b>Record payment</b> into the bank, then Cheques > <b>Add cheque</b>, Type Received, linked to that income entry.","<b>Mark as deposited</b>, then <b>Mark as cleared</b>.","Post-dated: add the cheque <b>Not linked</b>. Record the payment on the invoice when it clears."],
- effect:["Linked: shows pending until cleared","-","-","Invoice owed until payment is recorded"]},
-{id:"chqbounce",g:3,q:"A cheque bounced or was cancelled",page:"Cheques",kw:"bounce return cancel stop cheque",
- steps:["Cheques > <b>Mark as bounced</b> or <b>Cancel cheque</b>, with the reason.","We wrote it and it bounced: <b>Void</b> the expense, and record it again when you actually pay.","Cancelled and replaced: link the new cheque to the same expense.","Customer's cheque bounced: remove the payment on the invoice (or void the income)."],
+ note:"Link before marking cleared: a cleared cheque cannot be edited. Linked, the cheque's voucher stays and the extra one is voided. Left unlinked, the payment has two vouchers.",
+ ask:"If the rent should be treated as prepaid instead."},
+{id:"chqrec",g:4,q:"A customer gave us a cheque",page:"Cheques (+ Record payment)",kw:"cheque received receivable customer",
+ steps:["Dated today: on the invoice <b>Record payment</b> into the bank, then Cheques > <b>Add cheque</b>, Type Received, linked to that income entry.","<b>Mark as deposited</b>, then <b>Mark as cleared</b>.","Post-dated: add the cheque <b>Not linked</b>. When the bank pays, record the payment on the invoice, edit the cheque to link that income, then <b>Mark as cleared</b>."],
+ effect:["Linked: shows pending until cleared","-","-","Invoice owed until payment is recorded"],
+ note:"A receipt voucher is issued when the cheque is added. Link before marking cleared, so the payment keeps that one voucher."},
+{id:"chqbounce",g:4,q:"A cheque bounced or was cancelled",page:"Cheques",kw:"bounce return cancel stop cheque",
+ steps:["Cheques > <b>Mark as bounced</b> or <b>Cancel cheque</b>, with the reason.","We wrote it and it bounced: <b>Void</b> the expense, and record it again when you actually pay.","Cancelled and replaced: link the new cheque to the same expense.","Customer's cheque bounced: remove the payment on the invoice (or void the income).","Its voucher is marked Bounced or Void by itself."],
  effect:["As if not paid, once you void","Reversed by the void","Reversed by the void","Owed again"],
  dont:"Marking the cheque is not enough. If you leave the expense or payment, the app treats the money as moved."},
 
-{id:"capin",g:4,q:"A partner put money into the company",page:"Partners > Add capital",kw:"capital investment partner contribution",
+{id:"capin",g:5,q:"A partner put money into the company",page:"Partners > Add capital",kw:"capital investment partner contribution",
  steps:["Partners > <b>Add capital</b>.","Amount, Partner, Paid into, Date. Attach the deposit slip if you have it."],
  effect:["Up","Not income","None","Partner's capital up"],journal:[["Dr","Bank"],["Cr","Partner's capital"]]},
-{id:"capout",g:4,q:"A partner took capital back",page:"Partners > Return capital",kw:"withdraw drawings return capital partner",
+{id:"capout",g:5,q:"A partner took capital back",page:"Partners > Return capital",kw:"withdraw drawings return capital partner",
  steps:["Partners > <b>Return capital</b>.","Amount, Partner, Paid from, Date."],
  effect:["Down","Not an expense","None","Partner's capital down"],ask:"Drawings against profit are different from returning capital. The app does not share out profit."},
-{id:"partnerpaid",g:4,q:"A partner paid a company cost from their own money",page:"Partners, then Expenses",kw:"partner paid personally own pocket",
+{id:"partnerpaid",g:5,q:"A partner paid a company cost from their own money",page:"Partners, then Expenses",kw:"partner paid personally own pocket",
  steps:["Partners > <b>Add capital</b> into the <b>Cash</b> account for the amount.","Expenses > <b>Add expense</b> paid from the same Cash account, with the receipt.","Cash ends where it started; the cost and the partner's capital are both recorded."],
  effect:["Net zero","Cost","Per VAT type","Partner's capital up"],ask:"Whether this is capital or a loan from the partner."},
 
-{id:"vatq",g:5,q:"It is time to file the VAT return",page:"VAT, then Books",kw:"vat return quarter file emaratax settle",
- steps:["VAT page: choose the period. Check the warning for entries with no VAT type. Salaries and other no-VAT items are expected in that count.","Check the figures, download Excel or PDF, file in EmaraTax.","Books > Journals > <b>Post a journal</b>: debit 2200 VAT payable, credit 1500 for the input VAT claimed.","Pay the net: Expenses, category <b>VAT paid to tax authority</b>."],
+{id:"vatq",g:6,q:"It is time to file the VAT return",page:"VAT, then Books",kw:"vat return quarter file emaratax settle",
+ steps:["VAT page: choose the period. Check the warning for entries with no VAT type. Salaries and other no-VAT items are expected in that count.","Select a VAT type to see the invoices, bills and entries behind its total. Use <b>Export</b> (Excel, PDF or CSV), then file in EmaraTax.","Books > Journals > <b>Post a journal</b>: debit 2200 VAT payable, credit 1500 for the input VAT claimed.","Pay the net: Expenses, category <b>VAT paid to tax authority</b>."],
  effect:["Down when paid","Not a cost","Settled","Tax authority paid"],journal:[["Dr","2200 VAT payable (input VAT claimed)"],["Cr","1500 VAT recoverable"],["then","Pay the rest: Dr 2200, Cr Bank"]]},
-{id:"vatref",g:5,q:"The tax authority refunded VAT",page:"Income",kw:"vat refund fta",
+{id:"vatref",g:6,q:"The tax authority refunded VAT",page:"Income",kw:"vat refund fta",
  steps:["Income > <b>Add income</b>, category <b>VAT refund from tax authority</b>.","Do the quarter netting journal first, as for a payment."],
  effect:["Up","Not revenue","Settled","-"],journal:[["Dr","Bank"],["Cr","1500 VAT recoverable"]]},
-{id:"monthend",g:5,q:"The month is over",page:"Finance Setup > Month lock",kw:"month end close lock reconcile",
- steps:["Approve or reject waiting expenses.","Books > Monthly journals > <b>Post due months</b>.","Match each Accounts balance with the statement, allowing for pending cheques.","Books banner green. Finance Setup > Month lock: <b>Lock</b>."],
+{id:"monthend",g:6,q:"The month is over",page:"Finance Setup > Month lock",kw:"month end close lock reconcile",
+ steps:["Approve or reject waiting expenses, deductions and advances.","Pay salaries from the payroll screens.","Books > Monthly journals > <b>Post due months</b>.","Match each Accounts balance with the statement, allowing for pending cheques.","Books shows <b>The books agree with the finance screens</b>. Finance Setup > Month lock: <b>Lock</b>."],
  effect:["-","Frozen","Frozen","-"]},
-{id:"yearend",g:5,q:"The financial year is over",page:"Books > Year end",kw:"year close retained earnings 31 december",
+{id:"yearend",g:6,q:"The financial year is over",page:"Books > Year end",kw:"year close retained earnings 31 december",
  steps:["Every staff expense approved or rejected.","Books > Setup > Year end > <b>Close</b> the year. It locks the months and moves the result to retained earnings.","Only an Administrator can reopen, with a reason."],
  effect:["-","Moved to retained earnings","-","-"]},
 
-{id:"wrong",g:6,q:"I typed a wrong amount, date, category or account",page:"Correct or Void",kw:"mistake edit delete correct void wrong duplicate",
- steps:["Expense or income: <b>Correct</b> replaces it; <b>Void</b> cancels it.","Capital: Correct or Void on Partners. Transfer: Void on Accounts.","Locked month: a Manager unlocks it first (Finance Setup), with a reason.","Linked to a cheque: cancel the cheque or remove the link first."],
+{id:"wrong",g:7,q:"I typed a wrong amount, date, category or account",page:"Correct or Void",kw:"mistake edit delete correct void wrong duplicate",
+ steps:["Expense or income: <b>Correct</b> replaces it; <b>Void</b> cancels it.","Capital: Correct or Void on Partners. Transfer: Void on Accounts.","Locked month: a Manager unlocks it first (Finance Setup), with a reason.","Linked to a cheque: cancel the cheque or remove the link first.","Invoice, bill, salary and advance entries are undone on their own screen, not here."],
  effect:["Recalculated","Recalculated","Recalculated","-"]},
-{id:"wronginv",g:6,q:"A bill, invoice or payment is wrong",page:"Bills / Tax Invoices",kw:"wrong bill invoice payment take back cancel",
+{id:"wronginv",g:7,q:"A bill, invoice or payment is wrong",page:"Bills / Tax Invoices",kw:"wrong bill invoice payment take back cancel",
  steps:["Wrong bill payment: Bills > <b>Take back</b>.","Wrong bill: take back its payments, <b>Void</b>, enter it again.","Wrong invoice payment: remove it on the invoice.","Wrong invoice: remove payments, <b>Cancel invoice</b>, issue a new one."],
  effect:["Recalculated","Recalculated","Recalculated","Recalculated"]},
-{id:"wrongj",g:6,q:"A journal I posted is wrong",page:"Books > Journals",kw:"reverse journal",
+{id:"wrongj",g:7,q:"A journal I posted is wrong",page:"Books > Journals",kw:"reverse journal",
  steps:["Books > Records > Journals > <b>Reverse</b>, with a reason, then post the right one.","A journal made by the app cannot be reversed here. Void or correct the record behind it."],
  effect:["-","Reversed","-","-"]},
-{id:"import",g:6,q:"I have many old entries in Excel",page:"Expenses / Income > Import",kw:"import excel bulk upload",
- steps:["<b>Import from Excel</b> > Download the template.","Category and account names must match exactly. Every row is checked before anything is saved.","Dates before an account's opening date are refused."],
+{id:"import",g:7,q:"I have many old entries in Excel",page:"Expenses / Income > Import",kw:"import excel bulk upload",
+ steps:["<b>More tools</b> > <b>Import from Excel</b> > Download the template.","Category and account names must match exactly. Every row is checked before anything is saved.","Dates before an account's opening date are refused."],
  effect:["Counts once imported","Same","No VAT type is set; entries that need one must be corrected","-"],
- note:"Imported rows have no receipt. Repeated rows already recorded are skipped. Do not import history that the opening balances already include."}
+ note:"Imported rows have no receipt. Repeated rows already recorded are skipped. Do not import history that the opening balances already include."},
+{id:"audit",g:7,q:"I need to see who changed something",page:"Audit Log",kw:"audit history who changed old new value log",
+ steps:["Open <b>Audit Log</b> (Administrator).","Search, open a line to see the old and new values, the user and the time. It can be exported."],
+ effect:["-","-","-","-"],
+ note:"The log cannot be edited. Each entry also shows its own record history when you press the name in the list."}
 ];
 
 const PAGES = [
- {n:"Finance Overview",m:"See, do not file",for:["Income, expenses and balances for a period","<b>Needs attention</b>: overdue bills and cheques, approvals, VAT deadline","Quick Add income / Add expense"],no:"It is a summary. Nothing special is entered here.",ids:["approve"]},
+ {n:"Finance Overview",m:"See, do not file",for:["Today's balances, shown apart from the period's income and expenses","<b>Needs attention</b>: overdue bills and cheques, approvals, VAT deadline","Quick Add income / Add expense"],no:"It is a summary. Nothing special is entered here.",ids:["approve"]},
  {n:"Accounts",m:"Bank, cash, petty cash",for:["Add each account once with its opening balance and date","<b>Transfer</b> between your own accounts","See pending cheques and each account's history"],no:"Money earned or spent goes under Income or Expenses.",ids:["transfer"]},
- {n:"Expenses",m:"Money already paid",for:["Anything paid now, with a receipt (required)","Split one payment into categories","Approve or reject staff expenses","Salaries, rent, fees, VAT paid"],no:"Not yet paid: use Bills. Paying a bill: use Pay on the bill. Own-account moves: Transfer.",ids:["buy","salary","split"]},
+ {n:"Expenses",m:"Money already paid",for:["Anything paid now, with a receipt (required)","Split one payment into categories","Views: All, Needs approval, Voided; search, Filters and period buttons","Press a name for the details and history; table or card view","<b>More tools</b>: Import from Excel, Export view to CSV"],no:"Not yet paid: Bills. Paying a bill: Pay on the bill. Salaries and advances: Payroll and Deductions. Own-account moves: Transfer.",ids:["buy","split","approve"]},
  {n:"Bills",m:"Owed to suppliers",for:["A supplier invoice you will pay later","Amounts typed <b>before VAT</b>","<b>Pay</b> in full or in part; see overdue and due soon"],no:"A purchase paid on the spot goes straight to Expenses.",ids:["bill","billpay"]},
- {n:"Tax Invoices",m:"Owed by customers",for:["Bill customers and issue the invoice","<b>Record payment</b> into a bank or cash account"],no:"Do not record these sales or receipts again under Income.",ids:["invoice","invpay"]},
- {n:"Income",m:"Money received, no invoice",for:["Receipts that have no tax invoice","Loan and deposit money, with their own categories","VAT refunds"],no:"Customer paying an invoice: Record payment. Partner money: Partners.",ids:["other","vatref"]},
+ {n:"Income",m:"Money received, no invoice",for:["Receipts that have no tax invoice","Loan and deposit money, with their own categories","VAT refunds","Same views, filters, details and table or card choice as Expenses"],no:"Customer paying an invoice: Record payment. Partner money: Partners.",ids:["other","vatref"]},
+ {n:"Tax Invoices",m:"Owed by customers",for:["Create, issue and download invoices from the list","VAT per invoice: Standard, Zero rated or Exempt","<b>Record payment</b> into a bank or cash account","The client list, shared with Income"],no:"Do not record these sales or receipts again under Income.",ids:["invoice","invpay"]},
+ {n:"Progress Claims",m:"Monthly work against an LPO",for:["Each LPO with its quantity, rate and shutter types","Mark the BOQ by floor and send the progress invoice","Record the certificate and raise the tax invoice"],no:"A claim posts nothing to the books. The tax invoice does.",ids:["claim"]},
  {n:"Petty Cash",m:"Cash held by staff",for:["One petty-cash account per person","<b>Give cash</b> and <b>Take back</b>","See what each holds and what awaits approval"],no:"Spending is recorded as an expense paid from the petty-cash account.",ids:["petty","pettyspend"]},
  {n:"My Expenses",m:"Staff logins",for:["Office staff allowed by a Manager submit an expense with its receipt","They see only their own, and no company balances"],no:"It counts nowhere until a Manager approves it.",ids:["approve"]},
- {n:"Cheques",m:"Promises, tracked",for:["Cheques written and received","Written: Issued, handed over, cleared","Received: Received, deposited, cleared","Link to the expense or income it pays"],no:"A cheque alone is not an expense or income. Record that separately.",ids:["chqnow","chqfuture","chqbounce"]},
- {n:"Payees",m:"Names you reuse",for:["Landlord, insurer, agents, suppliers, income sources","A usual category that fills in by itself","Totals per payee in reports"],no:"No money is entered here.",ids:[]},
+ {n:"Payroll Summary",m:"Also Staff Payroll Summary",for:["Review the month and <b>Finalise month</b>","<b>Pay salaries</b> by bank or cash","Attach the WPS report; void a wrong payment"],no:"Do not enter salaries under Expenses.",ids:["salary","salwrong"]},
+ {n:"Deductions",m:"Advances and other deductions",for:["<b>Give advances</b> to many people at once","<b>Add deductions</b>; open a person to edit or remove","Approve or reject what is waiting","Print advance vouchers and attach signed copies"],no:"Do not record advances under Expenses.",ids:["advance","dedapprove"]},
+ {n:"Cheques",m:"Promises, tracked",for:["Cheques written and received","Written: Issued, handed over, cleared","Received: Received, deposited, cleared","Link to the expense or income it pays","All or Open view, filters, details"],no:"A cheque alone is not an expense or income. Record that separately.",ids:["chqnow","chqfuture","chqbounce"]},
+ {n:"Vouchers",m:"Numbered proof of each payment",for:["Receipt (RV-) and payment (PV-) vouchers, made by themselves","Filter by type, salary or advance, and period","Preview and download a bilingual PDF with the company stamp"],no:"Nothing is entered here. Fix the payment and the voucher follows.",ids:["voucher"]},
+ {n:"Payees",m:"Names you pay",for:["Landlord, insurer, agents, suppliers","A usual category that fills in by itself","Totals per payee in reports"],no:"Customers are not payees: they are in the client list under Tax Invoices.",ids:[]},
  {n:"Partners",m:"Owners' money",for:["Each partner and opening capital","<b>Add capital</b> and <b>Return capital</b>","Share percentages and every movement"],no:"Never record capital as income or expense.",ids:["capin","capout","partnerpaid"]},
- {n:"VAT",m:"Return figures",for:["VAT on sales and purchases for a period","Warns about entries with no VAT type","Excel, PDF, CSV"],no:"Nothing is entered here. Fix the entry itself.",ids:["vatq"]},
- {n:"Books",m:"The accountant's page",for:["Statements: trial balance, profit and loss, balance sheet","Owed: receivables and payables","Records: ledger, journals, monthly journals","Setup: chart of accounts, where records post, year end"],no:"Do not journal bank, cash, capital, receivables or payables.",ids:["prepaid","advance","yearend"]},
- {n:"Finance Reports",m:"Money in and out",for:["Opening and closing balance per account","By category, payee and who entered","Cash flow; by day, week, month or year; downloads"],no:"These are cash figures. For accrual profit use Books.",ids:[]},
- {n:"Finance Setup",m:"Manager and Administrator",for:["Categories and the VAT type each offers","VAT period as shown in EmaraTax","Month lock","Which staff may enter expenses"],no:"Opening balances are set on Accounts and Partners, not here.",ids:["monthend"]}
+ {n:"VAT",m:"Return figures",for:["VAT on sales and purchases for a period","Select a VAT type to see what makes up its total","Warns about entries with no VAT type","<b>Export</b> to Excel, PDF or CSV"],no:"Nothing is entered here. Fix the entry itself.",ids:["vatq"]},
+ {n:"Books",m:"The accountant's page",for:["Statements: trial balance, profit and loss, balance sheet","Owed: receivables and payables","Records: ledger, journals, monthly journals","Setup: chart of accounts, where records post, year end","Coloured chips at the top: the books check and accounts to review"],no:"Do not journal bank, cash, capital, receivables or payables.",ids:["prepaid","yearend"]},
+ {n:"Finance Reports",m:"Money in and out",for:["Opening and closing balance per account","By category, payee and who entered","Cash flow; by day, week, month or year; <b>Export</b>"],no:"These are cash figures. For accrual profit use Books.",ids:[]},
+ {n:"Finance Setup",m:"Manager, Administrator and HR",for:["Categories and the VAT type each offers","VAT period as shown in EmaraTax","Month lock","Which staff may enter expenses","The next voucher numbers, to carry on from the paper books"],no:"Opening balances are set on Accounts and Partners, not here.",ids:["monthend"]}
 ];
 
 const ROUTINES = [
- {id:"daily",t:"Every day",items:["Check Needs attention on Finance Overview","Enter expenses with receipts the day they happen","Record customer payments on their invoices","Approve or reject staff expenses"]},
- {id:"weekly",t:"Every week",items:["Enter supplier bills received; pay those due","Update cheque statuses from the bank statement","Count petty cash against what the app says"]},
- {id:"monthly",t:"Every month",items:["Enter salaries paid and bank charges","Post advance deductions and monthly journals","Match every account with its statement","Check the Books banner is green","Back up, then lock the month"]},
- {id:"quarter",t:"Every VAT period",items:["Fix entries missing a VAT type","Check the VAT page with the accountant","File in EmaraTax and confirm the deadline there","Post the netting journal and record the payment or refund","Year end (after 31 December): close the year in Books"]}
+ {id:"daily2",t:"Every day",items:["Check Needs attention on Finance Overview","Enter expenses with receipts the day they happen","Record customer payments on their invoices","Approve or reject staff expenses"]},
+ {id:"weekly2",t:"Every week",items:["Enter supplier bills received; pay those due","Update cheque statuses from the bank statement","Count petty cash against what the app says","Approve waiting deductions and advances","Attach signed copies of advance vouchers"]},
+ {id:"monthly2",t:"Every month",items:["Finalise payroll, then Pay salaries; attach the WPS report","Enter bank charges and post monthly journals","Submit the progress claim; invoice what was certified","Match every account with its statement","Check the books agree with the finance screens","Back up, then lock the month"]},
+ {id:"quarter2",t:"Every VAT period",items:["Fix entries missing a VAT type","Check the VAT page with the accountant","File in EmaraTax and confirm the deadline there","Post the netting journal and record the payment or refund","Year end (after 31 December): close the year in Books"]}
 ];
 
 const GOLIVE = [
  "December: accountant decides the VAT type for each category (Finance Setup)",
  "December: add partners; add the special categories and point them in Books",
  "December: confirm the VAT period from EmaraTax; choose who may enter expenses",
+ "December: set the next invoice number (Settings) and voucher numbers (Finance Setup) to carry on from the paper books",
+ "December: check each role under User Manager; add LPOs with what was already certified",
  "31 December: last entries in Daftra; accountant closes December there",
  "1 January: add bank, cash and petty-cash accounts with the Daftra book balance (provisional is fine)",
  "Enter each partner's opening capital",
@@ -444,7 +532,9 @@ const DECISIONS = [
  "Partner-paid costs: capital or a loan from the partner",
  "What counts as a fixed asset, and the depreciation rate",
  "How to record supplier refunds and their VAT",
- "Which ledger account each category posts to"
+ "Which ledger account each category posts to",
+ "Which Profit & loss step each account falls in",
+ "Whether and when to provide for end-of-service benefits and Corporate Tax"
 ];
 
 const QUIZ = [
@@ -455,6 +545,8 @@ const QUIZ = [
  ["You pay a bill that is already in Bills.",["Expenses","Bills > Pay","Books journal","Payees"],1,"Adding it under Expenses would count the cost twice."],
  ["You hand a supervisor AED 1,000 to buy site items.",["Expenses","Petty Cash > Give cash","Salary Advance","Income"],1,"It is still company money until spent."],
  ["You wrote a rent cheque dated four months ahead for a future period.",["Expenses today","Cheques, not linked","Bills","Accounts > Transfer"],1,"It shows as committed; record the expense when the bank pays."],
+ ["It is pay day and the month's payroll is finalised.",["Expenses","Payroll > Pay salaries","Bills","Deductions"],1,"It pays the net amounts, takes back advances and posts the books."],
+ ["A worker asks for AED 500 against this month's salary.",["Expenses","Deductions > Give advances","Petty Cash > Give cash","Partners"],1,"The expense, voucher and deduction are saved together."],
  ["Yesterday's expense has the wrong amount.",["Add a second entry for the difference","Correct it","Post a journal","Delete it"],1,"Correct voids the old one and replaces it. Nothing is deleted."]
 ];
 
@@ -540,7 +632,7 @@ ROUTINES.forEach((r) => {
   reset.onclick = () => c.querySelectorAll("input").forEach((b) => { b.checked = false; b.onchange(); });
   checklist(c.querySelector("ul"), r.id, r.items); c.append(reset); $("#routines").append(c);
 });
-checklist($("#golive"), "golive", GOLIVE);
+checklist($("#golive"), "golive2", GOLIVE);
 checklist($("#decisions"), "decisions", DECISIONS);
 
 let n = 0, score = 0;

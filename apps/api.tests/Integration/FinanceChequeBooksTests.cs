@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HrPayroll.Api.Auth;
+using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Tests.Helpers;
 
 namespace HrPayroll.Api.Tests.Integration;
@@ -185,6 +186,27 @@ public class FinanceChequeBooksTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(5_000m, sheet.GetProperty("totalAssets").GetDecimal());       // the bank still holds it all
         Assert.Equal(2_000m, sheet.GetProperty("totalLiabilities").GetDecimal());  // and 2,000 of it is promised to the landlord
         Assert.Equal(3_000m, sheet.GetProperty("totalEquity").GetDecimal());       // equity is what is left: 5,000 less the 2,000 owed
+    }
+
+    /// <summary>A post-dated cheque is written long before the expense it pays is recorded: nothing may be booked back on the day it was written.</summary>
+    [Fact]
+    public async Task APostDatedChequeLinkedToALaterExpense_IsBookedOnTheExpenseDate_EvenWhenTheWritingMonthIsLocked()
+    {
+        var token = await ManagerAsync();
+        var account = await TestFinance.AddAccountAsync(api.ConnectionString, opening: 50_000m, openingDate: new DateOnly(2017, 1, 1));
+        object Pdc(int? entryId) => new { direction = "Issued", serial = "PDC-1", amount = 1_000m, partyName = "Landlord", issueDate = "2017-02-10", dueDate = "2017-05-01", accountId = account.Id, entryId };
+        var id = (await SendAsync(HttpMethod.Post, "/api/finance/cheques", token, Pdc(null))).Body.GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, "/api/finance/month-locks/2017-02/lock", token)).Status);
+        var entry = await TestFinance.AddEntryAsync(api.ConnectionString, account.Id, "Expense", 1_000m, new DateOnly(2017, 5, 2), categoryId: 5);
+
+        var linked = await SendAsync(HttpMethod.Put, $"/api/finance/cheques/{id}", token, Pdc(entry.Id));
+        Assert.True(linked.Status == HttpStatusCode.OK, linked.Body.ToString());
+        await SendAsync(HttpMethod.Post, "/api/finance/ledger/sync", token);
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+            Assert.Equal(new DateOnly(2017, 5, 2), db.Journals.Single(j => j.SourceType == JournalSources.Cheque && j.SourceId == id).Date);
+        await SendAsync(HttpMethod.Post, $"/api/finance/cheques/{id}/status", token, new { status = "Delivered", date = "2017-05-02" });
+        var cleared = await SendAsync(HttpMethod.Post, $"/api/finance/cheques/{id}/status", token, new { status = "Cleared", date = "2017-05-02" });
+        Assert.True(cleared.Status == HttpStatusCode.OK, cleared.Body.ToString());
     }
 
     [Fact]

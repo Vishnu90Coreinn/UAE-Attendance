@@ -16,7 +16,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
     private const int ListCap = 500;
 
     /// <summary>
-    /// A cheque linked to an expense or income is booked in the ledger (when it is written, and again when it clears or is cancelled), so none of those dates may fall in a
+    /// A cheque linked to an expense or income is booked in the ledger (see <see cref="BookedOnAsync"/>, and again when it clears), so none of those dates may fall in a
     /// locked month: a locked or closed period must not change. Null when nothing is in the way, otherwise the sentence to show.
     /// </summary>
     private async Task<string?> LockedBookingAsync(bool linked, CancellationToken ct, params DateOnly[] dates)
@@ -27,6 +27,17 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         return null;
     }
     private const int SummaryDays = 30;
+
+    /// <summary>
+    /// The day a linked cheque is booked: the day it was written, or the day of the entry it pays when that is later (a post-dated
+    /// cheque linked to the payment recorded when the bank paid it).
+    /// </summary>
+    private async Task<DateOnly> BookedOnAsync(DateOnly issued, int? entryId, CancellationToken ct)
+    {
+        if (entryId is null) return issued;
+        var entryDate = await db.FinEntries.AsNoTracking().Where(e => e.Id == entryId).Select(e => (DateOnly?)e.EntryDate).SingleOrDefaultAsync(ct);
+        return entryDate > issued ? entryDate.Value : issued;
+    }
 
     private FinChequeResponse ToResponse(FinCheque c, string? entryNo, DateOnly today) => new(
         c.Id, c.Direction, c.Serial, c.Amount, c.PartyName, FinanceRules.Format(c.IssueDate), FinanceRules.Format(c.DueDate), c.AccountId, c.Account.Name,
@@ -151,7 +162,7 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
             Status = direction == FinChequeDirections.Issued ? FinChequeStatuses.Issued : FinChequeStatuses.Received, EntryId = request.EntryId,
             Notes = FinanceRules.Clean(request.Notes), DrawerBank = direction == FinChequeDirections.Received ? FinanceRules.Clean(request.DrawerBank) : null, CreatedBy = FinanceRules.Actor(http), CreatedUtc = now, UpdatedUtc = now,
         };
-        if (await LockedBookingAsync(request.EntryId is not null, ct, v.Issue) is { } lockedNew) return FinResult<FinChequeResponse>.Conflict(lockedNew);
+        if (await LockedBookingAsync(request.EntryId is not null, ct, await BookedOnAsync(v.Issue, request.EntryId, ct)) is { } lockedNew) return FinResult<FinChequeResponse>.Conflict(lockedNew);
         db.FinCheques.Add(cheque);
         try
         {
@@ -178,7 +189,11 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         if (!FinChequeStatuses.IsOpen(cheque.Status)) return FinResult<FinChequeResponse>.Conflict($"Cheque {cheque.Serial} is {cheque.Status.ToLowerInvariant()} and can no longer be edited.");
         var v = await ValidateAsync(request, cheque.Direction, id, ct);
         if (v.Errors.Count > 0) return FinResult<FinChequeResponse>.Invalid(v.Errors);
-        if (await LockedBookingAsync(cheque.EntryId is not null || request.EntryId is not null, ct, cheque.IssueDate, v.Issue) is { } lockedEdit) return FinResult<FinChequeResponse>.Conflict(lockedEdit);
+        // Only a linked side is in the books: what it was booked as before, and what it will be booked as now.
+        var booked = new List<DateOnly>();
+        if (cheque.EntryId is not null) booked.Add(await BookedOnAsync(cheque.IssueDate, cheque.EntryId, ct));
+        if (request.EntryId is not null) booked.Add(await BookedOnAsync(v.Issue, request.EntryId, ct));
+        if (await LockedBookingAsync(booked.Count > 0, ct, [.. booked]) is { } lockedEdit) return FinResult<FinChequeResponse>.Conflict(lockedEdit);
 
         var before = new { cheque.Serial, cheque.Amount, cheque.PartyName, due = FinanceRules.Format(cheque.DueDate), cheque.AccountId, cheque.EntryId };
         cheque.Serial = v.Serial!;
@@ -229,8 +244,8 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         else if (date > today) errors["date"] = ["The date cannot be in the future."];
         else if (date < cheque.IssueDate) errors["date"] = ["The date cannot be before the cheque was written."];
         if (errors.Count > 0) return FinResult<FinChequeResponse>.Invalid(errors);
-        // Clearing is booked on the date given; cancelling or bouncing undoes the booking made on the day it was written.
-        if (await LockedBookingAsync(cheque.EntryId is not null, ct, date, cheque.IssueDate) is { } lockedChange) return FinResult<FinChequeResponse>.Conflict(lockedChange);
+        // Clearing is booked on the date given; cancelling or bouncing undoes the booking made when it was written or its entry dated.
+        if (await LockedBookingAsync(cheque.EntryId is not null, ct, date, await BookedOnAsync(cheque.IssueDate, cheque.EntryId, ct)) is { } lockedChange) return FinResult<FinChequeResponse>.Conflict(lockedChange);
 
         var from = cheque.Status;
         cheque.Status = next;
