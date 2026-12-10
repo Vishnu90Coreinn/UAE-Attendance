@@ -236,6 +236,15 @@ it("starts on this month and can switch to all time", async () => {
   await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ from: undefined, to: undefined })));
 });
 
+it("opens on every expense awaiting approval when arriving from the attention panel", async () => {
+  render(<MemoryRouter initialEntries={["/finance/expenses?view=pending&period=all"]}><ExpensesPage /></MemoryRouter>);
+  await screen.findByText("515.65");
+
+  expect(screen.getByRole("button", { name: "Needs approval" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "All time" })).toHaveAttribute("aria-pressed", "true");
+  expect(financeApi.listFinEntries).toHaveBeenCalledExactlyOnceWith("Expense", expect.objectContaining({ status: "Pending", from: undefined, to: undefined }));
+});
+
 it("lets a Manager add an expense but gives the Partner no button", async () => {
   const { unmount } = render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
   expect(await screen.findByRole("button", { name: "Add expense" })).toBeInTheDocument();
