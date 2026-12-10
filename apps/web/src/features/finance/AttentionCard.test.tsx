@@ -31,6 +31,8 @@ it("lists only what needs doing, with amounts, and always shows the next VAT ret
   expect(screen.getByText(/64 days left/)).toBeInTheDocument();
   expect(screen.queryByText(/cheque/)).not.toBeInTheDocument();                  // nothing to say about cheques, so nothing is said
   expect(screen.getByRole("link", { name: /supplier bills are/ })).toHaveAttribute("href", "/finance/bills");
+  // The count covers every date, so the link must not land on this month only.
+  expect(screen.getByRole("link", { name: /staff expenses wait/ })).toHaveAttribute("href", "/finance/expenses?view=pending&period=all");
 });
 
 it("says all is quiet when nothing is due, and hides the lock reminder from someone who cannot lock", async () => {

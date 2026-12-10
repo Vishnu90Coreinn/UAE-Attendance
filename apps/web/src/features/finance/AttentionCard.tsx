@@ -40,7 +40,7 @@ export function AttentionCard({ canLock }: { canLock: boolean }) {
   if (data.overdueCheques.count > 0) rows.push(<Row key="oc" to="/finance/cheques" urgent>{many(data.overdueCheques.count, "cheque is", "cheques are")} past its date and not cleared: <span className="tabular-nums">AED {formatMoney(data.overdueCheques.amount)}</span></Row>);
   if (data.chequesDueSoon.count > 0) rows.push(<Row key="cs" to="/finance/cheques">{many(data.chequesDueSoon.count, "cheque", "cheques")} dated in the next 7 days: <span className="tabular-nums">AED {formatMoney(data.chequesDueSoon.amount)}</span></Row>);
   if (data.overdueInvoices.count > 0) rows.push(<Row key="oi" to="/invoices" urgent>{many(data.overdueInvoices.count, "tax invoice is", "tax invoices are")} overdue: <span className="tabular-nums">AED {formatMoney(data.overdueInvoices.amount)}</span> to collect</Row>);
-  if (data.pendingApprovals > 0) rows.push(<Row key="pa" to="/finance/expenses">{many(data.pendingApprovals, "staff expense waits", "staff expenses wait")} for your approval</Row>);
+  if (data.pendingApprovals > 0) rows.push(<Row key="pa" to="/finance/expenses?view=pending&period=all">{many(data.pendingApprovals, "staff expense waits", "staff expenses wait")} for your approval</Row>);
   if (data.openMonth && canLock) rows.push(<Row key="om" to="/finance/setup#month-lock">{data.openMonth} is over but not locked yet</Row>);
   const quiet = rows.length === 0;
   return (

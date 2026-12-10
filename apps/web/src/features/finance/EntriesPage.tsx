@@ -199,7 +199,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const [approving, setApproving] = useState<number | null>(null);
   const [correcting, setCorrecting] = useState<FinEntry | null>(null);
   const [lockedMonths, setLockedMonths] = useState<string[]>([]);
-  const [view, setView] = useState<EntryView>("all");
+  // The attention panel counts approvals from every date, so it arrives with "?view=pending&period=all".
+  const [view, setView] = useState<EntryView>(() => (!income && params.get("view") === "pending" ? "pending" : "all"));
   const [layout, setLayout] = useState<EntryLayout>(initialLayout);
   const [page, setPage] = useState(1);
   const [details, setDetails] = useState<FinEntry | null>(null);
