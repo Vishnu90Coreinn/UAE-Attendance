@@ -411,21 +411,23 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
 
             // Cheques: while the bank has not paid (or received) a cheque, the money sits in "cheques payable" (or "cheques receivable"), so the bank in the books
             // matches the bank statement. Clearing moves it to the bank. A cancelled or bounced cheque, or one whose entry was voided, puts the bank back as it was.
-            var activeEntries = (await db.FinEntries.AsNoTracking().Where(e => e.Status == FinStatuses.Active).Select(e => e.Id).ToListAsync(ct)).ToHashSet();
+            var activeEntries = await db.FinEntries.AsNoTracking().Where(e => e.Status == FinStatuses.Active).ToDictionaryAsync(e => e.Id, e => e.EntryDate, ct);
             var postedCheques = journals.Where(j => j.SourceType == JournalSources.Cheque).Select(j => j.SourceId).ToHashSet();
             foreach (var c in await db.FinCheques.AsNoTracking().Where(c => c.EntryId != null || postedCheques.Contains(c.Id)).OrderBy(c => c.Id).ToListAsync(ct))
             {
                 var issued = c.Direction == FinChequeDirections.Issued;
                 var bank = finAccounts[c.AccountId].LedgerAccountId!.Value;
                 var holding = (issued ? system[ChequesPayableCode] : system[ChequesReceivableCode]).Id;
-                var shouldHold = c.EntryId is { } linked && activeEntries.Contains(linked) && c.Status is not (FinChequeStatuses.Cancelled or FinChequeStatuses.Bounced);
+                var shouldHold = c.EntryId is { } linked && activeEntries.ContainsKey(linked) && c.Status is not (FinChequeStatuses.Cancelled or FinChequeStatuses.Bounced);
                 var live = journals.Where(j => j.SourceType == JournalSources.Cheque && j.SourceId == c.Id && j.Part == "Post" && !journals.Any(r => r.ReversesJournalId == j.Id)).OrderByDescending(j => j.Revision).FirstOrDefault();
                 var kind = issued ? "issued" : "received";
                 if (live is null && shouldHold)
                 {
                     var revision = journals.Where(j => j.SourceType == JournalSources.Cheque && j.SourceId == c.Id).Select(j => j.Revision).DefaultIfEmpty(-1).Max() + 1;
                     // Issued: the entry took the money from the bank; it now waits in cheques payable. Received: the entry put it in the bank; it is really still a cheque in hand.
-                    await PostAsync(new Posting(JournalSources.Cheque, c.Id, revision, c.IssueDate, $"Cheque {c.Serial} {kind}: {c.PartyName}",
+                    // Dated when it was written, or with its entry when that is later: before the entry there is no payment to hold back.
+                    var entryDate = activeEntries[c.EntryId!.Value];
+                    await PostAsync(new Posting(JournalSources.Cheque, c.Id, revision, entryDate > c.IssueDate ? entryDate : c.IssueDate, $"Cheque {c.Serial} {kind}: {c.PartyName}",
                         issued ? [(bank, c.Amount, 0m, null), (holding, 0m, c.Amount, null)] : [(holding, c.Amount, 0m, null), (bank, 0m, c.Amount, null)]));
                     live = journals.Last(j => j.SourceType == JournalSources.Cheque && j.SourceId == c.Id && j.Part == "Post");
                 }

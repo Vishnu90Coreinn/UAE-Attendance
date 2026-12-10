@@ -61,6 +61,11 @@ export function ChequeStatusDialog({ cheque, status, variant, onClose, onDone }:
     <Dialog open title={`${action.label}: cheque ${cheque.serial}`} onClose={pending ? () => {} : onClose} variant={variant}>
       <form onSubmit={submit} noValidate className="mt-3 space-y-4">
         <p className="text-sm text-ink-700">{action.help}</p>
+        {status === "Cleared" && !cheque.entryId && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            This cheque is not linked. Record what it {cheque.direction === "Issued" ? "paid" : "brought in"}, then link it with Edit before marking it cleared, so the payment keeps one voucher. A cleared cheque cannot be edited.
+          </p>
+        )}
         <TextField label="On" type="date" value={date} max={todayInUae()} onChange={(e) => setDate(e.target.value)} error={errors.date} />
         <Textarea label={action.noteRequired ? "Reason" : "Note (optional)"} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} error={errors.note} />
         {general && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{general}</p>}
