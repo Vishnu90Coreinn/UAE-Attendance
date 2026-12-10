@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-26",
+  "label": "Employee",
+  "login": {
+    "status": 200,
+    "role": "Employee",
+    "linkedEmployee": true,
+    "canSubmitExpenses": true
+  },
+  "pages": [
+    {
+      "requested": "/my-attendance",
+      "path": "/my-attendance",
+      "headingCount": 6,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/my-leave",
+      "path": "/my-leave",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/my-letters",
+      "path": "/my-letters",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/my-profile",
+      "path": "/my-profile",
+      "headingCount": 7,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/my-expenses",
+      "path": "/my-expenses",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/workers",
+      "path": "/workers",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": true,
+      "overflow": false
+    },
+    {
+      "requested": "/finance",
+      "path": "/finance",
+      "headingCount": 3,
+      "denied": true,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    }
+  ],
+  "dialogs": [],
+  "errors": []
+}

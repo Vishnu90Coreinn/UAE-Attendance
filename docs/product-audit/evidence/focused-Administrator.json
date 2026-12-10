@@ -1,0 +1,212 @@
+{
+  "date": "2026-11-26",
+  "label": "Administrator",
+  "login": {
+    "status": 200,
+    "role": "Administrator",
+    "linkedEmployee": false,
+    "canSubmitExpenses": false
+  },
+  "pages": [
+    {
+      "requested": "/workers",
+      "path": "/workers",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/attendance",
+      "path": "/attendance",
+      "headingCount": 7,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/payroll",
+      "path": "/payroll",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/deductions",
+      "path": "/deductions",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/leave",
+      "path": "/leave",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/staff",
+      "path": "/staff",
+      "headingCount": 6,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/staff-payroll",
+      "path": "/staff-payroll",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/staff-leave",
+      "path": "/staff-leave",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/invoices",
+      "path": "/invoices",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/expenses",
+      "path": "/finance/expenses",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/income",
+      "path": "/finance/income",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/bills",
+      "path": "/finance/bills",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/cheques",
+      "path": "/finance/cheques",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/payees",
+      "path": "/finance/payees",
+      "headingCount": 3,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/partners",
+      "path": "/finance/partners",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/accounts",
+      "path": "/finance/accounts",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/books",
+      "path": "/finance/books",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/finance/vat",
+      "path": "/finance/vat",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/letters",
+      "path": "/letters",
+      "headingCount": 4,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/progress",
+      "path": "/progress",
+      "headingCount": 7,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/users",
+      "path": "/users",
+      "headingCount": 5,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    },
+    {
+      "requested": "/settings",
+      "path": "/settings",
+      "headingCount": 9,
+      "denied": false,
+      "loading": false,
+      "error": false,
+      "overflow": false
+    }
+  ],
+  "dialogs": [],
+  "errors": []
+}

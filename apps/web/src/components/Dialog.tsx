@@ -18,6 +18,9 @@ interface DialogProps {
   variant?: "center" | "sheet" | "drawer";
   /** Width of the centred modal; "wide" suits long forms, "xl" a document preview. */
   size?: "default" | "wide" | "xl";
+  /** Fixed header/footer with a separately scrolling body, for document detail panels. */
+  framed?: boolean;
+  footer?: ReactNode;
 }
 
 const CENTER_CLASS =
@@ -33,7 +36,7 @@ const DRAWER_CLASS =
  * The parent owns `open`. Children are mounted only while it is open, so every opening starts with
  * fresh state, and focus goes back to whatever opened the dialog when it closes.
  */
-export function Dialog({ open, onClose, title, children, initialFocusRef, descriptionId, variant = "center", size = "default" }: DialogProps) {
+export function Dialog({ open, onClose, title, children, initialFocusRef, descriptionId, variant = "center", size = "default", framed = false, footer }: DialogProps) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -94,17 +97,19 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       onClick={handleBackdropClick}
-      className={variant === "sheet" ? SHEET_CLASS : variant === "drawer" ? DRAWER_CLASS : size === "xl" ? CENTER_CLASS.replace("max-w-md", "max-w-5xl") : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
+      className={framed
+        ? `overflow-hidden border border-line bg-white text-ink-800 shadow-lg backdrop:bg-ink-900/60 [&[open]]:flex [&[open]]:flex-col ${variant === "sheet" ? "mx-0 mb-0 mt-auto h-[90dvh] max-h-[90dvh] w-full max-w-none rounded-t-2xl" : "mb-0 ms-auto me-0 mt-0 h-dvh max-h-dvh w-full max-w-xl"}`
+        : variant === "sheet" ? SHEET_CLASS : variant === "drawer" ? DRAWER_CLASS : size === "xl" ? CENTER_CLASS.replace("max-w-md", "max-w-5xl") : size === "wide" ? CENTER_CLASS.replace("max-w-md", "max-w-3xl") : CENTER_CLASS}
     >
-      {variant === "sheet" ? (
-        <div className="flex items-center justify-between gap-3">
+      {variant === "sheet" || framed ? (
+        <div className={framed ? "flex shrink-0 items-center justify-between gap-3 border-b border-line bg-white px-5 py-2" : "flex items-center justify-between gap-3"}>
           <h2 id={headingId} className="font-display text-lg font-semibold text-ink-900">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={framed ? "Close panel" : "Close"}
             className="inline-flex size-11 items-center justify-center rounded-lg text-ink-700 hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
           >
             <X aria-hidden="true" size={20} />
@@ -115,7 +120,8 @@ export function Dialog({ open, onClose, title, children, initialFocusRef, descri
           {title}
         </h2>
       )}
-      {open && children}
+      {open && (framed ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div> : children)}
+      {open && framed && footer && <div className="shrink-0 border-t border-line bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
     </dialog>
   );
 }

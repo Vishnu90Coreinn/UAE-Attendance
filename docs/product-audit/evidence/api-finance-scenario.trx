@@ -1,0 +1,105 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="0fcc49a5-e811-42be-a6a0-215024a79c85" name="User@DESKTOP-Q3O8NDU 2026-11-26 18:08:34" runUser="DESKTOP-Q3O8NDU\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T18:08:34.5046487+05:30" queuing="2026-11-26T18:08:34.5046496+05:30" start="2026-11-26T18:07:41.5251978+05:30" finish="2026-11-26T18:08:34.5248756+05:30" />
+  <TestSettings name="default" id="7283a316-1e2f-498b-8733-23c0672eafe2">
+    <Deployment runDeploymentRoot="User_DESKTOP-Q3O8NDU_2026-11-26_18_08_34" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="677b8060-f491-4eeb-affd-cd1fe2f697dc" testId="915ca95b-a598-9a1e-3fa6-1975e082d928" testName="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests.TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" computerName="DESKTOP-Q3O8NDU" duration="00:00:00.0010000" startTime="2026-11-26T18:08:34.0427971+05:30" endTime="2026-11-26T18:08:34.0505023+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="677b8060-f491-4eeb-affd-cd1fe2f697dc">
+      <Output>
+        <ErrorInfo>
+          <Message>Microsoft.Data.SqlClient.SqlException : Connection Timeout Expired.  The timeout period elapsed while attempting to consume the pre-login handshake acknowledgement.  This could be because the pre-login handshake failed or the server was unable to respond back in time.  The duration spent while attempting to connect to this server was - [Pre-Login] initialization=47464; handshake=45; &#xD;
+---- System.ComponentModel.Win32Exception : The wait operation timed out.</Message>
+          <StackTrace>   at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+   at Microsoft.Data.SqlClient.TdsParserStateObject.ThrowExceptionAndWarning(Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+   at Microsoft.Data.SqlClient.TdsParserStateObject.ReadSniError(TdsParserStateObject stateObj, UInt32 error)&#xD;
+   at Microsoft.Data.SqlClient.TdsParserStateObject.ReadSniSyncOverAsync()&#xD;
+   at Microsoft.Data.SqlClient.TdsParserStateObject.TryReadNetworkPacket()&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.ConsumePreLoginHandshake(SqlConnectionEncryptOption encrypt, Boolean trustServerCert, Boolean integratedSecurity, Boolean&amp; marsCapable, Boolean&amp; fedAuthRequired, Boolean tlsFirst, String serverCertificateFilename)&#xD;
+   at Microsoft.Data.SqlClient.TdsParser.Connect(ServerInfo serverInfo, SqlInternalConnectionTds connHandler, TimeoutTimer timeout, SqlConnectionString connectionOptions, Boolean withFailover)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.AttemptOneLogin(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, TimeoutTimer timeout, Boolean withFailover)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.LoginNoFailover(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString connectionOptions, SqlCredential credential, TimeoutTimer timeout)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds.OpenLoginEnlist(TimeoutTimer timeout, SqlConnectionString connectionOptions, SqlCredential credential, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance)&#xD;
+   at Microsoft.Data.SqlClient.SqlInternalConnectionTds..ctor(DbConnectionPoolIdentity identity, SqlConnectionString connectionOptions, SqlCredential credential, Object providerInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString userConnectionOptions, SessionData reconnectSessionData, Boolean applyTransientFaultHandling, String accessToken, IDbConnectionPool pool, Func`3 accessTokenCallback)&#xD;
+   at Microsoft.Data.SqlClient.SqlConnectionFactory.CreateConnection(DbConnectionOptions options, DbConnectionPoolKey poolKey, DbConnectionPoolGroupProviderInfo poolGroupProviderInfo, IDbConnectionPool pool, DbConnection owningConnection, DbConnectionOptions userOptions)&#xD;
+   at Microsoft.Data.ProviderBase.DbConnectionFactory.CreatePooledConnection(IDbConnectionPool pool, DbConnection owningObject, DbConnectionOptions options, DbConnectionPoolKey poolKey, DbConnectionOptions userOptions)&#xD;
+   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.CreateObject(DbConnection owningObject, DbConnectionOptions userOptions, DbConnectionInternal oldConnection)&#xD;
+   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.UserCreateRequest(DbConnection owningObject, DbConnectionOptions userOptions, DbConnectionInternal oldConnection)&#xD;
+   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.TryGetConnection(DbConnection owningObject, UInt32 waitForMultipleObjectsTimeout, Boolean allowCreate, Boolean onlyOneCheckConnection, DbConnectionOptions userOptions, DbConnectionInternal&amp; connection)&#xD;
+   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.WaitForPendingOpen()&#xD;
+--- End of stack trace from previous location ---&#xD;
+   at HrPayroll.Api.Tests.Helpers.TestDatabase.ExecuteOnMasterAsync(String sql) in D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs:line 47&#xD;
+   at HrPayroll.Api.Tests.Helpers.TestDatabase.ExecuteOnMasterAsync(String sql) in D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs:line 50&#xD;
+   at HrPayroll.Api.Tests.Helpers.TestDatabase.InitializeAsync() in D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs:line 30&#xD;
+   at HrPayroll.Api.Tests.Helpers.ApiFixture.InitializeAsync() in D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\ApiFixture.cs:line 30&#xD;
+----- Inner Stack Trace -----&#xD;
+</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests.TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" storage="d:\githubrepository\uae-attendance\apps\api.tests\bin\debug\net10.0\hrpayroll.api.tests.dll" id="915ca95b-a598-9a1e-3fa6-1975e082d928">
+      <Execution id="677b8060-f491-4eeb-affd-cd1fe2f697dc" />
+      <TestMethod codeBase="D:\GitHubRepository\UAE-Attendance\apps\api.tests\bin\Debug\net10.0\HrPayroll.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests" name="TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="915ca95b-a598-9a1e-3fa6-1975e082d928" executionId="677b8060-f491-4eeb-affd-cd1fe2f697dc" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="1" executed="1" passed="0" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.8)&#xD;
+[xUnit.net 00:00:00.98]   Discovering: HrPayroll.Api.Tests&#xD;
+[xUnit.net 00:00:02.21]   Discovered:  HrPayroll.Api.Tests&#xD;
+[xUnit.net 00:00:02.32]   Starting:    HrPayroll.Api.Tests&#xD;
+[xUnit.net 00:00:50.38]       Microsoft.Data.SqlClient.SqlException : Connection Timeout Expired.  The timeout period elapsed while attempting to consume the pre-login handshake acknowledgement.  This could be because the pre-login handshake failed or the server was unable to respond back in time.  The duration spent while attempting to connect to this server was - [Pre-Login] initialization=47464; handshake=45; &#xD;
+[xUnit.net 00:00:50.38]       ---- System.ComponentModel.Win32Exception : The wait operation timed out.&#xD;
+[xUnit.net 00:00:50.38]       Stack Trace:&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlInternalConnection.OnError(SqlException exception, Boolean breakConnection, Action`1 wrapCloseInAction)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParser.ThrowExceptionAndWarning(TdsParserStateObject stateObj, SqlCommand command, Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParserStateObject.ThrowExceptionAndWarning(Boolean callerHasConnectionLock, Boolean asyncClose)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParserStateObject.ReadSniError(TdsParserStateObject stateObj, UInt32 error)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParserStateObject.ReadSniSyncOverAsync()&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParserStateObject.TryReadNetworkPacket()&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParser.ConsumePreLoginHandshake(SqlConnectionEncryptOption encrypt, Boolean trustServerCert, Boolean integratedSecurity, Boolean&amp; marsCapable, Boolean&amp; fedAuthRequired, Boolean tlsFirst, String serverCertificateFilename)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.TdsParser.Connect(ServerInfo serverInfo, SqlInternalConnectionTds connHandler, TimeoutTimer timeout, SqlConnectionString connectionOptions, Boolean withFailover)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.AttemptOneLogin(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, TimeoutTimer timeout, Boolean withFailover)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.LoginNoFailover(ServerInfo serverInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString connectionOptions, SqlCredential credential, TimeoutTimer timeout)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds.OpenLoginEnlist(TimeoutTimer timeout, SqlConnectionString connectionOptions, SqlCredential credential, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlInternalConnectionTds..ctor(DbConnectionPoolIdentity identity, SqlConnectionString connectionOptions, SqlCredential credential, Object providerInfo, String newPassword, SecureString newSecurePassword, Boolean redirectedUserInstance, SqlConnectionString userConnectionOptions, SessionData reconnectSessionData, Boolean applyTransientFaultHandling, String accessToken, IDbConnectionPool pool, Func`3 accessTokenCallback)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.SqlConnectionFactory.CreateConnection(DbConnectionOptions options, DbConnectionPoolKey poolKey, DbConnectionPoolGroupProviderInfo poolGroupProviderInfo, IDbConnectionPool pool, DbConnection owningConnection, DbConnectionOptions userOptions)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.ProviderBase.DbConnectionFactory.CreatePooledConnection(IDbConnectionPool pool, DbConnection owningObject, DbConnectionOptions options, DbConnectionPoolKey poolKey, DbConnectionOptions userOptions)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.CreateObject(DbConnection owningObject, DbConnectionOptions userOptions, DbConnectionInternal oldConnection)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.UserCreateRequest(DbConnection owningObject, DbConnectionOptions userOptions, DbConnectionInternal oldConnection)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.TryGetConnection(DbConnection owningObject, UInt32 waitForMultipleObjectsTimeout, Boolean allowCreate, Boolean onlyOneCheckConnection, DbConnectionOptions userOptions, DbConnectionInternal&amp; connection)&#xD;
+[xUnit.net 00:00:50.39]            at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.WaitForPendingOpen()&#xD;
+[xUnit.net 00:00:50.39]         --- End of stack trace from previous location ---&#xD;
+[xUnit.net 00:00:50.39]         D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs(47,0): at HrPayroll.Api.Tests.Helpers.TestDatabase.ExecuteOnMasterAsync(String sql)&#xD;
+[xUnit.net 00:00:50.39]         D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs(50,0): at HrPayroll.Api.Tests.Helpers.TestDatabase.ExecuteOnMasterAsync(String sql)&#xD;
+[xUnit.net 00:00:50.39]         D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\TestDatabase.cs(30,0): at HrPayroll.Api.Tests.Helpers.TestDatabase.InitializeAsync()&#xD;
+[xUnit.net 00:00:50.39]         D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\ApiFixture.cs(30,0): at HrPayroll.Api.Tests.Helpers.ApiFixture.InitializeAsync()&#xD;
+[xUnit.net 00:00:50.39]         ----- Inner Stack Trace -----&#xD;
+[xUnit.net 00:00:50.39]         &#xD;
+[xUnit.net 00:00:50.45]       System.NullReferenceException : Object reference not set to an instance of an object.&#xD;
+[xUnit.net 00:00:50.45]       Stack Trace:&#xD;
+[xUnit.net 00:00:50.45]         D:\GitHubRepository\UAE-Attendance\apps\api.tests\Helpers\ApiFixture.cs(42,0): at HrPayroll.Api.Tests.Helpers.ApiFixture.DisposeAsync()&#xD;
+[xUnit.net 00:00:50.46]   Finished:    HrPayroll.Api.Tests&#xD;
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="DESKTOP-Q3O8NDU" outcome="Error" timestamp="2026-11-26T18:08:34.1051140+05:30">
+        <Text>[xUnit.net 00:00:50.38]     HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests.TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere [FAIL]</Text>
+      </RunInfo>
+      <RunInfo computerName="DESKTOP-Q3O8NDU" outcome="Error" timestamp="2026-11-26T18:08:34.1264171+05:30">
+        <Text>[xUnit.net 00:00:50.45]     [Test Class Cleanup Failure (HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests)] System.NullReferenceException</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,136 @@
+
+> @hrpayroll/web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 2138 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                        1.11 kB │ gzip:   0.48 kB
+dist/assets/ibm-plex-mono-vietnamese-500-normal-C8zxqsMH.woff          5.61 kB
+dist/assets/ibm-plex-mono-cyrillic-ext-500-normal-BIfNGwUT.woff        5.77 kB
+dist/assets/ibm-plex-mono-vietnamese-500-normal-DZ4AoWbu.woff2         6.04 kB
+dist/assets/ibm-plex-mono-cyrillic-ext-500-normal-BqneJy0T.woff2       6.97 kB
+dist/assets/ibm-plex-mono-cyrillic-500-normal-Ael50iVv.woff            7.20 kB
+dist/assets/plus-jakarta-sans-vietnamese-wght-normal-qRpaaN48.woff2    8.35 kB
+dist/assets/ibm-plex-mono-cyrillic-500-normal-Bq9vWWag.woff2           8.46 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2               10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2                11.23 kB
+dist/assets/ibm-plex-mono-latin-ext-500-normal-CZ70TYgx.woff          11.76 kB
+dist/assets/ibm-plex-mono-latin-500-normal-CB9ihrfo.woff              13.15 kB
+dist/assets/ibm-plex-mono-latin-ext-500-normal-CAhNIIs5.woff2         13.43 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DSY6xOcd.woff2             14.88 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2                 18.74 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2                    18.99 kB
+dist/assets/plus-jakarta-sans-latin-ext-wght-normal-DmpS2jIq.woff2    21.72 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2             25.96 kB
+dist/assets/plus-jakarta-sans-latin-wght-normal-eXO_dkmS.woff2        27.34 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2                    48.25 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2                85.06 kB
+dist/assets/InvoicesPage-CiSoF1eE.css                                  0.30 kB │ gzip:   0.16 kB
+dist/assets/index-Bzx4DNFU.css                                       104.78 kB │ gzip:  21.05 kB
+dist/assets/money-C-Ljcmil.js                                          0.04 kB │ gzip:   0.06 kB
+dist/assets/minus-Bup73fgh.js                                          0.14 kB │ gzip:   0.15 kB
+dist/assets/check-Bj09AEMO.js                                          0.15 kB │ gzip:   0.15 kB
+dist/assets/circle-DB3v2hHT.js                                         0.16 kB │ gzip:   0.15 kB
+dist/assets/IncomePage-DtKZ1bFa.js                                     0.16 kB │ gzip:   0.15 kB
+dist/assets/ExpensesPage-DMOlibg_.js                                   0.16 kB │ gzip:   0.15 kB
+dist/assets/plus-zBaV73z_.js                                           0.18 kB │ gzip:   0.16 kB
+dist/assets/arrow-left-DlehoOgg.js                                     0.19 kB │ gzip:   0.17 kB
+dist/assets/arrow-right-8Hs_HnXC.js                                    0.19 kB │ gzip:   0.17 kB
+dist/assets/useUrlSearch-Bihqfhlg.js                                   0.19 kB │ gzip:   0.18 kB
+dist/assets/power-BqJC2_xH.js                                          0.20 kB │ gzip:   0.18 kB
+dist/assets/ban-CKmYhIRO.js                                            0.21 kB │ gzip:   0.18 kB
+dist/assets/rotate-ccw-xvapaXUQ.js                                     0.23 kB │ gzip:   0.20 kB
+dist/assets/lock-BjLBLlRE.js                                           0.23 kB │ gzip:   0.21 kB
+dist/assets/undo-2-CBhoT10Q.js                                         0.23 kB │ gzip:   0.19 kB
+dist/assets/lock-open-BTPqV9uI.js                                      0.25 kB │ gzip:   0.22 kB
+dist/assets/download-DTE7qOg5.js                                       0.26 kB │ gzip:   0.21 kB
+dist/assets/paperclip-Cc83hwcc.js                                      0.26 kB │ gzip:   0.21 kB
+dist/assets/copy-C2MwmjPE.js                                           0.26 kB │ gzip:   0.22 kB
+dist/assets/downloadPdf-CLtdRjLL.js                                    0.27 kB │ gzip:   0.22 kB
+dist/assets/TextField-CIUIU4Fd.js                                      0.27 kB │ gzip:   0.19 kB
+dist/assets/user-check-DpU83vpj.js                                     0.27 kB │ gzip:   0.22 kB
+dist/assets/map-pin-C1T02pSl.js                                        0.28 kB │ gzip:   0.24 kB
+dist/assets/pencil-W1m0Ziol.js                                         0.30 kB │ gzip:   0.24 kB
+dist/assets/send-B2RfxjTf.js                                           0.32 kB │ gzip:   0.24 kB
+dist/assets/triangle-alert-BVpJpsmJ.js                                 0.32 kB │ gzip:   0.24 kB
+dist/assets/documentSettings-BrJxSaeg.js                               0.32 kB │ gzip:   0.19 kB
+dist/assets/user-x-CbWwj3JQ.js                                         0.33 kB │ gzip:   0.24 kB
+dist/assets/printer-D8HhHSiW.js                                        0.34 kB │ gzip:   0.25 kB
+dist/assets/startParam--iuzbLle.js                                     0.35 kB │ gzip:   0.22 kB
+dist/assets/save-DZO8SqIY.js                                           0.35 kB │ gzip:   0.24 kB
+dist/assets/trash-Bz_w32nD.js                                          0.37 kB │ gzip:   0.24 kB
+dist/assets/hourglass-DRKoVaiT.js                                      0.39 kB │ gzip:   0.25 kB
+dist/assets/image-plus-CmyjEAdw.js                                     0.39 kB │ gzip:   0.27 kB
+dist/assets/arrow-up-from-line-DaKWygdA.js                             0.42 kB │ gzip:   0.26 kB
+dist/assets/segmented-DOd13QCZ.js                                      0.43 kB │ gzip:   0.30 kB
+dist/assets/sectionNav-BRCuKvTs.js                                     0.44 kB │ gzip:   0.28 kB
+dist/assets/file-spreadsheet-BG7g7R3N.js                               0.45 kB │ gzip:   0.27 kB
+dist/assets/reportPeriods-D2JnNV07.js                                  0.48 kB │ gzip:   0.31 kB
+dist/assets/map-pin-off-D6gNs9Uy.js                                    0.50 kB │ gzip:   0.32 kB
+dist/assets/tree-palm-DoK98LQ0.js                                      0.51 kB │ gzip:   0.34 kB
+dist/assets/payroll-BiFojMKf.js                                        0.57 kB │ gzip:   0.27 kB
+dist/assets/user-plus-B9O5dDOg.js                                      0.63 kB │ gzip:   0.36 kB
+dist/assets/workers-BH8q43IP.js                                        0.64 kB │ gzip:   0.29 kB
+dist/assets/AttendanceNavigationGuard-Ce01VzfZ.js                      0.77 kB │ gzip:   0.50 kB
+dist/assets/photo-BHHtJg0t.js                                          0.87 kB │ gzip:   0.54 kB
+dist/assets/receiptFile-BJSR-bNt.js                                    0.91 kB │ gzip:   0.55 kB
+dist/assets/selfie-DbSABzHg.js                                         0.97 kB │ gzip:   0.59 kB
+dist/assets/ConfirmDialog-B1WcsfWS.js                                  1.02 kB │ gzip:   0.54 kB
+dist/assets/PhoneToast-HOGlVLpg.js                                     1.19 kB │ gzip:   0.66 kB
+dist/assets/VoidDialog-DWOjbdr3.js                                     1.49 kB │ gzip:   0.84 kB
+dist/assets/certificateRequests-jY524gXl.js                            1.51 kB │ gzip:   0.65 kB
+dist/assets/invoices-DIIumNZN.js                                       1.68 kB │ gzip:   0.73 kB
+dist/assets/staffUi-BXnQxqZk.js                                        1.94 kB │ gzip:   1.06 kB
+dist/assets/WorkersFeedback-BnbNsla1.js                                2.03 kB │ gzip:   0.82 kB
+dist/assets/ReceiptDialog-D8iLeqYv.js                                  2.79 kB │ gzip:   1.22 kB
+dist/assets/WorkerPicker-ogTQuMtX.js                                   3.19 kB │ gzip:   1.27 kB
+dist/assets/LeaveDocument-z5vkNjyh.js                                  3.79 kB │ gzip:   1.64 kB
+dist/assets/MyExpensesPage-Cyw4muEB.js                                 4.50 kB │ gzip:   1.84 kB
+dist/assets/PettyCashPage-CZgNHSiV.js                                  5.30 kB │ gzip:   2.16 kB
+dist/assets/StaffPayrollPage-DV5lqjaC.js                               6.21 kB │ gzip:   2.18 kB
+dist/assets/MyProfilePage-SVsR_eCi.js                                  6.41 kB │ gzip:   2.05 kB
+dist/assets/PayeesPage-DUY9H4v-.js                                     7.07 kB │ gzip:   2.89 kB
+dist/assets/staffKit-Bn4TP6_N.js                                       7.77 kB │ gzip:   2.76 kB
+dist/assets/TransferDialog-CRN1itQT.js                                 8.00 kB │ gzip:   2.73 kB
+dist/assets/WorkersTable-Dw8MpW8v.js                                   8.48 kB │ gzip:   3.02 kB
+dist/assets/VatPage-_Op73wOM.js                                        8.99 kB │ gzip:   3.28 kB
+dist/assets/LeavePhone-Bjm-PkUP.js                                     9.05 kB │ gzip:   3.05 kB
+dist/assets/WorkerProfilePhone-Dr5RKqV8.js                            10.17 kB │ gzip:   3.28 kB
+dist/assets/MyLettersPage-yrj3Y4gZ.js                                 10.23 kB │ gzip:   3.36 kB
+dist/assets/UserPage-C1Jjg7pE.js                                      10.38 kB │ gzip:   3.58 kB
+dist/assets/DeductionsPage-Da4ZGwbZ.js                                11.52 kB │ gzip:   4.00 kB
+dist/assets/WorkerProfilePage-ClzCNX5c.js                             12.46 kB │ gzip:   4.10 kB
+dist/assets/MyLeavePage-Ch9sjQX8.js                                   13.74 kB │ gzip:   4.09 kB
+dist/assets/ChequesPage-ITFdsKQ8.js                                   14.76 kB │ gzip:   5.03 kB
+dist/assets/client-B2q4ya4E.js                                        14.98 kB │ gzip:   5.81 kB
+dist/assets/FinanceSetupPage-CawsoN4i.js                              15.52 kB │ gzip:   5.06 kB
+dist/assets/PayrollPage-B8iHNJxk.js                                   16.34 kB │ gzip:   5.02 kB
+dist/assets/EntryDialog-B8kc6SGW.js                                   16.79 kB │ gzip:   5.53 kB
+dist/assets/AccountsPage-Cp0oGwM9.js                                  17.12 kB │ gzip:   5.49 kB
+dist/assets/StaffAttendancePage-BJd4cv-A.js                           17.59 kB │ gzip:   4.90 kB
+dist/assets/WorkersPage-YB-GzplQ.js                                   17.65 kB │ gzip:   5.69 kB
+dist/assets/FinanceReportsPage-D-OJVYg5.js                            20.74 kB │ gzip:   5.63 kB
+dist/assets/MyAttendancePage-Bk5IEg1X.js                              20.81 kB │ gzip:   6.14 kB
+dist/assets/ui-CuOz5nUS.js                                            21.22 kB │ gzip:   6.50 kB
+dist/assets/BillsPage-31oz_BWR.js                                     21.28 kB │ gzip:   6.58 kB
+dist/assets/WorkerFormDialog-C7o8AHfl.js                              21.31 kB │ gzip:   6.31 kB
+dist/assets/PartnersPage-DjOB1EnF.js                                  22.02 kB │ gzip:   6.60 kB
+dist/assets/StaffLeavePage-BmZ6M3BO.js                                22.45 kB │ gzip:   7.13 kB
+dist/assets/FinanceDashboardPage-BxX7GLkq.js                          24.65 kB │ gzip:   6.96 kB
+dist/assets/SettingsPage-D7VBrJRI.js                                  26.94 kB │ gzip:   8.54 kB
+dist/assets/EntriesPage-veSERbmG.js                                   27.28 kB │ gzip:   8.40 kB
+dist/assets/LeavePage-BZzbrKwx.js                                     30.97 kB │ gzip:   7.77 kB
+dist/assets/DashboardPage-Djoeu-Jf.js                                 32.70 kB │ gzip:   8.33 kB
+dist/assets/InvoicesPage-DPTcObi5.js                                  41.83 kB │ gzip:  11.01 kB
+dist/assets/LettersPage-B52y0SDL.js                                   42.47 kB │ gzip:  11.71 kB
+dist/assets/SiteProgressPage-BSBMKKxs.js                              50.13 kB │ gzip:  12.65 kB
+dist/assets/BooksPage-Bzf5flOG.js                                     51.12 kB │ gzip:  12.57 kB
+dist/assets/AttendancePage-B8JUUZad.js                                54.53 kB │ gzip:  13.55 kB
+dist/assets/index-CCrKiCuI.js                                        396.80 kB │ gzip: 123.50 kB
+
+✓ built in 3.83s
+
+AUDIT_EXIT_CODE=0

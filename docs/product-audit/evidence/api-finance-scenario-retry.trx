@@ -1,0 +1,149 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="37805f30-b332-4b85-ab03-c2a37e8dee4b" name="User@DESKTOP-Q3O8NDU 2026-11-26 18:14:54" runUser="DESKTOP-Q3O8NDU\User" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-26T18:14:54.0329180+05:30" queuing="2026-11-26T18:14:54.0329188+05:30" start="2026-11-26T18:14:13.7981487+05:30" finish="2026-11-26T18:14:54.0452297+05:30" />
+  <TestSettings name="default" id="7aa60947-a1d9-44c1-8a31-7e9264416a1d">
+    <Deployment runDeploymentRoot="User_DESKTOP-Q3O8NDU_2026-11-26_18_14_54" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="14115eab-d206-4fc0-a91e-28eeca82798a" testId="915ca95b-a598-9a1e-3fa6-1975e082d928" testName="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests.TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" computerName="DESKTOP-Q3O8NDU" duration="00:00:17.5267530" startTime="2026-11-26T18:14:36.1232173+05:30" endTime="2026-11-26T18:14:53.6101309+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="14115eab-d206-4fc0-a91e-28eeca82798a" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests.TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" storage="d:\githubrepository\uae-attendance\apps\api.tests\bin\debug\net10.0\hrpayroll.api.tests.dll" id="915ca95b-a598-9a1e-3fa6-1975e082d928">
+      <Execution id="14115eab-d206-4fc0-a91e-28eeca82798a" />
+      <TestMethod codeBase="D:\GitHubRepository\UAE-Attendance\apps\api.tests\bin\Debug\net10.0\HrPayroll.Api.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="HrPayroll.Api.Tests.Integration.FinanceEndToEndScenarioTests" name="TheClientsFirstWeeksOnTheNewApp_EveryFigureAgreesEverywhere" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="915ca95b-a598-9a1e-3fa6-1975e082d928" executionId="14115eab-d206-4fc0-a91e-28eeca82798a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="1" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.8)&#xD;
+[xUnit.net 00:00:00.37]   Discovering: HrPayroll.Api.Tests&#xD;
+[xUnit.net 00:00:01.02]   Discovered:  HrPayroll.Api.Tests&#xD;
+[xUnit.net 00:00:01.09]   Starting:    HrPayroll.Api.Tests&#xD;
+[18:14:35 WRN] [-] No users exist and no first administrator is configured. Set Seed:AdminUsername and Seed:AdminPassword (for development: dotnet user-secrets) to create one.&#xD;
+[18:14:36 INF] [-] Application started. Press Ctrl+C to shut down.&#xD;
+[18:14:36 INF] [-] Hosting environment: Testing&#xD;
+[18:14:36 INF] [-] Content root path: D:\GitHubRepository\UAE-Attendance\apps\api&#xD;
+[18:14:37 INF] [9b8b1005ed90472db0657d7cefbaaa4d] HTTP POST /api/auth/login responded 200 in 822.8440 ms&#xD;
+[18:14:38 INF] [f3a3ccada07f43d08b0403ea84966dcd] HTTP POST /api/auth/login responded 200 in 344.4034 ms&#xD;
+[18:14:38 INF] [a4ce9e437eed48c3babe4b040bc209a2] HTTP POST /api/auth/login responded 200 in 187.5057 ms&#xD;
+[18:14:40 INF] [cf51c847da5a4167ba572bad4ede9138] HTTP POST /api/finance/accounts responded 201 in 1755.4409 ms&#xD;
+[18:14:40 INF] [7c017737bd8943ffa3055bdae3fd44aa] HTTP POST /api/finance/accounts responded 201 in 168.7236 ms&#xD;
+[18:14:40 INF] [e03cdd4439a446aea0afecccc531e1e1] HTTP GET /api/finance/submitters responded 200 in 96.1894 ms&#xD;
+[18:14:40 INF] [fbf7aca062a14d5b92e441cb8b04dcb1] HTTP PUT /api/finance/submitters/3 responded 200 in 80.0508 ms&#xD;
+[18:14:41 INF] [9a39f4bf1dca42e4b5b39d03e5d01f5c] HTTP POST /api/finance/accounts responded 201 in 76.2944 ms&#xD;
+[18:14:41 INF] [8bb5de4eae8e48ae896f446b6d2b5fc0] HTTP POST /api/finance/partners responded 201 in 252.7362 ms&#xD;
+[18:14:41 INF] [699beafc460b42939ac9dfe891a86b18] HTTP POST /api/finance/partners responded 201 in 60.6332 ms&#xD;
+[18:14:41 INF] [dbff9a879f4a4999b3a3ae6a341c7be4] HTTP POST /api/finance/partners responded 201 in 47.7624 ms&#xD;
+[18:14:41 INF] [d9f0fb08e56146d9b071f71098c57257] HTTP POST /api/finance/payees responded 201 in 239.1108 ms&#xD;
+[18:14:41 INF] [75a96210ef9c49ddb4671f9736dffad5] HTTP POST /api/finance/payees responded 201 in 40.4192 ms&#xD;
+[18:14:41 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:41 WRN] [8b4fb2249d1549a8ad2af590a3421802] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [8b4fb2249d1549a8ad2af590a3421802] HTTP POST /api/finance/capital/contributions responded 201 in 468.9929 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [89d6140f0fff46c2a6eaa5562446e425] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [89d6140f0fff46c2a6eaa5562446e425] HTTP POST /api/finance/capital/contributions responded 201 in 53.0800 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [0710cb05c7bb4bd0bf542a163870908b] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [0710cb05c7bb4bd0bf542a163870908b] HTTP POST /api/finance/capital/contributions responded 201 in 51.3550 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [f91914ba298b4f8d807bdc20ae4045d4] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [f91914ba298b4f8d807bdc20ae4045d4] HTTP POST /api/finance/expenses responded 201 in 327.0063 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [68b87cdb2e4f41c09e5c5cbd1b60b7b5] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [68b87cdb2e4f41c09e5c5cbd1b60b7b5] HTTP POST /api/finance/expenses responded 201 in 86.7437 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [ae929dd74a06402ba9644a90602e617e] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [ae929dd74a06402ba9644a90602e617e] HTTP POST /api/finance/expenses responded 201 in 51.0107 ms&#xD;
+[18:14:42 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:42 WRN] [a43fec77be31450b883b531d9e814777] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:42 INF] [a43fec77be31450b883b531d9e814777] HTTP POST /api/finance/expenses responded 201 in 52.7815 ms&#xD;
+[18:14:43 INF] [e1ce4025d2554435963a04d18dd5a744] HTTP POST /api/finance/cheques responded 201 in 346.6026 ms&#xD;
+[18:14:43 INF] [4ecfd96d1bfb474dafc1b144b7c5751a] HTTP POST /api/finance/cheques responded 201 in 89.4104 ms&#xD;
+[18:14:43 INF] [e81a36bb62534e4594d74454ad900478] HTTP POST /api/finance/cheques responded 201 in 40.7149 ms&#xD;
+[18:14:43 INF] [0af271d991224176a60c0f64886946bf] HTTP POST /api/finance/cheques/1/status responded 200 in 102.8261 ms&#xD;
+[18:14:43 INF] [a496b3b3d54d4027afb8554d88dce538] HTTP POST /api/finance/cheques/1/status responded 200 in 88.0638 ms&#xD;
+[18:14:43 INF] [e65dc32fa91f4be9a7d1e3b89574b5c2] HTTP GET /api/finance/cheques/summary responded 200 in 63.2024 ms&#xD;
+[18:14:43 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:43 WRN] [931415ba7a6b402aae8d2cb571f8071f] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:43 INF] [931415ba7a6b402aae8d2cb571f8071f] HTTP POST /api/finance/income responded 201 in 72.5729 ms&#xD;
+[18:14:43 INF] [27cb5e33d1594ebb8f4e931766c2e4c5] HTTP POST /api/finance/cheques responded 201 in 37.8711 ms&#xD;
+[18:14:43 INF] [ff8340c833e8447ebac25f6fe3c0e528] HTTP POST /api/finance/transfers responded 201 in 212.5258 ms&#xD;
+[18:14:43 INF] [d731b6ebab54473ca9be678b9341f0fb] HTTP POST /api/finance/transfers responded 201 in 53.3383 ms&#xD;
+[18:14:44 INF] [7a84aac40a0a417a84915fcc567c50e9] HTTP GET /api/finance/my/options responded 200 in 236.4761 ms&#xD;
+[18:14:44 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:44 WRN] [918ea0718c6641bfbaf87f58c0fa6218] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:44 INF] [918ea0718c6641bfbaf87f58c0fa6218] HTTP POST /api/finance/my/expenses responded 201 in 108.3749 ms&#xD;
+[18:14:44 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:44 WRN] [d495f8fbe2c2483b91d512037e6140bc] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:44 INF] [d495f8fbe2c2483b91d512037e6140bc] HTTP POST /api/finance/my/expenses responded 201 in 73.6978 ms&#xD;
+[18:14:44 INF] [3de98117f347478a867835bdd037bc08] HTTP POST /api/finance/expenses/9/approve responded 200 in 255.1527 ms&#xD;
+[18:14:44 INF] [20cfef6f7c644304a4ef977f35a5e008] HTTP POST /api/finance/expenses/10/reject responded 200 in 90.7262 ms&#xD;
+[18:14:44 INF] [adc2ad420ee14d41bd2d37fd239f2c83] HTTP POST /api/finance/transfers responded 201 in 58.5938 ms&#xD;
+[18:14:45 INF] [6a412ef2630e4a8cb7478241007345c4] HTTP GET /api/finance/accounts responded 200 in 32.5996 ms&#xD;
+[18:14:46 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:46 WRN] [97ae5bc8ca27404295e7f35073900088] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:48 INF] [97ae5bc8ca27404295e7f35073900088] HTTP POST /api/finance/import/expenses responded 200 in 2153.3865 ms&#xD;
+[18:14:48 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:48 WRN] [d7ad3cc90118422397f078649e40295a] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:48 INF] [d7ad3cc90118422397f078649e40295a] HTTP POST /api/finance/import/expenses responded 200 in 167.6852 ms&#xD;
+[18:14:48 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:48 WRN] [bf05b51a409a4d76be3602f7d268462b] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:48 INF] [bf05b51a409a4d76be3602f7d268462b] HTTP POST /api/finance/import/expenses responded 400 in 60.2767 ms&#xD;
+[18:14:48 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:48 WRN] [8ab207ee97a54b5abec601e00c80ff6c] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:48 INF] [8ab207ee97a54b5abec601e00c80ff6c] HTTP POST /api/finance/import/expenses responded 200 in 54.6926 ms&#xD;
+[18:14:49 INF] [04603cbead4b4ca39b87424d3cb8f20e] HTTP GET /api/finance/expenses responded 200 in 305.4363 ms&#xD;
+[18:14:49 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:49 WRN] [79f22ec4e59848958fc65635df04c77a] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:49 INF] [79f22ec4e59848958fc65635df04c77a] HTTP PUT /api/finance/expenses/7 responded 201 in 285.3198 ms&#xD;
+[18:14:49 INF] [70a78a1dda7541d08762df9926f58a68] HTTP GET /api/finance/expenses responded 200 in 22.7431 ms&#xD;
+[18:14:49 INF] [30f8cf80879244339984d9036ef4c114] HTTP POST /api/finance/expenses/13/void responded 200 in 152.7152 ms&#xD;
+[18:14:49 INF] [62da2cc162154f96b2178ca958c74d57] HTTP GET /api/finance/accounts responded 200 in 14.3873 ms&#xD;
+[18:14:49 INF] [3a803b7d6d6c4f49af1400811f5c76e5] HTTP GET /api/finance/my/options responded 200 in 23.2916 ms&#xD;
+[18:14:50 INF] [c8653e24f8e047d29f5cfe3944cc0714] HTTP GET /api/finance/reports/summary responded 200 in 516.8450 ms&#xD;
+[18:14:50 INF] [0d560121c5da4dc5b9e8fb73540baaab] HTTP GET /api/finance/dashboard responded 200 in 234.1582 ms&#xD;
+[18:14:50 INF] [f8712296bc8f463083dcc9c553af36a4] HTTP GET /api/finance/cheques responded 200 in 110.4162 ms&#xD;
+[18:14:50 INF] [b38c6d4f56204fd299b215f41c1b8e1e] HTTP POST /api/finance/month-locks/2026-10/lock responded 200 in 171.6563 ms&#xD;
+[18:14:50 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:50 WRN] [289c8d071fca4eb28fddb8deb3897aa7] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:50 INF] [289c8d071fca4eb28fddb8deb3897aa7] HTTP POST /api/finance/expenses responded 409 in 24.3974 ms&#xD;
+[18:14:50 INF] [8f4e4c7ac7464618832d1e52761293bc] HTTP GET /api/finance/expenses responded 200 in 21.7487 ms&#xD;
+[18:14:50 INF] [6065ac01e992496899daacd7dd75dde6] HTTP POST /api/finance/expenses/12/void responded 409 in 8.0832 ms&#xD;
+[18:14:50 INF] [af01f8658cad405ca628e7492eca1a00] HTTP GET /api/finance/reports/summary responded 200 in 27.8361 ms&#xD;
+[18:14:51 INF] [49d2f66932b94e89b7af2e74f923dda5] HTTP GET /api/finance/reports/summary responded 200 in 323.4913 ms&#xD;
+[18:14:51 INF] [45fa7b56e1844acf87637f0764849af0] HTTP GET /api/finance/reports/summary responded 200 in 38.6153 ms&#xD;
+[18:14:52 INF] [f5294a40a4f9498286a36aaf1cda580e] HTTP GET /api/finance/reports/summary responded 200 in 831.1287 ms&#xD;
+[18:14:52 INF] [b9912f4787b74b91baa42ee35d36ea48] HTTP GET /api/finance/ledger/check responded 200 in 483.8275 ms&#xD;
+[18:14:52 INF] [ec51d5501f3c4fe5ad42d467ee853907] HTTP GET /api/finance/ledger/trial-balance responded 200 in 115.3017 ms&#xD;
+[18:14:52 INF] [d0411659015240cf9a42d617dc1dfddd] HTTP GET /api/finance/ledger/accounts responded 200 in 51.1119 ms&#xD;
+[18:14:52 INF] [4d90e54f17584399b89d16a2ebb65cb1] HTTP GET /api/finance/ledger/profit-and-loss responded 200 in 109.3403 ms&#xD;
+[18:14:53 INF] [03cfc0ea92ac42b7b2b905878a8be921] HTTP GET /api/finance/ledger/balance-sheet responded 200 in 80.7836 ms&#xD;
+[18:14:53 INF] [78477563c04940d49c7e07e926031a0d] HTTP GET /api/finance/dashboard responded 403 in 12.9273 ms&#xD;
+[18:14:53 INF] [c00447a289b6495492c7bb062e1c9a4e] HTTP POST /api/finance/expenses/1/approve responded 403 in 4.1681 ms&#xD;
+[18:14:53 INF] [43736ef3a176468780039024bfac2f4b] HTTP POST /api/finance/cheques responded 403 in 4.2413 ms&#xD;
+[18:14:53 INF] [b52602da9bd54d8ab1a05d11e3fb9fab] HTTP GET /api/finance/cheques responded 200 in 62.5228 ms&#xD;
+[18:14:53 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:53 WRN] [e0dbf63fdf1f4403ad83958408242bc8] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:53 INF] [e0dbf63fdf1f4403ad83958408242bc8] HTTP POST /api/finance/expenses responded 201 in 55.0623 ms&#xD;
+[18:14:53 WRN] [-] A request body size limit could not be applied. This server does not support the IHttpMaxRequestBodySizeFeature.&#xD;
+[18:14:53 WRN] [15582a2ee69249a3b3dee60044e7f88f] A request body size limit could not be applied. This server does not support the IHttpRequestBodySizeFeature.&#xD;
+[18:14:53 INF] [15582a2ee69249a3b3dee60044e7f88f] HTTP POST /api/finance/expenses responded 201 in 79.7291 ms&#xD;
+[18:14:53 INF] [ba135983a1db43fe91613c691af8d882] HTTP POST /api/finance/cheques responded 201 in 59.4952 ms&#xD;
+[18:14:53 INF] [06b63d761f95447b9b8c91bb7a974cd4] HTTP GET /api/finance/accounts responded 200 in 19.8751 ms&#xD;
+[18:14:53 INF] [8cacbd4b9b2941d8b4dda59aaaefdb69] HTTP GET /api/finance/ledger/check responded 200 in 75.8195 ms&#xD;
+[18:14:53 INF] [435e358e30a34c548139278dd899915d] HTTP GET /api/finance/ledger/balance-sheet responded 200 in 38.2850 ms&#xD;
+[18:14:53 INF] [7fcceda65c8045578fe770f5c3447fd2] HTTP GET /api/finance/reports/vat responded 200 in 140.3551 ms&#xD;
+[18:14:53 INF] [-] Application is shutting down...&#xD;
+[xUnit.net 00:00:38.26]   Finished:    HrPayroll.Api.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

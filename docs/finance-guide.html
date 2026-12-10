@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance guide: what to enter where</title>
+<style>
+:root{
+  color-scheme:light;
+  --teal-50:#e9f4ef;--teal-100:#cce5e5;--teal-500:#167479;--teal-700:#0b4a4d;--deep:#0c2a2d;
+  --ink-50:#f5f7f8;--ink-100:#edf1f2;--ink-300:#cdd6d9;--ink-500:#566a6f;--ink-700:#364b50;--ink-900:#13262a;
+  --line:#e0e8e3;--amber-50:#fffbeb;--amber-300:#fcd34d;--amber-900:#713f12;--red-50:#fef2f2;--red-200:#fecaca;--red-800:#991b1b;
+  --sans:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+  --display:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--ink-50);color:var(--ink-900);font:16px/1.6 var(--sans)}
+h1,h2,h3,h4{font-family:var(--display);line-height:1.25;margin:0}
+p{margin:0 0 .6em}
+a{color:var(--teal-700)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--teal-500);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header{background:var(--deep);color:#fff;padding:36px 0 30px}
+header h1{font-size:clamp(1.7rem,4vw,2.5rem);letter-spacing:-.02em}
+header .co{color:#9fc4c5;font-size:.85rem;margin-bottom:8px}
+header .lead{color:#d5e6e6;max-width:62ch;margin-top:10px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:#2b4a4d;border:1px solid #2b4a4d;border-radius:12px;overflow:hidden;margin-top:24px}
+.rules div{background:#123639;padding:14px 16px;font-size:.9rem;color:#d5e6e6}
+.rules strong{display:block;color:#fff;font-size:.98rem;margin-bottom:3px}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:2px;overflow-x:auto}
+nav button{border:0;background:none;padding:13px 14px;min-height:48px;white-space:nowrap;font-weight:600;font-size:.92rem;color:var(--ink-500);border-bottom:3px solid transparent;cursor:pointer}
+nav button[aria-selected=true]{color:var(--teal-700);border-bottom-color:var(--teal-500)}
+main.wrap{padding-top:28px;padding-bottom:60px}
+section.tab>h2{font-size:1.45rem;margin-bottom:6px}
+section.tab>.sub{color:var(--ink-500);max-width:70ch;margin-bottom:18px}
+.search{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--ink-300);border-radius:10px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.chips button{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--ink-300);background:#fff;font-size:.88rem;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--teal-700);border-color:var(--teal-700);color:#fff}
+.count{font-size:.85rem;color:var(--ink-500);margin:8px 0}
+.group h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-500);margin:26px 0 8px}
+details.s{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+details.s[open]{border-color:var(--teal-500);box-shadow:0 6px 20px rgba(12,42,45,.08)}
+details.s summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:13px 16px;min-height:56px}
+details.s summary::-webkit-details-marker{display:none}
+details.s summary .q{flex:1 1 300px;font-weight:600}
+.go{font-size:.82rem;font-weight:600;background:var(--teal-50);color:var(--teal-700);border:1px solid var(--teal-100);border-radius:6px;padding:3px 10px;white-space:nowrap}
+.ask{font-size:.74rem;font-weight:700;background:var(--amber-50);color:var(--amber-900);border:1px solid var(--amber-300);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.body{border-top:1px solid var(--line);padding:16px}
+.eg{color:var(--ink-700);background:var(--ink-50);border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}
+.body h4,.card h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-500);margin:0 0 6px}
+ol,ul{margin:0 0 .8em;padding-left:20px}
+li{margin-bottom:4px}
+.effect{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+.effect div{background:#fff;padding:9px 12px;font-size:.9rem}
+.effect span{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-500)}
+.effect .none{color:var(--ink-500)}
+.effect b{font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-500);background:var(--ink-50)}
+.journal{margin-bottom:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.journal td:first-child{width:46px;font:600 .82rem var(--mono);color:var(--teal-700)}
+.note{border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:.92rem}
+.note p{margin:0}
+.dont{background:var(--red-50);border:1px solid var(--red-200);color:var(--red-800)}
+.warn{background:var(--amber-50);border:1px solid var(--amber-300);color:var(--amber-900)}
+.info{background:var(--teal-50);border:1px solid var(--teal-100);color:var(--teal-700)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{font-size:1.1rem}
+.card .menu{font:500 .76rem var(--mono);color:var(--ink-500);margin-bottom:8px}
+.card ul{font-size:.93rem}
+.card .no{color:var(--red-800);font-size:.9rem;border-top:1px solid var(--line);padding-top:8px;margin:0}
+.linkbtn{border:0;background:none;padding:6px 0;color:var(--teal-700);font-weight:600;font-size:.88rem;cursor:pointer;text-decoration:underline}
+.tablebox{background:#fff;border:1px solid var(--line);border-radius:12px;overflow-x:auto;margin-bottom:22px;padding:8px 12px}
+.tablebox table{min-width:560px}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{margin:0}
+.checks label{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;font-size:.93rem}
+.checks input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--teal-700)}
+.checks input:checked+span{text-decoration:line-through;color:var(--ink-500)}
+h3.h{font-size:1.1rem;margin:24px 0 10px}
+.quiz{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;max-width:720px}
+.quiz .qtext{font-size:1.15rem;font-weight:600;margin-bottom:14px}
+.opts{display:grid;gap:8px;margin-bottom:14px}
+.opts button{text-align:left;min-height:48px;padding:10px 14px;border:1px solid var(--ink-300);border-radius:10px;background:#fff;cursor:pointer}
+.opts button.right{border-color:#15803d;background:#f0fdf4}
+.opts button.wrong{border-color:var(--red-800);background:var(--red-50)}
+.primary{min-height:44px;padding:8px 18px;border-radius:10px;border:0;background:var(--teal-700);color:#fff;font-weight:600;cursor:pointer}
+footer.wrap{font-size:.82rem;color:var(--ink-500);padding-bottom:40px}
+[hidden]{display:none!important}
+@media(max-width:720px){.cols{grid-template-columns:1fr}.effect{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+  body{background:#fff;font-size:11pt}
+  nav,.search,.chips,.count,.linkbtn,#tab-practice{display:none!important}
+  header{background:#fff;color:#000;padding:0}
+  header .co,header .lead,.rules div,.rules strong{color:#000;background:#fff}
+  section.tab{display:block!important;margin-bottom:24px}
+  details.s,.card,.note,.journal{break-inside:avoid;box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="co">DE AKS BE GLASS &amp; ALUMINIUM CO. L.L.C S.O.C</p>
+    <h1>Finance guide: what to enter where</h1>
+    <p class="lead">For the business owner and the accountant. Find what happened, see which page records it, and what it does to the bank, the profit, the VAT and what is owed.</p>
+    <div class="rules">
+      <div><strong>1. Enter money once</strong>A payment on a tax invoice or a supplier bill is recorded on that invoice or bill. Never again under Income or Expenses.</div>
+      <div><strong>2. Own money moving is a transfer</strong>Bank to cash, cash to petty cash: use Transfer. It is not an expense and not income.</div>
+      <div><strong>3. Partners' money is capital</strong>Money a partner puts in or takes back goes under Partners, never under Income or Expenses.</div>
+      <div><strong>4. Nothing is deleted</strong>Use Correct, Void, Take back or Reverse. The old record stays, with the reason.</div>
+    </div>
+  </div>
+</header>
+
+<nav aria-label="Guide sections">
+  <div class="wrap" role="tablist">
+    <button role="tab" data-tab="find">Find an entry</button>
+    <button role="tab" data-tab="pages">The pages</button>
+    <button role="tab" data-tab="routine">Routines and go-live</button>
+    <button role="tab" data-tab="accountant">For the accountant</button>
+    <button role="tab" data-tab="practice">Practice</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section class="tab" id="tab-find">
+  <h2>What happened?</h2>
+  <p class="sub">Search in your own words (rent, cheque, salary, refund) or pick a group. Open a line for the steps. Amounts in the examples are made up.</p>
+  <input class="search" id="search" type="search" placeholder="Search, for example: post-dated cheque" aria-label="Search situations">
+  <div class="chips" id="chips" role="group" aria-label="Groups"></div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <div id="list"></div>
+</section>
+
+<section class="tab" id="tab-pages">
+  <h2>The pages, one by one</h2>
+  <p class="sub">The names match the menu. "Not here" says where the common wrong entry belongs.</p>
+  <div class="grid" id="pages"></div>
+</section>
+
+<section class="tab" id="tab-routine">
+  <h2>Routines and go-live</h2>
+  <p class="sub">Ticks are remembered in this browser only.</p>
+  <div class="grid" id="routines"></div>
+
+  <h3 class="h">Going live on 1 January 2027</h3>
+  <div class="note warn"><p><strong>The app refuses an opening date in the future.</strong> Accounts opening on 1 January 2027 can only be created on or after that day. Prepare partners, categories and VAT types in December; on 1 January create the bank and cash accounts first, before anyone records an entry.</p></div>
+  <div class="card"><ul class="checks" id="golive"></ul></div>
+</section>
+
+<section class="tab" id="tab-accountant">
+  <h2>For the accountant</h2>
+  <p class="sub">The books are double entry and are written by the app from the everyday records. Nothing is typed twice. Account codes are the starting chart; names can be changed.</p>
+
+  <h3 class="h">What each record posts</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th>Record</th><th>Debit</th><th>Credit</th></tr></thead>
+    <tbody>
+      <tr><td>Expense</td><td>Category account, plus 1500 VAT recoverable</td><td>Bank or cash</td></tr>
+      <tr><td>Income</td><td>Bank or cash</td><td>Category account, plus 2200 VAT payable</td></tr>
+      <tr><td>Supplier bill</td><td>Category account, plus 1500</td><td>2300 Accounts payable</td></tr>
+      <tr><td>Bill payment</td><td>2300</td><td>Bank or cash</td></tr>
+      <tr><td>Tax invoice issued</td><td>1550 Accounts receivable</td><td>4900 Sales, plus 2200</td></tr>
+      <tr><td>Invoice payment</td><td>Bank or cash</td><td>1550</td></tr>
+      <tr><td>Transfer / petty cash given</td><td>Receiving account</td><td>Giving account</td></tr>
+      <tr><td>Partner adds capital</td><td>Bank or cash</td><td>That partner's capital (3100 and up)</td></tr>
+      <tr><td>Capital returned</td><td>Partner's capital</td><td>Bank or cash</td></tr>
+      <tr><td>Cheque written, linked, not cleared</td><td>Bank (adds the money back)</td><td>2150 Cheques payable</td></tr>
+      <tr><td>Cheque received, linked, not cleared</td><td>1600 Cheques receivable</td><td>Bank</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="h">Two sets of figures, both correct</h3>
+  <div class="tablebox"><table>
+    <thead><tr><th></th><th>Finance Overview and Finance Reports</th><th>Books (Profit &amp; loss, Balance sheet)</th></tr></thead>
+    <tbody>
+      <tr><td><b>Basis</b></td><td>Money actually received and paid</td><td>What was invoiced and billed, paid or not</td></tr>
+      <tr><td>Unpaid invoice or bill</td><td>Not counted</td><td>Counted</td></tr>
+      <tr><td>Loan, deposit, asset purchase, salary advance</td><td>Counted as money in or out</td><td>Balance sheet, not profit</td></tr>
+      <tr><td>VAT paid to the tax authority</td><td>Money out</td><td>Not a cost</td></tr>
+      <tr><td>Use it for</td><td>Cash position, comparing with the bank</td><td>Profit, trial balance, year end</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="h">Journals by hand (Books &gt; Journals &gt; Post a journal)</h3>
+  <div class="note info"><p>Use a journal for adjustments that move no money: quarter-end VAT netting, spreading prepaid costs, depreciation, accruals, salary advances deducted from pay, opening balances.</p></div>
+  <div class="note dont"><p><strong>Never post a journal to a bank, cash, petty-cash or partner capital account, to 1550 receivables or to 2300 payables.</strong> The Books banner turns red. Record the money as an entry, transfer or capital movement instead. The one planned exception is clearing an invoice payment received before go-live (cut-over runbook, section 3).</p></div>
+
+  <h3 class="h">Set up special categories before the first month lock</h3>
+  <p>Money that is not a cost or revenue still moves through Expenses or Income, using a category pointed at a balance-sheet account. An <b>Administrator</b> points it under Books &gt; Setup &gt; Where records post. The change is refused while any month is locked.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>Suggested category (add it)</th><th>Kind</th><th>Point at</th></tr></thead>
+    <tbody>
+      <tr><td>Security deposit paid</td><td>Expense</td><td>1750 Security deposits paid</td></tr>
+      <tr><td>Security deposit returned</td><td>Income</td><td>1750</td></tr>
+      <tr><td>Prepaid insurance / prepaid rent</td><td>Expense</td><td>1700 Prepaid expenses</td></tr>
+      <tr><td>Fixed asset purchase</td><td>Expense</td><td>1800 Fixed assets</td></tr>
+      <tr><td>Loan received</td><td>Income</td><td>2500 Loans payable</td></tr>
+      <tr><td>Loan repayment</td><td>Expense</td><td>2500</td></tr>
+      <tr><td>Bank charges</td><td>Expense</td><td>5600 Bank charges</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 class="h">Decisions for the accountant</h3>
+  <div class="card"><ul class="checks" id="decisions"></ul></div>
+
+  <h3 class="h">What the app does not do</h3>
+  <div class="card"><ul>
+    <li><b>Credit notes</b> for customers or from suppliers. An unpaid invoice can be cancelled and issued again; anything else is an accountant adjustment.</li>
+    <li><b>Bad debt write-off.</b> There is no screen, and receivables cannot be journalled by hand.</li>
+    <li><b>Bank reconciliation screen.</b> Compare the Accounts balance and the ledger with the statement yourself.</li>
+    <li><b>Other currencies.</b> All amounts are in AED.</li>
+    <li><b>Payroll posting.</b> Payroll Summary does not write to the books. Record the salary you paid as an expense.</li>
+    <li><b>Filing VAT.</b> The VAT page gives figures; the return is filed in EmaraTax. A manual journal to a VAT account does not change the VAT page.</li>
+    <li><b>Excise tax</b> and <b>sharing out profit</b> between partners.</li>
+    <li><b>Reading receipts automatically.</b> Receipts are attached, the figures are typed.</li>
+  </ul></div>
+</section>
+
+<section class="tab" id="tab-practice">
+  <h2>Practice: which page?</h2>
+  <p class="sub">Eight quick questions for anyone who will enter records.</p>
+  <div class="quiz" id="quiz" aria-live="polite"></div>
+</section>
+
+</main>
+
+<footer class="wrap">Written from the app's screens and rules as built on 26 November 2026. It explains how to record things in this app; it is not tax or accounting advice. Items marked "Accountant to confirm" need the accountant's decision before use.</footer>
+
+<script>
+const GROUPS = ["Money out", "Money in", "Own money and petty cash", "Cheques", "Partners", "VAT and period end", "Fixing mistakes"];
+
+/* effect: [bank/cash, books profit, VAT, owed]; "-" means no change. journal: [["Dr","..."],["Cr","..."]] */
+const S = [
+{id:"buy",g:0,q:"I paid for something now and have the receipt",page:"Expenses",kw:"materials fuel purchase receipt office supplies glass aluminium",
+ eg:"Bought fittings for AED 1,050 including VAT, paid by bank card.",
+ steps:["Expenses > <b>Add expense</b>.","Date, Paid to, Amount 1,050.00, Category, Paid from.","VAT type as the category suggests. Tick <b>The amount already includes VAT</b> if the receipt total includes it.","Attach the receipt (required). Save, or <b>Save and add another</b>."],
+ effect:["Down 1,050","Cost 1,000","50 to reclaim","-"],journal:[["Dr","Expense category 1,000"],["Dr","1500 VAT recoverable 50"],["Cr","Bank 1,050"]]},
+{id:"rent",g:0,q:"I paid office or accommodation rent by bank transfer",page:"Expenses",kw:"landlord rent transfer",
+ eg:"Paid the month's office rent to the landlord.",
+ steps:["Expenses > <b>Add expense</b>.","Pick the saved payee (landlord); the usual category fills in.","Category <b>Office Rent</b> or <b>Worker Accommodation Rent</b>.","Choose the VAT type the accountant set for that rent. Attach the transfer slip or invoice."],
+ effect:["Down","Cost","Per VAT type","-"],ask:"VAT type for each kind of rent."},
+{id:"bill",g:0,q:"A supplier sent an invoice and I will pay later",page:"Bills",kw:"credit purchase payable supplier invoice due",
+ eg:"Glass supplier invoice: AED 2,000 plus 5% VAT, due in 30 days.",
+ steps:["Bills > <b>Enter bill</b>.","Supplier, their invoice number, Bill date, Due date.","One line per category. <b>Type amounts before VAT</b> (2,000.00), then pick the VAT.","Attach the supplier's invoice. <b>Enter bill</b>."],
+ effect:["-","Cost 2,000","100 to reclaim","We owe 2,100"],journal:[["Dr","Expense category 2,000"],["Dr","1500 VAT recoverable 100"],["Cr","2300 Accounts payable 2,100"]],
+ note:"Bills take amounts before VAT. The Expenses form normally takes the total including VAT. The same supplier invoice number is refused twice."},
+{id:"billpay",g:0,q:"I am paying a bill I entered earlier (all or part)",page:"Bills > Pay",kw:"settle supplier payment part",
+ eg:"Paying AED 1,000 of the 2,100 owed.",
+ steps:["Bills, find the bill, <b>Pay</b>.","Amount, Payment date, Paid from, Reference. <b>Save payment</b>."],
+ effect:["Down 1,000","-","-","We owe 1,100"],journal:[["Dr","2300 Accounts payable"],["Cr","Bank"]],
+ dont:"Do not also add it under Expenses. The cost was counted when the bill was entered."},
+{id:"split",g:0,q:"One payment covers two different things",page:"Expenses (split)",kw:"split deposit commission agent several categories",
+ eg:"AED 5,000 to an agent: 2,000 refundable security deposit and 3,000 commission.",
+ steps:["Expenses > <b>Add expense</b>, amount 5,000.00.","Under Category choose <b>Split between categories</b>.","Line 1: Security deposit paid 2,000. Line 2: the commission category 3,000.","The lines must add up to the amount. Attach the receipt."],
+ effect:["Down 5,000","Cost 3,000","Per VAT type","Deposit held 2,000"],
+ note:"One VAT type applies to the whole entry. If the parts carry different VAT, record two entries."},
+{id:"salary",g:0,q:"I paid salaries",page:"Expenses",kw:"salary wages wps payroll",
+ eg:"Salaries transferred for November.",
+ steps:["Take the net amount from Payroll Summary or Staff Payroll Summary.","Expenses > <b>Add expense</b>, category <b>Monthly Salary</b>, the amount actually paid.","Attach the WPS report or transfer advice (an attachment is required)."],
+ effect:["Down","Cost","No VAT","-"],journal:[["Dr","5100 Salaries and wages"],["Cr","Bank"]],
+ dont:"Payroll does not post to finance by itself. If you do not enter it, the salary is missing."},
+{id:"advance",g:0,q:"I gave a worker a salary advance",page:"Expenses + journal",kw:"salary advance deduction loan to employee",
+ eg:"AED 1,500 advance, to be deducted from the next pay.",
+ steps:["Expenses > <b>Add expense</b>, category <b>Salary Advance</b>, 1,500.00.","After payroll deducts it, the accountant posts a journal: Books > Journals > <b>Post a journal</b>, debit 5100, credit 1510, for the amount deducted.","The salary entry stays the net amount actually paid."],
+ effect:["Down 1,500","Nothing until the journal","No VAT","Worker owes 1,500"],journal:[["Dr","1510 Salary advances 1,500"],["Cr","Bank 1,500"]],
+ note:"A fixed monthly instalment can be set up once under Books > Monthly journals."},
+{id:"fees",g:0,q:"I paid visa, labour card or other government fees",page:"Expenses",kw:"visa government labour permit medical fees workers",
+ steps:["Expenses > <b>Add expense</b>, category <b>Government-related procedures for workers</b>.","This category is set to carry no VAT. If a service-centre receipt shows VAT, ask the accountant how to record it.","Attach the receipt."],
+ effect:["Down","Cost","No VAT","-"]},
+{id:"charges",g:0,q:"The bank took charges",page:"Expenses",kw:"bank fee charge commission statement",
+ steps:["Once: add a <b>Bank charges</b> category and have it pointed at 5600.","Expenses > <b>Add expense</b>, Paid to the bank, Paid from that bank account.","Attach the statement page or advice (required)."],
+ effect:["Down","Cost","Per VAT type","-"]},
+{id:"blocked",g:0,q:"The VAT on a purchase cannot be fully reclaimed",page:"Expenses or Bills",kw:"blocked vat recovery percentage entertainment car",
+ steps:["Record it as usual with the standard or reverse-charge VAT type.","A Manager or Administrator sets <b>Recoverable VAT (%)</b>, for example 0.","For a staff-submitted expense: approve it first, then use <b>Correct</b> to set the percentage."],
+ effect:["Normal","Blocked VAT is added to cost","Only the % is reclaimed","-"],ask:"Which purchases are blocked."},
+{id:"rc",g:0,q:"I bought a service or goods from abroad (reverse charge)",page:"Expenses or Bills",kw:"import reverse charge foreign supplier",
+ steps:["Record it with the <b>Reverse Charge</b> VAT type. Type what you actually pay the supplier.","The app records 5% as both payable and recoverable, so no extra cash moves."],
+ effect:["Down by the supplier's amount","Cost","Payable and reclaimable","-"],ask:"Whether reverse charge applies, and at 5%."},
+{id:"prepaid",g:0,q:"I paid a year of insurance or rent in advance",page:"Expenses + Monthly journals",kw:"prepaid annual insurance spread",
+ eg:"AED 12,000 insurance for January to December.",
+ steps:["Expenses > <b>Add expense</b> in a category pointed at <b>1700 Prepaid expenses</b>.","Books > Records > Monthly journals > <b>New monthly journal</b>: debit 5310 Insurance, credit 1700, AED 1,000, January to December.","Each month press <b>Post due months</b>."],
+ effect:["Down 12,000","1,000 each month","At payment","Prepaid balance"],ask:"Spread it over the months, or count it all when paid."},
+{id:"asset",g:0,q:"I bought a machine or vehicle",page:"Expenses + Monthly journals",kw:"fixed asset machinery vehicle depreciation capital expenditure",
+ steps:["Expenses > <b>Add expense</b> (or a bill) in a category pointed at <b>1800 Fixed assets</b>.","For depreciation, set a monthly journal: debit 5500, credit 1850."],
+ effect:["Down","Only depreciation","Per VAT type","-"],ask:"What counts as an asset and the depreciation rate."},
+{id:"deposit",g:0,q:"I paid a security deposit, or got it back",page:"Expenses / Income",kw:"security deposit refundable returned",
+ steps:["Paying: Expenses, category <b>Security deposit paid</b> (points at 1750), no VAT.","Getting it back: Income, category <b>Security deposit returned</b> (also 1750)."],
+ effect:["Out, later in","No effect","Usually none","Landlord holds it"],ask:"VAT type for deposits."},
+{id:"ownpocket",g:0,q:"A staff member paid from their own pocket",page:"Expenses",kw:"reimbursement staff own money",
+ steps:["There is no reimbursement screen.","When you repay them, record <b>Add expense</b> with the real category, paid from the account you repaid them from.","Attach their receipt and write their name in Notes."],
+ effect:["Down","Cost","Per VAT type","-"]},
+
+{id:"invoice",g:1,q:"We finished work and need to bill the customer",page:"Tax Invoices",kw:"sales invoice customer bill job",
+ steps:["Tax Invoices > create the invoice.","Check client, lines and VAT, then <b>Issue invoice</b>."],
+ effect:["-","Sale counted","VAT to pay","Customer owes"],journal:[["Dr","1550 Receivable"],["Cr","4900 Sales"],["Cr","2200 VAT payable"]],
+ note:"Issuing posts to the books on the invoice date. A draft does not."},
+{id:"invpay",g:1,q:"The customer paid an invoice (all or part)",page:"Tax Invoices > Record payment",kw:"receipt collection customer payment",
+ steps:["Open the invoice, <b>Record payment</b>.","Amount, Payment date, <b>Paid into</b> (bank or cash), Method, Reference."],
+ effect:["Up","-","-","Customer owes less"],journal:[["Dr","Bank"],["Cr","1550 Receivable"]],
+ dont:"Do not also add it under Income. The app lists it there for you, marked as a payment on a tax invoice."},
+{id:"other",g:1,q:"Money came in that has no tax invoice",page:"Income",kw:"scrap sale misc other income interest",
+ eg:"Sold offcut scrap for cash.",
+ steps:["Income > <b>Add income</b>.","Received from, Amount, Category (for example <b>Other income</b>), Received into, VAT type.","An attachment is optional."],
+ effect:["Up","Revenue","VAT if the type has it","-"],
+ note:"If it is a sale to a customer who needs a tax invoice, use Tax Invoices instead."},
+{id:"custadv",g:1,q:"The customer paid an advance before the work",page:"Tax Invoices",kw:"advance deposit from customer down payment progress",
+ steps:["Issue a tax invoice for the advance amount and <b>Record payment</b> on it.","When the work is done, invoice only the remainder."],
+ effect:["Up","Counted as sales now","VAT on the advance","-"],
+ ask:"Whether to invoice the advance (above) or hold it as a customer advance (2550). The app has no screen to apply a 2550 balance to a later invoice."},
+{id:"loan",g:1,q:"We received a loan, or are repaying one",page:"Income / Expenses",kw:"loan borrow finance repayment interest",
+ steps:["Money received: Income, category <b>Loan received</b> (points at 2500), no VAT.","Repayment: Expenses, category <b>Loan repayment</b> (points at 2500).","Interest is a cost: put it on a separate line or entry in a cost category."],
+ effect:["In, later out","Only the interest","None","We owe the lender"],ask:"Set up and map the two categories first. A loan from a partner may belong here rather than under capital."},
+{id:"supref",g:1,q:"A supplier refunded us",page:"Income, or Correct",kw:"refund return credit note supplier money back",
+ steps:["If the first entry was simply wrong, <b>Correct</b> it. Do not add income.","If it is a real refund of an earlier purchase: Income, in a category the accountant points at the same cost account, so the cost goes down."],
+ effect:["Up","Cost reduced","Accountant adjusts","-"],ask:"The VAT adjustment. There is no credit-note screen, and the VAT page will not reduce reclaimed VAT by itself."},
+
+{id:"transfer",g:2,q:"I moved money between our own accounts (ATM withdrawal, cash deposit)",page:"Accounts > Transfer",kw:"transfer atm withdraw deposit bank to cash",
+ steps:["Accounts > <b>Transfer</b>.","From account, To account, Amount, Date, Reference."],
+ effect:["Moves, total unchanged","-","-","-"],journal:[["Dr","Receiving account"],["Cr","Giving account"]],
+ dont:"Never record this as an expense plus an income. A bank fee on the move is a separate expense."},
+{id:"petty",g:2,q:"I gave a staff member cash to spend for the company",page:"Petty Cash",kw:"petty cash custody float give",
+ steps:["First time: Petty Cash > <b>Add petty-cash account</b>, choose who holds it.","<b>Give cash</b>: from the bank or cash account, amount, date."],
+ effect:["Moves, total unchanged","-","-","Staff holds it"],
+ dont:"Giving cash is not an expense. It becomes one when the money is spent."},
+{id:"pettyspend",g:2,q:"Petty cash was spent, or the rest returned",page:"My Expenses / Petty Cash",kw:"petty cash spend return unused",
+ steps:["Spent: the staff member uses <b>My Expenses</b> > Add expense (or a Manager adds it under Expenses), paid from the petty-cash account, with the receipt.","Returned: Petty Cash > <b>Take back</b>."],
+ effect:["Petty cash down","Cost for what was spent","Per VAT type","-"]},
+{id:"approve",g:2,q:"A staff member submitted an expense",page:"Expenses > Approve",kw:"approve reject pending staff",
+ steps:["Finance Overview shows it under Needs attention.","Expenses, open the receipt, check amount, category and VAT.","<b>Approve</b>, or <b>Reject</b> with a reason. After approval, <b>Correct</b> fixes details."],
+ effect:["Counts only when approved","Same","Same","-"],note:"A pending expense counts nowhere: no balance, report or VAT figure."},
+
+{id:"chqnow",g:3,q:"I wrote a cheque for a cost that belongs to now",page:"Expenses, then Cheques",kw:"cheque issued payable post dated link",
+ eg:"AED 10,000 cheque written today for rent.",
+ steps:["Expenses > <b>Add expense</b>, dated the day you wrote the cheque, paid from the cheque's bank account.","Cheques > <b>Add cheque</b>, Type Issued, same written date, and under <b>The expense it pays</b> choose that entry.","Later: <b>Mark as handed over</b>, then <b>Mark as cleared</b> on the day the bank pays."],
+ effect:["Balance down at once; card shows cheques pending","Cost","Per VAT type","Cheques payable until cleared"],
+ note:"The statement stays higher than the app until the cheque clears. The Accounts card says by how much. The cheque cannot exceed the expense, and both must use the same bank account."},
+{id:"chqfuture",g:3,q:"I gave post-dated cheques for future months",page:"Cheques (not linked)",kw:"post-dated rent future pdc 2027",
+ eg:"Two rent cheques of AED 10,000 dated January and May.",
+ steps:["Cheques > <b>Add cheque</b> for each, with the date on the cheque. Leave <b>Not linked</b>.","They show as <b>Committed</b> and change no balance.","When the bank pays: <b>Mark as handed over</b> (if not already), <b>Mark as cleared</b>, and add the expense dated that day."],
+ effect:["No change until paid","When recorded","When recorded","Committed"],
+ dont:"Do not link that later expense to the cheque. The books would date the link to the day the cheque was written.",ask:"If the rent should be treated as prepaid instead."},
+{id:"chqrec",g:3,q:"A customer gave us a cheque",page:"Cheques (+ Record payment)",kw:"cheque received receivable customer",
+ steps:["Dated today: on the invoice <b>Record payment</b> into the bank, then Cheques > <b>Add cheque</b>, Type Received, linked to that income entry.","<b>Mark as deposited</b>, then <b>Mark as cleared</b>.","Post-dated: add the cheque <b>Not linked</b>. Record the payment on the invoice when it clears."],
+ effect:["Linked: shows pending until cleared","-","-","Invoice owed until payment is recorded"]},
+{id:"chqbounce",g:3,q:"A cheque bounced or was cancelled",page:"Cheques",kw:"bounce return cancel stop cheque",
+ steps:["Cheques > <b>Mark as bounced</b> or <b>Cancel cheque</b>, with the reason.","We wrote it and it bounced: <b>Void</b> the expense, and record it again when you actually pay.","Cancelled and replaced: link the new cheque to the same expense.","Customer's cheque bounced: remove the payment on the invoice (or void the income)."],
+ effect:["As if not paid, once you void","Reversed by the void","Reversed by the void","Owed again"],
+ dont:"Marking the cheque is not enough. If you leave the expense or payment, the app treats the money as moved."},
+
+{id:"capin",g:4,q:"A partner put money into the company",page:"Partners > Add capital",kw:"capital investment partner contribution",
+ steps:["Partners > <b>Add capital</b>.","Amount, Partner, Paid into, Date. Attach the deposit slip if you have it."],
+ effect:["Up","Not income","None","Partner's capital up"],journal:[["Dr","Bank"],["Cr","Partner's capital"]]},
+{id:"capout",g:4,q:"A partner took capital back",page:"Partners > Return capital",kw:"withdraw drawings return capital partner",
+ steps:["Partners > <b>Return capital</b>.","Amount, Partner, Paid from, Date."],
+ effect:["Down","Not an expense","None","Partner's capital down"],ask:"Drawings against profit are different from returning capital. The app does not share out profit."},
+{id:"partnerpaid",g:4,q:"A partner paid a company cost from their own money",page:"Partners, then Expenses",kw:"partner paid personally own pocket",
+ steps:["Partners > <b>Add capital</b> into the <b>Cash</b> account for the amount.","Expenses > <b>Add expense</b> paid from the same Cash account, with the receipt.","Cash ends where it started; the cost and the partner's capital are both recorded."],
+ effect:["Net zero","Cost","Per VAT type","Partner's capital up"],ask:"Whether this is capital or a loan from the partner."},
+
+{id:"vatq",g:5,q:"It is time to file the VAT return",page:"VAT, then Books",kw:"vat return quarter file emaratax settle",
+ steps:["VAT page: choose the period. Check the warning for entries with no VAT type. Salaries and other no-VAT items are expected in that count.","Check the figures, download Excel or PDF, file in EmaraTax.","Books > Journals > <b>Post a journal</b>: debit 2200 VAT payable, credit 1500 for the input VAT claimed.","Pay the net: Expenses, category <b>VAT paid to tax authority</b>."],
+ effect:["Down when paid","Not a cost","Settled","Tax authority paid"],journal:[["Dr","2200 VAT payable (input VAT claimed)"],["Cr","1500 VAT recoverable"],["then","Pay the rest: Dr 2200, Cr Bank"]]},
+{id:"vatref",g:5,q:"The tax authority refunded VAT",page:"Income",kw:"vat refund fta",
+ steps:["Income > <b>Add income</b>, category <b>VAT refund from tax authority</b>.","Do the quarter netting journal first, as for a payment."],
+ effect:["Up","Not revenue","Settled","-"],journal:[["Dr","Bank"],["Cr","1500 VAT recoverable"]]},
+{id:"monthend",g:5,q:"The month is over",page:"Finance Setup > Month lock",kw:"month end close lock reconcile",
+ steps:["Approve or reject waiting expenses.","Books > Monthly journals > <b>Post due months</b>.","Match each Accounts balance with the statement, allowing for pending cheques.","Books banner green. Finance Setup > Month lock: <b>Lock</b>."],
+ effect:["-","Frozen","Frozen","-"]},
+{id:"yearend",g:5,q:"The financial year is over",page:"Books > Year end",kw:"year close retained earnings 31 december",
+ steps:["Every staff expense approved or rejected.","Books > Setup > Year end > <b>Close</b> the year. It locks the months and moves the result to retained earnings.","Only an Administrator can reopen, with a reason."],
+ effect:["-","Moved to retained earnings","-","-"]},
+
+{id:"wrong",g:6,q:"I typed a wrong amount, date, category or account",page:"Correct or Void",kw:"mistake edit delete correct void wrong duplicate",
+ steps:["Expense or income: <b>Correct</b> replaces it; <b>Void</b> cancels it.","Capital: Correct or Void on Partners. Transfer: Void on Accounts.","Locked month: a Manager unlocks it first (Finance Setup), with a reason.","Linked to a cheque: cancel the cheque or remove the link first."],
+ effect:["Recalculated","Recalculated","Recalculated","-"]},
+{id:"wronginv",g:6,q:"A bill, invoice or payment is wrong",page:"Bills / Tax Invoices",kw:"wrong bill invoice payment take back cancel",
+ steps:["Wrong bill payment: Bills > <b>Take back</b>.","Wrong bill: take back its payments, <b>Void</b>, enter it again.","Wrong invoice payment: remove it on the invoice.","Wrong invoice: remove payments, <b>Cancel invoice</b>, issue a new one."],
+ effect:["Recalculated","Recalculated","Recalculated","Recalculated"]},
+{id:"wrongj",g:6,q:"A journal I posted is wrong",page:"Books > Journals",kw:"reverse journal",
+ steps:["Books > Records > Journals > <b>Reverse</b>, with a reason, then post the right one.","A journal made by the app cannot be reversed here. Void or correct the record behind it."],
+ effect:["-","Reversed","-","-"]},
+{id:"import",g:6,q:"I have many old entries in Excel",page:"Expenses / Income > Import",kw:"import excel bulk upload",
+ steps:["<b>Import from Excel</b> > Download the template.","Category and account names must match exactly. Every row is checked before anything is saved.","Dates before an account's opening date are refused."],
+ effect:["Counts once imported","Same","No VAT type is set; entries that need one must be corrected","-"],
+ note:"Imported rows have no receipt. Repeated rows already recorded are skipped. Do not import history that the opening balances already include."}
+];
+
+const PAGES = [
+ {n:"Finance Overview",m:"See, do not file",for:["Income, expenses and balances for a period","<b>Needs attention</b>: overdue bills and cheques, approvals, VAT deadline","Quick Add income / Add expense"],no:"It is a summary. Nothing special is entered here.",ids:["approve"]},
+ {n:"Accounts",m:"Bank, cash, petty cash",for:["Add each account once with its opening balance and date","<b>Transfer</b> between your own accounts","See pending cheques and each account's history"],no:"Money earned or spent goes under Income or Expenses.",ids:["transfer"]},
+ {n:"Expenses",m:"Money already paid",for:["Anything paid now, with a receipt (required)","Split one payment into categories","Approve or reject staff expenses","Salaries, rent, fees, VAT paid"],no:"Not yet paid: use Bills. Paying a bill: use Pay on the bill. Own-account moves: Transfer.",ids:["buy","salary","split"]},
+ {n:"Bills",m:"Owed to suppliers",for:["A supplier invoice you will pay later","Amounts typed <b>before VAT</b>","<b>Pay</b> in full or in part; see overdue and due soon"],no:"A purchase paid on the spot goes straight to Expenses.",ids:["bill","billpay"]},
+ {n:"Tax Invoices",m:"Owed by customers",for:["Bill customers and issue the invoice","<b>Record payment</b> into a bank or cash account"],no:"Do not record these sales or receipts again under Income.",ids:["invoice","invpay"]},
+ {n:"Income",m:"Money received, no invoice",for:["Receipts that have no tax invoice","Loan and deposit money, with their own categories","VAT refunds"],no:"Customer paying an invoice: Record payment. Partner money: Partners.",ids:["other","vatref"]},
+ {n:"Petty Cash",m:"Cash held by staff",for:["One petty-cash account per person","<b>Give cash</b> and <b>Take back</b>","See what each holds and what awaits approval"],no:"Spending is recorded as an expense paid from the petty-cash account.",ids:["petty","pettyspend"]},
+ {n:"My Expenses",m:"Staff logins",for:["Office staff allowed by a Manager submit an expense with its receipt","They see only their own, and no company balances"],no:"It counts nowhere until a Manager approves it.",ids:["approve"]},
+ {n:"Cheques",m:"Promises, tracked",for:["Cheques written and received","Written: Issued, handed over, cleared","Received: Received, deposited, cleared","Link to the expense or income it pays"],no:"A cheque alone is not an expense or income. Record that separately.",ids:["chqnow","chqfuture","chqbounce"]},
+ {n:"Payees",m:"Names you reuse",for:["Landlord, insurer, agents, suppliers, income sources","A usual category that fills in by itself","Totals per payee in reports"],no:"No money is entered here.",ids:[]},
+ {n:"Partners",m:"Owners' money",for:["Each partner and opening capital","<b>Add capital</b> and <b>Return capital</b>","Share percentages and every movement"],no:"Never record capital as income or expense.",ids:["capin","capout","partnerpaid"]},
+ {n:"VAT",m:"Return figures",for:["VAT on sales and purchases for a period","Warns about entries with no VAT type","Excel, PDF, CSV"],no:"Nothing is entered here. Fix the entry itself.",ids:["vatq"]},
+ {n:"Books",m:"The accountant's page",for:["Statements: trial balance, profit and loss, balance sheet","Owed: receivables and payables","Records: ledger, journals, monthly journals","Setup: chart of accounts, where records post, year end"],no:"Do not journal bank, cash, capital, receivables or payables.",ids:["prepaid","advance","yearend"]},
+ {n:"Finance Reports",m:"Money in and out",for:["Opening and closing balance per account","By category, payee and who entered","Cash flow; by day, week, month or year; downloads"],no:"These are cash figures. For accrual profit use Books.",ids:[]},
+ {n:"Finance Setup",m:"Manager and Administrator",for:["Categories and the VAT type each offers","VAT period as shown in EmaraTax","Month lock","Which staff may enter expenses"],no:"Opening balances are set on Accounts and Partners, not here.",ids:["monthend"]}
+];
+
+const ROUTINES = [
+ {id:"daily",t:"Every day",items:["Check Needs attention on Finance Overview","Enter expenses with receipts the day they happen","Record customer payments on their invoices","Approve or reject staff expenses"]},
+ {id:"weekly",t:"Every week",items:["Enter supplier bills received; pay those due","Update cheque statuses from the bank statement","Count petty cash against what the app says"]},
+ {id:"monthly",t:"Every month",items:["Enter salaries paid and bank charges","Post advance deductions and monthly journals","Match every account with its statement","Check the Books banner is green","Back up, then lock the month"]},
+ {id:"quarter",t:"Every VAT period",items:["Fix entries missing a VAT type","Check the VAT page with the accountant","File in EmaraTax and confirm the deadline there","Post the netting journal and record the payment or refund","Year end (after 31 December): close the year in Books"]}
+];
+
+const GOLIVE = [
+ "December: accountant decides the VAT type for each category (Finance Setup)",
+ "December: add partners; add the special categories and point them in Books",
+ "December: confirm the VAT period from EmaraTax; choose who may enter expenses",
+ "31 December: last entries in Daftra; accountant closes December there",
+ "1 January: add bank, cash and petty-cash accounts with the Daftra book balance (provisional is fine)",
+ "Enter each partner's opening capital",
+ "One opening journal for what has no screen (VAT balance, retained earnings, prepaid, loans)",
+ "Unpaid supplier bills under Bills with their original dates; uncleared cheques under Cheques, not linked",
+ "Trial balance agrees with Daftra and 3900 Opening balance equity is zero",
+ "Only then lock the first month"
+];
+
+const DECISIONS = [
+ "VAT type for each expense and income category",
+ "Whether reverse charge applies to this company",
+ "Prepaid rent and insurance: expense when paid, or spread monthly",
+ "Customer advances: invoice them, or hold as customer advance",
+ "Partner-paid costs: capital or a loan from the partner",
+ "What counts as a fixed asset, and the depreciation rate",
+ "How to record supplier refunds and their VAT",
+ "Which ledger account each category posts to"
+];
+
+const QUIZ = [
+ ["A supplier delivers aluminium and gives 30 days to pay.",["Expenses","Bills","Cheques","Income"],1,"Bills books the cost now and shows what you owe."],
+ ["A customer pays AED 5,000 against an issued tax invoice.",["Income","Tax Invoices > Record payment","Partners","Accounts > Transfer"],1,"Record it on the invoice so the customer no longer owes it."],
+ ["You withdraw AED 2,000 from the bank for the office cash box.",["Expenses","Income","Accounts > Transfer","Petty Cash expense"],2,"Your own money moving is a transfer."],
+ ["A partner deposits AED 20,000 into the company bank.",["Income","Partners > Add capital","Accounts > Transfer","Books journal"],1,"Partner money is capital, not income."],
+ ["You pay a bill that is already in Bills.",["Expenses","Bills > Pay","Books journal","Payees"],1,"Adding it under Expenses would count the cost twice."],
+ ["You hand a supervisor AED 1,000 to buy site items.",["Expenses","Petty Cash > Give cash","Salary Advance","Income"],1,"It is still company money until spent."],
+ ["You wrote a rent cheque dated four months ahead for a future period.",["Expenses today","Cheques, not linked","Bills","Accounts > Transfer"],1,"It shows as committed; record the expense when the bank pays."],
+ ["Yesterday's expense has the wrong amount.",["Add a second entry for the difference","Correct it","Post a journal","Delete it"],1,"Correct voids the old one and replaces it. Nothing is deleted."]
+];
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const LABELS = ["Bank and cash", "Profit (Books)", "VAT", "Owed / held"];
+let group = -1;
+
+function scenario(s) {
+  const d = el("details", "s"); d.id = "s-" + s.id;
+  d.append(el("summary", "", `<span class="q">${s.q}</span><span class="go">${s.page}</span>${s.ask ? '<span class="ask">Accountant to confirm</span>' : ""}`));
+  const left = `<h4>Steps</h4><ol>${s.steps.map((x) => `<li>${x}</li>`).join("")}</ol>`;
+  let right = "";
+  if (s.journal) right += '<h4>In the books</h4><div class="journal"><table>' + s.journal.map((j) => `<tr><td>${j[0]}</td><td>${j[1]}</td></tr>`).join("") + "</table></div>";
+  if (s.dont) right += `<div class="note dont"><p><strong>Avoid:</strong> ${s.dont}</p></div>`;
+  if (s.note) right += `<div class="note info"><p>${s.note}</p></div>`;
+  if (s.ask) right += `<div class="note warn"><p><strong>Accountant to confirm:</strong> ${s.ask}</p></div>`;
+  const effect = s.effect ? '<h4>What changes</h4><div class="effect">' + s.effect.map((v, i) => `<div><span>${LABELS[i]}</span>${v === "-" ? '<b class="none">No change</b>' : `<b>${v}</b>`}</div>`).join("") + "</div>" : "";
+  d.append(el("div", "body", (s.eg ? `<p class="eg"><b>Example.</b> ${s.eg}</p>` : "") + effect + (right ? `<div class="cols"><div>${left}</div><div>${right}</div></div>` : left)));
+  return d;
+}
+
+function render() {
+  const plain = (t) => t.toLowerCase().replace(/-/g, " ");   // "post-dated" and "post dated" are the same search
+  const words = plain($("#search").value).split(/\s+/).filter(Boolean);
+  const list = $("#list"); list.innerHTML = "";
+  let shown = 0;
+  GROUPS.forEach((name, g) => {
+    if (group !== -1 && group !== g) return;
+    const hits = S.filter((s) => s.g === g && words.every((w) => plain(`${s.q} ${s.page} ${s.kw} ${s.eg || ""}`).includes(w)));
+    if (!hits.length) return;
+    const box = el("div", "group", `<h3>${name}</h3>`);
+    hits.forEach((s) => box.append(scenario(s)));
+    list.append(box); shown += hits.length;
+  });
+  $("#count").textContent = shown ? `${shown} situation${shown === 1 ? "" : "s"}` : "Nothing matches. Try a shorter word, or clear the group.";
+}
+
+["All", ...GROUPS].forEach((name, i) => {
+  const b = el("button", "", name); b.type = "button"; b.setAttribute("aria-pressed", String(i === 0));
+  b.onclick = () => { group = i - 1; document.querySelectorAll("#chips button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); render(); };
+  $("#chips").append(b);
+});
+$("#search").addEventListener("input", render);
+
+function show(tab) {
+  document.querySelectorAll("section.tab").forEach((s) => { s.hidden = s.id !== "tab-" + tab; });
+  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+}
+document.querySelectorAll("nav button").forEach((b) => { b.onclick = () => { show(b.dataset.tab); window.scrollTo({ top: document.querySelector("nav").offsetTop }); }; });
+
+function openScenario(id) {
+  show("find"); group = -1; $("#search").value = "";
+  document.querySelectorAll("#chips button").forEach((x, i) => x.setAttribute("aria-pressed", String(i === 0)));
+  render();
+  const d = document.getElementById("s-" + id);
+  d.open = true; d.scrollIntoView({ block: "center" }); d.querySelector("summary").focus({ preventScroll: true });
+}
+
+PAGES.forEach((p) => {
+  const c = el("article", "card", `<h3>${p.n}</h3><p class="menu">${p.m}</p><h4>Enter or do here</h4><ul>${p.for.map((x) => `<li>${x}</li>`).join("")}</ul><p class="no"><b>Not here:</b> ${p.no}</p>`);
+  p.ids.forEach((id) => {
+    const b = el("button", "linkbtn", S.find((s) => s.id === id).q); b.type = "button"; b.onclick = () => openScenario(id);
+    const row = el("div"); row.append(b); c.append(row);
+  });
+  $("#pages").append(c);
+});
+
+function store(key, value) {
+  try { if (value === undefined) return localStorage.getItem(key) === "1"; localStorage.setItem(key, value ? "1" : "0"); } catch { return false; }
+}
+function checklist(ul, key, items) {
+  items.forEach((text, i) => {
+    const li = el("li", "", `<label><input type="checkbox"><span>${text}</span></label>`);
+    const box = li.querySelector("input"); box.checked = store(`finguide.${key}.${i}`);
+    box.onchange = () => store(`finguide.${key}.${i}`, box.checked);
+    ul.append(li);
+  });
+}
+ROUTINES.forEach((r) => {
+  const c = el("article", "card", `<h3>${r.t}</h3><ul class="checks"></ul>`);
+  const reset = el("button", "linkbtn", "Clear ticks"); reset.type = "button";
+  reset.onclick = () => c.querySelectorAll("input").forEach((b) => { b.checked = false; b.onchange(); });
+  checklist(c.querySelector("ul"), r.id, r.items); c.append(reset); $("#routines").append(c);
+});
+checklist($("#golive"), "golive", GOLIVE);
+checklist($("#decisions"), "decisions", DECISIONS);
+
+let n = 0, score = 0;
+function quiz() {
+  const box = $("#quiz"); box.innerHTML = "";
+  if (n === QUIZ.length) {
+    box.append(el("p", "qtext", `You got ${score} of ${QUIZ.length}.`));
+    const again = el("button", "primary", "Start again"); again.type = "button"; again.onclick = () => { n = 0; score = 0; quiz(); }; box.append(again); return;
+  }
+  const [text, options, right, why] = QUIZ[n];
+  box.append(el("p", "count", `Question ${n + 1} of ${QUIZ.length}`), el("p", "qtext", text));
+  const opts = el("div", "opts"), answer = el("div");
+  options.forEach((o, i) => {
+    const b = el("button", "", o); b.type = "button";
+    b.onclick = () => {
+      if (answer.childElementCount) return;
+      b.classList.add(i === right ? "right" : "wrong"); opts.children[right].classList.add("right");
+      if (i === right) score++;
+      const next = el("button", "primary", n === QUIZ.length - 1 ? "See score" : "Next question"); next.type = "button"; next.onclick = () => { n++; quiz(); };
+      answer.append(el("p", "", `<b>${i === right ? "Correct." : "Not quite."}</b> ${why}`), next);
+    };
+    opts.append(b);
+  });
+  box.append(opts, answer);
+}
+
+window.addEventListener("beforeprint", () => { $("#search").value = ""; group = -1; render(); document.querySelectorAll("details").forEach((d) => { d.open = true; }); });
+
+render(); quiz(); show("find");
+</script>
+</body>
+</html>

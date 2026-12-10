@@ -1,0 +1,11 @@
+const fs=require('node:fs');const path=require('node:path');const{chromium}=require(process.env.AUDIT_PLAYWRIGHT);
+(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000}});const page=await context.newPage();const out={date:'2026-11-26',role:'Manager',browserConfirmations:0,invoiceWrites:0};
+ page.on('dialog',async d=>{out.browserConfirmations++;await d.dismiss();});page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/invoices')&&['POST','PUT','DELETE'].includes(r.method()))out.invoiceWrites++;});
+ await page.goto('http://localhost:5273/login');await page.getByLabel(/username/i).fill(process.env.AUDIT_USER);await page.getByLabel(/^password$/i).fill(process.env.AUDIT_PASSWORD);const logged=page.waitForResponse(r=>r.url().endsWith('/api/auth/login'));await page.getByRole('button',{name:/sign in/i}).click();await logged;await page.waitForTimeout(1000);
+ await page.goto('http://localhost:5273/invoices',{waitUntil:'networkidle'});await page.getByRole('button',{name:'New invoice',exact:true}).click();
+ const form=page.getByRole('form',{name:'New invoice',exact:true});await form.getByLabel('Description, line 1',{exact:true}).fill('AUDIT fictional unsaved line');await form.getByLabel('Notes',{exact:true}).fill('AUDIT synthetic draft text');
+ await form.getByRole('button',{name:'Cancel',exact:true}).click();out.customConfirmations=await page.getByRole('alertdialog').count();out.editorClosed=await page.getByRole('form',{name:'New invoice',exact:true}).count()===0;
+ await page.getByRole('button',{name:'New invoice',exact:true}).click();out.reopenedLineEmpty=(await page.getByLabel('Description, line 1',{exact:true}).inputValue())==='';out.reopenedNotesEmpty=(await page.getByLabel('Notes',{exact:true}).inputValue())==='';out.draftLostWithoutConfirmation=out.editorClosed&&out.browserConfirmations===0&&out.customConfirmations===0&&out.reopenedLineEmpty&&out.reopenedNotesEmpty;
+ fs.writeFileSync(path.join(__dirname,'invoice-draft-results.json'),JSON.stringify(out,null,2));await browser.close();console.log(JSON.stringify(out));
+})().catch(e=>{console.error(e.name+': '+e.message);process.exitCode=1;});

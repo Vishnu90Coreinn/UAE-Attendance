@@ -1,0 +1,86 @@
+{
+  "at": "2026-11-27T04:43:10.283Z",
+  "target": "http://localhost:5273",
+  "checks": [
+    {
+      "role": "Administrator",
+      "path": "/payroll",
+      "finalPath": "/payroll",
+      "headings": [],
+      "controls": [
+        "Reload report",
+        "Export PDF",
+        "Download all payslips",
+        "Finalise month"
+      ]
+    },
+    {
+      "role": "Administrator",
+      "path": "/invoices",
+      "finalPath": "/invoices",
+      "headings": [],
+      "controls": [
+        "Export CSV",
+        "New invoice",
+        "INVOICE",
+        "PROJECT",
+        "DATE"
+      ]
+    },
+    {
+      "role": "Administrator",
+      "path": "/progress",
+      "finalPath": "/progress",
+      "headings": [],
+      "controls": [
+        "PDF",
+        "CSV",
+        "New project",
+        "Edit project"
+      ]
+    },
+    {
+      "role": "Administrator",
+      "path": "/finance/reports",
+      "finalPath": "/finance/reports",
+      "headings": [],
+      "controls": [
+        "Excel",
+        "PDF",
+        "CSV"
+      ]
+    },
+    {
+      "role": "Administrator",
+      "path": "/finance/expenses",
+      "finalPath": "/finance/expenses",
+      "headings": [],
+      "controls": [
+        "Filters"
+      ]
+    },
+    {
+      "role": "Administrator",
+      "path": "/finance/setup",
+      "finalPath": "/finance/setup",
+      "headings": [],
+      "controls": []
+    },
+    {
+      "role": "Employee",
+      "path": "/my-attendance",
+      "finalPath": "/my-attendance",
+      "headings": [],
+      "controls": [
+        "Sign in"
+      ]
+    },
+    {
+      "role": "Employee",
+      "path": "/my-profile",
+      "finalPath": "/my-profile",
+      "headings": [],
+      "controls": []
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+
+> @hrpayroll/web@0.1.0 lint
+> tsc --noEmit
+
+
+AUDIT_EXIT_CODE=0

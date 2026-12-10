@@ -4,15 +4,71 @@
     {
       "name": "api",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "apps/api", "--launch-profile", "HrPayroll.Api"],
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "apps/api",
+        "--launch-profile",
+        "HrPayroll.Api"
+      ],
       "port": 5210
     },
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "cwd": "apps/web",
       "port": 5273
+    },
+    {
+      "name": "web-signed-out",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5274",
+        "--strictPort"
+      ],
+      "cwd": "apps/web",
+      "port": 5274
+    },
+    {
+      "name": "api-alt",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "apps/api",
+        "-c",
+        "Release",
+        "--launch-profile",
+        "HrPayroll.Api",
+        "--urls",
+        "http://localhost:5212"
+      ],
+      "port": 5212
+    },
+    {
+      "name": "web-alt",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5275",
+        "--strictPort"
+      ],
+      "cwd": "apps/web",
+      "env": {
+        "API_PROXY": "http://localhost:5212"
+      },
+      "port": 5275
     }
   ]
 }
