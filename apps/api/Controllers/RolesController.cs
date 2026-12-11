@@ -3,12 +3,13 @@ using HrPayroll.Api.Auth;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace HrPayroll.Api.Controllers;
 
 [ApiController]
 [Route("api/roles")]
-public sealed class RolesController(RoleService roles) : ControllerBase
+public sealed class RolesController(RoleService roles, IOptions<InstallationOptions> installation) : ControllerBase
 {
     [HttpGet]
     [RequirePermission(Permissions.RolesAccess.Manage)]
@@ -16,7 +17,7 @@ public sealed class RolesController(RoleService roles) : ControllerBase
 
     [HttpGet("catalogue")]
     [RequirePermission(Permissions.RolesAccess.Manage)]
-    public ActionResult<List<PermissionResponse>> Catalogue() => Ok(RoleService.Catalogue());
+    public ActionResult<List<PermissionResponse>> Catalogue() => Ok(RoleService.Catalogue(installation.Value));
 
     /// <summary>The role names the caller may give an account, for the User Manager.</summary>
     [HttpGet("assignable")]

@@ -19,6 +19,7 @@ public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClas
     private static bool OpenOnPurpose(string template) =>
         template.StartsWith("api/auth/", StringComparison.Ordinal)
         || template == "api/health"
+        || template == "api/branding"                                                             // the installation's name and switches, read before sign-in
         || template == "api/branding/logo"                                                        // the sign-in page shows it
         || template.StartsWith("api/push/", StringComparison.Ordinal)
         || template.StartsWith("api/staff/me", StringComparison.Ordinal)

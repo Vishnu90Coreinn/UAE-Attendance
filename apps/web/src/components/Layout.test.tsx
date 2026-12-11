@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authApi from "../api/auth";
 import * as settingsApi from "../api/settings";
-import { COMPANY_NAME } from "../branding";
+import { installation } from "../branding";
 import { setAuthToken } from "../api/client";
 import { AuthProvider, TOKEN_STORAGE_KEY } from "../contexts/AuthContext";
 import { Layout } from "./Layout";
@@ -79,7 +79,7 @@ function tabLabels() {
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(settingsApi.getPayrollSettings).mockResolvedValue({
-    companyName: COMPANY_NAME,
+    companyName: installation.name,
     tagline: "Official HR & Payroll System",
     contactEmail: "hr@example.com",
     overtimeRatePerHour: 2.22,

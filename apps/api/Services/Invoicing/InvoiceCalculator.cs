@@ -11,10 +11,26 @@ public static class InvoiceCalculator
     public const decimal VatRate = 0.05m;
 
     /// <summary>
-    /// The VAT types a tax invoice can be raised under, one per invoice. Reverse charge and intra-GCC are left to the
+    /// The VAT types an invoice line can be raised under. Reverse charge and intra-GCC are left to the
     /// finance screens: on a sale they need their own wording on the invoice, not just a 0 in the VAT column.
     /// </summary>
     public static readonly string[] Treatments = [FinTaxTreatments.Standard, FinTaxTreatments.ZeroRated, FinTaxTreatments.Exempt];
+
+    /// <summary>The invoice-level value when its lines do not share one VAT type.</summary>
+    public const string Mixed = "Mixed";
+
+    public static string Summarise(IEnumerable<string> lineTreatments)
+    {
+        var distinct = lineTreatments.Distinct().ToList();
+        return distinct.Count switch { 0 => FinTaxTreatments.Standard, 1 => distinct[0], _ => Mixed };
+    }
+
+    public static string RateLabel(string treatment) => treatment switch
+    {
+        FinTaxTreatments.ZeroRated => "0%",
+        FinTaxTreatments.Exempt => "Exempt",
+        _ => "5%",
+    };
 
     public static decimal Round(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
 
@@ -44,6 +60,7 @@ public static class InvoiceVatLabels
     {
         FinTaxTreatments.ZeroRated => ("Tax Invoice", "VAT 0%", "VAT total (0%)", "Zero rated (0%)"),
         FinTaxTreatments.Exempt => ("Invoice", "VAT", "VAT total", "Exempt"),
+        InvoiceCalculator.Mixed => ("Tax Invoice", "VAT", "VAT total", "Mixed"),
         _ => ("Tax Invoice", "VAT 5%", "VAT total (5%)", "Standard rate (5%)"),
     };
 }

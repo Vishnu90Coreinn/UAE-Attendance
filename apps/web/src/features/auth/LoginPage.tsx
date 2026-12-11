@@ -2,7 +2,7 @@ import { BrandLogo } from "../../components/BrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, LogIn, ShieldCheck } from "lucide-react";
-import { COMPANY_NAME, SHORT_NAME } from "../../branding";
+import { installation } from "../../branding";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button, Field } from "../../ui";
@@ -43,7 +43,7 @@ function destinationFrom(state: unknown): string {
 
 export function LoginPage() {
   useEffect(() => {
-    document.title = `Sign in · ${SHORT_NAME}`;
+    document.title = `Sign in · ${installation.shortName}`;
   }, []);
   const { status, login } = useAuth();
   const navigate = useNavigate();
@@ -99,7 +99,7 @@ export function LoginPage() {
             height={72}
             className="size-14 shrink-0 rounded-2xl bg-white p-1 shadow-pop short:size-9 short:rounded-lg"
           />
-          <h1 className="min-w-0 text-base font-semibold leading-snug tracking-tight">{COMPANY_NAME}</h1>
+          <h1 className="min-w-0 text-base font-semibold leading-snug tracking-tight">{installation.name}</h1>
         </header>
 
         <div className="anim-rise relative px-6 pt-3 max-lg:text-center sm:pt-5 lg:px-10 lg:pt-[clamp(1.25rem,4vh,3.5rem)] xl:px-14 short:pt-1" style={delay(100)}>
@@ -108,7 +108,7 @@ export function LoginPage() {
             <span className="bg-[linear-gradient(90deg,#d9e8a8,#fcd34d)] bg-clip-text text-transparent">clearly.</span>
           </p>
           <p className="mt-3 text-sm text-brand-100 max-sm:hidden lg:mt-4 lg:text-lg squat:mt-2 squat:text-base short:hidden">
-            From the first sign-in on site to the last dirham in the books.
+            {installation.financeOnly ? "From the first receipt to the final accounts." : "From the first sign-in on site to the last dirham in the books."}
           </p>
         </div>
 
@@ -129,7 +129,7 @@ export function LoginPage() {
 
         <main className="flex flex-1 flex-col px-6 py-6 sm:px-10 sm:py-8 lg:justify-center short:py-4">
           <div className="anim-rise mx-auto w-full max-w-sm [--delay:200ms]">
-            <p className="text-xs font-semibold uppercase tracking-widest text-brand-500">HR, payroll &amp; finance</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-brand-500">{installation.financeOnly ? "Finance & accounts" : "HR, payroll & finance"}</p>
             <h2 className="mt-2 font-display short:mt-1 text-3xl font-semibold tracking-tight">Sign in</h2>
             <p className="mt-2 text-sm text-ink-600">Use the username and password given to you by your administrator.</p>
 
@@ -210,7 +210,7 @@ export function LoginPage() {
         </main>
 
         <footer className="px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] text-center text-xs text-ink-500">
-          &copy; {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
+          &copy; {new Date().getFullYear()} {installation.name}. All rights reserved.
         </footer>
       </div>
     </div>

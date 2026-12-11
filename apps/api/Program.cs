@@ -64,6 +64,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<AdminSeeder>();
+builder.Services.AddScoped<AyurvedaProfileSeeder>();
 builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfiguration(HrPayroll.Api.Services.Push.PushOptions.SectionName);
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Push.IPushNotifier, HrPayroll.Api.Services.Push.PushNotifier>();
@@ -183,7 +184,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 identity.AddClaim(new Claim("sub", userId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 identity.AddClaim(new Claim(ClaimTypes.Name, current.Username));
                 identity.AddClaim(new Claim(ClaimTypes.Role, current.Role));
-                var (keys, isReadOnly) = await db.AccessForRoleAsync(current.Role, context.HttpContext.RequestAborted);
+                var (keys, isReadOnly) = await db.AccessForRoleAsync(current.Role, context.HttpContext.RequestServices.GetRequiredService<IOptions<InstallationOptions>>().Value, context.HttpContext.RequestAborted);
                 foreach (var key in keys)
                     identity.AddClaim(new Claim(PermissionClaims.Type, key));
                 if (isReadOnly) identity.AddClaim(new Claim(PermissionClaims.ReadOnly, "true"));
@@ -192,6 +193,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
     });
 
+builder.Services.AddOptions<InstallationOptions>().BindConfiguration(InstallationOptions.Section);
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, UnmatchedRouteFriendlyAuthorizationResultHandler>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, FinanceSubmitHandler>();
 // Every [RequirePermission] attribute is a policy built on demand from the keys it lists.
@@ -287,6 +289,8 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (await db.Database.CanConnectAsync() && !(await db.Database.GetPendingMigrationsAsync()).Any())
     {
+        // A new site's starting data goes in before the books are first made from it.
+        await scope.ServiceProvider.GetRequiredService<AyurvedaProfileSeeder>().SeedAsync(app.Lifetime.ApplicationStopping);
         await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceLedgerService>().SyncAsync(app.Lifetime.ApplicationStopping);
         await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceVoucherService>().SyncAsync(app.Lifetime.ApplicationStopping);
     }
@@ -322,6 +326,9 @@ var webFileOptions = new StaticFileOptions
 };
 if (hasWebApp)
 {
+    // The installed app's name belongs to the installation, so the manifest is rewritten with it.
+    app.Use((context, next) => context.Request.Path == "/manifest.webmanifest" ? InstallationManifest.WriteAsync(context, webRoot!) : next(context));
+    app.Use((context, next) => { InstallationManifest.UseIconSet(context); return next(context); });
     app.UseDefaultFiles();
     app.UseStaticFiles(webFileOptions);
 }

@@ -25,9 +25,15 @@ public static class PermissionClaims
 
     /// <summary>
     /// What a role allows, by name. The Administrator holds every key without any rows in the database; a read-only role
-    /// holds only the keys that change nothing.
+    /// holds only the keys that change nothing. No role holds a key for a screen the installation does not offer.
     /// </summary>
-    public static async Task<(IReadOnlyList<string> Keys, bool IsReadOnly)> AccessForRoleAsync(this AppDbContext db, string role, CancellationToken ct)
+    public static async Task<(IReadOnlyList<string> Keys, bool IsReadOnly)> AccessForRoleAsync(this AppDbContext db, string role, InstallationOptions installation, CancellationToken ct)
+    {
+        var (keys, isReadOnly) = await db.StoredAccessAsync(role, ct);
+        return (keys.Where(installation.Offers).ToList(), isReadOnly);
+    }
+
+    private static async Task<(IReadOnlyList<string> Keys, bool IsReadOnly)> StoredAccessAsync(this AppDbContext db, string role, CancellationToken ct)
     {
         if (role == Roles.Administrator) return (Permissions.All.Select(p => p.Key).ToList(), false);
         var found = await db.Roles.AsNoTracking().Where(r => r.Name == role)

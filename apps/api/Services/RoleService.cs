@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.RegularExpressions;
 using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data;
+using Microsoft.Extensions.Options;
 using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,7 @@ public sealed record RoleActor(string Username, string Role, IReadOnlySet<string
 }
 
 /// <summary>Creating and changing roles, within the limits of <see cref="RoleActor"/>.</summary>
-public sealed class RoleService(AppDbContext db, IAuditLogger audit)
+public sealed class RoleService(AppDbContext db, IAuditLogger audit, IOptions<InstallationOptions> installation)
 {
     /// <summary>The built-in roles in the order people know them, then the others by name.</summary>
     private static readonly string[] BuiltInOrder =
@@ -39,8 +40,8 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
 
     private static int Order(string name) => Array.IndexOf(BuiltInOrder, name) is var at && at < 0 ? BuiltInOrder.Length : at;
 
-    public static List<PermissionResponse> Catalogue() =>
-        Permissions.All
+    public static List<PermissionResponse> Catalogue(InstallationOptions installation) =>
+        Permissions.All.Where(p => installation.Offers(p.Key))
             .Select(p => new PermissionResponse(p.Key, p.Module, p.Label, PermissionRules.Sensitive.Contains(p.Key),
                 PermissionRules.OnlyReads(p.Key), PermissionRules.Requires.GetValueOrDefault(p.Key, [])))
             .ToList();
@@ -111,7 +112,7 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
             errors["name"] = ["That name belongs to a built-in role."];
         else if (await db.Roles.AnyAsync(r => r.Name == name && r.Id != (id ?? 0), ct)) errors["name"] = ["Another role has this name."];
 
-        var known = Catalogue().Select(p => p.Key).ToHashSet();
+        var known = Permissions.All.Select(p => p.Key).ToHashSet();
         var unknown = request.Permissions.Where(k => !known.Contains(k)).ToList();
         if (unknown.Count > 0) errors["permissions"] = [$"These cannot be given to a role: {string.Join(", ", unknown)}."];
         // The menu belongs to the web app, so only the shape of an entry's name is checked here.
@@ -168,10 +169,10 @@ public sealed class RoleService(AppDbContext db, IAuditLogger audit)
         return new(id is null ? 201 : 200, ToResponse(role, users, actor));
     }
 
-    private static RoleResponse ToResponse(AccessRole r, int users, RoleActor actor) => new(
+    private RoleResponse ToResponse(AccessRole r, int users, RoleActor actor) => new(
         r.Id, r.Name, r.Description, IsBuiltIn(r.Name), r.IsSystem, r.IsReadOnly, r.AssignableByUserManagers, users,
         r.Name == Roles.Administrator
-            ? Permissions.All.Select(p => p.Key).ToList()
-            : r.Permissions.Select(p => p.PermissionKey).Order(StringComparer.Ordinal).ToList(),
+            ? Permissions.All.Select(p => p.Key).Where(installation.Value.Offers).ToList()
+            : r.Permissions.Select(p => p.PermissionKey).Where(installation.Value.Offers).Order(StringComparer.Ordinal).ToList(),
         r.HiddenOnPhone, actor.MayEdit(r));
 }

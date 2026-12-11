@@ -6,7 +6,7 @@ import * as attendanceApi from "../api/attendance";
 import * as authApi from "../api/auth";
 import { setAuthToken } from "../api/client";
 import * as settingsApi from "../api/settings";
-import { COMPANY_NAME } from "../branding";
+import { installation } from "../branding";
 import { AuthProvider, TOKEN_STORAGE_KEY } from "../contexts/AuthContext";
 import { mockViewport, restoreViewport } from "../test-viewport";
 import { Layout } from "./Layout";
@@ -111,7 +111,7 @@ describe("Layout on a phone", () => {
     vi.mocked(settingsApi.getPayrollSettings).mockReturnValue(new Promise(() => {}));
     await renderPhone("Manager");
 
-    expect(within(screen.getByRole("banner")).getByRole("heading", { name: COMPANY_NAME })).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).getByRole("heading", { name: installation.name })).toBeInTheDocument();
   });
 
   it("opens the other screens from the More sheet and closes it after choosing one", async () => {

@@ -1,5 +1,6 @@
 import type { Invoice, InvoiceCompany, InvoiceLine } from "../../api/invoices";
-import { formatMoney, VAT_TYPES } from "./invoiceMath";
+import { installation } from "../../branding";
+import { formatMoney, LINE_VAT_TYPES, RATE_LABELS, VAT_TYPES } from "./invoiceMath";
 import { formatDate, useDocumentImage, useLogoUrl } from "./invoiceUi";
 
 interface Props {
@@ -7,7 +8,7 @@ interface Props {
     Invoice,
     | "number" | "status" | "displayStatus" | "clientName" | "clientTrn" | "clientAddress" | "invoiceDate" | "dueDate" | "paymentTerms"
     | "lpoRef" | "pcRef" | "project" | "scope" | "notes" | "subTotal" | "vatTotal" | "total" | "balanceDue" | "amountPaid" | "totalInWords" | "vatTreatment"
-  > & { lines: Pick<InvoiceLine, "lineNo" | "description" | "quantity" | "rate" | "taxable" | "vat" | "amount">[]; company: InvoiceCompany };
+  > & { lines: Pick<InvoiceLine, "lineNo" | "description" | "quantity" | "rate" | "taxable" | "vat" | "amount" | "vatTreatment">[]; company: InvoiceCompany };
 }
 
 /** The invoice as it prints. The same markup is used on screen and in the browser's print view (which handles the Arabic name). */
@@ -17,6 +18,13 @@ export function InvoiceDocument({ invoice }: Props) {
   const stamp = useDocumentImage("seal", !!c.hasSeal);
   const issued = invoice.status === "Issued";
   const vatType = VAT_TYPES[invoice.vatTreatment ?? "Standard"];
+  const mixed = invoice.vatTreatment === "Mixed";
+  const taxRows = mixed
+    ? LINE_VAT_TYPES.map((type) => {
+        const lines = invoice.lines.filter((l) => l.vatTreatment === type);
+        return { count: lines.length, label: VAT_TYPES[type].summary, taxable: lines.reduce((sum, l) => sum + l.taxable, 0), vat: lines.reduce((sum, l) => sum + l.vat, 0) };
+      }).filter((row) => row.count > 0)
+    : [{ label: vatType.summary, taxable: invoice.subTotal, vat: invoice.vatTotal }];
   const name = vatType.title === "Invoice" ? "Invoice" : "Tax invoice";
   return (
     <article
@@ -66,14 +74,18 @@ export function InvoiceDocument({ invoice }: Props) {
           <dd className="font-medium">{invoice.paymentTerms}</dd>
           <dt className="text-ink-500">Due date</dt>
           <dd className="font-medium">{formatDate(invoice.dueDate)}</dd>
-          <dt className="text-ink-500">LPO ref</dt>
-          <dd className="break-words font-medium">{invoice.lpoRef || "-"}</dd>
-          <dt className="text-ink-500">PC ref</dt>
-          <dd className="break-words font-medium">{invoice.pcRef || "-"}</dd>
-          <dt className="text-ink-500">Project</dt>
-          <dd className="break-words font-medium">{invoice.project || "-"}</dd>
-          <dt className="text-ink-500">Scope</dt>
-          <dd className="break-words font-medium">{invoice.scope || "-"}</dd>
+          {installation.jobReferences && (
+            <>
+              <dt className="text-ink-500">LPO ref</dt>
+              <dd className="break-words font-medium">{invoice.lpoRef || "-"}</dd>
+              <dt className="text-ink-500">PC ref</dt>
+              <dd className="break-words font-medium">{invoice.pcRef || "-"}</dd>
+              <dt className="text-ink-500">Project</dt>
+              <dd className="break-words font-medium">{invoice.project || "-"}</dd>
+              <dt className="text-ink-500">Scope</dt>
+              <dd className="break-words font-medium">{invoice.scope || "-"}</dd>
+            </>
+          )}
         </dl>
       </section>
 
@@ -84,7 +96,7 @@ export function InvoiceDocument({ invoice }: Props) {
             <tr>
               <th scope="col" className="px-2 py-2 text-center">#</th>
               <th scope="col" className="px-3 py-2">Item &amp; description</th>
-              <th scope="col" className="px-3 py-2 text-right">Area</th>
+              <th scope="col" className="px-3 py-2 text-right">{installation.quantityLabel}</th>
               <th scope="col" className="px-3 py-2 text-right">Rate (AED)</th>
               <th scope="col" className="px-3 py-2 text-right">Taxable</th>
               <th scope="col" className="px-3 py-2 text-right">{vatType.column}</th>
@@ -99,7 +111,10 @@ export function InvoiceDocument({ invoice }: Props) {
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.quantity)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.rate)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.taxable)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.vat)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">
+                  {formatMoney(l.vat)}
+                  {mixed && <span className="block text-xs text-ink-500">{RATE_LABELS[l.vatTreatment ?? "Standard"]}</span>}
+                </td>
                 <td className="px-3 py-2 text-right font-bold tabular-nums">{formatMoney(l.amount)}</td>
               </tr>
             ))}
@@ -151,11 +166,13 @@ export function InvoiceDocument({ invoice }: Props) {
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-line">
-              <td className="px-3 py-1.5">{vatType.summary}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(invoice.subTotal)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(invoice.vatTotal)}</td>
-            </tr>
+            {taxRows.map((row) => (
+              <tr key={row.label} className="border-b border-line">
+                <td className="px-3 py-1.5">{row.label}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(row.taxable)}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(row.vat)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </section>

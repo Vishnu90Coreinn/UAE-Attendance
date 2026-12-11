@@ -1,5 +1,7 @@
 using System.Globalization;
+using HrPayroll.Api.Auth;
 using HrPayroll.Api.Dtos;
+using Microsoft.Extensions.Options;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Writer;
 
@@ -14,8 +16,10 @@ namespace HrPayroll.Api.Services;
 /// as lines are added the spacing tightens to keep one page, and past that the lines run onto further pages.
 /// </para>
 /// </summary>
-public sealed class InvoicePdf
+public sealed class InvoicePdf(IOptions<InstallationOptions>? options = null)
 {
+    private readonly InstallationOptions installation = options?.Value ?? new InstallationOptions();
+
     private const double Left = 36;
     private const double Right = 559;
     private const double DescriptionLeft = 70;
@@ -54,7 +58,7 @@ public sealed class InvoicePdf
     }
 
     /// <summary>Lays the invoice out at one spacing step. Returns null when it needs a second page and <paramref name="paged"/> is false.</summary>
-    private static byte[]? Build(InvoiceResponse invoice, byte[]? logo, byte[]? seal, double step, bool paged)
+    private byte[]? Build(InvoiceResponse invoice, byte[]? logo, byte[]? seal, double step, bool paged)
     {
         // A measurement at this step, between its roomiest and tightest values.
         double M(double roomy, double tight) => roomy + (tight - roomy) * step;
@@ -73,8 +77,10 @@ public sealed class InvoicePdf
 
         var cv = NewPage();
         var vat = InvoiceVatLabels.For(invoice.VatTreatment);
+        var mixed = invoice.VatTreatment == InvoiceCalculator.Mixed;
+        var taxRows = TaxSummary(invoice);
         var y = Header(cv, invoice, logo);
-        y = Parties(cv, invoice, y - M(18, 14), M(140, 122)) - M(18, 12);
+        y = Parties(cv, invoice, installation.JobReferences, y - M(18, 14), M(140, 122)) - M(18, 12);
 
         var bank = BankLines(cv, invoice.Company);
         // The footer rule rises when long bank details need more room.
@@ -84,7 +90,7 @@ public sealed class InvoicePdf
         var notes = invoice.Notes.Length > 0 ? cv.Wrap(invoice.Notes, Right - Left, 10) : [];
         var amountRows = invoice.Status == "Issued" ? 5 : 3;
         var totalsHeight = M(24, 16) + Math.Max(amountRows * M(25, 17), 15 + words.Count * 14) + M(10, 4) + 56
-            + (notes.Count > 0 ? M(22, 14) + 14 + (notes.Count - 1) * 13 : 0) + 8;
+            + (notes.Count > 0 ? M(22, 14) + 14 + (notes.Count - 1) * 13 : 0) + 8 + (taxRows.Count - 1) * 18;
 
         var headHeight = M(28, 22);
         var size = M(10, 9);
@@ -96,7 +102,7 @@ public sealed class InvoicePdf
             var head = M(9.5, 8.5);
             cv.Text("#", Left + 10, baseline, head, true, PdfStyle.White);
             cv.Text("Item & description", DescriptionLeft, baseline, head, true, PdfStyle.White);
-            cv.RightText("Area", 356, baseline, head, true, PdfStyle.White);
+            cv.RightText(installation.QuantityLabel, 356, baseline, head, true, PdfStyle.White);
             cv.RightText("Rate (AED)", 420, baseline, head, true, PdfStyle.White);
             cv.RightText(vat.Column, 484, baseline, head, true, PdfStyle.White);
             cv.RightText("Amount", Right - 8, baseline, head, true, PdfStyle.White);
@@ -118,7 +124,8 @@ public sealed class InvoicePdf
         {
             var line = invoice.Lines[index];
             var wrapped = cv.Wrap(line.Description, DescriptionRight - DescriptionLeft, size);
-            var height = wrapped.Count * leading + M(20, 9);
+            // A mixed invoice prints each line's rate under its VAT amount, so a row is at least two lines deep.
+            var height = Math.Max(wrapped.Count, mixed ? 2 : 1) * leading + M(20, 9);
             // The last row moves over with the totals rather than leaving them on a page without any line.
             var floor = index == invoice.Lines.Count - 1 && rowsOnPage > 0 ? footer + totalsHeight : RowFloor;
             if (y - height < floor)
@@ -134,6 +141,7 @@ public sealed class InvoicePdf
             cv.RightText(Num(line.Quantity), 356, first, size);
             cv.RightText(Num(line.Rate), 420, first, size);
             cv.RightText(Num(line.Vat), 484, first, size);
+            if (mixed) cv.RightText(InvoiceCalculator.RateLabel(line.VatTreatment), 484, first - leading, 8, false, PdfStyle.Muted);
             cv.RightText(Num(line.Amount), Right - 8, first, size, true);
             y -= height;
             cv.Rule(Left, Right, y, 0.4, PdfStyle.Hairline);
@@ -175,10 +183,14 @@ public sealed class InvoicePdf
         cv.RightText("Taxable amount (AED)", 440, y - 15, 9.5, true);
         cv.RightText("Tax amount (AED)", Right - 8, y - 15, 9.5, true);
         y -= 22;
-        cv.Text(vat.Summary, Left + 8, y - 16, 10);
-        cv.RightText(Num(invoice.SubTotal), 440, y - 16, 10);
-        cv.RightText(Num(invoice.VatTotal), Right - 8, y - 16, 10);
-        y -= 25;
+        foreach (var (label, taxable, tax) in taxRows)
+        {
+            cv.Text(label, Left + 8, y - 16, 10);
+            cv.RightText(Num(taxable), 440, y - 16, 10);
+            cv.RightText(Num(tax), Right - 8, y - 16, 10);
+            y -= 18;
+        }
+        y -= 7;
         cv.Rule(Left, Right, y, 0.4, PdfStyle.Hairline);
 
         if (notes.Count > 0)
@@ -194,6 +206,15 @@ public sealed class InvoicePdf
             for (var i = 0; i < pages.Count; i++) pages[i].RightText($"Page {i + 1} of {pages.Count}", Right, 14, 8, false, PdfStyle.Muted);
         return document.Build();
     }
+
+    /// <summary>One tax summary row for each VAT type on the invoice, in the order the types are offered.</summary>
+    private static List<(string Label, decimal Taxable, decimal Vat)> TaxSummary(InvoiceResponse invoice) =>
+        invoice.VatTreatment != InvoiceCalculator.Mixed
+            ? [(InvoiceVatLabels.For(invoice.VatTreatment).Summary, invoice.SubTotal, invoice.VatTotal)]
+            : InvoiceCalculator.Treatments
+                .Where(t => invoice.Lines.Any(l => l.VatTreatment == t))
+                .Select(t => (InvoiceVatLabels.For(t).Summary, invoice.Lines.Where(l => l.VatTreatment == t).Sum(l => l.Taxable), invoice.Lines.Where(l => l.VatTreatment == t).Sum(l => l.Vat)))
+                .ToList();
 
     /// <summary>Logo and company details on the left, title, number and status on the right. Returns the y of the rule underneath.</summary>
     private static double Header(PdfCanvas cv, InvoiceResponse invoice, byte[]? logo)
@@ -231,7 +252,7 @@ public sealed class InvoicePdf
     }
 
     /// <summary>The client panel and the reference panel, as tall as the longer of the two needs. Returns their bottom edge.</summary>
-    private static double Parties(PdfCanvas cv, InvoiceResponse invoice, double top, double minHeight)
+    private static double Parties(PdfCanvas cv, InvoiceResponse invoice, bool jobReferences, double top, double minHeight)
     {
         var name = cv.Wrap(invoice.ClientName, 226, 11, true);
         var address = invoice.ClientAddress.Length > 0 ? cv.Wrap(invoice.ClientAddress, 226, 9.5) : [];
@@ -244,7 +265,8 @@ public sealed class InvoicePdf
             ("PC ref", invoice.PcRef),
             ("Project", invoice.Project),
             ("Scope", invoice.Scope),
-        }.Select(r => (Label: r.Item1, Value: cv.Wrap(r.Item2.Length == 0 ? "-" : r.Item2, 178, 9.5, true))).ToList();
+        }.Where(r => jobReferences || r.Item1 is "Invoice date" or "Terms" or "Due date")
+         .Select(r => (Label: r.Item1, Value: cv.Wrap(r.Item2.Length == 0 ? "-" : r.Item2, 178, 9.5, true))).ToList();
 
         var leftNeeds = 37 + name.Count * 14 + (invoice.ClientTrn.Length > 0 ? 14 : 0) + address.Count * 13 + 4;
         var rightNeeds = 19 + references.Sum(r => 17 + (r.Value.Count - 1) * 12) - 5;
