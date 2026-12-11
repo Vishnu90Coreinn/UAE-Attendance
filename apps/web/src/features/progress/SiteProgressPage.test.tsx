@@ -14,6 +14,7 @@ vi.mock("../../api/siteProgress", async (importOriginal) => {
     listProjects: vi.fn(),
     createProject: vi.fn(),
     updateProject: vi.fn(),
+    deleteProject: vi.fn(),
     getReport: vi.fn(),
     saveReport: vi.fn(),
     downloadReportPdf: vi.fn(),
@@ -286,22 +287,70 @@ describe("Site Progress page", () => {
     expect(api.saveReport).not.toHaveBeenCalled();
   });
 
-  it("edits and deletes a floor in the draft", async () => {
+  it("deletes a floor and saves straight away, once confirmed", async () => {
     const user = await open();
 
     await user.click(screen.getByRole("button", { name: "Delete 5th Floor (L05)" }));
-    expect(screen.queryByText("5th Floor (L05)")).not.toBeInTheDocument();
-    expect(metric("Installed", "Not started")).toHaveTextContent("0");
+    expect(api.saveReport).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
+
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("keeps the floor when the delete is cancelled", async () => {
+    const user = await open();
+
+    await user.click(screen.getByRole("button", { name: "Delete 5th Floor (L05)" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Cancel" }));
+
+    expect(api.saveReport).not.toHaveBeenCalled();
+    expect(screen.getByText("5th Floor (L05)")).toBeInTheDocument();
+  });
+
+  it("can delete the only floor", async () => {
+    vi.mocked(api.getReport).mockResolvedValue(report(PROTOTYPE.slice(0, 1)));
+    const user = await open();
+
+    await user.click(screen.getByRole("button", { name: "Delete Ground Floor (L00)" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
+
+    expect(api.saveReport).toHaveBeenCalledWith(1, []);
+    expect(await screen.findByText("No floors in this report")).toBeInTheDocument();
+  });
+
+  it("deletes a project once confirmed", async () => {
+    signIn("Manager");
+    vi.mocked(api.listProjects)
+      .mockResolvedValueOnce([{ id: 1, name: "Twilight", isActive: true }, { id: 2, name: "Harbour", isActive: true }])
+      .mockResolvedValue([{ id: 2, name: "Harbour", isActive: true }]);
+    vi.mocked(api.deleteProject).mockResolvedValue(undefined);
+    const user = await open();
+
+    await user.click(screen.getByRole("button", { name: "Edit project" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Edit project" })).getByRole("button", { name: "Delete project" }));
+    expect(api.deleteProject).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete project?" })).getByRole("button", { name: "Delete project" }));
+
+    expect(api.deleteProject).toHaveBeenCalledWith(1);
+    expect(await screen.findByText("Deleted Twilight.")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Twilight" })).not.toBeInTheDocument();
+  });
+
+  it("edits a floor in the draft, which Discard undoes", async () => {
+    const user = await open();
 
     await user.click(screen.getByRole("button", { name: "Edit 4th Floor (L04)" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit floor" });
     await user.selectOptions(within(dialog).getByLabelText("WIR (Work Inspection Request) status"), "Approved");
     await user.click(within(dialog).getByRole("button", { name: "Update floor" }));
 
-    expect(metric("WIR", "Pending")).toHaveTextContent("1");
+    expect(metric("WIR", "Pending")).toHaveTextContent("2");
     expect(metric("WIR", "Rejected")).toHaveTextContent("0");
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(screen.getByText("5th Floor (L05)")).toBeInTheDocument();
+    expect(metric("WIR", "Rejected")).toHaveTextContent("1");
   });
 
   it("says nothing is saved yet when the project has no report", async () => {
@@ -324,7 +373,7 @@ describe("Site Progress page", () => {
     const { ApiError } = await import("../../api/client");
     vi.mocked(api.saveReport).mockRejectedValue(new ApiError(400, "bad", undefined, undefined, { "floors[0].floor": ["Enter the floor name."] }));
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Delete 5th Floor (L05)" }));
+    await user.type(screen.getByRole("textbox", { name: "5th Floor (L05) frames" }), "3");
 
     await user.click(screen.getByRole("button", { name: "Save report" }));
 
@@ -339,7 +388,7 @@ describe("Site Progress page", () => {
     ]);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = await open();
-    await user.click(screen.getByRole("button", { name: "Delete 5th Floor (L05)" }));
+    await user.type(screen.getByRole("textbox", { name: "5th Floor (L05) frames" }), "3");
 
     await user.selectOptions(screen.getByLabelText("Project"), "2");
 
@@ -472,30 +521,17 @@ describe("on a phone", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
 
-  it("deletes a floor from its panel into the draft, which Discard brings back", async () => {
+  it("deletes a floor from its panel and saves straight away", async () => {
     const user = await open();
     await openFloor(user, "5th Floor (L05)");
 
     await user.click(screen.getByRole("button", { name: "More actions for 5th Floor (L05)" }));
     await user.click(screen.getByRole("menuitem", { name: "Delete floor" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
+
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Discard changes" }));
-    expect(row("5th Floor (L05)")).toBeInTheDocument();
-  });
-
-  it("offers Undo for a deleted floor and puts it back where it was", async () => {
-    const user = await open();
-    await openFloor(user, "2nd Floor (L02)");
-
-    await user.click(screen.getByRole("button", { name: "More actions for 2nd Floor (L02)" }));
-    await user.click(screen.getByRole("menuitem", { name: "Delete floor" }));
-    expect(screen.getByText("Deleted 2nd Floor (L02)")).toBeInTheDocument();
-    expect(screen.queryByRole("listitem", { name: "2nd Floor (L02)" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    const names = screen.getAllByRole("listitem").map((item) => item.getAttribute("aria-label"));
-    expect(names[2]).toBe("2nd Floor (L02)");
     expect(screen.queryByRole("button", { name: "Save report" })).not.toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@ import { Clock, FileDown, FileSpreadsheet, HardHat, Pencil, Plus, Save, Search, 
 import { ApiError } from "../../api/client";
 import {
   computeKpis,
+  deleteProject,
   downloadReportCsv,
   downloadReportPdf,
   getReport,
@@ -19,6 +20,7 @@ import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
 import { FloorDialog } from "./FloorDialog";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FloorList, type FloorRow } from "./FloorList";
 import { ProgressHistory, ViewSwitch, type ProgressView } from "./ProgressHistory";
 import { ProjectDialog } from "./ProjectDialog";
@@ -58,6 +60,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const canExport = can(user, "progress.export");
   const canLock = can(user, "progress.lock");
   const canManage = can(user, "progress.projects");
+  const canDelete = can(user, "progress.delete");
 
   const [projects, setProjects] = useState<SiteProject[] | null>(null);
   const [projectId, setProjectId] = useState<number | null>(null);
@@ -76,8 +79,10 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const activeFilters = [wirFilter, alignmentFilter, completionFilter].filter((v) => v !== "all").length;
   const [editing, setEditing] = useState<{ index: number | null } | null>(null);
   const [projectDialog, setProjectDialog] = useState<{ project?: SiteProject } | null>(null);
-  /** The floor just deleted from the draft, so the phone can offer Undo. */
-  const [removed, setRemoved] = useState<{ floor: SiteFloor; index: number } | null>(null);
+  /** What is waiting for a "yes": a saved floor or a whole project. */
+  const [deletingFloor, setDeletingFloor] = useState<{ index: number; name: string } | null>(null);
+  const [deletingProject, setDeletingProject] = useState<SiteProject | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
   /** True while a site note is being typed, so the floating save bar stays clear of the keyboard. */
   const [noting, setNoting] = useState(false);
   /** "history" is read-only; unsaved edits stay in memory behind it. */
@@ -179,6 +184,53 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       setFailure(message(error));
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * A floor that was never saved just leaves the draft. A saved one is deleted for good, so it is confirmed first and the
+   * report is saved straight away: nobody has to know about a second "Save report" step.
+   */
+  function askDeleteFloor(index: number) {
+    const next = floors.filter((_, i) => i !== index);
+    setSuccess(null);
+    setFailure(null);
+    if (report?.floors.every((saved) => next.some((f) => f.floor === saved.floor))) setFloors(next);
+    else setDeletingFloor({ index, name: floors[index].floor });
+  }
+
+  async function confirmDeleteFloor() {
+    if (projectId === null || !deletingFloor) return;
+    setDeletePending(true);
+    try {
+      const saved = await saveReport(projectId, floors.filter((_, i) => i !== deletingFloor.index));
+      setReport(saved);
+      setFloors(saved.floors);
+      setSuccess(`Deleted ${deletingFloor.name}.`);
+    } catch (error) {
+      setFailure(message(error));
+    } finally {
+      setDeletePending(false);
+      setDeletingFloor(null);
+    }
+  }
+
+  async function confirmDeleteProject() {
+    if (!deletingProject) return;
+    setDeletePending(true);
+    setSuccess(null);
+    setFailure(null);
+    try {
+      await deleteProject(deletingProject.id);
+      setReport(null);
+      setFloors([]);
+      setSuccess(`Deleted ${deletingProject.name}.`);
+      await loadProjects();
+    } catch (error) {
+      setFailure(message(error));
+    } finally {
+      setDeletePending(false);
+      setDeletingProject(null);
     }
   }
 
@@ -285,12 +337,52 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
         canLock={canLock}
         onChange={changeFloor}
         onEdit={(index) => setEditing({ index })}
-        onDelete={(index) => {
-          setFloors((current) => current.filter((_, i) => i !== index));
-          setSuccess(null);
-        }}
+        onDelete={askDeleteFloor}
       />
     );
+
+  const dialogs = (
+    <>
+      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} onSave={applyFloor} onClose={() => setEditing(null)} />
+      <ProjectDialog
+        open={projectDialog !== null}
+        project={projectDialog?.project}
+        onClose={() => setProjectDialog(null)}
+        onDone={(saved) => {
+          setProjectDialog(null);
+          setSuccess("Project saved.");
+          setProjectId(saved.id);
+          void loadProjects();
+        }}
+        onDelete={
+          canDelete
+            ? (target) => {
+                setProjectDialog(null);
+                setDeletingProject(target);
+              }
+            : undefined
+        }
+      />
+      <ConfirmDialog
+        open={deletingFloor !== null}
+        title="Delete floor?"
+        message={`${deletingFloor?.name ?? "This floor"} is removed from the report straight away. Earlier days keep it in their history.${dirty ? " Your other unsaved changes are saved with it." : ""}`}
+        confirmLabel="Delete floor"
+        pending={deletePending}
+        onConfirm={() => void confirmDeleteFloor()}
+        onCancel={() => setDeletingFloor(null)}
+      />
+      <ConfirmDialog
+        open={deletingProject !== null}
+        title="Delete project?"
+        message={`${deletingProject?.name ?? "This project"} and all its daily reports are deleted for good. To keep the reports, mark the project inactive instead.`}
+        confirmLabel="Delete project"
+        pending={deletePending}
+        onConfirm={() => void confirmDeleteProject()}
+        onCancel={() => setDeletingProject(null)}
+      />
+    </>
+  );
 
   if (projects === null && !loadError) {
     return (
@@ -452,11 +544,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                     onChange={changeFloor}
                     onEdit={(index) => setEditing({ index })}
                     onNoteFocus={setNoting}
-                    onDelete={(index) => {
-                      setRemoved({ floor: floors[index], index });
-                      setFloors((current) => current.filter((_, i) => i !== index));
-                      setSuccess(null);
-                    }}
+                    onDelete={askDeleteFloor}
                   />
                 )}
 
@@ -476,51 +564,17 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                     changed={changedFloors}
                     saving={saving}
                     canSave={floors.length > 0}
-                    onDiscard={() => {
-                      setFloors(report.floors);
-                      setRemoved(null);
-                    }}
+                    onDiscard={() => setFloors(report.floors)}
                     onSave={() => void save()}
                   />
                 )}
-                <PhoneToast
-                  message={removed ? `Deleted ${removed.floor.floor}` : success}
-                  lift={canEdit && dirty && !noting}
-                  action={
-                    removed
-                      ? {
-                          label: "Undo",
-                          onClick: () =>
-                            setFloors((current) => {
-                              const next = [...current];
-                              next.splice(Math.min(removed.index, next.length), 0, removed.floor);
-                              return next;
-                            }),
-                        }
-                      : undefined
-                  }
-                  onDone={() => {
-                    setRemoved(null);
-                    setSuccess(null);
-                  }}
-                />
+                <PhoneToast message={success} lift={canEdit && dirty && !noting} onDone={() => setSuccess(null)} />
               </>
             )}
           </>
         )}
 
-        <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} onSave={applyFloor} onClose={() => setEditing(null)} />
-        <ProjectDialog
-          open={projectDialog !== null}
-          project={projectDialog?.project}
-          onClose={() => setProjectDialog(null)}
-          onDone={(saved) => {
-            setProjectDialog(null);
-            setSuccess("Project saved.");
-            setProjectId(saved.id);
-            void loadProjects();
-          }}
-        />
+        {dialogs}
       </section>
     );
   }
@@ -663,18 +717,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
         </>
       )}
 
-      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} onSave={applyFloor} onClose={() => setEditing(null)} />
-      <ProjectDialog
-        open={projectDialog !== null}
-        project={projectDialog?.project}
-        onClose={() => setProjectDialog(null)}
-        onDone={(saved) => {
-          setProjectDialog(null);
-          setSuccess("Project saved.");
-          setProjectId(saved.id);
-          void loadProjects();
-        }}
-      />
+      {dialogs}
     </div>
   );
 }
