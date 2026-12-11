@@ -64,6 +64,26 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         return new(200, new SiteProjectResponse(project.Id, project.Name, project.IsActive));
     }
 
+    /// <summary>
+    /// Deletes a project with every daily report saved for it. A project with LPOs stays, because its progress claims are
+    /// checked against these floors; it can be marked inactive instead.
+    /// </summary>
+    public async Task<SiteProgressResult> DeleteProjectAsync(int id, CancellationToken ct)
+    {
+        var project = await db.SiteProjects.SingleOrDefaultAsync(p => p.Id == id, ct);
+        if (project is null) return new(404);
+        if (await db.ProgressLpos.AnyAsync(l => l.ProjectId == id, ct))
+            return new(409, Message: "This project has progress claim LPOs, so it cannot be deleted. Mark it inactive instead.");
+        var reports = await db.SiteProgressReports.Where(r => r.ProjectId == id).ToListAsync(ct);
+        db.SiteProgressReports.RemoveRange(reports);
+        db.SiteProjects.Remove(project);
+        audit.Write("SiteProjectDeleted", entityType: nameof(SiteProject), entityId: id.ToString(CultureInfo.InvariantCulture),
+            details: new { name = project.Name, reports = reports.Count });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { return new(409, Message: "The project changed while it was being deleted. Reload and try again."); }
+        return new(204);
+    }
+
     // --- reports ------------------------------------------------------------------------------------------------
 
     /// <summary>Dates that have a saved report for the project, newest first.</summary>
@@ -187,6 +207,9 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
                     Floor = f.Floor, Frames = f.Frames, Glass = f.Glass, Shutters = f.Shutters, Alignment = f.Alignment,
                     Completion = f.Completion, WirStatus = f.WirStatus, Remarks = f.Remarks, IsLocked = f.IsLocked,
                 }).ToList();
+            // An empty report is only for removing the last floor; with nothing to remove, or no list sent, it is a mistake.
+            if (floors.Count == 0 && (request.Floors is null || before.Count == 0))
+                return new(400, Errors: new() { ["floors"] = ["Add at least one floor."] });
             var canLock = actorUser.Can(Permissions.SiteProgress.Lock);
             if (!canLock)
             {
@@ -406,7 +429,6 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
     private static Dictionary<string, string[]> ValidateFloors(List<SiteProgressFloorRequest?> floors)
     {
         var errors = new Dictionary<string, string[]>();
-        if (floors.Count == 0) errors["floors"] = ["Add at least one floor."];
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < floors.Count; i++)
         {

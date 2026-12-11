@@ -225,6 +225,7 @@ DELETE /api/site-progress/{projectId}/{date}                -           yes     
 PUT /api/site-progress/{projectId}/{date}                   -           yes         yes         yes         -           -           -           yes         -           -
 GET /api/site-projects                                      -           yes         yes         yes         -           yes         -           yes         -           -
 POST /api/site-projects                                     -           yes         yes         -           -           -           -           -           -           -
+DELETE /api/site-projects/{id}                              -           yes         yes         -           -           -           -           -           -           -
 PUT /api/site-projects/{id}                                 -           yes         yes         -           -           -           -           -           -           -
 GET /api/staff/attendance                                   -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/staff/attendance/{workerId}                        -           yes         yes         -           yes         yes         -           -           yes         -

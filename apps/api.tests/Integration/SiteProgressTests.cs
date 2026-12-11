@@ -495,6 +495,63 @@ public class SiteProgressTests(ApiFixture api) : IClassFixture<ApiFixture>
         await Assert.ThrowsAsync<SqlException>(() => command.ExecuteNonQueryAsync());
     }
 
+    // --- deleting floors and projects ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Save_CanRemoveTheLastFloor_OnceThereIsAReport()
+    {
+        var (project, manager, _) = await ProjectAsync();
+        await SaveAsync(project, "2026-10-16", [Floor("L1", 1, 1, "InProgress", "Pending")], manager);
+
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(project, "2026-10-17", [], manager)).StatusCode);
+
+        var live = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/site-progress/{project}", manager));
+        Assert.Equal(0, live.GetProperty("floors").GetArrayLength());
+        Assert.Equal("2026-10-17", live.GetProperty("date").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.SendJsonAsync(HttpMethod.Put, $"/api/site-progress/{project}/2026-10-16", "{}", manager)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteProject_RemovesItAndItsReports()
+    {
+        var (project, manager, supervisor) = await ProjectAsync();
+        await SaveAsync(project, "2026-10-18", [Floor("L1", 1, 1, "InProgress", "Pending")], supervisor);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/site-projects/{project}", null, supervisor)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/site-projects/{project}", null, manager)).StatusCode);
+
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        Assert.False(await db.SiteProjects.AnyAsync(p => p.Id == project));
+        Assert.False(await db.SiteProgressReports.AnyAsync(r => r.ProjectId == project));
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Delete, $"/api/site-projects/{project}", null, manager)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteProject_WithAnLpo_IsRefused_AndKeepsEverything()
+    {
+        var (project, manager, supervisor) = await ProjectAsync();
+        await SaveAsync(project, "2026-10-19", [Floor("L1", 1, 1, "InProgress", "Pending")], supervisor);
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            var client = new InvoiceClient { Name = "Client " + Guid.NewGuid().ToString("N")[..8] };
+            db.ProgressLpos.Add(new ProgressLpo
+            {
+                ProjectId = project, Client = client, LpoNumber = "LPO-" + Guid.NewGuid().ToString("N")[..8], LpoDate = new DateOnly(2026, 10, 1),
+                SectionTitle = "Windows", Scope = "Shutters", LpoQty = 10, Rate = 10, Stage1Label = "Supply", Stage1Percent = 50,
+                Stage2Label = "Install", Reviewer = "QS", DefaultWidth = 1, DefaultHeight = 1, CreatedBy = "t",
+                CreatedUtc = DateTime.UtcNow, UpdatedUtc = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await api.SendAsync(HttpMethod.Delete, $"/api/site-projects/{project}", null, manager);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("inactive", await response.Content.ReadAsStringAsync());
+        await using var after = TestUsers.NewContext(api.ConnectionString);
+        Assert.True(await after.SiteProgressReports.AnyAsync(r => r.ProjectId == project));
+    }
+
     // --- locking a floor ----------------------------------------------------------------------------------------
 
     private static object LockedFloor(string name, int frames, bool locked) =>

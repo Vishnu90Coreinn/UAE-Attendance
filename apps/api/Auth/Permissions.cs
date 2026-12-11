@@ -277,7 +277,7 @@ public static class Permissions
         new(SiteProgress.Edit, "Site Progress", "Update floors and notes"),
         new(SiteProgress.Lock, "Site Progress", "Lock or unlock floors"),
         new(SiteProgress.Projects, "Site Progress", "Add or change projects"),
-        new(SiteProgress.Delete, "Site Progress", "Delete a day's report"),
+        new(SiteProgress.Delete, "Site Progress", "Delete reports and projects"),
         new(ProgressClaims.View, "Progress Claims", "See LPOs and progress claims"),
         new(ProgressClaims.Export, "Progress Claims", "Download progress invoices and BOQ annexes"),
         new(ProgressClaims.Edit, "Progress Claims", "Mark shutters, submit, reopen or delete a claim"),

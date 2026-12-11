@@ -1,4 +1,4 @@
-import { apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
 
 export type Completion = "NotStarted" | "InProgress" | "Completed";
 export type Alignment = "NotComplete" | "UnderProcess" | "Complete";
@@ -131,6 +131,10 @@ export function createProject(name: string): Promise<SiteProject> {
 }
 export function updateProject(id: number, name: string, isActive: boolean): Promise<SiteProject> {
   return apiPut<SiteProject>(`/api/site-projects/${id}`, { name, isActive });
+}
+/** Removes the project and every daily report saved for it. Refused when the project has progress claim LPOs. */
+export function deleteProject(id: number): Promise<void> {
+  return apiDelete(`/api/site-projects/${id}`);
 }
 /** The live report: the project's current floors. The server keeps each day's last save as a snapshot behind it. */
 export function getReport(projectId: number): Promise<SiteReport> {

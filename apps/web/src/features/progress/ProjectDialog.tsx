@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { ApiError } from "../../api/client";
@@ -11,18 +12,20 @@ interface ProjectDialogProps {
   project?: SiteProject;
   onDone: (project: SiteProject) => void;
   onClose: () => void;
+  /** Given only to people who may delete projects; the page asks for confirmation before anything is removed. */
+  onDelete?: (project: SiteProject) => void;
 }
 
-/** Managers create, rename and deactivate projects. A deactivated project keeps its reports but takes no new ones. */
-export function ProjectDialog({ open, project, onDone, onClose }: ProjectDialogProps) {
+/** Managers create, rename, deactivate and delete projects. A deactivated project keeps its reports but takes no new ones. */
+export function ProjectDialog({ open, project, onDone, onClose, onDelete }: ProjectDialogProps) {
   return (
     <Dialog open={open} onClose={onClose} title={project ? "Edit project" : "New project"}>
-      <ProjectForm project={project} onDone={onDone} onClose={onClose} />
+      <ProjectForm project={project} onDone={onDone} onClose={onClose} onDelete={onDelete} />
     </Dialog>
   );
 }
 
-function ProjectForm({ project, onDone, onClose }: Omit<ProjectDialogProps, "open">) {
+function ProjectForm({ project, onDone, onClose, onDelete }: Omit<ProjectDialogProps, "open">) {
   const [name, setName] = useState(project?.name ?? "");
   const [isActive, setIsActive] = useState(project?.isActive ?? true);
   const [error, setError] = useState<string | undefined>();
@@ -63,7 +66,12 @@ function ProjectForm({ project, onDone, onClose }: Omit<ProjectDialogProps, "ope
           {failure}
         </p>
       )}
-      <div className="flex justify-end gap-2 pt-2">
+      <div className="flex flex-wrap justify-end gap-2 pt-2">
+        {project && onDelete && (
+          <Button variant="ghost" icon={Trash2} className="mr-auto text-danger!" onClick={() => onDelete(project)} disabled={pending}>
+            Delete project
+          </Button>
+        )}
         <Button variant="secondary" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
