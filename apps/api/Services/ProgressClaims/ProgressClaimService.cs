@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace HrPayroll.Api.Services;
 
 /// <summary>
-/// LPOs and their monthly progress claims: mark the shutters aligned and installed on WIR-approved floors, submit (freezes the
+/// LPOs and their monthly progress claims: mark the shutters aligned and installed on WIR-approved floors (or, on a running-metre
+/// LPO, type the metres of each part floor by floor), submit (freezes the
 /// progress invoice), record the client's certificate, then raise the tax invoice for the certified amount.
 /// Only one claim of an LPO is open (draft or submitted) at a time, so "previous" is always the certified claims before it.
 /// </summary>
@@ -86,31 +87,57 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             errors["projectId"] = ["Choose the Site Progress project."];
         if (r.ClientId is not { } clientId || !await db.InvoiceClients.AnyAsync(c => c.Id == clientId, ct))
             errors["clientId"] = ["Choose the client."];
+        var unit = string.IsNullOrWhiteSpace(r.Unit) ? ProgressUnits.SquareMetre : r.Unit.Trim().ToUpperInvariant();
+        if (!ProgressUnits.All.Contains(unit)) errors["unit"] = ["Choose square metres or running metres."];
+        else if (hasClaims && unit != lpo.Unit) errors["unit"] = ["Claims are already measured on this LPO, so its unit can no longer change."];
+        var metres = unit == ProgressUnits.LinearMetre;
+        var unitName = UnitName(unit);
         var number = Text(r.LpoNumber, 80, "lpoNumber", "Enter the LPO number.", errors);
         var section = Text(r.SectionTitle, 80, "sectionTitle", "Enter the section title, for example SLIDING DOOR SHUTTER.", errors);
         var scope = Text(r.Scope, 120, "scope", "Enter the scope, for example Installation of Sliding Door Shutter.", errors);
-        var stage1 = Text(r.Stage1Label, 120, "stage1Label", "Enter the first stage, for example Alignment of outer frames.", errors);
-        var stage2 = Text(r.Stage2Label, 120, "stage2Label", "Enter the second stage, for example Installation of shutters with glass.", errors);
+        var stage1 = Text(r.Stage1Label, 120, "stage1Label", metres ? "Enter the first part, for example Bracket with glass and top rail." : "Enter the first stage, for example Alignment of outer frames.", errors);
+        var stage2 = Text(r.Stage2Label, 120, "stage2Label", metres ? "Enter the second part, for example Installation of F bracket." : "Enter the second stage, for example Installation of shutters with glass.", errors);
+        var stage3 = metres ? (r.Stage3Label ?? "").Trim() : "";
+        if (stage3.Length > 120) errors["stage3Label"] = ["Must be 120 characters or fewer."];
         var reviewer = (r.Reviewer ?? "").Trim();
         if (reviewer.Length > 120) errors["reviewer"] = ["Reviewer must be 120 characters or fewer."];
         if (r.LpoQty is not { } qty || qty <= 0 || qty > MaxQty || decimal.Round(qty, 2) != qty)
-            errors["lpoQty"] = ["Enter the LPO quantity in m², with at most 2 decimal places."];
-        if (r.Rate is not { } rate || rate <= 0 || rate > MaxQty || decimal.Round(rate, 2) != rate)
-            errors["rate"] = ["Enter the rate per m², with at most 2 decimal places."];
-        if (r.Stage1Percent is not { } pct || pct <= 0 || pct >= 100 || decimal.Round(pct, 2) != pct)
-            errors["stage1Percent"] = ["Enter the first stage's share as a percent between 0 and 100."];
-        if (r.DefaultWidth is not { } w || w <= 0 || w > MaxSize) errors["defaultWidth"] = [$"Enter a width in mm, up to {MaxSize}."];
-        if (r.DefaultHeight is not { } h || h <= 0 || h > MaxSize) errors["defaultHeight"] = [$"Enter a height in mm, up to {MaxSize}."];
+            errors["lpoQty"] = [$"Enter the LPO quantity in {unitName}, with at most 2 decimal places."];
+        // A running-metre LPO prices each part; its rate per metre is the parts added up. An m² LPO has one rate and a split.
+        decimal rate1 = 0, rate2 = 0, rate3 = 0, rate, percent;
+        if (metres)
+        {
+            rate1 = PartRate(r.PartRate1, "partRate1", errors);
+            rate2 = PartRate(r.PartRate2, "partRate2", errors);
+            if (stage3.Length > 0) rate3 = PartRate(r.PartRate3, "partRate3", errors);
+            else if (r.PartRate3 is > 0) errors["stage3Label"] = ["Name the third part, or clear its rate."];
+            rate = rate1 + rate2 + rate3;
+            percent = rate > 0 ? Math.Clamp(Math.Round(rate1 * 100 / rate, 2), 0.01m, 99.99m) : 0;
+        }
+        else
+        {
+            rate = r.Rate ?? 0;
+            percent = r.Stage1Percent ?? 0;
+            if (rate <= 0 || rate > MaxQty || decimal.Round(rate, 2) != rate)
+                errors["rate"] = ["Enter the rate per m², with at most 2 decimal places."];
+            if (percent <= 0 || percent >= 100 || decimal.Round(percent, 2) != percent)
+                errors["stage1Percent"] = ["Enter the first stage's share as a percent between 0 and 100."];
+            if (r.DefaultWidth is not { } w || w <= 0 || w > MaxSize) errors["defaultWidth"] = [$"Enter a width in mm, up to {MaxSize}."];
+            if (r.DefaultHeight is not { } h || h <= 0 || h > MaxSize) errors["defaultHeight"] = [$"Enter a height in mm, up to {MaxSize}."];
+        }
         if (!creating && r.IsActive is null) errors["isActive"] = ["Say whether the LPO is active."];
-        if (locked && errors.Count == 0 && (r.Rate != lpo.Rate || r.Stage1Percent != lpo.Stage1Percent))
-            errors["rate"] = ["The rate and stage split price the claims already submitted, so they can no longer change."];
+        if (locked && errors.Count == 0 && (rate != lpo.Rate || percent != lpo.Stage1Percent
+                || rate1 != lpo.PartRate1 || rate2 != lpo.PartRate2 || rate3 != lpo.PartRate3))
+            errors[metres ? "partRate1" : "rate"] = ["The rate and stage split price the claims already submitted, so they can no longer change."];
         var opening1 = r.OpeningQty1 ?? 0;
         var opening2 = r.OpeningQty2 ?? 0;
+        var opening3 = stage3.Length > 0 ? r.OpeningQty3 ?? 0 : 0;
         var firstNumber = r.FirstNumber ?? 1;
-        CheckOpening(opening1, r.LpoQty, "openingQty1", errors);
-        CheckOpening(opening2, r.LpoQty, "openingQty2", errors);
+        CheckOpening(opening1, r.LpoQty, "openingQty1", unitName, errors);
+        CheckOpening(opening2, r.LpoQty, "openingQty2", unitName, errors);
+        CheckOpening(opening3, r.LpoQty, "openingQty3", unitName, errors);
         if (firstNumber < 1 || firstNumber > MaxFirstNumber) errors["firstNumber"] = [$"Enter a number from 1 to {MaxFirstNumber}."];
-        if (locked && (opening1 != lpo.OpeningQty1 || opening2 != lpo.OpeningQty2))
+        if (locked && (opening1 != lpo.OpeningQty1 || opening2 != lpo.OpeningQty2 || opening3 != lpo.OpeningQty3))
             errors["openingQty1"] = ["The quantities certified before the app are the \"previous\" of the claims already submitted, so they can no longer change."];
         if (hasClaims && firstNumber != lpo.FirstSequence)
             errors["firstNumber"] = ["Claims are already numbered on this LPO, so the first number can no longer change."];
@@ -118,13 +145,19 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         {
             // The LPO can't shrink below what the client has already certified on it.
             var certified = await db.ProgressClaims.Where(c => c.LpoId == lpo.Id && c.Status == ProgressClaimStatuses.Certified)
-                .Select(c => new { c.CertifiedQty1, c.CertifiedQty2 }).ToListAsync(ct);
-            var most = Math.Max(opening1 + certified.Sum(c => c.CertifiedQty1 ?? 0), opening2 + certified.Sum(c => c.CertifiedQty2 ?? 0));
-            if (newQty < most) errors["lpoQty"] = [$"{M2(most)} m² is already certified on this LPO, so its quantity can't be less."];
+                .Select(c => new { c.CertifiedQty1, c.CertifiedQty2, c.CertifiedQty3 }).ToListAsync(ct);
+            var most = new[]
+            {
+                opening1 + certified.Sum(c => c.CertifiedQty1 ?? 0), opening2 + certified.Sum(c => c.CertifiedQty2 ?? 0),
+                opening3 + certified.Sum(c => c.CertifiedQty3 ?? 0),
+            }.Max();
+            if (newQty < most) errors["lpoQty"] = [$"{M2(most)} {unitName} is already certified on this LPO, so its quantity can't be less."];
+            if (stage3.Length == 0 && certified.Any(c => c.CertifiedQty3 > 0))
+                errors["stage3Label"] = ["The third part has been certified, so it can't be removed."];
         }
 
         var types = new List<ProgressItemType>();
-        var requested = r.ItemTypes ?? [];
+        var requested = metres ? [] : r.ItemTypes ?? [];
         if (requested.Count > MaxItemTypes) errors["itemTypes"] = [$"An LPO can have at most {MaxItemTypes} shutter types."];
         else
         {
@@ -142,7 +175,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 types.Add(new ProgressItemType { SortOrder = i, Code = code, Width = t?.Width ?? 0, Height = t?.Height ?? 0, PerFloor = perFloor });
             }
         }
-        var floorSetup = CheckFloors(r.Floors, errors);
+        var floorSetup = CheckFloors(metres ? null : r.Floors, errors);
         if (errors.Count > 0) return errors;
 
         lpo.ProjectId = r.ProjectId!.Value;
@@ -151,13 +184,20 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         lpo.LpoDate = r.LpoDate;
         lpo.SectionTitle = section;
         lpo.Scope = scope;
+        lpo.Unit = unit;
         lpo.LpoQty = r.LpoQty!.Value;
-        lpo.Rate = r.Rate!.Value;
+        lpo.Rate = rate;
+        lpo.PartRate1 = rate1;
+        lpo.PartRate2 = rate2;
+        lpo.PartRate3 = rate3;
+        lpo.Stage3Label = stage3;
+        lpo.OpeningQty3 = opening3;
         lpo.Stage1Label = stage1;
-        lpo.Stage1Percent = r.Stage1Percent!.Value;
+        lpo.Stage1Percent = percent;
         lpo.Stage2Label = stage2;
-        lpo.DefaultWidth = r.DefaultWidth!.Value;
-        lpo.DefaultHeight = r.DefaultHeight!.Value;
+        // Sizes mean nothing on running metres; the usual shutter size stands so the row stays valid.
+        lpo.DefaultWidth = metres ? 2400 : r.DefaultWidth!.Value;
+        lpo.DefaultHeight = metres ? 3300 : r.DefaultHeight!.Value;
         lpo.Reviewer = reviewer;
         if (!creating) lpo.IsActive = r.IsActive!.Value;
         lpo.OpeningQty1 = opening1;
@@ -176,9 +216,16 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         return errors;
     }
 
-    private static void CheckOpening(decimal qty, decimal? lpoQty, string key, Dictionary<string, string[]> errors)
+    private static decimal PartRate(decimal? value, string key, Dictionary<string, string[]> errors)
     {
-        if (qty < 0 || decimal.Round(qty, 2) != qty) errors[key] = ["Enter the m² certified before, with at most 2 decimal places."];
+        if (value is { } rate && rate > 0 && rate <= MaxQty && decimal.Round(rate, 2) == rate) return rate;
+        errors[key] = ["Enter this part's rate per running metre, with at most 2 decimal places."];
+        return 0;
+    }
+
+    private static void CheckOpening(decimal qty, decimal? lpoQty, string key, string unit, Dictionary<string, string[]> errors)
+    {
+        if (qty < 0 || decimal.Round(qty, 2) != qty) errors[key] = [$"Enter the {unit} certified before, with at most 2 decimal places."];
         else if (lpoQty is { } total && qty > total) errors[key] = ["This is more than the LPO quantity."];
     }
 
@@ -241,6 +288,11 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     /// </summary>
     private static List<ProgressEarlierCount> Earlier(ProgressLpo lpo, IReadOnlyList<ProgressItemType> types, IEnumerable<ProgressClaim> others, ProgressClaim claim)
     {
+        if (lpo.Unit == ProgressUnits.LinearMetre)
+            return others.Where(c => c.Sequence < claim.Sequence).SelectMany(c => c.Lines)
+                .GroupBy(l => l.Floor, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new ProgressEarlierCount(g.Key, "", 0, 0, g.Sum(l => l.Metres1), g.Sum(l => l.Metres2), g.Sum(l => l.Metres3)))
+                .Where(e => e.Metres1 > 0 || e.Metres2 > 0 || e.Metres3 > 0).ToList();
         var totals = new Dictionary<(string Floor, string Code), (int Aligned, int Installed)>();
         void Add(string floor, string code, int aligned, int installed)
         {
@@ -278,9 +330,13 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     /// </summary>
     public async Task<DocumentResult> FloorsAsync(int lpoId, CancellationToken ct)
     {
-        var projectId = await db.ProgressLpos.Where(l => l.Id == lpoId).Select(l => (int?)l.ProjectId).SingleOrDefaultAsync(ct);
-        if (projectId is null) return new(404);
-        return new(200, await FloorsForProjectAsync(projectId.Value, ct));
+        var lpo = await db.ProgressLpos.Where(l => l.Id == lpoId).Select(l => new { l.ProjectId, l.Unit }).SingleOrDefaultAsync(ct);
+        if (lpo is null) return new(404);
+        var floors = await FloorsForProjectAsync(lpo.ProjectId, ct);
+        if (lpo.Unit != ProgressUnits.LinearMetre) return new(200, floors);
+        // Site Progress counts frames and shutters, not balustrade, so every floor is offered and none is held back by its WIR.
+        var all = floors.Approved.Concat(floors.NotApproved.Select(f => new ProgressFloorOption(f, WirStatuses.Pending, 0, 0))).ToList();
+        return new(200, floors with { Approved = all, NotApproved = [] });
     }
 
     private async Task<ProgressFloorsResponse> FloorsForProjectAsync(int projectId, CancellationToken ct)
@@ -308,7 +364,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             var figures = c.SnapshotJson is null ? LiveFigures(lpo, claims, c) : Snapshot(c).Figures;
             result.Add(new(c.Id, c.LpoId, Number(c.Sequence), c.Status, c.ClaimDate, Month(c.ClaimMonth), figures.Stage1.CurrentQty,
                 figures.Stage2.CurrentQty, figures.SubTotal, figures.Total, c.PcRef, c.CertifiedQty1, c.CertifiedQty2, Certified(lpo, c),
-                c.InvoiceId, c.Invoice?.Number, c.Invoice?.Status));
+                c.InvoiceId, c.Invoice?.Number, c.Invoice?.Status, figures.Stage3?.CurrentQty ?? 0, c.CertifiedQty3));
         }
         return new(200, result);
     }
@@ -369,12 +425,14 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             || !DateOnly.TryParseExact(request.ClaimMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out month))
             errors["claimMonth"] = ["Choose the month the work was done in."];
 
+        var metres = claim.Lpo.Unit == ProgressUnits.LinearMetre;
         var floors = await FloorsForProjectAsync(claim.Lpo.ProjectId, ct);
         var approved = floors.Approved.Select(f => f.Floor).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var types = claim.Lpo.ItemTypes.ToDictionary(t => t.Code, StringComparer.OrdinalIgnoreCase);
         var lines = new List<ProgressClaimLine>();
         var requested = request.Lines ?? [];
         if (requested.Count > MaxLines) errors["lines"] = [$"A claim can have at most {MaxLines} lines."];
+        else if (metres) lines = MetreLines(claim.Lpo, requested, floors, errors);
         else
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -399,7 +457,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 });
             }
         }
-        if (errors.Count == 0)
+        if (errors.Count == 0 && !metres)
         {
             var others = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines).Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
             var over = OverSite(claim, lines, others, floors);
@@ -414,9 +472,43 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         claim.Lines.AddRange(lines);
         claim.UpdatedUtc = Now;
         audit.Write("ProgressClaimUpdated", entityType: nameof(ProgressClaim), entityId: Id(id),
-            details: new { number = Number(claim.Sequence), lines = lines.Count, aligned = lines.Sum(l => l.AlignedQty), installed = lines.Sum(l => l.InstalledQty) });
+            details: new { number = Number(claim.Sequence), lines = lines.Count, aligned = lines.Sum(l => l.AlignedQty), installed = lines.Sum(l => l.InstalledQty),
+                metres = lines.Sum(l => l.Metres1 + l.Metres2 + l.Metres3) });
         await db.SaveChangesAsync(ct);
         return await GetClaimAsync(id, ct);
+    }
+
+    /// <summary>
+    /// A running-metre claim's lines: one a floor, with the metres of each part. A floor Site Progress knows is spelt as it
+    /// spells it; any other name is kept as typed.
+    /// </summary>
+    private static List<ProgressClaimLine> MetreLines(ProgressLpo lpo, List<ProgressClaimLineRequest?> requested, ProgressFloorsResponse site,
+        Dictionary<string, string[]> errors)
+    {
+        var known = site.Approved.Select(f => f.Floor).Concat(site.NotApproved).ToList();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var lines = new List<ProgressClaimLine>();
+        for (var i = 0; i < requested.Count; i++)
+        {
+            var l = requested[i];
+            var floor = (l?.Floor ?? "").Trim();
+            if (floor.Length == 0 || floor.Length > 60) errors[$"lines[{i}].floor"] = ["Enter the floor, up to 60 characters."];
+            else if (!seen.Add(floor)) errors[$"lines[{i}].floor"] = [$"{floor} is listed twice."];
+            decimal Metres(decimal? value, string key, bool used)
+            {
+                var m = value ?? 0;
+                if (m < 0 || m > MaxQty || decimal.Round(m, 2) != m) errors[$"lines[{i}].{key}"] = ["Enter the metres, with at most 2 decimal places."];
+                else if (m > 0 && !used) errors[$"lines[{i}].{key}"] = ["This LPO has no third part."];
+                return m;
+            }
+            lines.Add(new ProgressClaimLine
+            {
+                SortOrder = i, Floor = known.FirstOrDefault(f => string.Equals(f, floor, StringComparison.OrdinalIgnoreCase)) ?? floor, ItemCode = "",
+                Metres1 = Metres(l?.Metres1, "metres1", true), Metres2 = Metres(l?.Metres2, "metres2", true),
+                Metres3 = Metres(l?.Metres3, "metres3", lpo.Stage3Label.Length > 0),
+            });
+        }
+        return lines;
     }
 
     public async Task<DocumentResult> DeleteClaimAsync(int id, CancellationToken ct)
@@ -440,16 +532,17 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             .Include(c => c.Lpo).ThenInclude(l => l.Client).Include(c => c.Lpo).ThenInclude(l => l.ItemTypes).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (claim is null) return new(404);
         if (claim.Status != ProgressClaimStatuses.Draft) return NotDraft(claim);
-        if (!claim.Lines.Any(l => l.AlignedQty > 0 || l.InstalledQty > 0))
-            return new(409, Message: "Mark at least one shutter as aligned or installed before submitting.");
+        var metres = claim.Lpo.Unit == ProgressUnits.LinearMetre;
+        if (!claim.Lines.Any(l => l.AlignedQty > 0 || l.InstalledQty > 0 || l.Metres1 > 0 || l.Metres2 > 0 || l.Metres3 > 0))
+            return new(409, Message: metres ? "Enter the metres done on at least one floor before submitting." : "Mark at least one shutter as aligned or installed before submitting.");
         var floorsNow = await FloorsForProjectAsync(claim.Lpo.ProjectId, ct);
         var approved = floorsNow.Approved.Select(f => f.Floor).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var notApproved = claim.Lines.Select(l => l.Floor).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => !approved.Contains(f)).ToList();
-        if (notApproved.Count > 0)
+        if (!metres && notApproved.Count > 0)
             return new(409, Message: $"The WIR of floor {string.Join(", ", notApproved)} is no longer approved in Site Progress. Remove those lines or update the WIR first.");
 
         var others = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines).Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
-        var over = OverSite(claim, claim.Lines, others, floorsNow);
+        var over = metres ? [] : OverSite(claim, claim.Lines, others, floorsNow);
         if (over.Count > 0) return new(409, Message: string.Join(" ", over.Select(o => o.Text)));
         var figures = LiveFigures(claim.Lpo, others.Append(claim).ToList(), claim);
         var settings = await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct);
@@ -508,40 +601,46 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         if (request.CertifiedDate is null) errors["certifiedDate"] = ["Enter the certificate date."];
         // The client certifies at most the LPO quantity of each stage, counting what was certified before.
         var others = await db.ProgressClaims.Where(c => c.LpoId == claim.LpoId && c.Id != id && c.Status == ProgressClaimStatuses.Certified)
-            .Select(c => new { c.CertifiedQty1, c.CertifiedQty2 }).ToListAsync(ct);
+            .Select(c => new { c.CertifiedQty1, c.CertifiedQty2, c.CertifiedQty3 }).ToListAsync(ct);
         var lpo = claim.Lpo;
-        CheckCertified(request.CertifiedQty1, figures.Stage1, lpo.LpoQty, lpo.OpeningQty1 + others.Sum(c => c.CertifiedQty1 ?? 0), "certifiedQty1", errors);
-        CheckCertified(request.CertifiedQty2, figures.Stage2, lpo.LpoQty, lpo.OpeningQty2 + others.Sum(c => c.CertifiedQty2 ?? 0), "certifiedQty2", errors);
+        var unit = UnitName(lpo.Unit);
+        CheckCertified(request.CertifiedQty1, figures.Stage1, lpo.LpoQty, lpo.OpeningQty1 + others.Sum(c => c.CertifiedQty1 ?? 0), unit, "certifiedQty1", errors);
+        CheckCertified(request.CertifiedQty2, figures.Stage2, lpo.LpoQty, lpo.OpeningQty2 + others.Sum(c => c.CertifiedQty2 ?? 0), unit, "certifiedQty2", errors);
+        if (figures.Stage3 is { } third)
+            CheckCertified(request.CertifiedQty3, third, lpo.LpoQty, lpo.OpeningQty3 + others.Sum(c => c.CertifiedQty3 ?? 0), unit, "certifiedQty3", errors);
         if (errors.Count > 0) return new(400, Errors: errors);
 
         claim.PcRef = pc;
         claim.CertifiedDate = request.CertifiedDate;
         claim.CertifiedQty1 = request.CertifiedQty1;
         claim.CertifiedQty2 = request.CertifiedQty2;
+        claim.CertifiedQty3 = figures.Stage3 is null ? null : request.CertifiedQty3;
         claim.CertifiedUtc = Now;
         claim.CertifiedBy = Actor;
         claim.Status = ProgressClaimStatuses.Certified;
         claim.UpdatedUtc = Now;
         audit.Write("ProgressClaimCertified", entityType: nameof(ProgressClaim), entityId: Id(id),
-            details: new { number = Number(claim.Sequence), pc, request.CertifiedQty1, request.CertifiedQty2, amount = Certified(claim.Lpo, claim) });
+            details: new { number = Number(claim.Sequence), pc, request.CertifiedQty1, request.CertifiedQty2, request.CertifiedQty3, amount = Certified(claim.Lpo, claim) });
         await db.SaveChangesAsync(ct);
         return await GetClaimAsync(id, ct);
     }
 
-    private static void CheckCertified(decimal? qty, ProgressStageFigures stage, decimal lpoQty, decimal certifiedBefore, string key, Dictionary<string, string[]> errors)
+    private static void CheckCertified(decimal? qty, ProgressStageFigures stage, decimal lpoQty, decimal certifiedBefore, string unit, string key, Dictionary<string, string[]> errors)
     {
         var left = Math.Max(0, lpoQty - certifiedBefore);
-        if (qty is not { } q || q < 0 || decimal.Round(q, 2) != q) errors[key] = ["Enter the certified m², with at most 2 decimal places."];
-        else if (q > stage.CurrentQty) errors[key] = [$"The certificate cannot be for more than the {M2(stage.CurrentQty)} m² claimed."];
+        if (qty is not { } q || q < 0 || decimal.Round(q, 2) != q) errors[key] = [$"Enter the certified {unit}, with at most 2 decimal places."];
+        else if (q > stage.CurrentQty) errors[key] = [$"The certificate cannot be for more than the {M2(stage.CurrentQty)} {unit} claimed."];
         else if (q > left)
-            errors[key] = [$"Only {M2(left)} m² of the LPO's {M2(lpoQty)} m² is left to certify. If the client agreed a variation, raise the LPO quantity first."];
+            errors[key] = [$"Only {M2(left)} {unit} of the LPO's {M2(lpoQty)} {unit} is left to certify. If the client agreed a variation, raise the LPO quantity first."];
     }
 
     private static string M2(decimal qty) => qty.ToString("N2", CultureInfo.InvariantCulture);
+    private static string UnitName(string unit) => unit == ProgressUnits.LinearMetre ? "LM" : "m²";
 
     /// <summary>
     /// Creates a draft tax invoice for the certified amount: one line at the full rate when both stages were certified for the
-    /// same m², otherwise one line per stage at its rate. It is issued from Tax Invoices as usual.
+    /// same m², otherwise one line per stage at its rate. A running-metre LPO always gets one line a part, as its LPO is written.
+    /// It is issued from Tax Invoices as usual.
     /// </summary>
     public async Task<DocumentResult> CreateTaxInvoiceAsync(int id, CancellationToken ct)
     {
@@ -553,12 +652,14 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         var lpo = claim.Lpo;
         var q1 = claim.CertifiedQty1 ?? 0;
         var q2 = claim.CertifiedQty2 ?? 0;
-        if (q1 == 0 && q2 == 0) return new(409, Message: "Nothing was certified on this claim, so there is nothing to invoice.");
-        var (rate1, rate2) = ProgressClaimCalculator.StageRates(lpo.Rate, lpo.Stage1Percent);
-        var lines = q1 == q2
+        var q3 = claim.CertifiedQty3 ?? 0;
+        if (q1 == 0 && q2 == 0 && q3 == 0) return new(409, Message: "Nothing was certified on this claim, so there is nothing to invoice.");
+        var rates = Rates(lpo);
+        var lines = lpo.Unit != ProgressUnits.LinearMetre && q1 == q2
             ? new List<InvoiceLineRequest> { new(lpo.Scope, q1, lpo.Rate) }
-            : new List<InvoiceLineRequest> { new($"{lpo.Scope}: {lpo.Stage1Label}", q1, rate1), new($"{lpo.Scope}: {lpo.Stage2Label}", q2, rate2) }
-                .Where(l => l.Quantity > 0).ToList();
+            : new[] { (Label: lpo.Stage1Label, Qty: q1), (Label: lpo.Stage2Label, Qty: q2), (Label: lpo.Stage3Label, Qty: q3) }
+                .Select((part, i) => (part, i)).Where(x => x.part.Qty > 0)
+                .Select(x => new InvoiceLineRequest($"{lpo.Scope}: {x.part.Label}", x.part.Qty, rates[x.i])).ToList();
         var today = Today;
         var notes = $"Progress claim {Number(claim.Sequence)}, {Month(claim.ClaimMonth)}.";
         var request = new InvoiceRequest(lpo.ClientId, null, null, null, today, today, null, lpo.LpoNumber, lpo.Project.Name, lpo.Scope, notes, lines, claim.PcRef);
@@ -594,7 +695,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         if (await db.ProgressClaims.AnyAsync(c => c.InvoiceId == invoiceId && c.Id != id, ct))
             return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} already belongs to another claim.");
         var lpo = claim.Lpo;
-        var certified = ProgressClaimCalculator.CertifiedAmount(lpo.Rate, lpo.Stage1Percent, claim.CertifiedQty1 ?? 0, claim.CertifiedQty2 ?? 0);
+        var certified = Certified(lpo, claim)!.Value;
         if (Math.Abs(invoice.SubTotal - certified) > 0.01m)
             return new(409, Message: $"Tax invoice {invoice.Number ?? "(draft)"} is AED {invoice.SubTotal.ToString("N2", CultureInfo.InvariantCulture)} before VAT, but the certified amount is AED {certified.ToString("N2", CultureInfo.InvariantCulture)}.");
         claim.InvoiceId = invoice.Id;
@@ -613,20 +714,43 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
 
     /// <summary>
     /// A draft's figures from its lines and what was certified before it (the claims before the app, then the certified claims
-    /// here), at the LPO's current rate.
+    /// here), at the LPO's current rates.
     /// </summary>
     private static ProgressClaimFigures LiveFigures(ProgressLpo lpo, IReadOnlyList<ProgressClaim> claims, ProgressClaim claim)
     {
         var earlier = claims.Where(c => c.Sequence < claim.Sequence && c.Status == ProgressClaimStatuses.Certified).ToList();
-        var (aligned, installed) = ProgressClaimCalculator.Areas(claim.Lines.Select(l => (l.AlignedQty, l.InstalledQty, l.Width, l.Height)));
-        return ProgressClaimCalculator.Compute(lpo.LpoQty, lpo.Rate, lpo.Stage1Percent, lpo.Stage1Label, lpo.Stage2Label,
-            lpo.OpeningQty1 + earlier.Sum(c => c.CertifiedQty1 ?? 0), lpo.OpeningQty2 + earlier.Sum(c => c.CertifiedQty2 ?? 0), aligned, installed,
-            claim.Lines.Sum(l => l.AlignedQty), claim.Lines.Sum(l => l.InstalledQty));
+        var rates = Rates(lpo);
+        var metres = lpo.Unit == ProgressUnits.LinearMetre;
+        decimal current1, current2, current3 = 0;
+        if (metres)
+        {
+            current1 = claim.Lines.Sum(l => l.Metres1);
+            current2 = claim.Lines.Sum(l => l.Metres2);
+            current3 = claim.Lines.Sum(l => l.Metres3);
+        }
+        else (current1, current2) = ProgressClaimCalculator.Areas(claim.Lines.Select(l => (l.AlignedQty, l.InstalledQty, l.Width, l.Height)));
+        decimal Share(decimal rate) => lpo.Rate > 0 ? Math.Round(rate * 100 / lpo.Rate, 2) : 0;
+        var parts = new List<ProgressClaimCalculator.Part>
+        {
+            new(lpo.Stage1Label, metres ? Share(rates[0]) : lpo.Stage1Percent, rates[0], lpo.OpeningQty1 + earlier.Sum(c => c.CertifiedQty1 ?? 0), current1),
+            new(lpo.Stage2Label, metres ? Share(rates[1]) : 100m - lpo.Stage1Percent, rates[1], lpo.OpeningQty2 + earlier.Sum(c => c.CertifiedQty2 ?? 0), current2),
+        };
+        if (rates.Count > 2) parts.Add(new(lpo.Stage3Label, Share(rates[2]), rates[2], lpo.OpeningQty3 + earlier.Sum(c => c.CertifiedQty3 ?? 0), current3));
+        return ProgressClaimCalculator.Compute(lpo.LpoQty, lpo.Unit, parts, claim.Lines.Sum(l => l.AlignedQty), claim.Lines.Sum(l => l.InstalledQty));
+    }
+
+    /// <summary>The AED rate of each stage or part: the percent split of an m² LPO, or the parts a running-metre LPO lists.</summary>
+    private static IReadOnlyList<decimal> Rates(ProgressLpo lpo)
+    {
+        if (lpo.Unit == ProgressUnits.LinearMetre)
+            return lpo.Stage3Label.Length > 0 ? [lpo.PartRate1, lpo.PartRate2, lpo.PartRate3] : [lpo.PartRate1, lpo.PartRate2];
+        var (rate1, rate2) = ProgressClaimCalculator.StageRates(lpo.Rate, lpo.Stage1Percent);
+        return [rate1, rate2];
     }
 
     private static decimal? Certified(ProgressLpo lpo, ProgressClaim c) =>
         c.Status == ProgressClaimStatuses.Certified
-            ? ProgressClaimCalculator.CertifiedAmount(lpo.Rate, lpo.Stage1Percent, c.CertifiedQty1 ?? 0, c.CertifiedQty2 ?? 0)
+            ? ProgressClaimCalculator.CertifiedAmount(Rates(lpo), c.CertifiedQty1 ?? 0, c.CertifiedQty2 ?? 0, c.CertifiedQty3 ?? 0)
             : null;
 
     private static ProgressClaimParties Parties(ProgressLpo lpo, DocumentSettings s) => new(
@@ -658,11 +782,12 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             parties = Parties(lpo, settings);
         }
         var lines = claim.Lines.OrderBy(l => l.SortOrder)
-            .Select(l => new ProgressClaimLineResponse(l.Floor, l.ItemCode, l.AlignedQty, l.InstalledQty, l.Width, l.Height, ProgressClaimCalculator.UnitArea(l.Width, l.Height)))
+            .Select(l => new ProgressClaimLineResponse(l.Floor, l.ItemCode, l.AlignedQty, l.InstalledQty, l.Width, l.Height, ProgressClaimCalculator.UnitArea(l.Width, l.Height),
+                l.Metres1, l.Metres2, l.Metres3))
             .ToList();
         return new(claim.Id, claim.LpoId, Number(claim.Sequence), claim.Status, claim.ClaimDate, Month(claim.ClaimMonth), lines, figures, parties,
             claim.SubmittedUtc, claim.SubmittedBy, claim.PcRef, claim.CertifiedDate, claim.CertifiedQty1, claim.CertifiedQty2, Certified(lpo, claim),
-            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc, earlier, claim.ReservedInvoiceNumber);
+            claim.InvoiceId, claim.Invoice?.Number, claim.Invoice?.Status, claim.CreatedBy, claim.UpdatedUtc, earlier, claim.ReservedInvoiceNumber, claim.CertifiedQty3);
     }
 
     private IQueryable<ProgressLpo> LposQuery() =>
@@ -670,19 +795,21 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
 
     private static ProgressLpoResponse ToResponse(ProgressLpo l)
     {
-        var (rate1, rate2) = ProgressClaimCalculator.StageRates(l.Rate, l.Stage1Percent);
+        var rates = Rates(l);
         var certified = l.Claims.Where(c => c.Status == ProgressClaimStatuses.Certified).ToList();
         var q1 = l.OpeningQty1 + certified.Sum(c => c.CertifiedQty1 ?? 0);
         var q2 = l.OpeningQty2 + certified.Sum(c => c.CertifiedQty2 ?? 0);
-        var amount = ProgressClaimCalculator.CertifiedAmount(l.Rate, l.Stage1Percent, l.OpeningQty1, l.OpeningQty2)
-            + certified.Sum(c => ProgressClaimCalculator.CertifiedAmount(l.Rate, l.Stage1Percent, c.CertifiedQty1 ?? 0, c.CertifiedQty2 ?? 0));
+        var q3 = l.OpeningQty3 + certified.Sum(c => c.CertifiedQty3 ?? 0);
+        var amount = ProgressClaimCalculator.CertifiedAmount(rates, l.OpeningQty1, l.OpeningQty2, l.OpeningQty3)
+            + certified.Sum(c => Certified(l, c)!.Value);
         return new(l.Id, l.ProjectId, l.Project.Name, l.ClientId, l.Client.Name, l.LpoNumber, l.LpoDate, l.SectionTitle, l.Scope, l.LpoQty, l.Rate,
-            l.Stage1Label, l.Stage1Percent, l.Stage2Label, rate1, rate2, l.DefaultWidth, l.DefaultHeight, l.Reviewer, l.IsActive,
+            l.Stage1Label, l.Stage1Percent, l.Stage2Label, rates[0], rates[1], l.DefaultWidth, l.DefaultHeight, l.Reviewer, l.IsActive,
             l.ItemTypes.OrderBy(t => t.SortOrder).Select(t => new ProgressItemTypeResponse(t.Code, t.Width, t.Height, t.PerFloor)).ToList(),
             l.Claims.Count, q1, q2, amount,
             l.Claims.Any(c => c.Status != ProgressClaimStatuses.Draft),
             l.Claims.Where(c => c.Status != ProgressClaimStatuses.Certified).Select(c => (int?)c.Id).FirstOrDefault(),
-            l.OpeningQty1, l.OpeningQty2, l.FirstSequence, FloorSetup(l));
+            l.OpeningQty1, l.OpeningQty2, l.FirstSequence, FloorSetup(l),
+            l.Unit, l.Stage3Label, rates.Count > 2 ? rates[2] : 0, q3, l.OpeningQty3);
     }
 
     // ----- helpers ------------------------------------------------------------------------------------------

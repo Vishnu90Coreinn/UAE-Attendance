@@ -4,7 +4,7 @@ namespace HrPayroll.Api.Services;
 
 /// <summary>
 /// The progress invoice arithmetic. Only unit counts are typed; every quantity and amount is worked out here.
-/// Quantities are m², amounts AED; each amount is rounded to fils as it is worked out, so the rows add up to the totals.
+/// Quantities are m² or running metres, amounts AED; each amount is rounded to fils as it is worked out, so the rows add up to the totals.
 /// </summary>
 public static class ProgressClaimCalculator
 {
@@ -34,35 +34,32 @@ public static class ProgressClaimCalculator
         return (Money(aligned), Money(installed));
     }
 
+    /// <summary>One stage or part to price: what it is, its share of the rate, and its quantities.</summary>
+    public sealed record Part(string Label, decimal Weight, decimal Rate, decimal Previous, decimal Current);
+
     /// <summary>
-    /// The two stage rows and the totals. <paramref name="previous1"/> and <paramref name="previous2"/> are the m² certified on
-    /// the earlier claims; what was paid is those quantities at the stage rates, excluding VAT.
+    /// The stage or part rows (two or three) and the totals. <c>Previous</c> is the quantity certified on the earlier claims;
+    /// what was paid is those quantities at the stage rates, excluding VAT.
     /// </summary>
-    public static ProgressClaimFigures Compute(
-        decimal lpoQty, decimal rate, decimal stage1Percent, string stage1Label, string stage2Label,
-        decimal previous1, decimal previous2, decimal current1, decimal current2, int alignedUnits, int installedUnits)
+    public static ProgressClaimFigures Compute(decimal lpoQty, string unit, IReadOnlyList<Part> parts, int alignedUnits, int installedUnits)
     {
-        var (rate1, rate2) = StageRates(rate, stage1Percent);
-        var s1 = Stage(stage1Label, stage1Percent, rate1, lpoQty, previous1, current1);
-        var s2 = Stage(stage2Label, 100m - stage1Percent, rate2, lpoQty, previous2, current2);
-        var subTotal = s1.CurrentAmount + s2.CurrentAmount;
+        var stages = parts.Select(p => Stage(p, lpoQty)).ToList();
+        var subTotal = stages.Sum(s => s.CurrentAmount);
         var vat = Money(subTotal * VatRate);
-        return new(s1, s2, rate, s1.LpoAmount + s2.LpoAmount, s1.PaidAmount + s2.PaidAmount, s1.PendingAmount + s2.PendingAmount,
-            subTotal, vat, subTotal + vat, alignedUnits, installedUnits);
+        return new(stages[0], stages[1], parts.Sum(p => p.Rate), stages.Sum(s => s.LpoAmount), stages.Sum(s => s.PaidAmount),
+            stages.Sum(s => s.PendingAmount), subTotal, vat, subTotal + vat, alignedUnits, installedUnits,
+            stages.Count > 2 ? stages[2] : null, unit);
     }
 
-    /// <summary>The certified amount excluding VAT: each stage's certified m² at its rate.</summary>
-    public static decimal CertifiedAmount(decimal rate, decimal stage1Percent, decimal qty1, decimal qty2)
-    {
-        var (rate1, rate2) = StageRates(rate, stage1Percent);
-        return Money(qty1 * rate1) + Money(qty2 * rate2);
-    }
+    /// <summary>The certified amount excluding VAT: each stage's certified quantity at its rate.</summary>
+    public static decimal CertifiedAmount(IReadOnlyList<decimal> rates, params decimal[] quantities) =>
+        rates.Select((rate, i) => Money((i < quantities.Length ? quantities[i] : 0) * rate)).Sum();
 
-    private static ProgressStageFigures Stage(string label, decimal weight, decimal rate, decimal lpoQty, decimal previous, decimal current)
+    private static ProgressStageFigures Stage(Part p, decimal lpoQty)
     {
-        var lpoAmount = Money(lpoQty * rate);
-        var paid = Money(previous * rate);
-        var overall = previous + current;
-        return new(label, weight, rate, lpoQty, lpoAmount, paid, lpoAmount - paid, overall, previous, current, lpoQty - overall, Money(current * rate));
+        var lpoAmount = Money(lpoQty * p.Rate);
+        var paid = Money(p.Previous * p.Rate);
+        var overall = p.Previous + p.Current;
+        return new(p.Label, p.Weight, p.Rate, lpoQty, lpoAmount, paid, lpoAmount - paid, overall, p.Previous, p.Current, lpoQty - overall, Money(p.Current * p.Rate));
     }
 }

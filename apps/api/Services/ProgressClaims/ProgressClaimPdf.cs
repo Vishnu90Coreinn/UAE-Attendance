@@ -9,7 +9,7 @@ namespace HrPayroll.Api.Services;
 /// <summary>
 /// What a claim prints, as one PDF: the progress invoice (A4 landscape, laid out like the client's Excel cover page), the payment
 /// application (A4 portrait, the to-date / previous / this-claim amounts) and the BOQ annex (A4 portrait, the shutters counted in
-/// the claim). All print from the same figures, so their totals agree.
+/// the claim; on a running-metre LPO, the metres of each part floor by floor). All print from the same figures, so their totals agree.
 /// </summary>
 public sealed class ProgressClaimPdf
 {
@@ -30,7 +30,8 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         foreach (var text in new[] { p.CompanyName, p.CompanyMobile, p.CompanyEmail, p.CompanyAddress, p.CompanyTrn, p.SignerName, p.SignerTitle, p.Reviewer,
-                     p.ClientName, p.ProjectName, p.LpoNumber, p.SectionTitle, p.Scope, p.CompanySubtitle, p.ClientTrn, p.ClientAddress, claim.Figures.Stage1.Label, claim.Figures.Stage2.Label }
+                     p.ClientName, p.ProjectName, p.LpoNumber, p.SectionTitle, p.Scope, p.CompanySubtitle, p.ClientTrn, p.ClientAddress }
+                     .Concat(claim.Figures.Stages.Select(s => s.Label))
                      .Concat(claim.Lines.SelectMany(l => new[] { l.Floor, l.ItemCode })))
             PdfText.EnsurePrintable(text);
         try
@@ -71,6 +72,7 @@ public sealed class ProgressClaimPdf
     {
         var p = claim.Parties;
         var f = claim.Figures;
+        var metres = f.Unit == ProgressUnits.LinearMetre;
         var y = Letterhead(cv, p, logo, LRight, 566, "PROGRESS INVOICE", claim.Number, Badge(claim));
 
         // Claim details: two columns of label / value.
@@ -90,7 +92,7 @@ public sealed class ProgressClaimPdf
         cv.Text("Description", Left + 6, y - 21.5, 7.4, true, PdfStyle.White);
         for (var i = 0; i < Cols.Length; i++)
         {
-            var head = Heads[i];
+            var head = metres && i == 7 ? ["Current", "Claimed QTY", "(LM)"] : Heads[i];
             var first = y - headHeight / 2 + (head.Length - 1) * 4.5 - 2.5;
             for (var j = 0; j < head.Length; j++)
                 cv.RightText(head[j], Cols[i] - 4, first - j * 9, 7, true, PdfStyle.White);
@@ -102,9 +104,10 @@ public sealed class ProgressClaimPdf
         cv.Text(cv.Fit(p.SectionTitle, LRight - Left - 12, 7.6, true), Left + 6, y - 11, 7.6, true, PdfStyle.Teal);
         y -= 16;
 
-        foreach (var s in new[] { f.Stage1, f.Stage2 })
+        foreach (var s in f.Stages)
         {
-            var label = cv.Wrap($"{s.Label} (Weightage {Num0(s.Weight)}%)", DescRight - Left - 10, 7.6);
+            // Running-metre parts are priced in AED on the LPO, so they carry no percentage.
+            var label = cv.Wrap(metres ? s.Label : $"{s.Label} (Weightage {Num0(s.Weight)}%)", DescRight - Left - 10, 7.6);
             var height = Math.Max(22, label.Count * 9.5 + 10);
             for (var i = 0; i < label.Count; i++) cv.Text(label[i], Left + 6, y - 13 - i * 9.5, 7.6);
             var values = new[] { Num(s.Rate), Num(s.LpoQty), Num(s.LpoAmount), Num(s.PaidAmount), Num(s.PendingAmount),
@@ -120,7 +123,7 @@ public sealed class ProgressClaimPdf
 
         // Total row, as on the client's sheet: the rate and the LPO value, then the amount without VAT.
         cv.Fill(Left, y - 18, LRight - Left, 18, PdfStyle.Stripe);
-        cv.Text($"Total Cost: {Num0(f.TotalRate)} / Sqm", Left + 6, y - 12, 7.6, true);
+        cv.Text($"Total Cost: {Num0(f.TotalRate)} / {(metres ? "LM" : "Sqm")}", Left + 6, y - 12, 7.6, true);
         cv.RightText(Num(f.TotalRate), Cols[0] - 4, y - 12, 7.6, true);
         cv.RightText(Num(f.LpoAmount), Cols[2] - 4, y - 12, 7.6, true);
         const string withoutVat = "Total Amount without VAT";
@@ -271,20 +274,13 @@ public sealed class ProgressClaimPdf
 
     private static void DrawBoq(Func<PdfCanvas> newPage, ProgressClaimResponse claim, byte[]? logo)
     {
+        if (claim.Figures.Unit == ProgressUnits.LinearMetre) { DrawMetreBoq(newPage, claim, logo); return; }
         var p = claim.Parties;
         var f = claim.Figures;
         var cv = newPage();
         var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", "", Badge(claim));
 
-        // Title band, as on the client's sheet: the project, then the scope.
-        y -= 12;
-        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Panel);
-        Centre(cv, cv.Fit($"Project : {p.ProjectName}", PRight - Left - 12, 9, true), y - 12.5, 9, true);
-        y -= 18;
-        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.TealPale);
-        Centre(cv, cv.Fit(p.Scope, PRight - Left - 12, 9, true), y - 12.5, 9, true, PdfStyle.Teal);
-        y -= 18;
-        y = BoqHeader(cv, y);
+        y = BoqHeader(cv, BoqTitle(cv, p, y), BoqCols);
 
         // One row a shutter type, as the client asks: aligned and installed are not claimed apart, so they are never split into
         // two rows. QTY is the shutters of that type in the claim; the rate is the blended rate (the full rate when every shutter
@@ -304,7 +300,7 @@ public sealed class ProgressClaimPdf
         var units = 0;
         foreach (var (l, item, qty, rate, value) in rows)
         {
-            if (y < 70) { cv = newPage(); y = BoqHeader(cv, 806); floor = null; }
+            if (y < 70) { cv = newPage(); y = BoqHeader(cv, 806, BoqCols); floor = null; }
             amount += value;
             units += qty;
             var newFloor = !string.Equals(l.Floor, floor, StringComparison.OrdinalIgnoreCase);
@@ -332,6 +328,85 @@ public sealed class ProgressClaimPdf
             Left, y, 7.4, false, PdfStyle.Muted);
     }
 
+    /// <summary>The running-metre BOQ: for each floor, a row a part with the metres done, its rate and the amount.</summary>
+    private static readonly (string Head, double Right, bool Number)[] MetreCols =
+    [
+        ("SL No", 76, false), ("Floor", 150, false), ("Description", 360, false), ("QTY (LM)", 420, true), ("Unit Rate", 478, true), ("Total", PRight, true),
+    ];
+
+    private static void DrawMetreBoq(Func<PdfCanvas> newPage, ProgressClaimResponse claim, byte[]? logo)
+    {
+        var p = claim.Parties;
+        var f = claim.Figures;
+        var stages = f.Stages;
+        var cv = newPage();
+        var y = Letterhead(cv, p, logo, PRight, 808, "BOQ ANNEX", "", Badge(claim));
+        y = BoqHeader(cv, BoqTitle(cv, p, y), MetreCols);
+
+        // Each row is the part's running total less what the rows above came to, so the rows add up to the invoice to the fils.
+        var done = new decimal[stages.Count];
+        var sl = 0;
+        decimal amount = 0;
+        foreach (var line in claim.Lines.Where(l => l.Metres1 > 0 || l.Metres2 > 0 || l.Metres3 > 0))
+        {
+            var metres = new[] { line.Metres1, line.Metres2, line.Metres3 };
+            sl++;
+            var firstOfFloor = true;
+            for (var i = 0; i < stages.Count; i++)
+            {
+                if (metres[i] <= 0) continue;
+                var value = ProgressClaimCalculator.Money((done[i] + metres[i]) * stages[i].Rate) - ProgressClaimCalculator.Money(done[i] * stages[i].Rate);
+                done[i] += metres[i];
+                amount += value;
+                var label = cv.Wrap(stages[i].Label, MetreCols[2].Right - MetreCols[1].Right - 8, 7.6);
+                var height = Math.Max(1, label.Count) * 9.5 + 5.5;
+                if (y - height < 55) { cv = newPage(); y = BoqHeader(cv, 806, MetreCols); firstOfFloor = true; }
+                if (firstOfFloor)
+                {
+                    cv.Text(sl.ToString(CultureInfo.InvariantCulture), Left + 4, y - 10.5, 7.6);
+                    cv.Text(cv.Fit(FloorNumber(line.Floor), MetreCols[1].Right - MetreCols[0].Right - 8, 7.6, true), MetreCols[0].Right + 4, y - 10.5, 7.6, true);
+                }
+                for (var j = 0; j < label.Count; j++) cv.Text(label[j], MetreCols[1].Right + 4, y - 10.5 - j * 9.5, 7.6);
+                cv.RightText(Num(metres[i]), MetreCols[3].Right - 4, y - 10.5, 7.6);
+                cv.RightText(Num(stages[i].Rate), MetreCols[4].Right - 4, y - 10.5, 7.6);
+                cv.RightText(Num(value), MetreCols[5].Right - 4, y - 10.5, 7.6, true);
+                firstOfFloor = false;
+                y -= height;
+                cv.Rule(Left, PRight, y, 0.3, PdfStyle.Hairline);
+            }
+            cv.Rule(Left, PRight, y, 0.8, PdfStyle.TealPale);
+        }
+
+        // The parts cover the same metres, so their quantities are totalled one by one and only the money is added up.
+        if (y - 18 - stages.Count * 13 < 55) { cv = newPage(); y = 806; }
+        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Teal);
+        cv.Text("Total", Left + 4, y - 12.5, 8, true, PdfStyle.White);
+        cv.RightText(Num(amount), PRight - 4, y - 12.5, 7.8, true, PdfStyle.White);
+        y -= 18;
+        for (var i = 0; i < stages.Count; i++)
+        {
+            cv.Text(cv.Fit(stages[i].Label, 320, 7.6), MetreCols[1].Right + 4 - 74, y - 10, 7.6, false, PdfStyle.Muted);
+            cv.RightText($"{Num(done[i])} LM", MetreCols[4].Right - 4, y - 10, 7.6);
+            cv.RightText(Num(ProgressClaimCalculator.Money(done[i] * stages[i].Rate)), PRight - 4, y - 10, 7.6);
+            y -= 13;
+        }
+        y -= 18;
+        cv.Text($"The total equals the progress invoice's amount without VAT ({Num(f.SubTotal)} AED). Claim month {MonthName(claim.ClaimMonth)}.",
+            Left, y, 7.4, false, PdfStyle.Muted);
+    }
+
+    /// <summary>Title band, as on the client's sheet: the project, then the scope.</summary>
+    private static double BoqTitle(PdfCanvas cv, ProgressClaimParties p, double y)
+    {
+        y -= 12;
+        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Panel);
+        Centre(cv, cv.Fit($"Project : {p.ProjectName}", PRight - Left - 12, 9, true), y - 12.5, 9, true);
+        y -= 18;
+        cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.TealPale);
+        Centre(cv, cv.Fit(p.Scope, PRight - Left - 12, 9, true), y - 12.5, 9, true, PdfStyle.Teal);
+        return y - 18;
+    }
+
     /// <summary>"Floor 16" prints as "16" under the Floor heading, as on the client's sheet.</summary>
     private static string FloorNumber(string floor) =>
         floor.StartsWith("Floor ", StringComparison.OrdinalIgnoreCase) ? floor[6..].Trim() : floor;
@@ -339,11 +414,11 @@ public sealed class ProgressClaimPdf
     private static void Centre(PdfCanvas cv, string text, double baseline, double size, bool strong, PdfStyle.Rgb? color = null) =>
         cv.Text(text, (Left + PRight) / 2 - cv.Width(text, size, strong) / 2, baseline, size, strong, color);
 
-    private static double BoqHeader(PdfCanvas cv, double y)
+    private static double BoqHeader(PdfCanvas cv, double y, (string Head, double Right, bool Number)[] columns)
     {
         cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Teal);
         var left = Left;
-        foreach (var (head, right, number) in BoqCols)
+        foreach (var (head, right, number) in columns)
         {
             if (number) cv.RightText(head, right - 4, y - 12, 7.4, true, PdfStyle.White);
             else cv.Text(head, left + 4, y - 12, 7.4, true, PdfStyle.White);

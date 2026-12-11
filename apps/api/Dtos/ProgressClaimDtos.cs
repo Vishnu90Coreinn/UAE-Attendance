@@ -11,7 +11,9 @@ public sealed record ProgressLpoRequest(
     decimal? LpoQty, decimal? Rate, string? Stage1Label, decimal? Stage1Percent, string? Stage2Label,
     int? DefaultWidth, int? DefaultHeight, string? Reviewer, bool? IsActive, List<ProgressItemTypeRequest?>? ItemTypes,
     decimal? OpeningQty1 = null, decimal? OpeningQty2 = null, int? FirstNumber = null,
-    List<ProgressFloorSetupDto?>? Floors = null);
+    List<ProgressFloorSetupDto?>? Floors = null,
+    string? Unit = null, string? Stage3Label = null, decimal? PartRate1 = null, decimal? PartRate2 = null, decimal? PartRate3 = null,
+    decimal? OpeningQty3 = null);
 
 /// <summary>
 /// A floor whose whole alignment or installation was claimed before the app. <c>Shutters</c> is how many the floor has when it
@@ -31,7 +33,8 @@ public sealed record ProgressLpoResponse(
     decimal Rate1, decimal Rate2, int DefaultWidth, int DefaultHeight, string Reviewer, bool IsActive,
     IReadOnlyList<ProgressItemTypeResponse> ItemTypes, int ClaimCount, decimal CertifiedQty1, decimal CertifiedQty2,
     decimal CertifiedAmount, bool HasSubmittedClaims, int? OpenClaimId,
-    decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressFloorSetupDto> Floors);
+    decimal OpeningQty1, decimal OpeningQty2, int FirstNumber, IReadOnlyList<ProgressFloorSetupDto> Floors,
+    string Unit, string Stage3Label, decimal Rate3, decimal CertifiedQty3, decimal OpeningQty3);
 
 /// <summary>A floor of the LPO's project whose WIR is approved (with or without comments) in the latest Site Progress report.</summary>
 /// <summary>A WIR-approved floor, with the frames and shutters Site Progress counts on it: the most a claim can align and install there.</summary>
@@ -43,7 +46,9 @@ public sealed record ProgressFloorsResponse(string? ReportDate, IReadOnlyList<Pr
 
 public sealed record ProgressClaimCreateRequest(int? LpoId);
 
-public sealed record ProgressClaimLineRequest(string? Floor, string? ItemCode, int? AlignedQty, int? InstalledQty);
+/// <summary>Shutter LPOs send the item and its counts; running-metre LPOs send the floor and its metres a part.</summary>
+public sealed record ProgressClaimLineRequest(string? Floor, string? ItemCode, int? AlignedQty, int? InstalledQty,
+    decimal? Metres1 = null, decimal? Metres2 = null, decimal? Metres3 = null);
 
 /// <summary><c>ClaimMonth</c> is yyyy-MM.</summary>
 public sealed record ProgressClaimUpdateRequest(DateOnly? ClaimDate, string? ClaimMonth, List<ProgressClaimLineRequest?>? Lines);
@@ -51,21 +56,32 @@ public sealed record ProgressClaimUpdateRequest(DateOnly? ClaimDate, string? Cla
 /// <summary>An existing tax invoice to tie a certified claim to.</summary>
 public sealed record ProgressLinkInvoiceRequest(int? InvoiceId);
 
-public sealed record ProgressCertifyRequest(string? PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2);
+public sealed record ProgressCertifyRequest(string? PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2, decimal? CertifiedQty3 = null);
 
-public sealed record ProgressClaimLineResponse(string Floor, string ItemCode, int AlignedQty, int InstalledQty, int Width, int Height, decimal UnitArea);
+public sealed record ProgressClaimLineResponse(string Floor, string ItemCode, int AlignedQty, int InstalledQty, int Width, int Height, decimal UnitArea,
+    decimal Metres1, decimal Metres2, decimal Metres3);
 
-/// <summary>Shutters of one type on one floor claimed before this claim: on the earlier claims, or before the app.</summary>
-public sealed record ProgressEarlierCount(string Floor, string ItemCode, int Aligned, int Installed);
+/// <summary>
+/// What was claimed on a floor before this claim: shutters of one type (on the earlier claims, or before the app), or on a
+/// running-metre LPO the metres of each part (no item).
+/// </summary>
+public sealed record ProgressEarlierCount(string Floor, string ItemCode, int Aligned, int Installed,
+    decimal Metres1 = 0, decimal Metres2 = 0, decimal Metres3 = 0);
 
-/// <summary>One stage row of the progress invoice. Quantities are m², amounts AED excluding VAT.</summary>
+/// <summary>One stage or part row of the progress invoice. Quantities are in the LPO's unit, amounts AED excluding VAT.</summary>
 public sealed record ProgressStageFigures(
     string Label, decimal Weight, decimal Rate, decimal LpoQty, decimal LpoAmount, decimal PaidAmount, decimal PendingAmount,
     decimal OverallQty, decimal PreviousQty, decimal CurrentQty, decimal PendingQty, decimal CurrentAmount);
 
 public sealed record ProgressClaimFigures(
     ProgressStageFigures Stage1, ProgressStageFigures Stage2, decimal TotalRate, decimal LpoAmount, decimal PaidAmount,
-    decimal PendingAmount, decimal SubTotal, decimal Vat, decimal Total, int AlignedUnits, int InstalledUnits);
+    decimal PendingAmount, decimal SubTotal, decimal Vat, decimal Total, int AlignedUnits, int InstalledUnits,
+    ProgressStageFigures? Stage3 = null, string Unit = "SQM")
+{
+    /// <summary>The rows the invoice prints: two, or three on a running-metre LPO with a third part.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<ProgressStageFigures> Stages => Stage3 is null ? [Stage1, Stage2] : [Stage1, Stage2, Stage3];
+}
 
 /// <summary>Who and what the progress invoice prints in its header and signature block.</summary>
 public sealed record ProgressClaimParties(
@@ -86,7 +102,7 @@ public sealed record ProgressClaimParties(
 public sealed record ProgressClaimSummary(
     int Id, int LpoId, string Number, string Status, DateOnly ClaimDate, string ClaimMonth, decimal CurrentQty1, decimal CurrentQty2,
     decimal SubTotal, decimal Total, string PcRef, decimal? CertifiedQty1, decimal? CertifiedQty2, decimal? CertifiedAmount,
-    int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus);
+    int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus, decimal CurrentQty3 = 0, decimal? CertifiedQty3 = null);
 
 /// <summary>
 /// A claim with its BOQ lines and its progress invoice figures: worked out live for a draft, as frozen at submission after.
@@ -96,4 +112,4 @@ public sealed record ProgressClaimResponse(
     ProgressClaimFigures Figures, ProgressClaimParties Parties, DateTime? SubmittedUtc, string? SubmittedBy,
     string PcRef, DateOnly? CertifiedDate, decimal? CertifiedQty1, decimal? CertifiedQty2, decimal? CertifiedAmount,
     int? InvoiceId, string? InvoiceNumber, string? InvoiceStatus, string CreatedBy, DateTime UpdatedUtc,
-    IReadOnlyList<ProgressEarlierCount> Earlier, string? ReservedInvoiceNumber = null);
+    IReadOnlyList<ProgressEarlierCount> Earlier, string? ReservedInvoiceNumber = null, decimal? CertifiedQty3 = null);
