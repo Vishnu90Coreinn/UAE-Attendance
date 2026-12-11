@@ -26,6 +26,11 @@ public sealed class SiteProjectsController(SiteProgressService progress) : Contr
     [Authorize(Policy = Policies.ManagerOrAdmin)]
     public async Task<IActionResult> Update(int id, SiteProjectRequest request, CancellationToken ct) =>
         SiteProgressController.Map(this, await progress.UpdateProjectAsync(id, request, ct));
+
+    [HttpDelete("{id:int}")]
+    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
+        SiteProgressController.Map(this, await progress.DeleteProjectAsync(id, ct));
 }
 
 /// <summary>Daily progress reports. Supervisors and above enter them; HR and the rest read, print and export.</summary>
