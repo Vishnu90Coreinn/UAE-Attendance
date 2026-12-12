@@ -121,6 +121,46 @@ public class InvoiceReceivablesTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task AnInvoiceWithMixedVatTypes_ChargesVatOnTheStandardLineOnly_AndReportsEachType()
+    {
+        var token = await ManagerAsync();
+        var (sales0, vat0) = (await BalanceAsync(token, "4900"), await BalanceAsync(token, "2200"));
+        var created = await SendAsync(HttpMethod.Post, "/api/invoices", token, new
+        {
+            clientName = "Mixed Rate Client", invoiceDate = D(Today), dueDate = D(Today),
+            lines = new[]
+            {
+                new { description = "Treatment", quantity = 1m, rate = 1_000m, vatTreatment = "ZeroRated" },
+                new { description = "Oil", quantity = 2m, rate = 100m, vatTreatment = "Standard" },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.Status);
+        Assert.Equal("Mixed", created.Body.GetProperty("vatTreatment").GetString());
+        Assert.Equal(10m, created.Body.GetProperty("vatTotal").GetDecimal());
+        Assert.Equal(1_210m, created.Body.GetProperty("total").GetDecimal());
+        var id = created.Body.GetProperty("id").GetInt32();
+        var issued = await SendAsync(HttpMethod.Post, $"/api/invoices/{id}/issue", token, new { });
+        Assert.Equal(HttpStatusCode.OK, issued.Status);
+        var number = issued.Body.GetProperty("number").GetString();
+
+        Assert.Equal(sales0 + 1_200m, await BalanceAsync(token, "4900"));
+        Assert.Equal(vat0 + 10m, await BalanceAsync(token, "2200"));
+
+        var sales = (await SendAsync(HttpMethod.Get, $"/api/finance/reports/vat?from={D(Today)}&to={D(Today)}", token)).Body.GetProperty("sales");
+        (decimal Net, decimal Vat) Mine(string treatment)
+        {
+            var line = sales.EnumerateArray().Single(r => r.GetProperty("treatment").GetString() == treatment)
+                .GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("number").GetString() == number);
+            return (line.GetProperty("net").GetDecimal(), line.GetProperty("vat").GetDecimal());
+        }
+        Assert.Equal((1_000m, 0m), Mine("ZeroRated"));
+        Assert.Equal((200m, 10m), Mine("Standard"));
+
+        var pdf = await api.GetAsync($"/api/invoices/{id}/pdf", token);
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+    }
+
+    [Fact]
     public async Task ALockedMonth_RefusesIssuingAnInvoiceAndPayingIntoIt()
     {
         var token = await ManagerAsync();

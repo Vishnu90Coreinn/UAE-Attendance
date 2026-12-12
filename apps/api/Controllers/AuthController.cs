@@ -5,6 +5,7 @@ using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -13,7 +14,7 @@ namespace HrPayroll.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(AppDbContext db, AuthService authService, JwtTokenService tokenService) : ControllerBase
+public sealed class AuthController(AppDbContext db, AuthService authService, JwtTokenService tokenService, IOptions<InstallationOptions> installation) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -27,7 +28,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
             case LoginOutcome.Success:
                 var user = result.User!;
                 var (token, expiresUtc) = tokenService.CreateToken(user);
-                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
+                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, installation.Value, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
 
             case LoginOutcome.Locked:
                 return Failure(StatusCodes.Status423Locked, "Account temporarily locked. Try again later.");
@@ -53,7 +54,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
             return Unauthorized();
         }
 
-        return Ok(new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken)));
+        return Ok(new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, installation.Value, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken)));
     }
 
     [HttpPost("change-password")]
@@ -75,7 +76,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
                 // The change ended every earlier sign-in, this one included, so the person who made it is handed a new token to carry on with.
                 var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId.Value, cancellationToken);
                 var (token, expiresUtc) = tokenService.CreateToken(user);
-                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
+                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, installation.Value, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
 
             case ChangePasswordOutcome.Invalid:
                 var errors = result.Errors!.ToDictionary(e => e.Key, e => new[] { e.Value });

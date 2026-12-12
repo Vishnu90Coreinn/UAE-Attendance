@@ -2022,7 +2022,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                             t.HasCheckConstraint("CK_Invoices_Totals", "[SubTotal] >= 0 AND [VatTotal] >= 0 AND [Total] = [SubTotal] + [VatTotal]");
 
-                            t.HasCheckConstraint("CK_Invoices_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt') AND ([VatTreatment] = 'Standard' OR [VatTotal] = 0)");
+                            t.HasCheckConstraint("CK_Invoices_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt','Mixed') AND ([VatTreatment] IN ('Standard','Mixed') OR [VatTotal] = 0)");
                         });
                 });
 
@@ -2100,6 +2100,13 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
+                    b.Property<string>("VatTreatment")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Standard");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InvoiceId", "LineNo")
@@ -2108,6 +2115,8 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("InvoiceLines", t =>
                         {
                             t.HasCheckConstraint("CK_InvoiceLines_Amounts", "[Quantity] >= 0 AND [Rate] >= 0");
+
+                            t.HasCheckConstraint("CK_InvoiceLines_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt') AND ([VatTreatment] = 'Standard' OR [Vat] = 0)");
                         });
                 });
 

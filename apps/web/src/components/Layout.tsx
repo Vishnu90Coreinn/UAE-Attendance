@@ -2,7 +2,7 @@ import { BrandLogo } from "./BrandLogo";
 import { useEffect, useState } from "react";
 import { Bell, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { COMPANY_NAME, SHORT_NAME } from "../branding";
+import { installation } from "../branding";
 import { forgetDeviceOnSignOut } from "../push";
 import { getPayrollSettings, type PayrollSettings } from "../api/settings";
 import { can, FINANCE_VIEW_KEYS, roleLabel } from "../permissions";
@@ -55,12 +55,14 @@ export function Layout() {
     };
   }, []);
 
+  // The payroll settings hold the HR company name; a finance-only installation has no screen that sets it.
+  const shownName = (installation.financeOnly ? undefined : companySettings?.companyName) ?? installation.name;
   const tabs = user ? navItemsFor(user) : [];
   const { pathname } = useLocation();
   // Each screen names the browser tab, so tabs and history are told apart.
   useEffect(() => {
     const here = activeNavItem(tabs, pathname);
-    document.title = here ? `${here.label} · ${SHORT_NAME}` : `${SHORT_NAME} HR & Payroll`;
+    document.title = here ? `${here.label} · ${installation.shortName}` : `${installation.shortName} ${installation.financeOnly ? "Finance" : "HR & Payroll"}`;
   }, [pathname, tabs]);
   const attendanceSummary = useAttendanceSummary(can(user, "attendance.view", "dashboard.view"));
   // Managers see what is waiting for them; supervisors see what was sent back to them.
@@ -103,7 +105,7 @@ export function Layout() {
     return (
       <>
         <PhoneShell
-          companyName={companySettings?.companyName ?? COMPANY_NAME}
+          companyName={shownName}
           user={user}
           attendanceAttention={attendanceAttention}
           onChangePassword={() => setChangePasswordOpen(true)}
@@ -129,10 +131,10 @@ export function Layout() {
         <BrandLogo fallback="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
         <div className="min-w-0 max-w-[30rem] shrink">
           <h1 className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
-            {companySettings?.companyName ?? COMPANY_NAME}
+            {shownName}
           </h1>
           <p className="hidden truncate text-xs text-ink-500 sm:block">
-            {companySettings?.tagline ?? "Official HR & Payroll System"}
+            {installation.financeOnly ? "Finance & accounts" : (companySettings?.tagline ?? "Official HR & Payroll System")}
           </p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center px-2">
@@ -140,7 +142,7 @@ export function Layout() {
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1.5">
-            <Link
+            {!installation.financeOnly && <Link
               to={bell.to}
               aria-label={bell.label}
               title={bell.title}
@@ -152,7 +154,7 @@ export function Layout() {
                   {bell.count}
                 </span>
               )}
-            </Link>
+            </Link>}
             <p className="sr-only">{`Logged in as ${user.username} (${roleLabel(user.role)})`}</p>
             <AccountMenu user={user} onChangePassword={() => setChangePasswordOpen(true)} onSignOut={handleSignOut} />
           </div>

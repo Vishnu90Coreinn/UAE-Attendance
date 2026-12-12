@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { installation } from "../../branding";
 import { Loader2, Plus, Save, Trash2, X } from "lucide-react";
-import { createInvoice, listInvoiceClients, updateInvoice, type Invoice, type InvoiceClient, type InvoiceInput, type InvoiceVatTreatment } from "../../api/invoices";
+import { createInvoice, listInvoiceClients, updateInvoice, type Invoice, type InvoiceClient, type InvoiceInput, type InvoiceVatSummary, type InvoiceVatTreatment } from "../../api/invoices";
 import { getDocumentSettings } from "../../api/documentSettings";
 import { TextField } from "../../components/TextField";
 import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import { Button, Card, IconButton, Input, Select, Textarea, Table, TableScroll, THead, Th, TRow, Td } from "../../ui";
 import { errorMessage, fieldErrors, todayInDubai } from "./invoiceUi";
-import { formatMoney, invoiceTotals, lineAmounts, VAT_TYPES } from "./invoiceMath";
+import { formatMoney, invoiceTotals, LINE_VAT_OPTIONS, LINE_VAT_TYPES, lineAmounts, VAT_TYPES } from "./invoiceMath";
 
 interface LineDraft {
   description: string;
   quantity: string;
   rate: string;
+  /** Used only while the invoice is set to "Choose per line". */
+  vatTreatment: InvoiceVatTreatment;
 }
 
 interface Props {
@@ -48,10 +51,12 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
   const notes = enteredNotes ?? originalNotes;
   const [lines, setLines] = useState<LineDraft[]>(
     invoice
-      ? invoice.lines.map((l) => ({ description: l.description, quantity: String(l.quantity), rate: String(l.rate) }))
-      : [{ description: "", quantity: "1", rate: "0" }],
+      ? invoice.lines.map((l) => ({ description: l.description, quantity: String(l.quantity), rate: String(l.rate), vatTreatment: l.vatTreatment ?? "Standard" }))
+      : [{ description: "", quantity: "1", rate: "0", vatTreatment: "Standard" }],
   );
-  const [vatTreatment, setVatTreatment] = useState<InvoiceVatTreatment>(invoice?.vatTreatment ?? "Standard");
+  const [vatTreatment, setVatTreatment] = useState<InvoiceVatSummary>(invoice?.vatTreatment ?? "Standard");
+  const perLine = vatTreatment === "Mixed";
+  const lineVat = (line: LineDraft): InvoiceVatTreatment => (vatTreatment === "Mixed" ? line.vatTreatment : vatTreatment);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -90,13 +95,19 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
     const amounts = lines.map((l) => {
       const q = Number(l.quantity);
       const r = Number(l.rate);
-      return Number.isFinite(q) && Number.isFinite(r) ? lineAmounts(q, r, vatTreatment) : { taxable: 0, vat: 0, amount: 0 };
+      return Number.isFinite(q) && Number.isFinite(r) ? lineAmounts(q, r, vatTreatment === "Mixed" ? l.vatTreatment : vatTreatment) : { taxable: 0, vat: 0, amount: 0 };
     });
     return { amounts, ...invoiceTotals(amounts) };
   }, [lines, vatTreatment]);
 
   function updateLine(index: number, patch: Partial<LineDraft>) {
     setLines((current) => current.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+  }
+
+  function chooseVat(next: InvoiceVatSummary) {
+    // Going per line starts every line from the type the whole invoice had.
+    if (next === "Mixed" && vatTreatment !== "Mixed") setLines((current) => current.map((l) => ({ ...l, vatTreatment })));
+    setVatTreatment(next);
   }
 
   function validate(): Record<string, string> {
@@ -122,8 +133,9 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
     if (Object.keys(found).length > 0) return;
     const body: InvoiceInput = {
       clientId: clientChoice === MANUAL ? null : Number(clientChoice),
-      clientName, clientTrn, clientAddress, invoiceDate, dueDate, paymentTerms, lpoRef, pcRef, project, scope, notes, vatTreatment,
-      lines: lines.map((l) => ({ description: l.description, quantity: Number(l.quantity), rate: Number(l.rate) })),
+      clientName, clientTrn, clientAddress, invoiceDate, dueDate, paymentTerms, lpoRef, pcRef, project, scope, notes,
+      vatTreatment: vatTreatment === "Mixed" ? undefined : vatTreatment,
+      lines: lines.map((l) => ({ description: l.description, quantity: Number(l.quantity), rate: Number(l.rate), ...(perLine ? { vatTreatment: lineVat(l) } : {}) })),
     };
     setPending(true);
     try {
@@ -176,22 +188,22 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
         <TextField label="Invoice date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} error={errors.invoiceDate} />
         <TextField label="Due date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} error={errors.dueDate} />
         <TextField label="Payment terms" value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} error={errors.paymentTerms} maxLength={40} />
-        <TextField label="LPO reference" value={lpoRef} onChange={(e) => setLpoRef(e.target.value)} error={errors.lpoRef} maxLength={80} />
-        <TextField label="PC reference" value={pcRef} onChange={(e) => setPcRef(e.target.value)} error={errors.pcRef} maxLength={80} />
-        <TextField label="Project" value={project} onChange={(e) => setProject(e.target.value)} error={errors.project} maxLength={120} />
-        <TextField label="Scope" value={scope} onChange={(e) => setScope(e.target.value)} error={errors.scope} maxLength={120} />
+        {installation.jobReferences && <TextField label="LPO reference" value={lpoRef} onChange={(e) => setLpoRef(e.target.value)} error={errors.lpoRef} maxLength={80} />}
+        {installation.jobReferences && <TextField label="PC reference" value={pcRef} onChange={(e) => setPcRef(e.target.value)} error={errors.pcRef} maxLength={80} />}
+        {installation.jobReferences && <TextField label="Project" value={project} onChange={(e) => setProject(e.target.value)} error={errors.project} maxLength={120} />}
+        {installation.jobReferences && <TextField label="Scope" value={scope} onChange={(e) => setScope(e.target.value)} error={errors.scope} maxLength={120} />}
       </Card>
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-base font-semibold text-ink-900">Lines</h3>
-          <Button variant="secondary" size="sm" icon={Plus} onClick={() => setLines((c) => [...c, { description: "", quantity: "1", rate: "0" }])}>
+          <Button variant="secondary" size="sm" icon={Plus} onClick={() => setLines((c) => [...c, { description: "", quantity: "1", rate: "0", vatTreatment: "Standard" }])}>
             Add line
           </Button>
         </div>
         {errors.lines && <p role="alert" className="mt-2 text-sm text-danger">{errors.lines}</p>}
         <div className="mt-3 max-w-xs">
-          <Select label="VAT" hint="Applies to every line on this invoice." value={vatTreatment} onChange={(e) => setVatTreatment(e.target.value as InvoiceVatTreatment)} error={errors.vatTreatment}>
+          <Select label="VAT" hint={perLine ? "Choose the type on each line." : "Applies to every line on this invoice."} value={vatTreatment} onChange={(e) => chooseVat(e.target.value as InvoiceVatSummary)} error={errors.vatTreatment}>
             {Object.entries(VAT_TYPES).map(([value, type]) => (
               <option key={value} value={value}>
                 {type.option}
@@ -200,13 +212,14 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
           </Select>
         </div>
         <TableScroll className="mt-3">
-          <Table className="min-w-[720px]">
+          <Table className={perLine ? "min-w-[860px]" : "min-w-[720px]"}>
             <caption className="sr-only">Invoice lines</caption>
             <THead>
               <TRow className="hover:bg-transparent">
                 <Th className="w-[38%]">Description</Th>
-                <Th align="right" className="w-24">Area</Th>
+                <Th align="right" className="w-24">{installation.quantityLabel}</Th>
                 <Th align="right" className="w-28">Rate (AED)</Th>
+                {perLine && <Th className="w-40">VAT type</Th>}
                 <Th align="right">{VAT_TYPES[vatTreatment].column}</Th>
                 <Th align="right">Amount</Th>
                 <Th className="w-12"><span className="sr-only">Remove</span></Th>
@@ -216,14 +229,25 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
               {lines.map((line, i) => (
                 <TRow key={i} className="align-top">
                   <Td>
-                    <TextField hideLabel label={`Description, line ${i + 1}`} placeholder="e.g. Supply and install 12 mm tempered glass" value={line.description} onChange={(e) => updateLine(i, { description: e.target.value })} error={errors[`lines[${i}].description`]} maxLength={500} />
+                    <TextField hideLabel label={`Description, line ${i + 1}`} placeholder={installation.jobReferences ? "e.g. Supply and install 12 mm tempered glass" : "e.g. Consultation"} value={line.description} onChange={(e) => updateLine(i, { description: e.target.value })} error={errors[`lines[${i}].description`]} maxLength={500} />
                   </Td>
                   <Td>
-                    <TextField hideLabel label={`Area, line ${i + 1}`} inputMode="decimal" value={line.quantity} onChange={(e) => updateLine(i, { quantity: e.target.value })} error={errors[`lines[${i}].quantity`]} />
+                    <TextField hideLabel label={`${installation.quantityLabel}, line ${i + 1}`} inputMode="decimal" value={line.quantity} onChange={(e) => updateLine(i, { quantity: e.target.value })} error={errors[`lines[${i}].quantity`]} />
                   </Td>
                   <Td>
                     <TextField hideLabel label={`Rate, line ${i + 1}`} inputMode="decimal" value={line.rate} onChange={(e) => updateLine(i, { rate: e.target.value })} error={errors[`lines[${i}].rate`]} />
                   </Td>
+                  {perLine && (
+                    <Td>
+                      <Select hideLabel label={`VAT type, line ${i + 1}`} value={line.vatTreatment} onChange={(e) => updateLine(i, { vatTreatment: e.target.value as InvoiceVatTreatment })} error={errors[`lines[${i}].vatTreatment`]}>
+                        {LINE_VAT_TYPES.map((value) => (
+                          <option key={value} value={value}>
+                            {LINE_VAT_OPTIONS[value]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Td>
+                  )}
                   <Td numeric className="pt-5 text-ink-600">{formatMoney(preview.amounts[i].vat)}</Td>
                   <Td numeric className="pt-5 font-semibold text-ink-900">{formatMoney(preview.amounts[i].amount)}</Td>
                   <Td className="pt-3">
