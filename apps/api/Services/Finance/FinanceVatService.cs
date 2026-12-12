@@ -31,13 +31,8 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
         var list = entries.ToList();
         // Tax invoices carry their VAT from the day they are issued (the tax point), whether or not they have been paid. A payment on one adds nothing here.
         var types = await db.FinTaxTypes.AsNoTracking().OrderBy(t => t.SortOrder).ToListAsync(ct);
-        // One row for each VAT type on the invoice, so a mixed invoice is reported under each of them.
-        foreach (var i in await db.InvoiceLines.AsNoTracking()
-            .Where(l => l.Invoice.Status == InvoiceStatuses.Issued && l.Invoice.InvoiceDate >= start && l.Invoice.InvoiceDate <= end)
-            .GroupBy(l => new { l.InvoiceId, l.Invoice.Number, l.Invoice.InvoiceDate, l.Invoice.ClientName, l.VatTreatment })
-            .Select(g => new { g.Key.InvoiceId, g.Key.Number, g.Key.InvoiceDate, g.Key.ClientName, g.Key.VatTreatment, Total = g.Sum(l => l.Amount), Vat = g.Sum(l => l.Vat) })
-            .ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.Vat, RecoverableTaxPercent = 100m, Source = "Invoice", Id = i.InvoiceId, Number = i.Number ?? "", Date = i.InvoiceDate, Party = i.ClientName });
+        foreach (var i in await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued && i.InvoiceDate >= start && i.InvoiceDate <= end).Select(i => new { i.Total, i.VatTotal, i.VatTreatment, i.Id, i.Number, i.InvoiceDate, i.ClientName }).ToListAsync(ct))
+            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.VatTotal, RecoverableTaxPercent = 100m, Source = "Invoice", i.Id, Number = i.Number ?? "", Date = i.InvoiceDate, Party = i.ClientName });
         // Supplier bills carry their VAT from the bill date, whether or not they have been paid. A payment on one adds nothing here.
         foreach (var b in await db.FinBills.AsNoTracking().Where(b => b.Status == FinBillStatuses.Open && b.BillDate >= start && b.BillDate <= end).Select(b => new { b.TaxTypeId, b.Total, b.TaxAmount, b.RecoverableTaxPercent, b.Id, b.BillNo, b.BillDate, b.SupplierName }).ToListAsync(ct))
             list.Add(new { Kind = FinEntryKinds.Expense, b.TaxTypeId, Amount = b.Total, b.TaxAmount, b.RecoverableTaxPercent, Source = "Bill", b.Id, Number = b.BillNo, Date = b.BillDate, Party = b.SupplierName });

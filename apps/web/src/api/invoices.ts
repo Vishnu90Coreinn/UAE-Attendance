@@ -4,16 +4,13 @@ export type InvoiceStatus = "Draft" | "Issued" | "Cancelled";
 /** What the list shows: the stored status refined by payments. Overdue is a separate flag. */
 export type InvoiceDisplayStatus = "Draft" | "Issued" | "PartPaid" | "Paid" | "Cancelled";
 export type InvoiceStatusFilter = InvoiceDisplayStatus | "Overdue";
+/** One VAT type for the whole invoice. */
 export type InvoiceVatTreatment = "Standard" | "ZeroRated" | "Exempt";
-/** What an invoice carries as a whole: the type its lines share, or "Mixed". */
-export type InvoiceVatSummary = InvoiceVatTreatment | "Mixed";
 
 export interface InvoiceLineInput {
   description: string;
   quantity: number;
   rate: number;
-  /** Left out, the line takes the invoice's VAT type. */
-  vatTreatment?: InvoiceVatTreatment;
 }
 
 export interface InvoiceInput {
@@ -70,8 +67,7 @@ export interface InvoiceCompany {
   hasSeal?: boolean;
 }
 
-export interface Invoice extends Omit<InvoiceInput, "lines" | "vatTreatment"> {
-  vatTreatment?: InvoiceVatSummary;
+export interface Invoice extends Omit<InvoiceInput, "lines"> {
   id: number;
   number: string | null;
   status: InvoiceStatus;

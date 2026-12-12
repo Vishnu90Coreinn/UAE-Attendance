@@ -20,7 +20,6 @@ GET /api/audit/summary                                      -           yes     
 POST /api/auth/change-password                              -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/auth/login                                        yes         yes         yes         yes         yes         yes         yes         yes         yes         yes
 GET /api/auth/me                                            -           yes         yes         yes         yes         yes         yes         yes         yes         yes
-GET /api/branding                                           yes         yes         yes         yes         yes         yes         -           yes         yes         -
 GET /api/branding/logo                                      yes         yes         yes         yes         yes         yes         -           yes         yes         -
 GET /api/certificate-requests                               -           yes         yes         yes         yes         yes         -           yes         yes         -
 POST /api/certificate-requests                              -           yes         yes         yes         -           -           -           yes         -           -

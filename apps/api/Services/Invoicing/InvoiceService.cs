@@ -120,7 +120,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
             SubTotal = source.SubTotal, VatTotal = source.VatTotal, Total = source.Total, CreatedBy = Actor, CreatedUtc = Now, UpdatedUtc = Now,
             Lines = source.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLine
             {
-                LineNo = l.LineNo, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable, Vat = l.Vat, Amount = l.Amount, VatTreatment = l.VatTreatment,
+                LineNo = l.LineNo, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable, Vat = l.Vat, Amount = l.Amount,
             }).ToList(),
         };
         db.Invoices.Add(copy);
@@ -313,8 +313,8 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
 
     private sealed record Built(
         int? ClientId, string ClientName, string ClientTrn, string ClientAddress, DateOnly InvoiceDate, DateOnly DueDate,
-        string PaymentTerms, string LpoRef, string PcRef, string Project, string Scope, string Notes,
-        List<(string Description, decimal Quantity, decimal Rate, decimal Taxable, decimal Vat, decimal Amount, string VatTreatment)> Lines);
+        string PaymentTerms, string LpoRef, string PcRef, string Project, string Scope, string Notes, string VatTreatment,
+        List<(string Description, decimal Quantity, decimal Rate, decimal Taxable, decimal Vat, decimal Amount)> Lines);
 
     private async Task<(Built? Built, Dictionary<string, string[]> Errors)> BuildAsync(InvoiceRequest r, DocumentSettings settings, string currentVatTreatment, CancellationToken ct)
     {
@@ -349,11 +349,10 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         if (scope.Length > 120) errors["scope"] = ["Scope must be 120 characters or fewer."];
         if (notes.Length > 300) errors["notes"] = ["Notes must be 300 characters or fewer."];
 
-        if (r.VatTreatment is not null && !InvoiceCalculator.Treatments.Contains(r.VatTreatment)) errors["vatTreatment"] = ["Choose a VAT type from the list."];
-        // A draft whose lines differ has no single type to fall back on, so a line that names none is standard rated.
-        var fallback = r.VatTreatment ?? (currentVatTreatment == InvoiceCalculator.Mixed ? FinTaxTreatments.Standard : currentVatTreatment);
+        var vatTreatment = r.VatTreatment ?? currentVatTreatment;
+        if (!InvoiceCalculator.Treatments.Contains(vatTreatment)) errors["vatTreatment"] = ["Choose a VAT type from the list."];
 
-        var lines = new List<(string, decimal, decimal, decimal, decimal, decimal, string)>();
+        var lines = new List<(string, decimal, decimal, decimal, decimal, decimal)>();
         var requested = r.Lines ?? [];
         if (requested.Count == 0) errors["lines"] = ["Add at least one line."];
         else if (requested.Count > MaxLines) errors["lines"] = [$"An invoice can have at most {MaxLines} lines."];
@@ -367,20 +366,18 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
                 else if (description.Length > 500) errors[$"lines[{i}].description"] = ["Description must be 500 characters or fewer."];
                 var ok = true;
                 if (line?.Quantity is null || line.Quantity < 0 || line.Quantity > MaxAmount || decimal.Round(line.Quantity.Value, 2) != line.Quantity.Value)
-                { errors[$"lines[{i}].quantity"] = ["Enter a quantity of 0 or more with at most 2 decimal places."]; ok = false; }
+                { errors[$"lines[{i}].quantity"] = ["Enter an area of 0 or more with at most 2 decimal places."]; ok = false; }
                 if (line?.Rate is null || line.Rate < 0 || line.Rate > MaxAmount || decimal.Round(line.Rate.Value, 2) != line.Rate.Value)
                 { errors[$"lines[{i}].rate"] = ["Enter a rate of 0 or more with at most 2 decimal places."]; ok = false; }
-                var treatment = line?.VatTreatment ?? fallback;
-                if (!InvoiceCalculator.Treatments.Contains(treatment)) { errors[$"lines[{i}].vatTreatment"] = ["Choose a VAT type from the list."]; ok = false; }
                 if (!ok) continue;
-                var (taxable, vat, amount) = InvoiceCalculator.Line(line!.Quantity!.Value, line.Rate!.Value, treatment);
+                var (taxable, vat, amount) = InvoiceCalculator.Line(line!.Quantity!.Value, line.Rate!.Value, vatTreatment);
                 if (amount > MaxTotal) { errors[$"lines[{i}].rate"] = ["This line is too large."]; continue; }
-                lines.Add((description, line.Quantity.Value, line.Rate.Value, taxable, vat, amount, treatment));
+                lines.Add((description, line.Quantity.Value, line.Rate.Value, taxable, vat, amount));
             }
             if (errors.Count == 0 && lines.Sum(l => l.Item6) > MaxTotal) errors["lines"] = ["The invoice total is too large."];
         }
         if (errors.Count > 0) return (null, errors);
-        return (new Built(r.ClientId, clientName, clientTrn, clientAddress, r.InvoiceDate!.Value, r.DueDate!.Value, terms, lpo, pc, project, scope, notes, lines), errors);
+        return (new Built(r.ClientId, clientName, clientTrn, clientAddress, r.InvoiceDate!.Value, r.DueDate!.Value, terms, lpo, pc, project, scope, notes, vatTreatment, lines), errors);
     }
 
     /// <summary>
@@ -411,10 +408,10 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         invoice.ClientId = b.ClientId; invoice.ClientName = b.ClientName; invoice.ClientTrn = b.ClientTrn; invoice.ClientAddress = b.ClientAddress;
         invoice.InvoiceDate = b.InvoiceDate; invoice.DueDate = b.DueDate; invoice.PaymentTerms = b.PaymentTerms;
         invoice.LpoRef = b.LpoRef; invoice.PcRef = b.PcRef; invoice.Project = b.Project; invoice.Scope = b.Scope; invoice.Notes = b.Notes;
-        invoice.VatTreatment = InvoiceCalculator.Summarise(b.Lines.Select(l => l.VatTreatment));
+        invoice.VatTreatment = b.VatTreatment;
         var n = 0;
         foreach (var l in b.Lines)
-            invoice.Lines.Add(new InvoiceLine { LineNo = ++n, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable, Vat = l.Vat, Amount = l.Amount, VatTreatment = l.VatTreatment });
+            invoice.Lines.Add(new InvoiceLine { LineNo = ++n, Description = l.Description, Quantity = l.Quantity, Rate = l.Rate, Taxable = l.Taxable, Vat = l.Vat, Amount = l.Amount });
         var (sub, vat, total) = InvoiceCalculator.Totals(b.Lines.Select(l => (l.Taxable, l.Vat, l.Amount)));
         invoice.SubTotal = sub; invoice.VatTotal = vat; invoice.Total = total;
         invoice.UpdatedUtc = Now;
@@ -495,7 +492,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         return new InvoiceResponse(
             i.Id, i.Number, i.Status, DisplayStatus(i.Status, i.Total, paid), IsOverdue(i.Status, i.Total, paid, i.DueDate),
             i.ClientId, i.ClientName, i.ClientTrn, i.ClientAddress, i.InvoiceDate, i.DueDate, i.PaymentTerms, i.LpoRef, i.Project, i.Scope, i.Notes,
-            i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineResponse(l.LineNo, l.Description, l.Quantity, l.Rate, l.Taxable, l.Vat, l.Amount, l.VatTreatment)).ToList(),
+            i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineResponse(l.LineNo, l.Description, l.Quantity, l.Rate, l.Taxable, l.Vat, l.Amount)).ToList(),
             i.Payments.OrderBy(p => p.PaidDate).ThenBy(p => p.Id).Select(p => new InvoicePaymentResponse(p.Id, p.PaidDate, p.Amount, p.Method, p.Reference, p.RecordedBy, p.FinEntryId != null)).ToList(),
             i.SubTotal, i.VatTotal, i.Total, paid, i.Status == InvoiceStatuses.Issued ? i.Total - paid : 0m, AmountInWords.Aed(i.Total),
             live, i.CreatedBy, i.IssuedUtc, i.IssuedBy, i.CancelledUtc, i.CancelReason, i.PcRef, i.VatTreatment);

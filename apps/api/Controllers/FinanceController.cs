@@ -33,9 +33,9 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
 
     [HttpGet("import/{kind}/template")]
     [RequirePermission(Permissions.Finance.ExpensesView, Permissions.Finance.IncomeView)]
-    public async Task<IActionResult> ImportTemplate(string kind, CancellationToken ct) =>
+    public IActionResult ImportTemplate(string kind) =>
         ImportKind(kind) is { } k
-            ? File(await imports.TemplateAsync(k, ct), AttendanceExportService.ExcelType, $"{(k == FinEntryKinds.Income ? "Income" : "Expenses")}_import_template.xlsx")
+            ? File(FinanceImportService.Template(k), AttendanceExportService.ExcelType, $"{(k == FinEntryKinds.Income ? "Income" : "Expenses")}_import_template.xlsx")
             : Problem(statusCode: 404, title: "Import expenses or income.");
 
     /// <summary>Checks an uploaded Excel file row by row; with <c>commit=true</c> it also saves every good row, or none if any row is wrong.</summary>

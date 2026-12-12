@@ -91,7 +91,7 @@ public sealed class Invoice
     public string Scope { get; set; } = "";
     public string Notes { get; set; } = "";
 
-    /// <summary>The VAT type every line shares, or "Mixed" when the lines differ.</summary>
+    /// <summary>One VAT type for the whole invoice; a <see cref="FinTaxTreatments"/> value from InvoiceCalculator.Treatments.</summary>
     public string VatTreatment { get; set; } = FinTaxTreatments.Standard;
     public decimal SubTotal { get; set; }
     public decimal VatTotal { get; set; }
@@ -123,9 +123,6 @@ public sealed class InvoiceLine
     public decimal Taxable { get; set; }
     public decimal Vat { get; set; }
     public decimal Amount { get; set; }
-
-    /// <summary>A <see cref="FinTaxTreatments"/> value from InvoiceCalculator.Treatments.</summary>
-    public string VatTreatment { get; set; } = FinTaxTreatments.Standard;
 }
 
 public sealed class InvoicePayment

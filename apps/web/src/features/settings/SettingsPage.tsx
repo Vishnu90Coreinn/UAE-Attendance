@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { installation } from "../../branding";
 import { Card, CardHeader, LoadingState, PageHeader, sectionLinkClass, sectionNavClass } from "../../ui";
 import { Loader2, Save, TriangleAlert } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
@@ -228,15 +227,15 @@ export function SettingsPage() {
 
   return (
     <section>
-      <PageHeader title="Settings" description={installation.financeOnly ? "Company details printed on your invoices and vouchers." : "Company details, payroll rates, documents and office staff attendance."} />
-      {!installation.financeOnly && <SectionNav showStaff={staffSettings} />}
+      <PageHeader title="Settings" description="Company details, payroll rates, documents and office staff attendance." />
+      <SectionNav showStaff={staffSettings} />
 
-      {!installation.financeOnly && load.status === "loading" && (
+      {load.status === "loading" && (
         <LoadingState label="Loading settings..." rows={4} />
       )}
-      {!installation.financeOnly && load.status === "error" && <LoadError message={load.message} onRetry={retry} />}
+      {load.status === "error" && <LoadError message={load.message} onRetry={retry} />}
 
-      {!installation.financeOnly && load.status === "ready" && values && (
+      {load.status === "ready" && values && (
         <>
           <SuccessRegion message={success} />
           <form

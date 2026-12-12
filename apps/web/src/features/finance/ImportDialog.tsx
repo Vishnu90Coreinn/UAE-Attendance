@@ -72,7 +72,7 @@ export function ImportDialog({ kind, variant, onClose, onImported }: ImportDialo
           One row per {noun}. Use the template and keep the original transaction number in <strong>Source ID</strong> so retries can recognise it. Categories and accounts must already exist with the same names. Imported rows have no receipt.
         </p>
         <p className="text-sm text-ink-700">
-          In the <strong>VAT treatment</strong> column choose <strong>No VAT</strong> or <strong>With VAT</strong>. For With VAT rows, also pick the <strong>VAT type</strong>, say whether the amount already includes VAT (<strong>Amount includes VAT</strong>, Yes or No), and for expenses the <strong>VAT recovery %</strong> (empty means 100).
+          This workbook accepts transactions with no reportable VAT. Enter <strong>No VAT</strong> in the VAT treatment column. Use the regular entry form for transactions that require VAT reporting.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" icon={Download} onClick={() => void template()}>Download the template</Button>
