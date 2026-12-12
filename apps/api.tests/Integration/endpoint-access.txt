@@ -194,6 +194,7 @@ POST /api/progress-claims/{id}/submit                       -           yes     
 POST /api/progress-claims/{id}/tax-invoice                  -           yes         yes         -           -           -           -           -           -           -
 GET /api/progress-lpos                                      -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/progress-lpos                                     -           yes         yes         -           -           -           -           -           -           -
+DELETE /api/progress-lpos/{id}                              -           yes         yes         -           -           -           -           -           -           -
 GET /api/progress-lpos/{id}                                 -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/progress-lpos/{id}                                 -           yes         yes         -           -           -           -           -           -           -
 GET /api/progress-lpos/{id}/claims                          -           yes         yes         -           yes         yes         -           -           yes         -
