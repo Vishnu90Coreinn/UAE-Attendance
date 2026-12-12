@@ -26,7 +26,14 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
     private static string[] Headers(string kind) => ["Date", kind == FinEntryKinds.Income ? "Received from" : "Paid to", "Category", "Account", "Amount", "Reference", "Notes", "Source ID", "VAT treatment", "VAT type", "Amount includes VAT", "VAT recovery %"];
 
     /// <summary>An empty sheet with the right columns and one example row, so the person filling it in sees what is expected.</summary>
-    public static byte[] Template(string kind)
+    public async Task<byte[]> TemplateAsync(string kind, CancellationToken ct)
+    {
+        var vatTypes = await db.FinTaxTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.SortOrder).Select(t => t.Name).ToListAsync(ct);
+        return Template(kind, vatTypes);
+    }
+
+    /// <summary>The template, with the active VAT type names as a dropdown on the VAT type column.</summary>
+    public static byte[] Template(string kind, IReadOnlyList<string> vatTypes)
     {
         using var book = new XLWorkbook();
         var sheet = book.Worksheets.Add(kind == FinEntryKinds.Income ? "Income" : "Expenses");
@@ -48,6 +55,19 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
         sheet.Cell(2, 9).Value = "No VAT";
         // Pick from the list: the sheet only offers the values the import understands.
         sheet.Range(2, 9, 1000, 9).CreateDataValidation().List("\"No VAT,With VAT\"", true);
+        if (vatTypes.Count > 0)
+        {
+            // The names live on their own sheet, so the dropdown always matches the VAT types set up in the app.
+            var lists = book.Worksheets.Add("Lists");
+            lists.Cell(1, 1).Value = "VAT types";
+            lists.Cell(1, 1).Style.Font.Bold = true;
+            for (var i = 0; i < vatTypes.Count; i++) lists.Cell(i + 2, 1).Value = vatTypes[i];
+            lists.Column(1).AdjustToContents();
+            var validation = sheet.Range(2, 10, 1000, 10).CreateDataValidation();
+            validation.List(lists.Range(2, 1, vatTypes.Count + 1, 1), true);
+            validation.IgnoreBlanks = true;
+        }
+
         sheet.Range(2, 11, 1000, 11).CreateDataValidation().List("\"Yes,No\"", true);
         sheet.Cell(1, 10).CreateComment().AddText("Only for With VAT rows. Use the name of a VAT type exactly as it appears in the entry form, for example Standard rated 5%. Left empty, the single standard rated type is used.");
         sheet.Cell(1, 11).CreateComment().AddText("Only for With VAT rows. Yes: the Amount already contains the VAT. No: VAT is added on top of the Amount. Left empty means Yes.");
