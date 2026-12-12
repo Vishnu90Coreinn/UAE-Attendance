@@ -1,5 +1,4 @@
 import { CalendarCheck, FileText, Landmark, Receipt, Users, Wallet, type LucideIcon } from "lucide-react";
-import { installation } from "../../branding";
 import type { CSSProperties } from "react";
 
 interface Floor {
@@ -29,6 +28,8 @@ const BLOCKS: { name: string; accent: string; floors: Floor[] }[] = [
   },
 ];
 
+const FLOOR_COUNT = BLOCKS.reduce((count, block) => count + block.floors.length, 0);
+
 /** A delay for the CSS entrance animations. */
 export function delay(ms: number): CSSProperties {
   return { "--delay": `${ms}ms` } as CSSProperties;
@@ -38,8 +39,8 @@ export function delay(ms: number): CSSProperties {
  * Two panes to one side of a floor's name. Which are lit is fixed, so the tower looks the same every visit; more are
  * lit, and brighter, on the finance floors, which are also the last to come on.
  */
-function Windows({ level, floors, side }: { level: number; floors: number; side: 0 | 1 }) {
-  const upper = level >= floors / 2;
+function Windows({ level, side }: { level: number; side: 0 | 1 }) {
+  const upper = level >= FLOOR_COUNT / 2;
   return (
     <>
       {[0, 1].map((n) => {
@@ -73,9 +74,6 @@ function Windows({ level, floors, side }: { level: number; floors: number; side:
  * so a large screen gets a tall building rather than a small one under an empty sky.
  */
 export function Tower() {
-  // A finance-only installation has no People floors.
-  const blocks = installation.financeOnly ? BLOCKS.filter((block) => block.name === "Finance") : BLOCKS;
-  const floorCount = blocks.reduce((count, block) => count + block.floors.length, 0);
   let fromTop = 0;
   return (
     <div className="anim-rise mx-auto flex min-h-0 w-full max-w-[29rem] flex-1 flex-col justify-end 2xl:max-w-[36rem]" style={delay(150)}>
@@ -89,7 +87,7 @@ export function Tower() {
       </div>
 
       <div className="flex min-h-0 max-h-[36rem] flex-1 flex-col shadow-[0_0_60px_rgb(4_24_31/0.45)]">
-        {blocks.map((block) => (
+        {BLOCKS.map((block) => (
           <div key={block.name} className="flex flex-1 items-stretch">
             {/* The block's name runs up a dark spine on the side of the building. */}
             <div className={`flex w-9 shrink-0 items-center justify-center border-t border-white/25 bg-[#04181f] ${block.accent}`}>
@@ -99,19 +97,19 @@ export function Tower() {
             </div>
             <ul aria-labelledby={`block-${block.name}`} className="flex min-w-0 flex-1 flex-col">
               {block.floors.map(({ icon: Icon, title }) => {
-                const level = floorCount - 1 - fromTop++;
+                const level = FLOOR_COUNT - 1 - fromTop++;
                 return (
                   <li
                     key={title}
                     className="grid min-h-9 flex-1 grid-cols-[1fr_1fr_minmax(11.5rem,2.4fr)_1fr_1fr] border-r border-t border-white/25 bg-[#0a4247] xl:grid-cols-[1fr_1fr_minmax(13rem,2.2fr)_1fr_1fr]"
                   >
-                    <Windows level={level} floors={floorCount} side={0} />
+                    <Windows level={level} side={0} />
                     {/* The name is signage set into the facade, in one column from top to bottom. */}
                     <span className="flex items-center gap-2.5 whitespace-nowrap border-l border-white/25 bg-[#06262c] px-3 text-sm font-semibold xl:text-base">
                       <Icon aria-hidden="true" size={17} className={`shrink-0 ${block.accent}`} />
                       {title}
                     </span>
-                    <Windows level={level} floors={floorCount} side={1} />
+                    <Windows level={level} side={1} />
                   </li>
                 );
               })}

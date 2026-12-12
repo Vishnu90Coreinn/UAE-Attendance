@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { installation } from "../../branding";
 import { clearNewParam, hasNewParam } from "../../utils/startParam";
 import { AlertTriangle, Banknote, Download, FilePlus2, FileText, Hourglass, Loader2, Users, X } from "lucide-react";
 import {
@@ -270,13 +269,13 @@ export function InvoicesPage() {
         </button>
         <form id="invoice-filters" role="search" aria-label="Filter invoices" className={`mt-3 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-4 xl:grid-cols-7 md:[&_label]:text-xs md:[&_label]:text-ink-600 md:[&_input]:min-h-9 md:[&_select]:min-h-9 md:[&_input]:py-0 ${filtersOpen ? "grid" : "hidden"}`} onSubmit={(e) => e.preventDefault()}>
           <div className="sm:col-span-2">
-            <TextField label="Search" placeholder={installation.jobReferences ? "Number, client, project or LPO" : "Number or client"} value={filters.q ?? ""} onChange={(e) => setFilters({ ...filters, q: e.target.value || undefined })} />
+            <TextField label="Search" placeholder="Number, client, project or LPO" value={filters.q ?? ""} onChange={(e) => setFilters({ ...filters, q: e.target.value || undefined })} />
           </div>
           <Select label="Client" value={filters.clientId ?? ""} onChange={(e) => setFilters({ ...filters, clientId: e.target.value ? Number(e.target.value) : undefined })}>
             <option value="">All clients</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          {installation.jobReferences && <TextField label="Project" value={filters.project ?? ""} onChange={(e) => setFilters({ ...filters, project: e.target.value || undefined })} />}
+          <TextField label="Project" value={filters.project ?? ""} onChange={(e) => setFilters({ ...filters, project: e.target.value || undefined })} />
           <TextField label="From" type="date" value={filters.from ?? ""} onChange={(e) => setFilters({ ...filters, from: e.target.value || undefined })} />
           <TextField label="To" type="date" value={filters.to ?? ""} onChange={(e) => setFilters({ ...filters, to: e.target.value || undefined })} />
           <Select label="Status" value={filters.status ?? ""} onChange={(e) => setFilters({ ...filters, status: (e.target.value || undefined) as InvoiceStatusFilter | undefined })}>
@@ -315,7 +314,7 @@ export function InvoicesPage() {
                   <TRow className="hover:bg-transparent">
                     <SortTh label="Invoice" sortKey="number" sort={sort} onToggle={toggle} className={thClass} />
                     <SortTh label="Client" sortKey="client" sort={sort} onToggle={toggle} className={thClass} />
-                    {installation.jobReferences && <SortTh label="Project" sortKey="project" sort={sort} onToggle={toggle} className={thClass} />}
+                    <SortTh label="Project" sortKey="project" sort={sort} onToggle={toggle} className={thClass} />
                     <SortTh label="Date" sortKey="date" sort={sort} onToggle={toggle} className={thClass} />
                     <SortTh label="Due" sortKey="due" sort={sort} onToggle={toggle} className={thClass} />
                     <SortTh label="Total (AED)" sortKey="total" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
@@ -334,7 +333,7 @@ export function InvoicesPage() {
                         </button>
                       </Td>
                       <Td className="max-w-[16rem] break-words font-medium">{r.clientName}</Td>
-                      {installation.jobReferences && <Td className="max-w-[12rem] break-words">{r.project || "-"}</Td>}
+                      <Td className="max-w-[12rem] break-words">{r.project || "-"}</Td>
                       <Td>{formatDate(r.invoiceDate)}</Td>
                       <Td className={r.isOverdue ? "font-medium text-danger" : undefined}>{formatDate(r.dueDate)}</Td>
                       <Td numeric>{formatMoney(r.total)}</Td>

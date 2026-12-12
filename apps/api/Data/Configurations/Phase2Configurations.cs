@@ -88,7 +88,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         {
             t.HasCheckConstraint("CK_Invoices_Status", "[Status] IN ('Draft','Issued','Cancelled')");
             t.HasCheckConstraint("CK_Invoices_Totals", "[SubTotal] >= 0 AND [VatTotal] >= 0 AND [Total] = [SubTotal] + [VatTotal]");
-            t.HasCheckConstraint("CK_Invoices_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt','Mixed') AND ([VatTreatment] IN ('Standard','Mixed') OR [VatTotal] = 0)");
+            t.HasCheckConstraint("CK_Invoices_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt') AND ([VatTreatment] = 'Standard' OR [VatTotal] = 0)");
             t.HasCheckConstraint("CK_Invoices_NumberWhenIssued", "([Status] = 'Draft' AND [Number] IS NULL) OR ([Status] <> 'Draft' AND [Number] IS NOT NULL)");
         });
         b.Property(i => i.Number).HasMaxLength(30);
@@ -126,12 +126,7 @@ public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceL
 {
     public void Configure(EntityTypeBuilder<InvoiceLine> b)
     {
-        b.ToTable(t =>
-        {
-            t.HasCheckConstraint("CK_InvoiceLines_Amounts", "[Quantity] >= 0 AND [Rate] >= 0");
-            t.HasCheckConstraint("CK_InvoiceLines_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt') AND ([VatTreatment] = 'Standard' OR [Vat] = 0)");
-        });
-        b.Property(l => l.VatTreatment).HasMaxLength(20).IsRequired().HasDefaultValue("Standard");
+        b.ToTable(t => t.HasCheckConstraint("CK_InvoiceLines_Amounts", "[Quantity] >= 0 AND [Rate] >= 0"));
         b.HasOne(l => l.Invoice).WithMany(i => i.Lines).HasForeignKey(l => l.InvoiceId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(l => new { l.InvoiceId, l.LineNo }).IsUnique();
         b.Property(l => l.Description).HasMaxLength(500).IsRequired();

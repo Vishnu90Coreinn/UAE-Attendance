@@ -1,13 +1,12 @@
 namespace HrPayroll.Api.Dtos;
 
 /// <summary>Every member is nullable so a missing field reaches the validator and gets a field message.</summary>
-public sealed record InvoiceLineRequest(string? Description, decimal? Quantity, decimal? Rate, string? VatTreatment = null);
+public sealed record InvoiceLineRequest(string? Description, decimal? Quantity, decimal? Rate);
 
 /// <summary>
 /// Create/replace body for a draft. When <c>ClientId</c> is given the client's saved name, TRN and address are used;
 /// otherwise <c>ClientName</c> (required) and the other client fields are taken as typed.
-/// A line takes its own <c>VatTreatment</c>, else the invoice's. With neither, it is standard rated on a new invoice and
-/// unchanged on an existing draft.
+/// A missing <c>VatTreatment</c> is standard rated on a new invoice and unchanged on an existing draft.
 /// </summary>
 public sealed record InvoiceRequest(
     int? ClientId, string? ClientName, string? ClientTrn, string? ClientAddress,
@@ -22,7 +21,7 @@ public sealed record IssueInvoiceRequest(string? Number = null);
 
 public sealed record InvoicePaymentRequest(DateOnly? PaidDate, decimal? Amount, string? Method, string? Reference, int? AccountId = null);
 
-public sealed record InvoiceLineResponse(int LineNo, string Description, decimal Quantity, decimal Rate, decimal Taxable, decimal Vat, decimal Amount, string VatTreatment = "Standard");
+public sealed record InvoiceLineResponse(int LineNo, string Description, decimal Quantity, decimal Rate, decimal Taxable, decimal Vat, decimal Amount);
 
 public sealed record InvoicePaymentResponse(int Id, DateOnly PaidDate, decimal Amount, string Method, string Reference, string RecordedBy, bool InBooks = false);
 

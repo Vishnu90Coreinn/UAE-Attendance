@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { installation } from "../../branding";
 import { Download, ImagePlus, Loader2, Save, Trash2 } from "lucide-react";
 import {
   getDocumentImage, getDocumentSettings, removeDocumentImage, updateDocumentSettings, uploadDocumentImage,
@@ -37,7 +36,7 @@ const FIELDS: { key: TextKey; label: string; max: number; group: Group }[] = [
 
 const IMAGES: { kind: DocumentImageKind; label: string; flag: "hasLogo" | "hasSeal" | "hasSignature"; hint: string }[] = [
   { kind: "logo", label: "Company logo", flag: "hasLogo", hint: "Shown across the application and on its documents. Blank borders are trimmed." },
-  { kind: "seal", label: "Company seal", flag: "hasSeal", hint: "Printed on tax invoices and other company documents." },
+  { kind: "seal", label: "Company seal", flag: "hasSeal", hint: "Shown on letters, certificates and tax invoices." },
   { kind: "signature", label: "Signature", flag: "hasSignature", hint: "Shown on letters and certificates." },
 ];
 
@@ -55,9 +54,6 @@ function toBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-
-/** The boxes and pictures only HR letters use, which a finance-only installation leaves out. */
-const LETTER_FIELDS: TextKey[] = ["financeMobile", "financeEmail", "signerName", "signerTitle"];
 
 /** Company identity, bank details and artwork used on invoices and letters. Shown to Managers and the Administrator. */
 export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean }) {
@@ -143,9 +139,9 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
   }
 
   const group = (name: Group) =>
-    FIELDS.filter((f) => f.group === name && !(installation.financeOnly && LETTER_FIELDS.includes(f.key))).map((f) => (
+    FIELDS.filter((f) => f.group === name).map((f) => (
       <TextField
-        key={f.key} label={installation.financeOnly && name === "hr" ? f.label.replace("HR ", "Contact ") : f.label} value={values[f.key]} maxLength={f.max} error={errors[f.key]}
+        key={f.key} label={f.label} value={values[f.key]} maxLength={f.max} error={errors[f.key]}
         {...(f.key === "companyNameAr" ? { dir: "rtl", lang: "ar" } : {})}
         onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
       />
@@ -154,22 +150,20 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
   return (
     <section aria-labelledby="company-documents-title" className="mt-10">
       <Card>
-        <CardHeader title="Company documents" description={installation.financeOnly ? "Used on tax invoices and vouchers." : "Used on tax invoices and HR letters."} />
+        <CardHeader title="Company documents" description="Used on tax invoices and HR letters." />
         <form onSubmit={save} noValidate className="space-y-5 p-5">
           <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-5 border-0 p-0">
           <h3 id="company-documents-title" className="sr-only">Company documents settings</h3>
           <div className="grid gap-4 sm:grid-cols-2">{group("company")}</div>
           <fieldset className="space-y-4">
-            <legend className="text-sm font-semibold text-ink-900">{installation.financeOnly ? "Contacts on your documents" : "Contacts on HR documents (letters and certificates)"}</legend>
+            <legend className="text-sm font-semibold text-ink-900">Contacts on HR documents (letters and certificates)</legend>
             <div className="grid gap-4 sm:grid-cols-2">{group("hr")}</div>
           </fieldset>
-          {!installation.financeOnly && (
-            <fieldset className="space-y-4">
-              <legend className="text-sm font-semibold text-ink-900">Contacts on finance documents (invoices and vouchers)</legend>
-              <div className="grid gap-4 sm:grid-cols-2">{group("finance")}</div>
-              <p className="text-sm text-ink-600">A blank box uses the HR contact.</p>
-            </fieldset>
-          )}
+          <fieldset className="space-y-4">
+            <legend className="text-sm font-semibold text-ink-900">Contacts on finance documents (invoices and vouchers)</legend>
+            <div className="grid gap-4 sm:grid-cols-2">{group("finance")}</div>
+            <p className="text-sm text-ink-600">A blank box uses the HR contact.</p>
+          </fieldset>
           <fieldset className="space-y-4">
             <legend className="text-sm font-semibold text-ink-900">Bank details (printed on invoices)</legend>
             <div className="grid gap-4 sm:grid-cols-2">{group("bank")}</div>
@@ -184,14 +178,14 @@ export function CompanyDocumentsCard({ readOnly = false }: { readOnly?: boolean 
             <TextField
               label="Next invoice number" type="number" inputMode="numeric" min={1} max={999999} value={values.nextInvoiceNumber ?? ""}
               error={errors.nextInvoiceNumber}
-              hint={`The next one issued${installation.financeOnly ? "" : ", or kept for a progress claim,"} is INV-${String(values.nextInvoiceNumber || settings.nextInvoiceNumber).padStart(6, "0")}. Numbers already used are skipped.`}
+              hint={`The next one issued, or kept for a progress claim, is INV-${String(values.nextInvoiceNumber || settings.nextInvoiceNumber).padStart(6, "0")}. Numbers already used are skipped.`}
               onChange={(e) => setValues({ ...values, nextInvoiceNumber: e.target.value === "" ? undefined : Math.trunc(Number(e.target.value)) })}
             />
           </fieldset>
 
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-ink-900">Pictures (PNG or JPEG, up to 1 MB)</legend>
-            {IMAGES.filter((image) => !(installation.financeOnly && image.kind === "signature")).map((image) => (
+            {IMAGES.map((image) => (
               <ImageRow
                 key={image.kind} kind={image.kind} revision={revision} label={image.label} hint={image.hint} present={settings[image.flag]}
                 onPick={(e) => void pickImage(image.kind, e)} onRemove={() => void removeImage(image.kind)} readOnly={readOnly}

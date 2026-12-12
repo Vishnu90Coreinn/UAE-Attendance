@@ -2,7 +2,7 @@
  * Browser preview of the invoice arithmetic. The server is authoritative; this mirrors InvoiceCalculator and AmountInWords
  * and is tested against the same vectors (docs/invoice-test-vectors.json).
  */
-import type { InvoiceVatSummary, InvoiceVatTreatment } from "../../api/invoices";
+import type { InvoiceVatTreatment } from "../../api/invoices";
 
 export const VAT_RATE = 0.05;
 
@@ -10,17 +10,11 @@ export const VAT_RATE = 0.05;
  * The choices in the editor, and the words each prints. The PDF (InvoiceVatLabels) prints the same ones. An exempt supply
  * is not taxable, so its document is headed "Invoice" and not "Tax Invoice".
  */
-export const VAT_TYPES: Record<InvoiceVatSummary, { option: string; title: string; column: string; total: string; summary: string }> = {
+export const VAT_TYPES: Record<InvoiceVatTreatment, { option: string; title: string; column: string; total: string; summary: string }> = {
   Standard: { option: "Standard rated (5%)", title: "Tax Invoice", column: "VAT 5%", total: "VAT total (5%)", summary: "Standard rate (5%)" },
   ZeroRated: { option: "Zero rated (0%)", title: "Tax Invoice", column: "VAT 0%", total: "VAT total (0%)", summary: "Zero rated (0%)" },
   Exempt: { option: "Exempt (no VAT)", title: "Invoice", column: "VAT", total: "VAT total", summary: "Exempt" },
-  Mixed: { option: "Choose per line", title: "Tax Invoice", column: "VAT", total: "VAT total", summary: "Mixed" },
 };
-
-export const LINE_VAT_TYPES: InvoiceVatTreatment[] = ["Standard", "ZeroRated", "Exempt"];
-/** Short enough for the column on each line. */
-export const LINE_VAT_OPTIONS: Record<InvoiceVatTreatment, string> = { Standard: "5%", ZeroRated: "0% zero", Exempt: "Exempt" };
-export const RATE_LABELS: Record<InvoiceVatTreatment, string> = { Standard: "5%", ZeroRated: "0%", Exempt: "Exempt" };
 
 /** Rounds to 2 dp half away from zero, working in integer cents of the decimal text so 1.005-style floats do not drift. */
 export function round2(value: number): number {

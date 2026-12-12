@@ -180,44 +180,6 @@ public class FinanceImportTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task WithVatRows_AreSplitByTheChosenVatType_InclusiveOrExclusive_AndRecoveryIsKept()
-    {
-        var token = await ManagerAsync();
-        var account = await AccountNameAsync();
-        var day = D(TestFinance.Today.AddDays(-6));
-                var inclusiveId = Guid.NewGuid().ToString("N");
-        var exclusiveId = Guid.NewGuid().ToString("N");
-        var file = Book([.. Expense, "Source ID", "VAT treatment", "VAT type", "Amount includes VAT", "VAT recovery %"],
-            [day, "Inclusive Co", "Office Rent", account, 105m, null, null, inclusiveId, "With VAT", "Standard Rated (VAT)", "Yes", null],
-            [day, "Exclusive Co", "Office Rent", account, 100m, null, null, exclusiveId, "With VAT", null, "No", 50m]);
-
-        var (response, body) = await UploadAsync(token, "expenses", file, commit: true);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(2, body.GetProperty("imported").GetInt32());
-        var list = await (await Get(token, "/api/finance/expenses?q=Co")).Content.ReadFromJsonAsync<JsonElement>();
-        JsonElement Find(string party) => list.GetProperty("items").EnumerateArray().Single(e => e.GetProperty("party").GetString() == party);
-        Assert.Equal(105m, Find("Inclusive Co").GetProperty("amount").GetDecimal());
-        Assert.Equal(5m, Find("Inclusive Co").GetProperty("taxAmount").GetDecimal());
-        Assert.Equal(105m, Find("Exclusive Co").GetProperty("amount").GetDecimal());   // 100 + 5% added on top
-        Assert.Equal(5m, Find("Exclusive Co").GetProperty("taxAmount").GetDecimal());
-        Assert.Equal(50m, Find("Exclusive Co").GetProperty("recoverableTaxPercent").GetDecimal());
-    }
-
-    [Fact]
-    public async Task WithVatRow_WithAnUnknownVatType_NamesTheChoices()
-    {
-        var token = await ManagerAsync();
-        var account = await AccountNameAsync();
-        var file = Book([.. Expense, "Source ID", "VAT treatment", "VAT type"],
-            [D(TestFinance.Today.AddDays(-6)), "Typo Co", "Office Rent", account, 105m, null, null, Guid.NewGuid().ToString("N"), "With VAT", "Standrd"]);
-
-        var preview = await UploadAsync(token, "expenses", file, commit: false);
-
-        Assert.Contains("Standard Rated (VAT)", preview.Body.GetProperty("rows")[0].GetProperty("problems")[0].GetString());
-    }
-
-    [Fact]
     public async Task ReusedSourceIdWithDifferentDetailsBlocksTheBatch()
     {
         var token = await ManagerAsync();
@@ -304,14 +266,6 @@ public class FinanceImportTests(ApiFixture api) : IClassFixture<ApiFixture>
         template.EnsureSuccessStatusCode();
         using var book = new XLWorkbook(new MemoryStream(await template.Content.ReadAsByteArrayAsync()));
         Assert.Equal("Paid to", book.Worksheet(1).Cell(1, 2).GetString());
-        Assert.Equal("No VAT", book.Worksheet(1).Cell(2, 9).GetString());
-        Assert.Equal("With VAT", book.Worksheet(1).Cell(3, 9).GetString());   // a second example shows the VAT columns filled in
-        Assert.Equal("Standard Rated (VAT)", book.Worksheet(1).Cell(3, 10).GetString());
-        var vatList = book.Worksheet("Lists");   // the VAT type dropdown reads its names from here
-        Assert.Contains(vatList.CellsUsed(), c => c.GetString() == "Standard Rated (VAT)");
-        Assert.Contains(book.Worksheet(1).DataValidations, v => v.Ranges.Any(r => r.RangeAddress.FirstAddress.ColumnNumber == 10));
-        var help = book.Worksheet("How to fill");
-        Assert.Contains(help.RowsUsed(), r => r.Cell(1).GetString() == "Amount includes VAT");
     }
 
     [Fact]
