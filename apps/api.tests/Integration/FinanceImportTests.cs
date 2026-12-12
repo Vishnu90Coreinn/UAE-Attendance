@@ -304,6 +304,11 @@ public class FinanceImportTests(ApiFixture api) : IClassFixture<ApiFixture>
         template.EnsureSuccessStatusCode();
         using var book = new XLWorkbook(new MemoryStream(await template.Content.ReadAsByteArrayAsync()));
         Assert.Equal("Paid to", book.Worksheet(1).Cell(1, 2).GetString());
+        Assert.Equal("No VAT", book.Worksheet(1).Cell(2, 9).GetString());
+        Assert.Equal("With VAT", book.Worksheet(1).Cell(3, 9).GetString());   // a second example shows the VAT columns filled in
+        Assert.Equal("Standard Rated (VAT)", book.Worksheet(1).Cell(3, 10).GetString());
+        var help = book.Worksheet("How to fill");
+        Assert.Contains(help.RowsUsed(), r => r.Cell(1).GetString() == "Amount includes VAT");
     }
 
     [Fact]
