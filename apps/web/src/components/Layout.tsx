@@ -1,18 +1,22 @@
+import { BrandLogo } from "./BrandLogo";
 import { useEffect, useState } from "react";
-import { Bell, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { COMPANY_NAME, SHORT_NAME } from "../branding";
 import { forgetDeviceOnSignOut } from "../push";
 import { getPayrollSettings, type PayrollSettings } from "../api/settings";
-import { isManagement, roleLabel } from "../permissions";
+import { can, FINANCE_VIEW_KEYS, roleLabel } from "../permissions";
 import { useAuth } from "../contexts/AuthContext";
 import { ChangePasswordDialog } from "../features/auth/ChangePasswordDialog";
 import { useAttendanceSummary } from "../features/attendance/useAttendanceSummary";
+import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { navItemsForRole } from "./navItems";
+import { InnerCrumbProvider } from "./InnerCrumb";
+import { activeNavItem, navItemsFor, isHiddenOnPhone } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
+import { NotOnPhone } from "./NotOnPhone";
 import { PhoneShell } from "./PhoneShell";
 import { Sidebar } from "./Sidebar";
 
@@ -51,18 +55,26 @@ export function Layout() {
     };
   }, []);
 
-  const tabs = user ? navItemsForRole(user.role, user.employeeId) : [];
+  const tabs = user ? navItemsFor(user) : [];
   const { pathname } = useLocation();
   // Each screen names the browser tab, so tabs and history are told apart.
   useEffect(() => {
-    const here = tabs.find((item) => item.path && (pathname === item.path || pathname.startsWith(`${item.path}/`)));
-    document.title = here ? `${here.label} Â· ${SHORT_NAME}` : `${SHORT_NAME} HR & Payroll`;
+    const here = activeNavItem(tabs, pathname);
+    document.title = here ? `${here.label} · ${SHORT_NAME}` : `${SHORT_NAME} HR & Payroll`;
   }, [pathname, tabs]);
-  const attendanceSummary = useAttendanceSummary(!!user);
+  const attendanceSummary = useAttendanceSummary(can(user, "attendance.view", "dashboard.view"));
   // Managers see what is waiting for them; supervisors see what was sent back to them.
-  const attendanceAttention = isManagement(user?.role)
+  const attendanceAttention = can(user, "attendance.approve")
     ? (attendanceSummary?.submittedTotal ?? 0)
     : (attendanceSummary?.rejectedTotal ?? 0);
+  // Each menu entry counts its own module; the bell counts every decision waiting, the same way the dashboard does.
+  const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve");
+  const leaveWaiting = useLeaveWaiting(manages, pathname, { leave: can(user, "leave.view"), staffLeave: can(user, "staffLeave.view") });
+  const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave;
+  const bell = manages
+    ? { count: decisions, to: "/dashboard", title: "Needs your decision", label: decisions > 0 ? `Needs your decision: ${decisions} ${decisions === 1 ? "item" : "items"}` : "Needs your decision: nothing" }
+    : { count: attendanceAttention, to: "/attendance", title: "Attendance alerts", label: attendanceAttention > 0 ? `Attendance alerts: ${attendanceAttention} need attention` : "Attendance alerts: none" };
+  const badges = { attendance: attendanceAttention, leave: leaveWaiting.leave, "staff-leave": leaveWaiting.staffLeave };
 
   function handleSignOut() {
     forgetDeviceOnSignOut();
@@ -83,7 +95,9 @@ export function Layout() {
   }
 
   const isDesktop = useIsDesktop();
-  const page = <Outlet context={{ onPayrollSettingsChanged: setCompanySettings }} />;
+  // A page the role leaves out on phones says so instead, however it was reached.
+  const hiddenHere = !isDesktop && !!user && isHiddenOnPhone(user, pathname);
+  const page = hiddenHere ? <NotOnPhone /> : <Outlet context={{ onPayrollSettingsChanged: setCompanySettings }} />;
 
   if (!isDesktop) {
     return (
@@ -112,16 +126,7 @@ export function Layout() {
       </a>
 
       <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white px-4">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
-          aria-expanded={!sidebarCollapsed}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-        >
-          {sidebarCollapsed ? <PanelLeftOpen aria-hidden="true" size={20} /> : <PanelLeftClose aria-hidden="true" size={20} />}
-        </button>
-        <img src="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
+        <BrandLogo fallback="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
         <div className="min-w-0 max-w-[30rem] shrink">
           <h1 className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
             {companySettings?.companyName ?? COMPANY_NAME}
@@ -131,20 +136,20 @@ export function Layout() {
           </p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center px-2">
-          <QuickSearch items={tabs} />
+          <QuickSearch items={tabs} records={can(user, ...FINANCE_VIEW_KEYS)} />
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
-              to="/attendance"
-              aria-label={attendanceAttention > 0 ? `Attendance alerts: ${attendanceAttention} need attention` : "Attendance alerts: none"}
-              title="Attendance alerts"
+              to={bell.to}
+              aria-label={bell.label}
+              title={bell.title}
               className={`${headerButtonClass} relative`}
             >
               <Bell aria-hidden="true" size={18} />
-              {attendanceAttention > 0 && (
-                <span aria-hidden="true" className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[0.625rem] font-bold text-ink-900">
-                  {attendanceAttention}
+              {bell.count > 0 && (
+                <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[0.625rem] font-bold leading-none text-ink-900 ring-2 ring-white">
+                  {bell.count}
                 </span>
               )}
             </Link>
@@ -155,11 +160,25 @@ export function Layout() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Sidebar items={tabs} collapsed={sidebarCollapsed} attendanceAttention={attendanceAttention} />
-        <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="relative shrink-0">
+          <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} />
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-expanded={!sidebarCollapsed}
+            className="absolute -right-3 top-5 z-10 inline-flex size-7 items-center justify-center rounded-full border border-line bg-white text-ink-500 shadow-sm transition-colors hover:text-ink-900 hover:shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300"
+          >
+            {sidebarCollapsed ? <ChevronRight aria-hidden="true" size={14} /> : <ChevronLeft aria-hidden="true" size={14} />}
+          </button>
+        </div>
+        {/* "relative" keeps screen-reader-only elements inside this scroll area, so focusing one cannot scroll the whole app. */}
+        <div className="relative min-w-0 flex-1 overflow-y-auto">
           <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-8 outline-none lg:px-8">
-            <Breadcrumbs items={tabs} />
-            {page}
+            <InnerCrumbProvider>
+              <Breadcrumbs items={tabs} />
+              {page}
+            </InnerCrumbProvider>
           </main>
         </div>
       </div>

@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
-import { Download, FileText } from "lucide-react";
+import { FileText, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
-import { getStaffPayroll, getStaffPayrollFile, getStaffPayslip, type StaffPayrollSummary } from "../../api/staff";
-import { Button, Card, CardHeader, Input, LoadingState, PageHeader } from "../../ui";
+import { can } from "../../permissions";
+import { finaliseStaffPayroll, getStaffPayroll, getStaffPayrollFile, getStaffPayslip, reopenStaffPayroll, type StaffPayrollSummary } from "../../api/staff";
+import { Dialog } from "../../components/Dialog";
+import { useIsDesktop } from "../../utils/useIsDesktop";
+import { VoidDialog } from "../finance/VoidDialog";
+import { SalaryPaymentsPanel } from "../payroll/SalaryPaymentsPanel";
+import { Arrive, Button, Card, CardHeader, Input, LoadingState, PageHeader, Toolbar, notify, ExportMenu } from "../../ui";
 import { formatRate } from "../../utils/money";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure } from "../workers/WorkersFeedback";
@@ -28,8 +32,28 @@ export function StaffPayrollPage() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const { user } = useAuth();
-  /** Only a Manager or Administrator issues payslips. */
-  const canIssue = isManagement(user?.role);
+  const canFinalise = can(user, "staffPayroll.finalise");
+  const canPayslip = can(user, "staffPayroll.payslip");
+  const [asking, setAsking] = useState<"finalise" | "reopen" | null>(null);
+  const [finalising, setFinalising] = useState(false);
+  const [finaliseError, setFinaliseError] = useState<string | null>(null);
+  const variant = useIsDesktop() ? "center" : "sheet";
+  const finalised = summary?.status === "Finalised";
+  const uncovered = summary?.rows.filter((r) => (r.uncovered ?? 0) > 0) ?? [];
+
+  async function finalise() {
+    setFinalising(true);
+    setFinaliseError(null);
+    try {
+      setSummary(await finaliseStaffPayroll(month));
+      setAsking(null);
+      notify.success("Office payroll finalised.");
+    } catch (e) {
+      setFinaliseError(errorText(e));
+    } finally {
+      setFinalising(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -43,22 +67,22 @@ export function StaffPayrollPage() {
     };
   }, [month]);
 
+  // A failed file leaves the figures on screen as they are, so it is said in a toast; only a failed load stays inline.
   async function download(format: "pdf" | "excel") {
-    setFailure(null);
     try {
       saveBlob(await getStaffPayrollFile(format, month), `Staff_Payroll_${month}.${format === "pdf" ? "pdf" : "xlsx"}`);
     } catch (e) {
-      setFailure(errorText(e));
+      notify.error(errorText(e));
+      return false;
     }
   }
 
   async function payslip(workerId?: number, code?: string) {
-    setFailure(null);
     setBusyId(workerId ?? 0);
     try {
       saveBlob(await getStaffPayslip(month, workerId), workerId ? `Staff_Payslip_${month}_${code}.pdf` : `Staff_Payslips_${month}.pdf`);
     } catch (e) {
-      setFailure(errorText(e));
+      notify.error(errorText(e));
     } finally {
       setBusyId(null);
     }
@@ -73,23 +97,36 @@ export function StaffPayrollPage() {
       <PageHeader
         title="Staff Payroll Summary"
         description="Monthly salary beside attendance for office employees. Site workers have their own Payroll Summary."
-        actions={
-          <>
-            <Input label="Month" type="month" value={month} max={todayInUae().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-            <Button variant="secondary" icon={Download} onClick={() => void download("excel")} disabled={!summary}>Excel</Button>
-            <Button variant="secondary" icon={Download} onClick={() => void download("pdf")} disabled={!summary}>PDF</Button>
-            {canIssue && (
+      />
+      <Toolbar className="mb-4">
+          <div className="max-sm:w-full"><Input label="Month" type="month" value={month} max={todayInUae().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} /></div>
+          <div className="flex flex-wrap gap-2">
+            {can(user, "staffPayroll.export") && <ExportMenu what="Office payroll" formats={["excel", "pdf"]} disabled={!summary} onExport={(f) => download(f as "pdf" | "excel")} />}
+            {canPayslip && (
               <Button icon={FileText} onClick={() => void payslip()} disabled={!summary || summary.rows.length === 0 || busyId !== null}>
                 All payslips
               </Button>
             )}
-          </>
-        }
-      />
+            {canFinalise && summary && (
+              <Button variant="secondary" icon={finalised ? UnlockKeyhole : LockKeyhole} onClick={() => { setFinaliseError(null); setAsking(finalised ? "reopen" : "finalise"); }} disabled={!finalised && summary.rows.length === 0}>
+                {finalised ? "Reopen month" : "Finalise month"}
+              </Button>
+            )}
+          </div>
+      </Toolbar>
       {failure && <ActionFailure message={failure} />}
       {!summary && !failure && <LoadingState label="Loading..." withCards />}
       {summary && (
-        <>
+        <Arrive key={summary.label}>
+          {finalised && <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">This month is finalised{summary.finalisedBy ? ` by ${summary.finalisedBy}` : ""}. Its figures no longer change.</p>}
+          {uncovered.length > 0 && (
+            <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p className="font-semibold">Deductions are more than the pay. Reduce them before finalising.</p>
+              <ul className="list-disc pl-5">
+                {uncovered.map((r) => <li key={r.workerId}>{r.name}: {formatMoney(r.uncovered ?? 0)} AED does not fit</li>)}
+              </ul>
+            </div>
+          )}
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <Total label="Salaries" value={formatMoney(summary.totalSalary)} />
             <Total label="Deductions" value={formatMoney(summary.totalDeductions)} />
@@ -113,7 +150,7 @@ export function StaffPayrollPage() {
                       <th className="px-4 py-2.5">Absence and late</th>
                       <th className="px-4 py-2.5 text-right">Hours</th>
                       <th className="px-4 py-2.5 text-right">Net</th>
-                      {canIssue && <th className="px-4 py-2.5"><span className="sr-only">Payslip</span></th>}
+                      {canPayslip && <th className="px-4 py-2.5"><span className="sr-only">Payslip</span></th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -134,7 +171,7 @@ export function StaffPayrollPage() {
                           <td className="px-4 py-3">
                             <RateBar value={expected > 0 ? ((r.presentDays + r.leaveDays) / expected) * 100 : null} label={`${r.presentDays} present, ${r.leaveDays} on leave, ${r.absentDays} absent`} />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-ink-700">
+                          <td className="px-3 py-3 text-ink-700">
                             <span className={r.absentDays > 0 ? "font-medium text-red-800" : ""}>{r.absentDays} absent</span>
                             {r.leaveDays > 0 && (
                               <>
@@ -152,7 +189,7 @@ export function StaffPayrollPage() {
                               <div className="text-xs tabular-nums text-ink-600">after {formatMoney(r.absentDeduction + r.lateDeduction + (r.otherDeduction ?? 0))} deducted</div>
                             )}
                           </td>
-                          {canIssue && (
+                          {canPayslip && (
                             <td className="px-4 py-3 text-right">
                               <Button size="sm" variant="secondary" icon={FileText} aria-label={`Payslip for ${r.name}`} disabled={busyId !== null} onClick={() => void payslip(r.workerId, r.code)}>
                                 Payslip
@@ -167,7 +204,36 @@ export function StaffPayrollPage() {
               </div>
             )}
           </Card>
-        </>
+          {finalised && <div className="mt-4"><SalaryPaymentsPanel key={summary.month} month={summary.month} category="Employee" /></div>}
+        </Arrive>
+      )}
+      {asking === "finalise" && summary && (
+        <Dialog open title={`Finalise ${summary.label}?`} onClose={finalising ? () => {} : () => setAsking(null)} variant={variant}>
+          <div className="mt-3 space-y-4">
+            <p className="text-sm text-ink-700">The figures for {summary.rows.length} {summary.rows.length === 1 ? "employee" : "employees"}, AED {formatMoney(summary.totalNet)} net, are frozen and their deductions locked. Then salaries can be paid.</p>
+            {finaliseError && <p role="alert" className="text-sm text-danger">{finaliseError}</p>}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="secondary" onClick={() => setAsking(null)} disabled={finalising}>Cancel</Button>
+              <Button icon={LockKeyhole} onClick={() => void finalise()} disabled={finalising}>Finalise</Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {asking === "reopen" && summary && (
+        <VoidDialog
+          title={`Reopen ${summary.label}?`}
+          message="The figures will follow attendance, salaries and deductions again. Salaries already paid must be voided first."
+          confirmLabel="Reopen"
+          confirmIcon={UnlockKeyhole}
+          danger={false}
+          variant={variant}
+          onClose={() => setAsking(null)}
+          onConfirm={async (reason) => {
+            setSummary(await reopenStaffPayroll(month, reason));
+            setAsking(null);
+            notify.success("Office payroll reopened.");
+          }}
+        />
       )}
     </section>
   );

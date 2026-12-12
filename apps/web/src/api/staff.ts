@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut, apiDeleteJson } from "./client";
 import { EXCEL_TYPE } from "./attendance";
 
 export type StaffStatus =
@@ -307,9 +307,18 @@ export const getLeaveBalances = (year: number, department?: string) =>
 export const approveStaffLeave = (id: number, note: string) => apiPost<StaffLeave>(`/api/staff/leave/${id}/approve`, { note });
 export const rejectStaffLeave = (id: number, note: string) => apiPost<StaffLeave>(`/api/staff/leave/${id}/reject`, { note });
 
-export function getStaffLeaveFile(format: "pdf" | "excel", year: number, department?: string): Promise<Blob> {
+/** What narrows the list of requests in an export, beside the year and department. */
+export interface StaffLeaveExportFilters {
+  status?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+}
+
+export function getStaffLeaveFile(format: "pdf" | "excel", year: number, department?: string, filters: StaffLeaveExportFilters = {}): Promise<Blob> {
   const query = new URLSearchParams({ year: String(year) });
   if (department) query.set("department", department);
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
   const path = `/api/staff/leave/export/${format}?${query}`;
   return format === "pdf" ? apiGetBlob(path) : apiGetFile(path, EXCEL_TYPE);
 }
@@ -334,11 +343,16 @@ export interface StaffPayrollRow {
   lateDeduction: number;
   netSalary: number;
   /** Advances, loans and other deductions from the Deductions page. */
+  /** Deductions that did not fit in the pay. The month cannot be finalised while there are any. */
+  uncovered?: number;
   otherDeduction?: number;
   otherItems?: { type: string; reason: string; amount: number }[] | null;
 }
 
 export interface StaffPayrollSummary {
+  /** "Draft" until the month is finalised. */
+  status?: "Draft" | "Finalised";
+  finalisedBy?: string | null;
   month: string;
   label: string;
   rows: StaffPayrollRow[];
@@ -392,3 +406,6 @@ export const getMyLetters = () => apiGet<import("./certificateRequests").Certifi
 export const requestMyLetter = (letterType: string, reason: string) =>
   apiPost<import("./certificateRequests").CertificateRequest>("/api/staff/me/letters", { letterType, reason });
 export const getMyLetterPdf = (id: number) => apiGetBlob(`/api/staff/me/letters/${id}/pdf`);
+
+export const finaliseStaffPayroll = (month: string) => apiPost<StaffPayrollSummary>(`/api/staff/payroll/finalise?month=${month}`, {});
+export const reopenStaffPayroll = (month: string, reason: string) => apiDeleteJson<StaffPayrollSummary>(`/api/staff/payroll/finalise?month=${month}`, { reason });

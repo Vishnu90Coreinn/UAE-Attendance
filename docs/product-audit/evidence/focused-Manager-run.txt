@@ -1,0 +1,1 @@
+{"label":"Manager","login":{"status":200,"role":"Manager","linkedEmployee":false,"canSubmitExpenses":false},"pages":22,"dialogs":9,"errors":0}

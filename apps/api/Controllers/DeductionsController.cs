@@ -11,7 +11,7 @@ namespace HrPayroll.Api.Controllers;
 public sealed class DeductionsController(DeductionService deductions) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.View)]
     public async Task<IActionResult> Get([FromQuery] string? month, CancellationToken ct)
     {
         if (!PayrollService.TryMonth(month, out var start)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
@@ -20,12 +20,22 @@ public sealed class DeductionsController(DeductionService deductions) : Controll
     }
 
     [HttpPut("{month}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Edit)]
     public async Task<IActionResult> Save(string month, [FromBody] MonthDeductionsSaveRequest? request, CancellationToken ct)
     {
         if (!PayrollService.TryMonth(month, out var start)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
         { ["month"] = ["Choose a month in YYYY-MM format."] }));
         return Map(await deductions.SaveMonthAsync(start, request ?? new(), ct));
+    }
+
+    /// <summary>Adds an amount of one type to each person; without the approve key the rows wait for a manager.</summary>
+    [HttpPost("{month}/additions")]
+    [RequirePermission(Permissions.Deductions.Add)]
+    public async Task<IActionResult> Add(string month, [FromBody] DeductionAddRequest? request, CancellationToken ct)
+    {
+        if (!PayrollService.TryMonth(month, out var start)) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]>
+        { ["month"] = ["Choose a month in YYYY-MM format."] }));
+        return Map(await deductions.AddAsync(start, request ?? new(), ct));
     }
 
     internal IActionResult Map(DeductionResult result) => result.StatusCode switch

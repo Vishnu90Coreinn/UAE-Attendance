@@ -4,7 +4,7 @@ import { useInnerView } from "../../utils/useInnerView";
 import { useInnerCrumb } from "../../components/InnerCrumb";
 import { createClaim, listClaims, listLpos, monthLabel, type ClaimSummary, type Lpo } from "../../api/progressClaims";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { Button, Card, EmptyState, IconButton, LoadingState, PageHeader, Select, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, notify } from "../../ui";
 import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage } from "../invoices/invoiceUi";
@@ -19,14 +19,13 @@ const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2,
 /** Progress claims against an LPO: mark the BOQ, send the progress invoice, record what the client certified, raise the tax invoice. */
 export function ProgressClaimsPage() {
   const { user } = useAuth();
-  const manage = isManagement(user?.role);
-  const rights = { edit: manage, certify: manage, download: true, lpos: manage };
+  const rights = { edit: can(user, "claims.edit"), certify: can(user, "claims.certify"), invoice: can(user, "claims.invoice"), download: can(user, "claims.export"), lpos: can(user, "claims.lpos") };
   const [lpos, setLpos] = useState<Lpo[] | null>(null);
   // Chosen once the LPOs are loaded, so a remembered LPO that no longer exists is never asked for.
   const [lpoId, setLpoId] = useState<number | null>(null);
   const [claims, setClaims] = useState<ClaimSummary[] | null>(null);
   // The open claim lives in the address, so a refresh, the back button or a layout change keeps it open.
-  const [claimParam, openClaim, closeClaim] = useInnerView("claim");
+  const [claimParam, openClaim, closeClaim, discardClaim] = useInnerView("claim");
   const openId = Number(claimParam) || null;
   const setOpenId = useCallback((id: number | null) => {
     if (id) openClaim(String(id)); else if (claimParam) closeClaim();
@@ -114,7 +113,7 @@ export function ProgressClaimsPage() {
         <>
           <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} />
           {openId ? (
-            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onChanged={refresh}
+            <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onDeleted={discardClaim} onChanged={refresh}
               onOtherLpo={(id) => { shownLpo.current = id; setLpoId(id); }} />
           ) : (
             <ClaimsTable claims={claims} onOpen={setOpenId} />

@@ -362,7 +362,7 @@ public class StaffTests(ApiFixture api) : IClassFixture<ApiFixture>
         var manager = (await TestWorkers.SignInAsync(api, Roles.Manager)).Token;
         var month = "2024-03";
         var types = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/deduction-types", manager));
-        var typeId = types.EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean()).GetProperty("id").GetInt32();
+        var typeId = types.EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean() && t.GetProperty("id").GetInt32() != 1).GetProperty("id").GetInt32();   // Advance / Loan is never typed
         var change = new { workers = new[] { new { workerId = worker.Id, entries = new[] { new { deductionTypeId = typeId, amount = 25m, note = "Advance" } } } } };
 
         var own = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/deductions?month={month}", hrToken));
@@ -564,6 +564,32 @@ public class StaffTests(ApiFixture api) : IClassFixture<ApiFixture>
         var hr = (await TestWorkers.SignInAsync(api, Roles.HR)).Token;
         var response = await api.GetAsync($"/api/staff/leave/export/{format}", hr);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task LeaveReport_ListsOnlyTheRequestsTheFiltersLeave()
+    {
+        var (employee, token, _) = await NewEmployeeAsync();
+        var manager = (await TestWorkers.SignInAsync(api, Roles.Manager)).Token;
+        var mine = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/staff/me/leave", token));
+        var annual = mine.GetProperty("types").EnumerateArray().First(t => t.GetProperty("name").GetString() == "Annual Leave").GetProperty("id").GetInt32();
+        var day = NextWorkingDay(200);
+        Assert.Equal(HttpStatusCode.Created, (await api.SendAsync(HttpMethod.Post, "/api/staff/me/leave", new { leaveTypeId = annual, startDate = day, endDate = day, reason = "Trip" }, token)).StatusCode);
+
+        async Task<string> RequestsAsync(string query)
+        {
+            var response = await api.GetAsync($"/api/staff/leave/export/excel?year={day[..4]}&search={employee.WorkerCode}{query}", manager);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await response.Content.ReadAsByteArrayAsync()));
+            var text = new System.Text.StringBuilder();
+            foreach (var part in zip.Entries.Where(e => e.FullName.EndsWith(".xml", StringComparison.Ordinal)))
+                text.Append(await new StreamReader(part.Open()).ReadToEndAsync());
+            return text.ToString();
+        }
+
+        Assert.Contains(">Pending<", await RequestsAsync(""));
+        Assert.DoesNotContain(">Pending<", await RequestsAsync("&status=Rejected"));
+        Assert.DoesNotContain(">Pending<", await RequestsAsync("&from=2999-01-01"));
     }
 
     // --- leave documents, payslips and letters -----------------------------------------------------------------
@@ -768,7 +794,7 @@ public class StaffTests(ApiFixture api) : IClassFixture<ApiFixture>
         var listed = month.GetProperty("workers").EnumerateArray().First(w => w.GetProperty("workerId").GetInt32() == employee.Id);
         Assert.Equal("Employee", listed.GetProperty("category").GetString());
 
-        var typeId = month.GetProperty("types").EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean()).GetProperty("id").GetInt32();
+        var typeId = month.GetProperty("types").EnumerateArray().First(t => t.GetProperty("isActive").GetBoolean() && t.GetProperty("id").GetInt32() != 1).GetProperty("id").GetInt32();
         var save = await api.SendAsync(HttpMethod.Put, $"/api/deductions/{ThisMonth}", new
         {
             workers = new[] { new { workerId = employee.Id, entries = new[] { new { deductionTypeId = typeId, amount = 250.5m, note = "Salary advance" } } } },

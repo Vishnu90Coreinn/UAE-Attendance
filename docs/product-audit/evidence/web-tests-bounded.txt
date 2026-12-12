@@ -1,0 +1,23 @@
+
+> @hrpayroll/web@0.1.0 test
+> vitest run --maxWorkers=2
+
+
+ RUN  v5.0.5 D:/GitHubRepository/UAE-Attendance/apps/web
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+
+ Test Files  97 passed (97)
+      Tests  883 passed (883)
+   Start at  18:01:35
+   Duration  659.40s (environment 51%, tests 29%, setup 11%, import 8%, worker 1%)
+
+Environment  jsdom was created 97 times · 642.73s total, 51% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+AUDIT_EXIT_CODE=0

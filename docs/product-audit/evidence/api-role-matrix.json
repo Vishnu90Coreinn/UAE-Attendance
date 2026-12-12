@@ -1,0 +1,187 @@
+{
+  "date": "2026-11-26",
+  "checks": [
+    {
+      "role": "Administrator",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "Administrator",
+      "passed": true
+    },
+    {
+      "role": "Administrator",
+      "test": "User administration read boundary",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "role": "Administrator",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 400,
+      "expected": 400,
+      "passed": true
+    },
+    {
+      "role": "Administrator",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "role": "Manager",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "Manager",
+      "passed": true
+    },
+    {
+      "role": "Manager",
+      "test": "User administration read boundary",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "role": "Manager",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 400,
+      "expected": 400,
+      "passed": true
+    },
+    {
+      "role": "Manager",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "role": "Supervisor",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "Supervisor",
+      "passed": true
+    },
+    {
+      "role": "Supervisor",
+      "test": "User administration read boundary",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Supervisor",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Supervisor",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "HR",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "HR",
+      "passed": true
+    },
+    {
+      "role": "HR",
+      "test": "User administration read boundary",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "HR",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "HR",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Viewer",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "Viewer",
+      "passed": true
+    },
+    {
+      "role": "Viewer",
+      "test": "User administration read boundary",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Viewer",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Viewer",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Employee",
+      "test": "Login role matches account",
+      "status": 200,
+      "returnedRole": "Employee",
+      "passed": true
+    },
+    {
+      "role": "Employee",
+      "test": "User administration read boundary",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Employee",
+      "test": "Worker create gate with deliberately invalid fictional input",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "Employee",
+      "test": "Worker delete gate on nonexistent negative ID",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "role": "anonymous",
+      "test": "Authentication boundary",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "role": "invalidBearer",
+      "test": "Authentication boundary",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    }
+  ]
+}

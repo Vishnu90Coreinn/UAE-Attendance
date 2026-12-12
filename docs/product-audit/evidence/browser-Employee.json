@@ -1,0 +1,3903 @@
+{
+  "date": "2026-11-26",
+  "accountLabel": "Employee",
+  "engine": "Playwright 1.65.1 / installed Chrome (MCP unavailable)",
+  "visits": [
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/dashboard",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4976
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/dashboard",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5945
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/dashboard",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7373
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/workers",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7214
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/workers",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5811
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/workers",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 6804
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2271
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2518
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3448
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2823
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2881
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3307
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/deductions",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2481
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/deductions",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1881
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/deductions",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1698
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2727
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2770
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/leave",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3288
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-attendance",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4398
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-attendance",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1769
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-attendance",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2727
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-leave",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 4,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2109
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-leave",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 4,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2841
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-leave",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1858
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-letters",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 3,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2129
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-letters",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 3,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1647
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-letters",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2146
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-profile",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2231
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-profile",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1999
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-profile",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1928
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1143
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1104
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1375
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff-payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1275
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff-payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2169
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff-payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1561
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff-leave",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2123
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff-leave",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1372
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff-leave",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2890
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/invoices",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4526
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/invoices",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5097
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/invoices",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3899
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3317
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4527
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4360
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/setup",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5286
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/setup",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3544
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/setup",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3124
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2158
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1858
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1803
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/vat",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1578
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/vat",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1467
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/vat",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1768
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/books",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1552
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/books",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1448
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/books",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1264
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1601
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2049
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1497
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3383
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2185
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3029
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1417
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1605
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1626
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1853
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2135
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1175
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/partners",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1210
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/partners",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1580
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/partners",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1016
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/reports",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1745
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/reports",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2090
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/reports",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1219
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/accounts",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1597
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/accounts",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1272
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/accounts",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1081
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1143
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1575
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1253
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1879
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1149
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1586
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/letters",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1575
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/letters",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1518
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/letters",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1652
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/progress",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1387
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/progress",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1324
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/progress",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1228
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/users",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1402
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/users",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1095
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/users",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1214
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/settings",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1198
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/settings",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1351
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/settings",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1205
+    }
+  ],
+  "errors": [],
+  "failedRequests": [
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/leave",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/leave/balances",
+      "status": 403
+    },
+    {
+      "path": "/api/workers",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/finance/my/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/options",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/options",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/options",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/my/options",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/certificate-requests",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    },
+    {
+      "path": "/api/settings/payroll",
+      "status": 403
+    },
+    {
+      "path": "/api/attendance/summary",
+      "status": 403
+    }
+  ],
+  "loginAlert": [],
+  "login": {
+    "passed": true,
+    "path": "/"
+  }
+}

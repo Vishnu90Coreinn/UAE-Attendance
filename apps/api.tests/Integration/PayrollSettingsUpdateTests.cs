@@ -53,8 +53,11 @@ public class PayrollSettingsUpdateTests(ApiFixture api) : IClassFixture<ApiFixtu
             .SetProperty(p => p.ShiftDescription, "06:00 AM - 05:30 PM")
             .SetProperty(p => p.PreparedByLabel, "HR Department")
             .SetProperty(p => p.ApprovedByLabel, "General Manager"));
-        await db.AuditLogs.Where(a => a.Action == "SettingsChanged").ExecuteDeleteAsync();
+        // The log cannot be emptied, so each test looks only at what comes after this point.
+        _since = await db.AuditLogs.MaxAsync(a => (long?)a.Id) ?? 0;
     }
+
+    private long _since;
 
     private async Task<PayrollSettings> StoredAsync()
     {
@@ -65,7 +68,7 @@ public class PayrollSettingsUpdateTests(ApiFixture api) : IClassFixture<ApiFixtu
     private async Task<List<AuditLog>> AuditRowsAsync()
     {
         await using var db = TestUsers.NewContext(api.ConnectionString);
-        return await db.AuditLogs.AsNoTracking().Where(a => a.Action == "SettingsChanged").ToListAsync();
+        return await db.AuditLogs.AsNoTracking().Where(a => a.Action == "SettingsChanged" && a.Id > _since).ToListAsync();
     }
 
     private static string[] KeysOf(JsonElement element) => element.EnumerateObject().Select(p => p.Name).Order().ToArray();

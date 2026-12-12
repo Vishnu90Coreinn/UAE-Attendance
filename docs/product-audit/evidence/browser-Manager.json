@@ -1,0 +1,3171 @@
+{
+  "date": "2026-11-26",
+  "accountLabel": "Manager",
+  "engine": "Playwright 1.65.1 / installed Chrome (MCP unavailable)",
+  "visits": [
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/dashboard",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 9,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 6166
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/dashboard",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 9,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 6720
+    },
+    {
+      "requested": "/dashboard",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/dashboard",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 9,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 6523
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/workers",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 4,
+      "buttons": 37,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7462
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/workers",
+      "headingCount": 3,
+      "horizontalOverflow": true,
+      "inputs": 4,
+      "buttons": 37,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7284
+    },
+    {
+      "requested": "/workers",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/workers",
+      "headingCount": 3,
+      "horizontalOverflow": true,
+      "inputs": 2,
+      "buttons": 20,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4858
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 14,
+      "buttons": 43,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3192
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 14,
+      "buttons": 43,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3104
+    },
+    {
+      "requested": "/attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/attendance",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 50,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2461
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 16,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2933
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 16,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2515
+    },
+    {
+      "requested": "/payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/payroll",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 16,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2655
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/deductions",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 64,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2624
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/deductions",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 64,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4861
+    },
+    {
+      "requested": "/deductions",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/deductions",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 64,
+      "buttons": 4,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3810
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 23,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2294
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 23,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1845
+    },
+    {
+      "requested": "/leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/leave",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 21,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2317
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-attendance",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1953
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-attendance",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2197
+    },
+    {
+      "requested": "/my-attendance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-attendance",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3002
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-leave",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5347
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-leave",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5563
+    },
+    {
+      "requested": "/my-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-leave",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4213
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-letters",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7458
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-letters",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3569
+    },
+    {
+      "requested": "/my-letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-letters",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3369
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-profile",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3186
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-profile",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2101
+    },
+    {
+      "requested": "/my-profile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-profile",
+      "headingCount": 0,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 1,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2141
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 12,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5616
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 12,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 8275
+    },
+    {
+      "requested": "/staff",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 12,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 11681
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff-payroll",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 13471
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff-payroll",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 11748
+    },
+    {
+      "requested": "/staff-payroll",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff-payroll",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4321
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/staff-leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 5,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 10726
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/staff-leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 5,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5629
+    },
+    {
+      "requested": "/staff-leave",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/staff-leave",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 5,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 7099
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/invoices",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 6,
+      "buttons": 34,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4223
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/invoices",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 6,
+      "buttons": 34,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3014
+    },
+    {
+      "requested": "/invoices",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/invoices",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 6,
+      "buttons": 34,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1655
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance",
+      "headingCount": 9,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 5086
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance",
+      "headingCount": 9,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4343
+    },
+    {
+      "requested": "/finance",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance",
+      "headingCount": 9,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3647
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/setup",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 23,
+      "buttons": 36,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2760
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/setup",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 23,
+      "buttons": 36,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2214
+    },
+    {
+      "requested": "/finance/setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/setup",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 23,
+      "buttons": 36,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2034
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2222
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1636
+    },
+    {
+      "requested": "/finance/bills",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/bills",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 2,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2669
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/vat",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4044
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/vat",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3125
+    },
+    {
+      "requested": "/finance/vat",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/vat",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 6,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3667
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/books",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 25050
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/books",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 38,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 16941
+    },
+    {
+      "requested": "/finance/books",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/books",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 38,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4085
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3875
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2486
+    },
+    {
+      "requested": "/finance/petty-cash",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/petty-cash",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 4689
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2649
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1733
+    },
+    {
+      "requested": "/my-expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/my-expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 0,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1525
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2754
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2005
+    },
+    {
+      "requested": "/finance/cheques",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/cheques",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 3,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2745
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2598
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2077
+    },
+    {
+      "requested": "/finance/payees",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/payees",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 5,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1527
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/partners",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 19,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2505
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/partners",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 19,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2291
+    },
+    {
+      "requested": "/finance/partners",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/partners",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 19,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2337
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/reports",
+      "headingCount": 10,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3907
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/reports",
+      "headingCount": 10,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1532
+    },
+    {
+      "requested": "/finance/reports",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/reports",
+      "headingCount": 10,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2239
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/accounts",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 27,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 3231
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/accounts",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 27,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2377
+    },
+    {
+      "requested": "/finance/accounts",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/accounts",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 27,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2015
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 46,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2669
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 46,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2001
+    },
+    {
+      "requested": "/finance/expenses",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/expenses",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 40,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2224
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 24,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2204
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 24,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2016
+    },
+    {
+      "requested": "/finance/income",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/finance/income",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 2,
+      "buttons": 18,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2000
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/letters",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 8,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1533
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/letters",
+      "headingCount": 2,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 8,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1482
+    },
+    {
+      "requested": "/letters",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/letters",
+      "headingCount": 1,
+      "horizontalOverflow": false,
+      "inputs": 0,
+      "buttons": 10,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1475
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/progress",
+      "headingCount": 5,
+      "horizontalOverflow": false,
+      "inputs": 17,
+      "buttons": 13,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1432
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/progress",
+      "headingCount": 5,
+      "horizontalOverflow": true,
+      "inputs": 17,
+      "buttons": 13,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1432
+    },
+    {
+      "requested": "/progress",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/progress",
+      "headingCount": 4,
+      "horizontalOverflow": false,
+      "inputs": 1,
+      "buttons": 10,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 2686
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/users",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 8,
+      "buttons": 17,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1369
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/users",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 8,
+      "buttons": 17,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1179
+    },
+    {
+      "requested": "/users",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/users",
+      "headingCount": 3,
+      "horizontalOverflow": false,
+      "inputs": 8,
+      "buttons": 17,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1111
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "path": "/settings",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 40,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1412
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "path": "/settings",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 40,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1237
+    },
+    {
+      "requested": "/settings",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "path": "/settings",
+      "headingCount": 7,
+      "horizontalOverflow": false,
+      "inputs": 40,
+      "buttons": 11,
+      "dialogs": 0,
+      "denied": false,
+      "elapsedMs": 1190
+    }
+  ],
+  "errors": [],
+  "failedRequests": [
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/trend",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/trend",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/trend",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/trend",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/attendance/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deductions",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deduction-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deductions",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deduction-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deductions",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deduction-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deductions",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/deduction-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/workers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/days",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me",
+      "status": 404
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/days",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "status": 404
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "status": 404
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/letters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "status": 404
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/me/profile",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/report",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/report",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/report",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/attendance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/report",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave/balances",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/leave-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoice-clients",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoice-clients",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoice-clients",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoices",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/invoice-clients",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/dashboard",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/submitters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/submitters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/submitters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/submitters",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/bills",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/bills",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-types",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/vat",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/vat",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/vat",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/tax-period",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/vat",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/check",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/trial-balance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/check",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/trial-balance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/check",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/trial-balance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/check",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/trial-balance",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/check",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/ledger/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/payees",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/partners",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/capital",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/partners",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/capital",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/partners",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/capital",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/partners",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/capital",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/reports/summary",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/transfers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/transfers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/transfers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/transfers",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/cheques",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/expenses",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/income",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/income",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/income",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/accounts",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/categories",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/month-locks",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/finance/income",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/certificate-requests",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/site-projects",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/site-projects",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/site-projects",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/site-projects",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/users",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/users",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/users",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/documents/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/holidays",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/documents/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/settings",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/staff/holidays",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/settings/payroll",
+      "error": "net::ERR_ABORTED"
+    },
+    {
+      "path": "/api/push/config",
+      "error": "net::ERR_ABORTED"
+    }
+  ],
+  "loginAlert": [],
+  "login": {
+    "passed": true,
+    "path": "/"
+  }
+}

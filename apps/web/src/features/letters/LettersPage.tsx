@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Download, FileText, Loader2, Search } from "lucide-react";
 import { letterTypeLabel, LETTER_TYPES, getLetter, listLetters, type LetterRecord, type LetterSummary, type LetterType } from "../../api/letters";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { useAuth } from "../../contexts/AuthContext";
+import { useInnerView } from "../../utils/useInnerView";
 import { LoadingState, Button, Card, EmptyState, Input, PageHeader, Select, Table, TableScroll, Td, Th, THead, TRow, cx } from "../../ui";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { messageOf, usePdfDownload } from "./letterUi";
@@ -11,6 +13,7 @@ import type { RequestRoles } from "./requestRoles";
 import { ChipRow, LetterCards } from "./LettersPhone";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { PAGE_GAP, PhoneTitle } from "../../components/phoneUi";
+import { can } from "../../permissions";
 
 type Tab = "requests" | "issued";
 
@@ -234,42 +237,56 @@ function IssuedLog({ onOpen }: { onOpen: (id: number) => void }) {
 export function LettersPage() {
   const { user } = useAuth();
   const desktop = useIsDesktop();
-  const role = user?.role;
+  // Someone who cannot see every request sees only the ones they raised.
+  const seesAll = can(user, "letters.view");
   const roles: RequestRoles = {
-    canRaise: role === "Supervisor" || role === "Manager" || role === "Administrator",
-    canPrepare: role === "HR" || role === "Administrator",
-    prepareOwnAs: role === "Manager" ? user?.username : undefined,
-    prepareEmployeeRequests: role === "Manager" || role === "Administrator",
-    canApprove: role === "Manager" || role === "Administrator",
-    canOpen: role === "HR" || role === "Manager" || role === "Administrator" || role === "Viewer",
+    canRaise: can(user, "letters.request"),
+    canPrepare: can(user, "letters.prepareAll"),
+    prepareOwnAs: can(user, "letters.prepareOwn") && !can(user, "letters.prepareAll") ? user?.username : undefined,
+    prepareEmployeeRequests: can(user, "letters.prepareEmployee"),
+    canApprove: can(user, "letters.approve"),
+    canOpen: can(user, "letters.download"),
   };
   const [tab, setTab] = useState<Tab>("requests");
-  const [opened, setOpened] = useState<LetterRecord | null>(null);
+  // The open letter lives in the address (?letter=<id>), so the browser's Back button returns to the list.
+  const [letterParam, openLetter, closeLetter] = useInnerView("letter");
+  const letterId = Number(letterParam) || null;
+  const [loaded, setLoaded] = useState<LetterRecord | null>(null);
+  const opened = letterId && loaded?.id === letterId ? loaded : null;
   const [openError, setOpenError] = useState<string | null>(null);
-
-  async function open(id: number) {
+  useEffect(() => {
+    if (!letterId || loaded?.id === letterId) return;
+    let cancelled = false;
     setOpenError(null);
-    try {
-      setOpened(await getLetter(id));
-    } catch (e) {
-      setOpenError(messageOf(e));
-    }
+    getLetter(letterId).then((found) => { if (!cancelled) setLoaded(found); })
+      .catch((e: unknown) => { if (!cancelled) { setOpenError(messageOf(e)); closeLetter(); } });
+    return () => { cancelled = true; };
+  }, [letterId, loaded?.id, closeLetter]);
+  useInnerCrumb(letterId ? opened?.refNo ?? "Letter" : null, closeLetter);
+  // Where the requests list puts "New request": level with the page title, while the list keeps the state it opens.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+
+  function open(id: number) {
+    setOpenError(null);
+    openLetter(String(id));
   }
 
   useEffect(() => {
     if (!roles.canOpen && tab === "issued") setTab("requests");
   }, [roles.canOpen, tab]);
 
+  if (letterId && !opened && !openError) return <LoadingState label="Opening the letter..." />;
+
   if (opened) {
     return (
       <div className="letters-page">
         {desktop ? <PageHeader title="HR Letters" description="Approved certificates and letters." /> : <div className="mb-5"><PhoneTitle title="HR Letters" /></div>}
-        <LetterDetail record={opened} onBack={() => setOpened(null)} backLabel="Back to letters" />
+        <LetterDetail record={opened} onBack={closeLetter} backLabel="Back to letters" />
       </div>
     );
   }
 
-  const tabs: (readonly [Tab, string])[] = [["requests", role === "Supervisor" ? "My requests" : "Requests"]];
+  const tabs: (readonly [Tab, string])[] = [["requests", seesAll ? "Requests" : "My requests"]];
   if (roles.canOpen) tabs.push(["issued", "Approved letters"]);
 
   return (
@@ -278,10 +295,11 @@ export function LettersPage() {
         <PageHeader
           title="HR Letters"
           description={
-            role === "Supervisor"
+            !seesAll
               ? "Ask HR for a certificate and follow its progress."
               : "A supervisor requests a certificate, HR prepares it, and a manager approves it before it can be downloaded."
           }
+          actions={tab === "requests" && roles.canRaise ? <div ref={setHeaderSlot} /> : undefined}
         />
       ) : (
         <div className="mb-5">
@@ -317,7 +335,7 @@ export function LettersPage() {
       {openError && <ActionFailure message={openError} />}
       <div role="tabpanel" id={`letters-panel-${tab}`} aria-labelledby={`letters-tab-${tab}`}>
         {tab === "requests" ? (
-          <RequestsPanel roles={roles} defaultStatus={role === "Manager" ? "PendingApproval" : ""} />
+          <RequestsPanel roles={roles} defaultStatus={roles.canApprove && !roles.canPrepare ? "PendingApproval" : ""} headerSlot={headerSlot} />
         ) : (
           <IssuedLog onOpen={(id) => void open(id)} />
         )}

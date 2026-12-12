@@ -11,16 +11,16 @@ namespace HrPayroll.Api.Controllers;
 public sealed class DeductionTypesController(DeductionService deductions) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.View)]
     public async Task<IActionResult> Get(CancellationToken ct) => Ok(await deductions.ListTypesAsync(ct));
 
     [HttpPost]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Types)]
     public async Task<IActionResult> Create([FromBody] DeductionTypeRequest? request, CancellationToken ct) =>
         Map(await deductions.CreateTypeAsync(request ?? new(), ct));
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = Policies.ManagerAdminOrHr)]
+    [RequirePermission(Permissions.Deductions.Types)]
     public async Task<IActionResult> Update(int id, [FromBody] DeductionTypeRequest? request, CancellationToken ct) =>
         Map(await deductions.UpdateTypeAsync(id, request ?? new(), ct));
 

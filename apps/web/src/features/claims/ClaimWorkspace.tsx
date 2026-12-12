@@ -23,6 +23,8 @@ import {
 interface Rights {
   edit: boolean;
   certify: boolean;
+  /** Create or link the tax invoice of a certified claim. */
+  invoice: boolean;
   download: boolean;
 }
 
@@ -31,6 +33,8 @@ interface ClaimWorkspaceProps {
   lpo: Lpo;
   rights: Rights;
   onClose: () => void;
+  /** The claim itself is gone: unlike onClose, never goes "back" to its own now-stale address. */
+  onDeleted: () => void;
   /** After anything that changes the claim list or the LPO totals. */
   onChanged: () => void;
   /** The claim opened belongs to another LPO (opened from an address): show that LPO. */
@@ -51,7 +55,7 @@ function toGrid(claim: Claim): { floors: string[]; grid: Grid } {
 }
 
 /** One claim: the BOQ marks by floor and shutter type, the progress invoice they make, and its next step. */
-export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOtherLpo }: ClaimWorkspaceProps) {
+export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onChanged, onOtherLpo }: ClaimWorkspaceProps) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [floorsInfo, setFloorsInfo] = useState<FloorsInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -205,7 +209,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
               <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
                 <FileText aria-hidden="true" size={16} /> {claim.invoiceNumber ?? "Tax invoice"} · {claim.invoiceStatus}
               </Link>
-            ) : rights.certify && (
+            ) : rights.invoice && (
               <>
                 <Button variant="secondary" size="sm" icon={Link2} disabled={!!busy} onClick={() => setLinking(true)}
                   title="For a tax invoice already raised for this claim">Link existing invoice</Button>
@@ -292,7 +296,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onChanged, onOth
       <ConfirmDialog
         open={confirm === "delete"} title={`Delete ${claim.number}?`} confirmLabel="Delete claim" pending={isPending("delete")}
         message="The draft and its marks are removed. The claim number is given to the next claim."
-        onConfirm={() => run("delete", () => deleteClaim(claim.id), () => { notify.success(`${claim.number} deleted.`); onClose(); })}
+        onConfirm={() => run("delete", () => deleteClaim(claim.id), () => { notify.success(`${claim.number} deleted.`); onDeleted(); })}
         onCancel={() => setConfirm(null)}
       />
       <ConfirmDialog

@@ -25,8 +25,9 @@ if (Test-Path $offlineTemplate) { Copy-Item $offlineTemplate $offline -Force }
 else { Set-Content $offline '<html><body><h1>Upgrading, back in a minute.</h1></body></html>' }
 Start-Sleep -Seconds 3
 try {
-  # Mirror the release but keep the server's own logs, the offline marker and its production settings file.
-  robocopy $Source $SitePath /MIR /XD logs /XF app_offline.htm appsettings.Production.json /R:3 /W:5 /NFL /NDL /NJH /NJS /NP
+  # Mirror the release but keep the server's own logs, App_Data (uploaded receipts when Finance:ReceiptsPath is
+  # unset), the offline marker and its production settings file.
+  robocopy $Source $SitePath /MIR /XD logs App_Data /XF app_offline.htm appsettings.Production.json /R:3 /W:5 /NFL /NDL /NJH /NJS /NP
   if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit code $LASTEXITCODE)" }
 }
 finally {
@@ -34,7 +35,8 @@ finally {
 }
 
 Write-Host "Waiting for $HealthUrl" -ForegroundColor Cyan
-for ($i = 1; $i -le 60; $i++) {
+# Long enough to outlast a database upgrade at startup (about six minutes at the least).
+for ($i = 1; $i -le 120; $i++) {
   try {
     $r = Invoke-WebRequest $HealthUrl -UseBasicParsing -TimeoutSec 10
     if ($r.StatusCode -eq 200 -and $r.Content -match '"database":"ok"') {

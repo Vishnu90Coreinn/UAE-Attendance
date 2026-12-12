@@ -1,0 +1,1 @@
+{"date":"2026-11-26","role":"Manager","browserConfirmations":0,"invoiceWrites":0,"customConfirmations":0,"editorClosed":true,"reopenedLineEmpty":true,"reopenedNotesEmpty":true,"draftLostWithoutConfirmation":true}

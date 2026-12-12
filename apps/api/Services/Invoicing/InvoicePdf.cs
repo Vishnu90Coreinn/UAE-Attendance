@@ -72,6 +72,7 @@ public sealed class InvoicePdf
         }
 
         var cv = NewPage();
+        var vat = InvoiceVatLabels.For(invoice.VatTreatment);
         var y = Header(cv, invoice, logo);
         y = Parties(cv, invoice, y - M(18, 14), M(140, 122)) - M(18, 12);
 
@@ -97,7 +98,7 @@ public sealed class InvoicePdf
             cv.Text("Item & description", DescriptionLeft, baseline, head, true, PdfStyle.White);
             cv.RightText("Area", 356, baseline, head, true, PdfStyle.White);
             cv.RightText("Rate (AED)", 420, baseline, head, true, PdfStyle.White);
-            cv.RightText("VAT 5%", 484, baseline, head, true, PdfStyle.White);
+            cv.RightText(vat.Column, 484, baseline, head, true, PdfStyle.White);
             cv.RightText("Amount", Right - 8, baseline, head, true, PdfStyle.White);
             y -= headHeight;
         }
@@ -158,7 +159,7 @@ public sealed class InvoicePdf
             y -= M(25, 17);
         }
         Amount("Sub total", Num(invoice.SubTotal));
-        Amount("VAT total (5%)", Num(invoice.VatTotal));
+        Amount(vat.Total, Num(invoice.VatTotal));
         Amount("Total", "AED " + Num(invoice.Total), true);
         if (invoice.Status == "Issued")
         {
@@ -174,7 +175,7 @@ public sealed class InvoicePdf
         cv.RightText("Taxable amount (AED)", 440, y - 15, 9.5, true);
         cv.RightText("Tax amount (AED)", Right - 8, y - 15, 9.5, true);
         y -= 22;
-        cv.Text("Standard rate (5%)", Left + 8, y - 16, 10);
+        cv.Text(vat.Summary, Left + 8, y - 16, 10);
         cv.RightText(Num(invoice.SubTotal), 440, y - 16, 10);
         cv.RightText(Num(invoice.VatTotal), Right - 8, y - 16, 10);
         y -= 25;
@@ -204,11 +205,11 @@ public sealed class InvoicePdf
             cv.Logo(logo, Left, 738, Left + 92, 810);
             textLeft = Left + 104;
         }
-        const string title = "TAX INVOICE";
+        var title = InvoiceVatLabels.For(invoice.VatTreatment).Title.ToUpperInvariant();
         var y = 797.0;
         var nameWidth = Right - cv.Width(title, 20, true) - 12 - textLeft;
         foreach (var line in cv.Wrap(c.CompanyName, nameWidth, 13, true)) { cv.Text(line, textLeft, y, 13, true, PdfStyle.Teal); y -= 16; }
-        foreach (var detail in new[] { c.CompanySubtitle, c.Mobile.Length > 0 ? "Mobile: " + c.Mobile : "", c.Address1, c.Address2, c.Trn.Length > 0 ? "TRN: " + c.Trn : "" })
+        foreach (var detail in new[] { c.CompanySubtitle, c.Mobile.Length > 0 ? "Mobile: " + c.Mobile : "", c.Email.Length > 0 ? "Email: " + c.Email : "", c.Address1, c.Address2, c.Trn.Length > 0 ? "TRN: " + c.Trn : "" })
         {
             if (string.IsNullOrWhiteSpace(detail)) continue;
             foreach (var line in cv.Wrap(detail, 310, 9)) { cv.Text(line, textLeft, y, 9, false, PdfStyle.Muted); y -= 12.5; }

@@ -1,0 +1,22 @@
+[
+  {
+    "module": "Site progress",
+    "type": "PDF",
+    "started": true,
+    "extension": "pdf"
+  },
+  {
+    "module": "Site progress",
+    "type": "CSV",
+    "started": true,
+    "extension": "csv"
+  },
+  {
+    "module": "Expense import",
+    "visibleControls": []
+  },
+  {
+    "module": "Expense import",
+    "error": "TimeoutError"
+  }
+]

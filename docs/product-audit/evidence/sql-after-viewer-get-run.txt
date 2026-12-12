@@ -1,0 +1,246 @@
+{
+  "label": "after-viewer-get",
+  "database": "HrPayroll_AuditExec_20261126_mwxki4kz",
+  "server": "(localdb)\\MSSQLLocalDB",
+  "startedUtc": "2026-11-26T13:13:54.1649477+00:00",
+  "completedUtc": "2026-11-26T13:13:54.1773763+00:00",
+  "readOnlyStatements": true,
+  "consistency": "Sequential SELECTs; caller must provide quiescent before/after window. No cross-table atomic snapshot claimed.",
+  "migrationCount": 50,
+  "migrations": [
+    "20261019153307_Initial",
+    "20261020054712_AddUsersAndAuditLogs",
+    "20261020062541_AddWorkersAndPayrollSettings",
+    "20261020114001_AddOvertimeRates",
+    "20261020115741_AddAttendance",
+    "20261020130252_AddPayrollSnapshots",
+    "20261020132620_AddLeaveRequests",
+    "20261020165818_ManagerSupervisorRoles",
+    "20261020172018_AttendanceApproval",
+    "20261021084528_PayslipsAndDeductions",
+    "20261023094015_AttendanceLeaveStatuses",
+    "20261023123529_HrRole",
+    "20261023125425_PaidLeaveStatuses",
+    "20261026123119_WorkerProfileFields",
+    "20261026173303_WorkerOnboardingChecklist",
+    "20261027054018_LeaveAttachments",
+    "20261027060318_WorkerPhotos",
+    "20261028180008_MonthlySalary",
+    "20261109130126_Phase2InvoicesLettersProgress",
+    "20261110093159_SiteProgressShuttersAlignment",
+    "20261110175527_CertificateRequests",
+    "20261111132035_ViewerRoleAndInvoiceNumberLength",
+    "20261112120250_SiteProgressFloorLock",
+    "20261112142533_AttendanceNotApprovedIndex",
+    "20261113095657_WorkerExchangeAndInvoicePcRef",
+    "20261113123650_WorkerBasicSalary",
+    "20261121033752_StaffAttendanceAndLeave",
+    "20261121044124_StaffPayrollDeductions",
+    "20261121053955_StaffLeaveDocuments",
+    "20261121055514_StaffLeaveTypeRequiresDocument",
+    "20261123094908_PushDevices",
+    "20261124112020_AddFinance",
+    "20261124114327_AddFinAttachments",
+    "20261124121043_AddFinMonthLocks",
+    "20261125040215_AddFinPartnersAndCapital",
+    "20261125070228_AddFinPayeesAndEntryLines",
+    "20261125071005_AddFinCheques",
+    "20261125071936_AddStaffExpenseEntry",
+    "20261125073813_AddFinCustodyAccounts",
+    "20261125075613_AddLedger",
+    "20261125081026_AddLedgerManualJournals",
+    "20261125084842_AddVatAndChequeBooks",
+    "20261125125438_AddInvoiceReceivables",
+    "20261125131334_AddSupplierBills",
+    "20261125134354_AddRecurringJournals",
+    "20261125135716_AddBillAttachments",
+    "20261125141045_AddVatSettlementCategories",
+    "20261125144855_AddCategoryNoVatAndSystem",
+    "20261126063222_AddUserSecurityStamp",
+    "20261126071706_FinanceAccountantControls"
+  ],
+  "userGroups": [
+    {
+      "role": "Administrator",
+      "active": true,
+      "count": 1
+    },
+    {
+      "role": "Viewer",
+      "active": true,
+      "count": 1
+    }
+  ],
+  "tables": [
+    {
+      "table": "LedgerAccounts",
+      "count": 30,
+      "identityCurrent": 30,
+      "orderedRowsSha256": "5f922aaede62f6e2ee322938cdc8ac1189f95807bc76d330176cb1902f9751c3",
+      "rows": [
+        {
+          "id": 1,
+          "sha256": "1e0880baa127ea8290daffc53269eefa6c92ebc707212f13f36e542298504a82"
+        },
+        {
+          "id": 2,
+          "sha256": "e1cbb86fbf1dcc8011615182a4a07cc402a61fd15e66244e7996ebf4ef96972a"
+        },
+        {
+          "id": 3,
+          "sha256": "0135d4a6e340331e198c50c74700e506d5364e8c23fefaccb5f591f6c17cac70"
+        },
+        {
+          "id": 4,
+          "sha256": "1f6c2b7562a319838428f5344bf4905c64114876bf589a3b31bd10d94c9dc8d8"
+        },
+        {
+          "id": 5,
+          "sha256": "97c2d67b6710133ecbb3465a158d2e89b30b82148a6684fd4a9fe6b77d0fd9b4"
+        },
+        {
+          "id": 6,
+          "sha256": "9641f4e469db2dcd374704ef4a72f9aa3cf40e74d7af528ef4bcf80dc1bef84d"
+        },
+        {
+          "id": 7,
+          "sha256": "ff6167ebb9e3677c28d7f0f1f6f81be1fdb48a030ebff2379281e62f5c6a97a6"
+        },
+        {
+          "id": 8,
+          "sha256": "827da62cbec477344bdf13658a64da0d2c2a586d1c2d64bcef9de3b0df711cf1"
+        },
+        {
+          "id": 9,
+          "sha256": "8e29bf71bdaa315292ef62db948986f513c9ab46e64ba1ef48b4fbd9043c481c"
+        },
+        {
+          "id": 10,
+          "sha256": "35aaeca1968903e9150c28f7ca7f62d7ed8ee6b83e3076a9d52fae1975201107"
+        },
+        {
+          "id": 11,
+          "sha256": "122b3a16645a1d961dbc9a1eb86347a0285350c9517d61a843d7ecf5f35ec9ba"
+        },
+        {
+          "id": 12,
+          "sha256": "53336cf0cad78dce77b6f2c652394345ccfc0ec2d3a1033e6fb5882e327f6a42"
+        },
+        {
+          "id": 13,
+          "sha256": "f436103cfe5636fb8f40388bfd33b30a75dd32f3224761f9f831500becc7e737"
+        },
+        {
+          "id": 14,
+          "sha256": "c0312d11080589cf2628809a98fe38f476b6b49501c7a1f75f12977f80245a82"
+        },
+        {
+          "id": 15,
+          "sha256": "1e2d510ca87efcf85305a2d5a81b97be08d3ba209182fe02be013bfb6932b229"
+        },
+        {
+          "id": 16,
+          "sha256": "137db370ca1f914c2c1c98364548e9cc40a2c4a55843af60c532d88cc2a2da28"
+        },
+        {
+          "id": 17,
+          "sha256": "2ffa9fca1be63bcd580c5fc39110f66172221e4f303fd4016e750aa204348948"
+        },
+        {
+          "id": 18,
+          "sha256": "c25fc11d7fe72c5d427da595b1e1a7249c93014215378d3a226ef4f855e1e9b0"
+        },
+        {
+          "id": 19,
+          "sha256": "813733477c246deb7d3d253a7d22fc543fb68e6a875b48f19a988184cd823a67"
+        },
+        {
+          "id": 20,
+          "sha256": "9235675d9165b8168f759fd0c380444fd21c602e11a2bbc8b38f7f0134903d7c"
+        },
+        {
+          "id": 21,
+          "sha256": "e85a50ad67238f40380e853cc69f02d9904d22a6a257b2d8f098d8c3e299ca9a"
+        },
+        {
+          "id": 22,
+          "sha256": "e1d6bc05f3451a31b06bbc24b9cf5cde71c790209240de49f26ac65a1807471e"
+        },
+        {
+          "id": 23,
+          "sha256": "6e9b351b58975898de3f2529a56412357aa699fb47ff05b2f3331386b438eb25"
+        },
+        {
+          "id": 24,
+          "sha256": "d7d2597f92b5498435bc67a0ce5ab4b365256c75f785301f885c26c91c569af6"
+        },
+        {
+          "id": 25,
+          "sha256": "086e5bd53f30cc7127463711b4790c64bd46e07f290c74e624b9e9e9036c7b1d"
+        },
+        {
+          "id": 26,
+          "sha256": "d7abdfdd3c19bbfce9a9a69ec964179dcbc0bcf1b12bc740d18816c2c1922fe1"
+        },
+        {
+          "id": 27,
+          "sha256": "606256e3e2f815efd5c3c2da042840d21ce2696054e0d935d131130294caf26d"
+        },
+        {
+          "id": 28,
+          "sha256": "0c13ff00b82a3cf524f1ca58c31dd9a5c9ee01fd3908e166145ced85d9eefb23"
+        },
+        {
+          "id": 29,
+          "sha256": "be6f2d7a789f452366014b431618e0a6244d2e20bbd2d990a3be686cd6e133bc"
+        },
+        {
+          "id": 30,
+          "sha256": "8592b61f2bf5f06438736efb3ab8f1c91e960df17376c5434626fc14724806b8"
+        }
+      ]
+    },
+    {
+      "table": "Journals",
+      "count": 0,
+      "identityCurrent": 1,
+      "orderedRowsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rows": []
+    },
+    {
+      "table": "JournalLines",
+      "count": 0,
+      "identityCurrent": 1,
+      "orderedRowsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rows": []
+    },
+    {
+      "table": "AuditLogs",
+      "count": 5,
+      "identityCurrent": 5,
+      "orderedRowsSha256": "726ab4ad40ac1ee3b06c7338e6ac7af3bd64c3a42a9d65dbf985683b3d37080f",
+      "rows": [
+        {
+          "id": 1,
+          "sha256": "fb7ba3b7c2ed9ec6aefa34795ed6a7a9160316ca8bfdfb89a45c9ab66314977b"
+        },
+        {
+          "id": 2,
+          "sha256": "b634efd7794dbb8efac76a32f15a88d34cac358ffb2be99239c203f7e13d5cc6"
+        },
+        {
+          "id": 3,
+          "sha256": "1b8f1282addc3bfee3e3918015b423c5408a9d5b9749ed74386b6ce8b1ed0bbd"
+        },
+        {
+          "id": 4,
+          "sha256": "1d2c6261de53d03536422784e3df964f84e5bc4cece861369396b19e31b92c52"
+        },
+        {
+          "id": 5,
+          "sha256": "2383e4a43bb8cc82dd23d868ff0c8fc214268a993e32cdb4eb3a88f913abc867"
+        }
+      ]
+    }
+  ]
+}

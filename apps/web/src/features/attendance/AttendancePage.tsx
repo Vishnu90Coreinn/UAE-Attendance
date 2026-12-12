@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { LoadingState, PageHeader, RowMenu, buttonClass } from "../../ui";
-import { Check, CheckCheck, ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, FileText, Save } from "lucide-react";
+import { ExportMenu, LoadingState, PageHeader, RowMenu, buttonClass } from "../../ui";
+import { Check, CheckCheck, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Save } from "lucide-react";
 import {
   approveAttendance,
   getAttendance,
@@ -14,7 +14,7 @@ import { ApiError } from "../../api/client";
 import { isLeaveStatus } from "../../utils/leaveStatuses";
 import { getPayrollSettings, type PayrollSettings } from "../../api/settings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { canViewAll, isManagement, isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import {
@@ -37,7 +37,7 @@ import {
   announceAttendanceSummaryChanged,
   useAttendanceSummary,
 } from "./useAttendanceSummary";
-import { AttendanceNavigationGuard } from "./AttendanceNavigationGuard";
+import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
 import {
   changed,
   formFromRow,
@@ -94,9 +94,10 @@ export function AttendancePage({
   const [filter, setFilter] = useState<AttendanceFilter>("all");
   const [undo, setUndo] = useState<{ forms: AttendanceForm[]; label: string } | null>(null);
   const summary = useAttendanceSummary(!!user);
-  const isManager = isManagement(user?.role);
-  const showPay = canViewAll(user?.role);
-  const editable = !!user && user.role !== "HR" && !isReadOnly(user.role) && !day?.isFinalised;
+  const isManager = can(user, "attendance.approve");
+  const showPay = can(user, "workers.pay.view");
+  const canExport = can(user, "attendance.export");
+  const editable = can(user, "attendance.edit") && !day?.isFinalised;
   const unsaved = day ? forms.filter((form, index) => changed(form, day.rows[index])).length : 0;
   const dirty = unsaved > 0;
   const present = forms.filter((form) => form.status === "Present").length;
@@ -324,7 +325,7 @@ export function AttendancePage({
     if (ok) setRejecting(null);
   }
   async function exportDay(format: "pdf" | "excel") {
-    if (exporting || dirty) return;
+    if (exporting || dirty) return false;
     setExporting(format);
     setError(null);
     setSuccess(null);
@@ -333,6 +334,7 @@ export function AttendancePage({
       setSuccess(`Attendance for ${date} downloaded as ${format === "pdf" ? "PDF" : "Excel"}.`);
     } catch (reason) {
       setError(errorMessage(reason));
+      return false;
     } finally {
       setExporting(null);
     }
@@ -405,7 +407,7 @@ export function AttendancePage({
 
     return (
       <section className="min-w-0 space-y-4">
-        {guardNavigation && <AttendanceNavigationGuard dirty={dirty} pending={pending} />}
+        {guardNavigation && <UnsavedChangesGuard dirty={dirty} pending={pending} />}
         <PhoneHeader
           date={date}
           today={todayValue}
@@ -421,8 +423,7 @@ export function AttendancePage({
                 ...(editable
                   ? [{ label: "Copy from yesterday", icon: Copy, onSelect: () => void copyFromYesterday() }]
                   : []),
-                { label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") },
-                { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") },
+                ...(canExport ? [{ label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") }, { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") }] : []),
               ]}
             />
           }
@@ -496,7 +497,7 @@ export function AttendancePage({
                       pending={pending}
                       maximum={settings.maxBasicHoursPerDay}
                       isManager={isManager}
-                      canDecide={editable && !dirty}
+                      canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                       filter={filter}
                       onChange={change}
                       onApprove={approveOne}
@@ -513,7 +514,7 @@ export function AttendancePage({
                       showPay={showPay}
                       companyRate={settings.overtimeRatePerHour}
                       isManager={isManager}
-                      canDecide={editable && !dirty}
+                      canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                       filter={filter}
                       onChange={change}
                       onApprove={approveOne}
@@ -533,7 +534,7 @@ export function AttendancePage({
             </>
           )
         )}
-        <AttendanceRangeExport initialDate={todayValue} />
+        {canExport && <AttendanceRangeExport initialDate={todayValue} />}
         {showSave && (
           <PhoneSaveBar
             unsaved={unsaved}
@@ -555,7 +556,7 @@ export function AttendancePage({
   return (
     <section className="min-w-0 space-y-4">
       {guardNavigation && (
-        <AttendanceNavigationGuard dirty={dirty} pending={pending} />
+        <UnsavedChangesGuard dirty={dirty} pending={pending} />
       )}
       <PageHeader title="Daily Attendance" description="Record daily status and hours, then save the day." />
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -707,16 +708,13 @@ export function AttendancePage({
                       Copy from yesterday
                     </button>
                   )}
-                  <RowMenu
-                    label="Export this day"
-                    triggerText={exporting ? "Preparing..." : "Export"}
-                    triggerIcon={Download}
-                    disabled={exporting !== null}
-                    items={[
-                      { label: "Print PDF", icon: FileText, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("pdf") },
-                      { label: "Excel", icon: FileSpreadsheet, disabled: dirty, disabledReason: "Save your changes first; the export contains saved attendance.", onSelect: () => void exportDay("excel") },
-                    ]}
-                  />
+                  {canExport && <ExportMenu
+                    what="Attendance for this day"
+                    formats={["excel", "pdf"]}
+                    quiet
+                    unavailableReason={dirty ? "Save your changes first; the export contains saved attendance." : undefined}
+                    onExport={(f) => exportDay(f as "pdf" | "excel")}
+                  />}
                 </div>
               </div>
             )}
@@ -730,7 +728,7 @@ export function AttendancePage({
                 showPay={showPay}
                 companyRate={settings.overtimeRatePerHour}
                 isManager={isManager}
-                canDecide={editable && !dirty}
+                canDecide={(editable || (isManager && !day?.isFinalised)) && !dirty}
                 onChange={change}
                 onApprove={approveOne}
                 onReject={setRejecting}
@@ -744,7 +742,7 @@ export function AttendancePage({
           </>
         )
       )}
-      <AttendanceRangeExport initialDate={today()} />
+      {canExport && <AttendanceRangeExport initialDate={today()} />}
       {showSave && (
         <div
           className={

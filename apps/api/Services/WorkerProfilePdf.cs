@@ -8,7 +8,7 @@ using UglyToad.PdfPig.Writer;
 namespace HrPayroll.Api.Services;
 
 /// <summary>One A4 page with a worker's profile: details, contact, onboarding checklist, notes and signature lines.</summary>
-public sealed class WorkerProfilePdf(IConfiguration configuration)
+public sealed class WorkerProfilePdf(IConfiguration configuration, CompanyLogo companyLogo)
 {
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
@@ -30,7 +30,7 @@ public sealed class WorkerProfilePdf(IConfiguration configuration)
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
             var page = document.AddPage(PageSize.A4);
-            Draw(new PdfCanvas(page, regular, bold), worker, company, includeRates, PdfText.Asset("logo.png"), photo);
+            Draw(new PdfCanvas(page, regular, bold), worker, company, includeRates, CompanyLogo.ForPdf(companyLogo), photo);
             return document.Build();
         }
         catch (InvalidOperationException ex) when (ex.Message.StartsWith("The font does not contain a character:", StringComparison.Ordinal))

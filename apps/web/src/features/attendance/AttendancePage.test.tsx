@@ -588,8 +588,9 @@ it("copies unrecorded workers' statuses from yesterday and leaves the rest to re
 it("keeps the exports behind one Export menu", async () => {
   vi.mocked(api.getAttendanceExport).mockResolvedValue(new Blob(["x"]));
   const user = await loaded();
-  expect(screen.queryByRole("button", { name: "Print PDF" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: /Export/ }));
-  expect(screen.getByRole("menuitem", { name: "Print PDF" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "PDF" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Export attendance for this day" }));
+  expect(screen.getByRole("menuitem", { name: "PDF" })).toHaveAccessibleDescription("To print, or send to a client or bank");
   expect(screen.getByRole("menuitem", { name: "Excel" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "CSV" })).not.toBeInTheDocument();   // this screen offers only two
 });

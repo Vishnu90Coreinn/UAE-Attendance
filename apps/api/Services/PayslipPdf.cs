@@ -10,7 +10,7 @@ namespace HrPayroll.Api.Services;
 /// One A4 payslip per worker, following the client's payslip template: employee details, earnings, deductions,
 /// net salary payable, acknowledgment and signatures. Built only from a finalised month's snapshot.
 /// </summary>
-public sealed class PayslipPdf(IConfiguration configuration)
+public sealed class PayslipPdf(IConfiguration configuration, CompanyLogo companyLogo)
 {
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
@@ -28,7 +28,7 @@ public sealed class PayslipPdf(IConfiguration configuration)
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             foreach (var line in lines)
             {
                 var page = document.AddPage(PageSize.A4);

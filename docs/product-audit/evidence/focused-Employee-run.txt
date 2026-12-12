@@ -1,0 +1,1 @@
+{"label":"Employee","login":{"status":200,"role":"Employee","linkedEmployee":true,"canSubmitExpenses":true},"pages":7,"dialogs":0,"errors":0}

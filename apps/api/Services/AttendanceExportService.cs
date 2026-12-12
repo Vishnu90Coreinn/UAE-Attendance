@@ -24,7 +24,7 @@ public sealed record AttendanceExportResult(
 /// attendance screen: they are left out for callers who may not see wages.
 /// </summary>
 public sealed class AttendanceExportService(
-    AttendanceService attendance, WageRedactor wages, AppDbContext db, Microsoft.Extensions.Configuration.IConfiguration configuration)
+    AttendanceService attendance, WageRedactor wages, AppDbContext db, Microsoft.Extensions.Configuration.IConfiguration configuration, CompanyLogo companyLogo)
 {
     public const string PdfType = "application/pdf";
     public const string ExcelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -291,7 +291,7 @@ public sealed class AttendanceExportService(
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
-            var logo = PdfText.Asset("logo.png");
+            var logo = CompanyLogo.ForPdf(companyLogo);
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
 
             // Column layout (left edge, width, right-aligned). The name column takes whatever the others leave.

@@ -4,7 +4,7 @@ using HrPayroll.Api.Tests.Helpers;
 
 namespace HrPayroll.Api.Tests.Integration;
 
-/// <summary>Role matrix for every invoicing route: anonymous 401, supervisor 403, HR read-only, Manager and Administrator full.</summary>
+/// <summary>Role matrix for every invoicing route: anonymous 401, supervisor 403, HR reads and records payments, Manager and Administrator full.</summary>
 public class InvoiceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
     private const string Missing = "999999";
@@ -28,7 +28,6 @@ public class InvoiceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixtur
         ["POST", $"/api/invoices/{Missing}/duplicate"],
         ["POST", $"/api/invoices/{Missing}/issue"],
         ["POST", $"/api/invoices/{Missing}/cancel"],
-        ["POST", $"/api/invoices/{Missing}/payments"],
         ["DELETE", $"/api/invoices/{Missing}/payments/1"],
         ["POST", "/api/invoice-clients"],
         ["PUT", "/api/invoice-clients/1"],
@@ -36,6 +35,9 @@ public class InvoiceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixtur
         ["POST", "/api/documents/images/logo"],
         ["DELETE", "/api/documents/images/logo"],
     ];
+
+    /// <summary>The one write HR, the accountant, may make.</summary>
+    private static object[] RecordPayment() => ["POST", $"/api/invoices/{Missing}/payments"];
 
     private Task<HttpResponseMessage> Send(string verb, string url, string? token) =>
         api.SendAsync(new HttpMethod(verb), url, verb is "GET" or "DELETE" ? null : new { }, token);
@@ -45,6 +47,20 @@ public class InvoiceAuthorizationTests(ApiFixture api) : IClassFixture<ApiFixtur
     [MemberData(nameof(Writes))]
     public async Task Anonymous_IsUnauthorized(string verb, string url) =>
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(verb, url, null)).StatusCode);
+
+    [Fact]
+    public async Task RecordingAPayment_IsForHrAndManagement_NotSupervisorPartnerOrAnonymous()
+    {
+        var route = RecordPayment();
+        async Task<HttpStatusCode> As(string? role) =>
+            (await Send((string)route[0], (string)route[1], role is null ? null : (await TestWorkers.SignInAsync(api, role)).Token)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await As(null));
+        Assert.Equal(HttpStatusCode.Forbidden, await As(Roles.Supervisor));
+        Assert.Equal(HttpStatusCode.Forbidden, await As(Roles.Viewer));
+        foreach (var role in new[] { Roles.HR, Roles.Manager, Roles.Administrator })
+            Assert.DoesNotContain(await As(role), new[] { HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden });
+    }
 
     [Theory]
     [MemberData(nameof(Reads))]

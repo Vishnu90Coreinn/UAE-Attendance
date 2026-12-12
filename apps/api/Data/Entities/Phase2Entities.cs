@@ -18,6 +18,10 @@ public sealed class DocumentSettings
     public string Address1 { get; set; } = "";
     public string Address2 { get; set; } = "";
     public string Email { get; set; } = "";
+
+    /// <summary>Contacts printed on invoices and vouchers. Blank means use <see cref="Mobile"/> / <see cref="Email"/>, which HR documents print.</summary>
+    public string FinanceMobile { get; set; } = "";
+    public string FinanceEmail { get; set; } = "";
     public string Trn { get; set; } = "";
     public string BankName { get; set; } = "";
     public string AccountName { get; set; } = "";
@@ -86,6 +90,9 @@ public sealed class Invoice
     public string Project { get; set; } = "";
     public string Scope { get; set; } = "";
     public string Notes { get; set; } = "";
+
+    /// <summary>One VAT type for the whole invoice; a <see cref="FinTaxTreatments"/> value from InvoiceCalculator.Treatments.</summary>
+    public string VatTreatment { get; set; } = FinTaxTreatments.Standard;
     public decimal SubTotal { get; set; }
     public decimal VatTotal { get; set; }
     public decimal Total { get; set; }
@@ -129,6 +136,9 @@ public sealed class InvoicePayment
     public string Reference { get; set; } = "";
     public string RecordedBy { get; set; } = "";
     public DateTime RecordedUtc { get; set; }
+
+    /// <summary>The income entry that put this money in a bank or cash account; null for a payment recorded before invoices were tied to the books.</summary>
+    public int? FinEntryId { get; set; }
 }
 
 public static class LetterTypes

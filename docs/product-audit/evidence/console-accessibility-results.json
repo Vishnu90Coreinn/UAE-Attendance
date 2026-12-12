@@ -1,0 +1,157 @@
+{
+  "date": "2026-11-26",
+  "role": "Manager",
+  "console": [],
+  "failedRequests": [],
+  "pages": [
+    {
+      "route": "/dashboard",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 9
+    },
+    {
+      "route": "/workers",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 5
+    },
+    {
+      "route": "/attendance",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 7
+    },
+    {
+      "route": "/payroll",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/deductions",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/leave",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/staff",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 6
+    },
+    {
+      "route": "/staff-payroll",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/staff-leave",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/invoices",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/finance",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 11
+    },
+    {
+      "route": "/finance/setup",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 7
+    },
+    {
+      "route": "/finance/bills",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/finance/vat",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 5
+    },
+    {
+      "route": "/finance/books",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/finance/petty-cash",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/finance/cheques",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/finance/payees",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/finance/partners",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/finance/reports",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 12
+    },
+    {
+      "route": "/finance/accounts",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 5
+    },
+    {
+      "route": "/finance/expenses",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/finance/income",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 3
+    },
+    {
+      "route": "/letters",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 4
+    },
+    {
+      "route": "/progress",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 7
+    },
+    {
+      "route": "/users",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 5
+    },
+    {
+      "route": "/settings",
+      "visibleUnlabeledInputs": 0,
+      "headingCount": 9
+    }
+  ],
+  "keyboard": [
+    {
+      "test": "Initial focus inside worker dialog",
+      "passed": true
+    },
+    {
+      "test": "Repeated Tab stays inside worker dialog",
+      "passed": true
+    },
+    {
+      "test": "Escape closes worker dialog",
+      "passed": true
+    }
+  ]
+}

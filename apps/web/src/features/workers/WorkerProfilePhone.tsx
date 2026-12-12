@@ -121,6 +121,7 @@ interface Props {
   /** Managers and the Administrator also see the salary and rates. */
   showRates: boolean;
   canEdit: boolean;
+  canDownload: boolean;
   onEdit: () => void;
   onDownload: () => void;
   tenure: string | null;
@@ -132,7 +133,7 @@ interface Props {
  * One worker on a phone. The top is who they are and the two things you do about it, call or edit; below, one tab at a time,
  * each a short list of rows. The work and contact details come first, and documents and account numbers are hidden until asked for.
  */
-export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRates, canEdit, onEdit, onDownload, tenure, money, formatDate }: Props) {
+export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRates, canEdit, canDownload, onEdit, onDownload, tenure, money, formatDate }: Props) {
   const progress = onboardingProgress(worker);
   const place = [worker.department, worker.workLocation].filter(Boolean).join(" · ");
   const tabs: { key: ProfileTab; label: string }[] = [
@@ -169,7 +170,7 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
           </div>
         </div>
         {place && <p className="mt-3 text-sm text-ink-600">{place}</p>}
-        {(callHref || canEdit || showPay) && (
+        {(callHref || canEdit || canDownload) && (
           <div className="mt-4 flex items-center gap-2">
             {callHref && (
               <a href={callHref} aria-label={`Call ${worker.fullName}`} className={phoneButton("primary", "md", "flex-1")}>
@@ -183,7 +184,7 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
                 Edit
               </button>
             )}
-            {showPay && (
+            {canDownload && (
               <RowMenu label="More actions" className="shrink-0" items={[{ label: "Download record", icon: Download, onSelect: onDownload }]} />
             )}
           </div>

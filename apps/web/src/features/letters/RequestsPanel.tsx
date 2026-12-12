@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Clock, Download, FileText, Loader2, Plus, Undo2, XCircle } from "lucide-react";
 import {
@@ -14,6 +15,8 @@ import {
 import { letterTypeLabel, LETTER_TYPES, type LetterType } from "../../api/letters";
 import { listWorkers, type Worker } from "../../api/workers";
 import { Dialog } from "../../components/Dialog";
+import { useInnerCrumb } from "../../components/InnerCrumb";
+import { useInnerView } from "../../utils/useInnerView";
 import { LoadingState, Button, Card, EmptyState, Select, StatusBadge, Table, TableScroll, Td, Textarea, Th, THead, TRow } from "../../ui";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
 import { fieldErrorsOf, messageOf, usePdfDownload } from "./letterUi";
@@ -334,7 +337,7 @@ function RequestDetailView({ id, roles, onBack, onNotice }: { id: number; roles:
 
 // --- the list ----------------------------------------------------------------------------------------------
 
-export function RequestsPanel({ roles, defaultStatus }: { roles: RequestRoles; defaultStatus: CertificateStatus | "" }) {
+export function RequestsPanel({ roles, defaultStatus, headerSlot }: { roles: RequestRoles; defaultStatus: CertificateStatus | ""; headerSlot?: HTMLElement | null }) {
   const desktop = useIsDesktop();
   const { user } = useAuth();
   /** Phone only: which chip is chosen; null until the person picks one, so the default can follow what needs them. */
@@ -346,7 +349,11 @@ export function RequestsPanel({ roles, defaultStatus }: { roles: RequestRoles; d
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [raising, setRaising] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // The open request lives in the address (?request=<id>), so the browser's Back button returns to the list.
+  const [requestParam, openRequest, closeRequest] = useInnerView("request");
+  const openId = Number(requestParam) || null;
+  const setOpenId = useCallback((id: number | null) => { if (id) openRequest(String(id)); else if (requestParam) closeRequest(); }, [requestParam, openRequest, closeRequest]);
+  useInnerCrumb(openId ? "Request" : null, closeRequest);
   const [notice, setNotice] = useState<string | null>(null);
   const { pending, error: pdfError, download } = usePdfDownload();
   const first = useRef(true);
@@ -473,10 +480,11 @@ export function RequestsPanel({ roles, defaultStatus }: { roles: RequestRoles; d
             </button>
           ))}
         </div>
-        {roles.canRaise && (
+        {roles.canRaise && headerSlot && createPortal(
           <Button icon={Plus} onClick={() => setRaising(true)}>
             New request
-          </Button>
+          </Button>,
+          headerSlot,
         )}
       </div>
 

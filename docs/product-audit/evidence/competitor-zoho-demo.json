@@ -1,0 +1,64 @@
+{
+  "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/home/dashboard",
+  "httpStatus": 200,
+  "testedAt": "2026-11-27T04:38:13.804Z",
+  "views": [
+    {
+      "name": "Quotes",
+      "error": "locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Quotes', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to "
+    },
+    {
+      "name": "Invoices",
+      "error": "locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Invoices', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved t"
+    },
+    {
+      "name": "Bills",
+      "error": "locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Bills', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved to <"
+    },
+    {
+      "name": "Projects",
+      "error": "locator.click: Timeout 3500ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Projects', { exact: true }).first()\u001b[22m\n\u001b[2m    - locator resolved t"
+    },
+    {
+      "name": "Reports",
+      "error": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('body') to be visible\u001b[22m\n\u001b[2m    62 × locator resolved to hidden <b"
+    },
+    {
+      "name": "Quotes",
+      "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/quotes",
+      "listVisible": 4,
+      "loading": false
+    },
+    {
+      "name": "Invoices",
+      "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/invoices",
+      "listVisible": 15,
+      "loading": false
+    },
+    {
+      "name": "Bills",
+      "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/bills",
+      "listVisible": 30,
+      "loading": false
+    },
+    {
+      "name": "Projects",
+      "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/timesheet/projects",
+      "listVisible": 5,
+      "loading": false
+    },
+    {
+      "name": "Reports",
+      "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/reports",
+      "listVisible": 61,
+      "loading": false
+    }
+  ],
+  "quoteListScreenshot": "competitor-zoho-quotes.png",
+  "quoteDetail": {
+    "url": "https://www.zoho.com/ae/books/accounting-software-demo/#/quotes/1?per_page=50",
+    "actions": [
+      "Convert"
+    ]
+  }
+}

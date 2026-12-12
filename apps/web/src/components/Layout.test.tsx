@@ -23,8 +23,22 @@ const MODULES = [
   "Staff Payroll Summary",
   "Deductions",
   "Leave Management",
+  "Finance Overview",
+  "Accounts",
+  "Expenses",
+  "Bills",
+  "Income",
   "Tax Invoices",
   "Progress Claims",
+  "Petty Cash",
+  "Cheques",
+  "Vouchers",
+  "Payees",
+  "Partners",
+  "VAT",
+  "Books",
+  "Finance Reports",
+  "Finance Setup",
   "HR Letters",
   "Site Progress",
 ];
@@ -102,7 +116,7 @@ describe("Layout", () => {
   it("shows the module tabs and Settings in order to an Administrator", async () => {
     await renderLayout("Administrator");
 
-    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Audit Log", "Settings"]);
   });
 
   it("renders every built screen as a link", async () => {
@@ -123,11 +137,26 @@ describe("Layout", () => {
       "Staff Payroll Summary",
       "Deductions",
       "Leave Management",
+      "Finance Overview",
+  "Accounts",
+      "Expenses",
+      "Bills",
+      "Income",
       "Tax Invoices",
       "Progress Claims",
+      "Petty Cash",
+      "Cheques",
+      "Vouchers",
+      "Payees",
+      "Partners",
+      "VAT",
+      "Books",
+      "Finance Reports",
+      "Finance Setup",
       "HR Letters",
       "Site Progress",
       "User Manager",
+      "Audit Log",
       "Settings",
     ]);
     expect(

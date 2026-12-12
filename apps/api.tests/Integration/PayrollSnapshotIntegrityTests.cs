@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Data.Common;
 using System.Security.Claims;
 using HrPayroll.Api.Data;
@@ -25,7 +25,7 @@ public sealed class PayrollSnapshotIntegrityTests : IAsyncLifetime
     public Task DisposeAsync() => database.DisposeAsync();
     private static readonly DateOnly Month = new(2020, 1, 1);
     private static readonly IHttpContextAccessor Context = new FixedHttpContextAccessor { HttpContext = new DefaultHttpContext {
-        User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "payroll-admin"), new Claim(ClaimTypes.Role, HrPayroll.Api.Auth.Roles.Manager)], "test")) } };
+        User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "payroll-admin"), new Claim(ClaimTypes.Role, HrPayroll.Api.Auth.Roles.Manager), new Claim(HrPayroll.Api.Auth.PermissionClaims.Type, HrPayroll.Api.Auth.Permissions.Attendance.Approve)], "test")) } };
     private static PayrollService Payroll(AppDbContext db) => new(db, new AuditLogger(db, Context), TimeProvider.System, Context);
     private static AttendanceService Attendance(AppDbContext db) => new(db, new AuditLogger(db, Context), TimeProvider.System, new PayrollPeriodLock(), Context);
     private AppDbContext NewDb(params IInterceptor[] interceptors) => new(new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(database.ConnectionString).AddInterceptors(interceptors).Options);
@@ -233,9 +233,9 @@ public sealed class PayrollSnapshotIntegrityTests : IAsyncLifetime
     private sealed class AuditFailure : Exception;
     private sealed class FailAfterAuditSql : DbCommandInterceptor
     {
-        public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("INSERT INTO [AuditLogs]", StringComparison.Ordinal)) { result.Dispose(); throw new AuditFailure(); }
+            if (command.CommandText.Contains("INSERT INTO [audit].[AuditLogs]", StringComparison.Ordinal)) throw new AuditFailure();
             return ValueTask.FromResult(result);
         }
     }

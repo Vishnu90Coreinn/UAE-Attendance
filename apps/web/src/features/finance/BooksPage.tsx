@@ -1,0 +1,423 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, CheckCircle2, ChevronDown, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import {
+  downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
+  type Journal, type LedgerAccount, type LedgerCheckResult, type LedgerFile, type LedgerStatement, type LedgerTrialBalance,
+} from "../../api/finance";
+import { ApiError } from "../../api/client";
+import { TextField } from "../../components/TextField";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
+import { useIsDesktop } from "../../utils/useIsDesktop";
+import { saveBlob } from "../payroll/downloadPdf";
+import { ChartTab } from "./ChartTab";
+import { ManualJournalDialog } from "./ManualJournalDialog";
+import { MappingTab } from "./MappingTab";
+import { StatementsTab, defaultPnlView, type PnlView } from "./StatementsTab";
+import { PayablesTab } from "./PayablesTab";
+import { ReceivablesTab } from "./ReceivablesTab";
+import { RecurringTab } from "./RecurringTab";
+import { YearEndTab } from "./YearEndTab";
+import { VoidDialog } from "./VoidDialog";
+import { Arrive, Button, Card, CardHeader, EmptyState, ExportMenu, fileFormat, type ExportFormat, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
+import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
+import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
+
+type Tab = "trial" | "ledger" | "journals" | "pl" | "sheet" | "chart" | "mapping" | "year" | "receivables" | "payables" | "recurring";
+type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; trial: LedgerTrialBalance; check: LedgerCheckResult; chart: LedgerAccount[] };
+
+/** The eleven views, in four groups, so every one is visible and none is lost off the end of a scrolling strip. */
+const GROUPS: { key: string; label: string; tabs: readonly (readonly [Tab, string])[] }[] = [
+  { key: "statements", label: "Statements", tabs: [["trial", "Trial balance"], ["pl", "Profit & loss"], ["sheet", "Balance sheet"]] },
+  { key: "owed", label: "Owed", tabs: [["receivables", "Receivables"], ["payables", "Payables"]] },
+  { key: "records", label: "Records", tabs: [["ledger", "Ledger"], ["journals", "Journals"], ["recurring", "Monthly journals"]] },
+  { key: "setup", label: "Setup", tabs: [["chart", "Chart of accounts"], ["mapping", "Where records post"], ["year", "Year end"]] },
+];
+
+const TYPE_ORDER = ["Asset", "Liability", "Equity", "Revenue", "Expense"] as const;
+const GROUP_LABEL = { Asset: "Assets", Liability: "Liabilities", Equity: "Equity", Revenue: "Revenue", Expense: "Expenses" } as const;
+
+function failure(error: unknown): string {
+  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
+}
+
+type Notice = "check" | "warnings";
+
+/**
+ * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
+ * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
+ */
+function BooksNotices({ check }: { check: LedgerCheckResult }) {
+  const [open, setOpen] = useState<Notice | null>(null);
+  const off = check.checks.filter((c) => !c.agrees);
+  const warnings = check.warnings ?? [];
+  const toggle = (n: Notice) => setOpen((o) => (o === n ? null : n));
+  const chip = "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1";
+  const count = "rounded-full px-1.5 text-[11px] font-bold tabular-nums";
+  return (
+    <div role="status">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-expanded={open === "check"} aria-controls="books-check" onClick={() => toggle("check")}
+          className={cx(chip, check.allAgree ? "border-green-200 bg-green-50 text-green-900 hover:bg-green-100 focus-visible:ring-green-600" : "border-red-200 bg-red-50 text-red-900 hover:bg-red-100 focus-visible:ring-red-600")}>
+          {check.allAgree ? <CheckCircle2 aria-hidden="true" size={16} /> : <XCircle aria-hidden="true" size={16} />}
+          {check.allAgree ? "The books agree with the finance screens" : "The books and the finance screens disagree"}
+          {!check.allAgree && <span className={cx(count, "bg-red-600 text-white")} aria-label={`${off.length} differences`}>{off.length}</span>}
+          <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "check" && "rotate-180")} />
+        </button>
+        {warnings.length > 0 && (
+          <button type="button" aria-expanded={open === "warnings"} aria-controls="books-warnings" onClick={() => toggle("warnings")}
+            className={cx(chip, "border-amber-200 bg-amber-50 text-amber-950 hover:bg-amber-100 focus-visible:ring-amber-600")}>
+            <TriangleAlert aria-hidden="true" size={16} />
+            Accounting classifications to review
+            <span className={cx(count, "bg-amber-500 text-amber-950")} aria-label={`${warnings.length} to review`}>{warnings.length}</span>
+            <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "warnings" && "rotate-180")} />
+          </button>
+        )}
+      </div>
+      {open === "check" && (
+        <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
+          <p>
+            {check.allAgree
+              ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
+              : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
+          </p>
+          {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
+        </div>
+      )}
+      {open === "warnings" && (
+        <div id="books-warnings" className="mt-2 rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <ul className="list-disc space-y-2 pl-5">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Excel, PDF and CSV of what is on screen, from the one Export menu. */
+function Downloads({ make, name, what }: { make: (f: LedgerFile) => Promise<Blob>; name: string; what: string }) {
+  const { user: viewer } = useAuth();
+  async function run(format: ExportFormat) {
+    const file = fileFormat(format);
+    try {
+      saveBlob(await make(file), `${name}.${file}`);
+    } catch (e) {
+      notify.error(failure(e));
+      return false;
+    }
+  }
+  if (!can(viewer, "finance.books.export")) return null;
+  return <ExportMenu what={what} size="sm" onExport={run} />;
+}
+
+function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalance; asOf: string; onDate: (date: string) => void; onOpen: (a: LedgerAccount) => void }) {
+  return (
+    <Card>
+      <CardHeader title="Trial balance" description={`As at ${formatDay(trial.asOf)}. Total debits must equal total credits.`}
+        actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} what="Trial balance" /> : undefined} />
+      <div className="px-5 py-3 sm:max-w-xs"><TextField label="Trial balance as at" type="date" value={asOf} max={todayInUae()} onChange={(e) => { if (e.target.value) onDate(e.target.value); }} /></div>
+      {trial.asOf !== asOf && <p role="status" className="px-5 pb-3 text-sm text-ink-600">Loading the trial balance for {formatDay(asOf)}. Downloads are available when the selected report is ready.</p>}
+      {trial.accounts.length === 0 ? (
+        <EmptyState icon={BookOpen} title="Nothing posted yet" description="Entries, transfers and opening balances post here by themselves." />
+      ) : (
+        <div className="overflow-x-auto border-t border-line">
+          <table className="w-full min-w-[34rem] text-sm">
+            <caption className="sr-only">Debit and credit total of every account with activity</caption>
+            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+              <tr>
+                <th scope="col" className="px-4 py-2.5 text-left font-semibold">Code</th>
+                <th scope="col" className="px-4 py-2.5 text-left font-semibold">Account</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Debit</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Credit</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {TYPE_ORDER.flatMap((type) => {
+                const rows = trial.accounts.filter((a) => a.type === type);
+                if (rows.length === 0) return [];
+                return [
+                  <tr key={type} className="bg-brand-50/50"><th colSpan={4} scope="colgroup" className="px-4 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-brand-800">{GROUP_LABEL[type]}</th></tr>,
+                  ...rows.map((a) => (
+                    <tr key={a.id}>
+                      <td className="px-4 py-2.5 font-mono text-[13px] text-ink-500">{a.code}</td>
+                      <td className="px-4 py-2.5"><button type="button" onClick={() => onOpen(a)} className="text-left font-medium text-brand-700 hover:underline">{a.name}</button></td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.debit))}>{formatMoney(a.debit)}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.credit))}>{formatMoney(a.credit)}</td>
+                    </tr>
+                  )),
+                ];
+              })}
+              <tr className="bg-ink-50 font-semibold text-ink-900">
+                <td className="px-4 py-2.5" colSpan={2}>Total {trial.balanced ? "" : "(does not balance)"}</td>
+                <td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(trial.totalDebit)}</td>
+                <td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(trial.totalCredit)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function LedgerView({ accounts, accountId, onAccount, range }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void; range?: { from: string; to: string } | null }) {
+  const [from, setFrom] = useState(range?.from ?? "2000-01-01");
+  const [to, setTo] = useState(range?.to ?? todayInUae());
+  const [statement, setStatement] = useState<LedgerStatement | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (accountId === null) return;
+    let cancelled = false;
+    setStatement(null);
+    setError(null);
+    getLedgerStatement(accountId, from, to)
+      .then((s) => !cancelled && setStatement(s))
+      .catch((e) => !cancelled && setError(failure(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, from, to]);
+
+  return (
+    <Card>
+      <CardHeader title="Ledger" description="Every line that touched one account, with a running balance."
+        actions={accountId !== null ? <Downloads make={(f) => downloadLedger(accountId, from, to, f)} what="Ledger" name={`Ledger_${accounts.find((a) => a.id === accountId)?.code ?? accountId}_${from}_${to}`} /> : undefined} />
+      <div className="grid gap-3 px-5 py-4 sm:grid-cols-3">
+        <Select label="Ledger account" value={accountId === null ? "" : String(accountId)} onChange={(e) => onAccount(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">Choose an account</option>
+          {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+        </Select>
+        <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <TextField label="To" type="date" value={to} max={todayInUae()} onChange={(e) => setTo(e.target.value)} />
+      </div>
+      {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
+      {accountId === null && <p className="border-t border-line px-5 py-6 text-sm text-ink-600">Choose an account, or open one from the trial balance.</p>}
+      {statement && (
+        <div className="overflow-x-auto border-t border-line">
+          <table className="w-full min-w-[40rem] text-sm">
+            <caption className="sr-only">Ledger of {statement.account.name}</caption>
+            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+              <tr>
+                <th scope="col" className="px-4 py-2.5 text-left font-semibold">Date</th>
+                <th scope="col" className="px-4 py-2.5 text-left font-semibold">Journal</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Debit</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Credit</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-semibold">Balance</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              <tr className="text-ink-600"><td className="px-4 py-2" colSpan={4}>Opening balance on {formatDay(statement.from)}</td><td className="px-4 py-2 text-right tabular-nums">{formatMoney(statement.opening)}</td></tr>
+              {statement.lines.map((l, i) => (
+                <tr key={i}>
+                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-700">{formatDay(l.date)}</td>
+                  <td className="px-4 py-2.5"><span className="block text-ink-900">{l.description}{l.part === "Reversal" && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Reversal</span>}</span><span className="font-mono text-[13px] text-ink-500">{l.journalNumber}</span></td>
+                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.debit))}>{formatMoney(l.debit)}</td>
+                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.credit))}>{formatMoney(l.credit)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-900">{formatMoney(l.balance)}</td>
+                </tr>
+              ))}
+              <tr className="bg-ink-50 font-semibold text-ink-900"><td className="px-4 py-2.5" colSpan={4}>Closing balance on {formatDay(statement.to)}</td><td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(statement.closing)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[]; canEdit: boolean; onChanged: () => void }) {
+  const desktop = useIsDesktop();
+  const variant = desktop ? "center" : "sheet";
+  const [list, setList] = useState<{ items: Journal[]; count: number; truncated: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const [posting, setPosting] = useState(false);
+  const [reversing, setReversing] = useState<Journal | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    listJournals()
+      .then((l) => !cancelled && setList(l))
+      .catch((e) => !cancelled && setError(failure(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [version]);
+  const changed = () => {
+    setVersion((v) => v + 1);
+    onChanged();
+  };
+  return (
+    <Card>
+      <CardHeader title="Journals" description="Every posting, newest first. A reversal undoes an earlier one; nothing is ever edited or deleted."
+        actions={<>
+          <Downloads make={downloadJournals} name="Journals" what="Journals" />
+          {canEdit && <Button size="sm" icon={Plus} onClick={() => setPosting(true)}>Post a journal</Button>}
+        </>} />
+      {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
+      {!list && !error && <p className="px-5 pb-5 text-sm text-ink-600">Loading...</p>}
+      {list && (
+        <ul className="divide-y divide-line border-t border-line">
+          {list.items.map((j) => (
+            <li key={j.id} className="px-5 py-3">
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                <span className="font-mono text-[13px] text-ink-500">{j.number}</span>
+                <span className="tabular-nums text-ink-700">{formatDay(j.date)}</span>
+                <span className="min-w-0 flex-1 break-words font-medium text-ink-900">{j.description}</span>
+                {j.part === "Reversal" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Reversal</span>}
+                {j.isManual && j.part === "Post" && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">By hand{j.createdBy ? ` · ${j.createdBy}` : ""}{j.reversed ? " · reversed" : ""}</span>}
+                {canEdit && j.isManual && j.part === "Post" && !j.reversed && (
+                  <Button size="sm" variant="ghost" icon={Undo2} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setReversing(j)} aria-label={`Reverse ${j.number}`}>Reverse</Button>
+                )}
+              </p>
+              <table className="mt-1.5 w-full text-[13px]">
+                <caption className="sr-only">Lines of {j.number}</caption>
+                <tbody>
+                  {j.lines.map((l, i) => (
+                    <tr key={i} className="text-ink-700">
+                      <td className="w-14 font-mono text-[13px] text-ink-500">{l.accountCode}</td>
+                      <td className={cx(l.credit > 0 && "pl-6")}>{l.accountName}{l.memo ? <span className="text-ink-500"> ({l.memo})</span> : null}</td>
+                      <td className="w-28 text-right tabular-nums">{l.debit > 0 ? formatMoney(l.debit) : ""}</td>
+                      <td className="w-28 text-right tabular-nums">{l.credit > 0 ? formatMoney(l.credit) : ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list?.truncated && <p className="border-t border-line px-5 py-3 text-sm text-ink-600">Showing the newest 500 of {list.count}.</p>}
+      {posting && <ManualJournalDialog accounts={accounts} variant={variant} onClose={() => setPosting(false)} onPosted={(n) => { setPosting(false); notify.success(`${n} was posted.`); changed(); }} />}
+      {reversing && (
+        <VoidDialog
+          title={`Reverse ${reversing.number}?`}
+          message="A reversing journal is posted today with every debit and credit swapped. The original stays on record."
+          confirmLabel="Reverse"
+          variant={variant}
+          onClose={() => setReversing(null)}
+          onConfirm={async (reason) => {
+            await reverseManualJournal(reversing.id, reason);
+            notify.success(`${reversing.number} was reversed.`);
+            setReversing(null);
+            changed();
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
+/** The books, derived from every finance record: trial balance, ledger per account and journals, with the check that they agree with the finance screens. */
+export function BooksPage() {
+  const { user } = useAuth();
+  const canPost = can(user, "finance.books.journals");
+  const booksAdmin = can(user, "finance.books.admin");
+  const desktop = useIsDesktop();
+  const [syncing, setSyncing] = useState(false);
+  const [syncFailure, setSyncFailure] = useState<string | null>(null);
+  const [syncVersion, setSyncVersion] = useState(0);
+  const [tab, setTab] = useState<Tab>("trial");
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [accountId, setAccountId] = useState<number | null>(null);
+  const [ledgerRange, setLedgerRange] = useState<{ from: string; to: string } | null>(null);
+  const [pnlView, setPnlView] = useState<PnlView>(() => defaultPnlView());
+  const [asOf, setAsOf] = useState(todayInUae());
+  const request = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const version = ++request.current;
+    try {
+      const [trial, check, chart] = await Promise.all([getLedgerTrialBalance(asOf), getLedgerCheck(), getLedgerChart()]);
+      if (version === request.current) setLoad({ status: "ready", trial, check, chart });
+    } catch (error) {
+      if (version === request.current) setLoad({ status: "error", message: failure(error) });
+    }
+  }, [asOf]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh, syncVersion]);
+
+  async function synchronize() {
+    setSyncing(true);
+    setSyncFailure(null);
+    try {
+      const result = await syncLedger();
+      setLoad({ status: "loading" });
+      setSyncVersion((version) => version + 1);
+      notify.success(`Books synchronized. Posted ${result.posted} and reversed ${result.reversed} journals.`);
+    } catch (error) {
+      setSyncFailure(failure(error));
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  const ready = load.status === "ready" ? load : null;
+  const chart = ready?.chart;
+  return (
+    <section className="space-y-5">
+      <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
+        <>
+          {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
+          {canPost && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
+        </>
+      } />
+      {syncFailure && <ActionFailure message={syncFailure} />}
+      {load.status === "loading" && <LoadingState label="Loading the books..." withCards />}
+      {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
+      {ready && (
+        <>
+          <BooksNotices check={ready.check} />
+          <div className="xl:grid xl:grid-cols-[12.5rem_minmax(0,1fr)] xl:items-start xl:gap-6">
+            {/* Wide screens: every view in one grouped menu beside the page. Narrower screens: one "View" list with the same groups. */}
+            <nav aria-label="Books views" className="hidden xl:sticky xl:top-4 xl:block">
+              {GROUPS.map((g) => (
+                <div key={g.key} className="mb-4">
+                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500">{g.label}</p>
+                  <ul className="space-y-0.5">
+                    {g.tabs.map(([key, label]) => (
+                      <li key={key}>
+                        <button type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}
+                          className={cx("flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
+                            tab === key ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-ink-50 hover:text-ink-900")}>
+                          {label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            <div className="min-w-0 space-y-5">
+              <div className="xl:hidden sm:max-w-xs">
+                <Select label="View" value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
+                  {GROUPS.map((g) => (
+                    <optgroup key={g.key} label={g.label}>
+                      {g.tabs.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </optgroup>
+                  ))}
+                </Select>
+              </div>
+              <Arrive key={tab} className="space-y-5">
+                {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
+                {(tab === "pl" || tab === "sheet") && (
+                  <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
+                    onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
+                )}
+                {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
+                {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
+                {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
+                {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
+                {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
+                {tab === "receivables" && <ReceivablesTab />}
+                {tab === "payables" && <PayablesTab />}
+                {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
+              </Arrive>
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

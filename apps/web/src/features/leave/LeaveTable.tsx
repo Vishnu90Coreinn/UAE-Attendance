@@ -1,14 +1,19 @@
 import { Check, Paperclip, Trash2, X } from "lucide-react";
 import { Pager, RowMenu, SortTh, StatusBadge, usePaging, useSort, type RowMenuItem } from "../../ui";
-import type { Role } from "../../api/auth";
 import type { LeaveRequest } from "../../api/leave";
 import { formatDisplayDate } from "../../utils/date";
-import { isManagement } from "../../permissions";
+
+/** What the signed-in user may do with leave requests. */
+export interface LeaveRights {
+  create: boolean;
+  decide: boolean;
+  deleteAny: boolean;
+}
 
 interface Props {
   rows: LeaveRequest[];
-  role: Role | undefined;
-  /** Signed-in username; a Supervisor may delete only their own pending requests. */
+  rights: LeaveRights;
+  /** Signed-in username; someone who only raises leave may delete their own pending requests. */
   username: string | undefined;
   busy: boolean;
   onApprove: (row: LeaveRequest) => void;
@@ -17,8 +22,8 @@ interface Props {
   onViewPhoto: (row: LeaveRequest) => void;
 }
 /** Managers may delete any request; a Supervisor may delete only their own request that is still pending. */
-export function canDeleteLeave(row: LeaveRequest, role: Role | undefined, username: string | undefined): boolean {
-  return isManagement(role) || (role === "Supervisor" && row.status === "Pending" && !!username && row.createdBy === username);
+export function canDeleteLeave(row: LeaveRequest, rights: LeaveRights, username: string | undefined): boolean {
+  return rights.deleteAny || (rights.create && row.status === "Pending" && !!username && row.createdBy === username);
 }
 const actionClass =
   "inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border border-ink-300 px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-60 max-md:flex-1";
@@ -29,7 +34,7 @@ const cellClass =
 
 export function LeaveTable({
   rows,
-  role,
+  rights,
   username,
   busy,
   onApprove,
@@ -37,8 +42,8 @@ export function LeaveTable({
   onDelete,
   onViewPhoto,
 }: Props) {
-  const manage = isManagement(role);
-  const canDelete = (row: LeaveRequest) => canDeleteLeave(row, role, username);
+  const manage = rights.decide;
+  const canDelete = (row: LeaveRequest) => canDeleteLeave(row, rights, username);
   const showActions = manage || rows.some(canDelete);
   const menuFor = (row: LeaveRequest): RowMenuItem[] => [
     ...(manage && row.status === "Approved"

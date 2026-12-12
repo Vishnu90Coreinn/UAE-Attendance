@@ -53,3 +53,27 @@ public sealed class PayrollDetailDeductionsConfiguration : IEntityTypeConfigurat
     public void Configure(EntityTypeBuilder<PayrollDetail> builder) =>
         builder.Property(d => d.TotalDeductions).HasPrecision(18, 2).HasDefaultValue(0m);
 }
+
+public sealed class DeductionRequestConfiguration : IEntityTypeConfiguration<DeductionRequest>
+{
+    public void Configure(EntityTypeBuilder<DeductionRequest> builder)
+    {
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("CK_DeductionRequests_Amount", "[Amount] > 0");
+            t.HasCheckConstraint("CK_DeductionRequests_Month", "[Month] BETWEEN 1 AND 12");
+        });
+        builder.HasIndex(r => new { r.Year, r.Month, r.Status });
+        builder.HasOne(r => r.Worker).WithMany().HasForeignKey(r => r.WorkerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(r => r.DeductionType).WithMany().HasForeignKey(r => r.DeductionTypeId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(r => r.Kind).HasMaxLength(10).IsRequired();
+        builder.Property(r => r.Status).HasMaxLength(10).IsRequired();
+        builder.Property(r => r.Amount).HasPrecision(9, 2);
+        builder.Property(r => r.Note).HasMaxLength(200).IsRequired();
+        builder.Property(r => r.RequestedBy).HasMaxLength(50).IsRequired();
+        builder.Property(r => r.DecidedBy).HasMaxLength(50);
+        builder.Property(r => r.DecisionNote).HasMaxLength(200);
+        builder.Property(r => r.RequestedUtc).HasColumnType("datetime2");
+        builder.Property(r => r.DecidedUtc).HasColumnType("datetime2");
+    }
+}

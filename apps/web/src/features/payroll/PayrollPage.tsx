@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LoadingState, PageHeader, cx, inputClass } from "../../ui";
+import { Arrive, LoadingState, PageHeader, Toolbar, cx, inputClass, notify } from "../../ui";
 import {
   Download,
   LockKeyhole,
@@ -19,12 +19,12 @@ import {
   ActionFailure,
   LoadError,
   primaryButtonClass,
-  SuccessRegion,
 } from "../workers/WorkersFeedback";
+import { SalaryPaymentsPanel } from "./SalaryPaymentsPanel";
 import { PayrollReport } from "./PayrollReport";
 import { downloadPdf, saveBlob } from "./downloadPdf";
 import { PayrollFinalisationDialog } from "./PayrollFinalisationDialog";
-import { canViewAll, isManagement } from "../../permissions";
+import { can } from "../../permissions";
 import { useAuth } from "../../contexts/AuthContext";
 
 function currentMonth(): string {
@@ -52,7 +52,6 @@ export function PayrollPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [stale, setStale] = useState(false);
@@ -72,7 +71,6 @@ export function PayrollPage() {
     setLoading(true);
     setLoadError(null);
     setError(null);
-    setSuccess(null);
     setReport(null);
     setStale(false);
     getPayroll(month)
@@ -98,7 +96,6 @@ export function PayrollPage() {
   const future = !!report && report.period > currentMonth();
   function openDialog(mode: "finalise" | "reopen") {
     setMutationError(null);
-    setSuccess(null);
     setDialog(mode);
   }
   async function changeFinalisation(reason: string) {
@@ -115,7 +112,7 @@ export function PayrollPage() {
       setReport(updated);
       setDialog(null);
       setError(null);
-      setSuccess(
+      notify.success(
         action === "finalise"
           ? "Payroll month finalised."
           : "Payroll month reopened.",
@@ -130,15 +127,14 @@ export function PayrollPage() {
     }
   }
   async function exportPdf() {
-    if (!report || !ready || stale || busy || dialog) return;
+    if (!can(user, "payroll.export") || !report || !ready || stale || busy || dialog) return;
     setExporting(true);
     setError(null);
-    setSuccess(null);
     try {
       const blob = await getPayrollPdf(report.period, report.revision);
       if (!mounted.current) return;
       downloadPdf(blob, report.period);
-      setSuccess("PDF downloaded.");
+      notify.success("PDF downloaded.");
     } catch (reason) {
       if (mounted.current) {
         setError(failure(reason));
@@ -153,7 +149,6 @@ export function PayrollPage() {
     if (!report || busy || dialog) return;
     setExporting(true);
     setError(null);
-    setSuccess(null);
     try {
       const blob = await getPayslipPdf(report.period, workerId);
       if (!mounted.current) return;
@@ -161,7 +156,7 @@ export function PayrollPage() {
         ? `Payslips_${report.period}.pdf`
         : `Payslip_${report.period}_${report.lines.find((l) => l.workerId === workerId)?.workerCode ?? workerId}.pdf`;
       saveBlob(blob, name);
-      setSuccess(workerId === undefined ? "Payslips downloaded." : "Payslip downloaded.");
+      notify.success(workerId === undefined ? "Payslips downloaded." : "Payslip downloaded.");
     } catch (reason) {
       if (mounted.current) setError(failure(reason));
     } finally {
@@ -172,7 +167,7 @@ export function PayrollPage() {
     <section className="payroll-page min-w-0 space-y-4">
       <div className="payroll-controls space-y-4">
         <PageHeader title="Payroll Summary" description="Review monthly pay, then export the report." />
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <Toolbar>
           <div className="flex items-end gap-2 max-sm:w-full">
             <div className="min-w-0 max-sm:flex-1">
               <label
@@ -205,17 +200,17 @@ export function PayrollPage() {
           </div>
           {/* Phone: Export PDF and Finalise month are full-width actions under the month picker. */}
           <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-            <button
+            {can(user, "payroll.export") && <button
               type="button"
               onClick={exportPdf}
               disabled={!ready || stale || busy || !!dialog}
               aria-busy={exporting}
-              className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60 max-sm:order-first`}
+              className={`${primaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60 max-sm:order-first sm:order-last`}
             >
               <Download aria-hidden="true" size={16} />
               {exporting ? "Exporting..." : "Export PDF"}
-            </button>
-            {canViewAll(user?.role) && (
+            </button>}
+            {can(user, "payroll.export") && (
               <button
                 type="button"
                 onClick={() => downloadPayslips()}
@@ -227,7 +222,7 @@ export function PayrollPage() {
                 Download all payslips
               </button>
             )}
-            {isManagement(user?.role) && (
+            {can(user, "payroll.finalise") && (
               <button
                 type="button"
                 onClick={() =>
@@ -259,8 +254,7 @@ export function PayrollPage() {
               </button>
             )}
           </div>
-        </div>
-        <SuccessRegion message={success} />
+        </Toolbar>
         {error && <ActionFailure message={error} />}
         {report?.status === "Draft" && (
           <p className="text-sm text-ink-600">
@@ -290,22 +284,23 @@ export function PayrollPage() {
         </div>
       ) : (
         report && (
-          <>
+          <Arrive key={report.period} className="space-y-4">
             <div className="rounded-card border border-line bg-white p-4 shadow-card sm:hidden">
               <p className="text-xs font-semibold uppercase text-ink-600">Total net payroll (AED)</p>
-              <p className="mt-1 text-3xl font-bold tabular-nums text-ink-900">
+              <p className="mt-1 font-display text-3xl font-bold tabular-nums text-ink-900">
                 {report.totals.netPay.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
               <p className="mt-1 text-sm text-ink-600">
                 {report.lines.length} {report.lines.length === 1 ? "worker" : "workers"} · {report.status}
               </p>
             </div>
+            {report.status === "Finalised" && <SalaryPaymentsPanel key={report.period} month={report.period} category="Worker" />}
             <PayrollReport
               report={report}
-              onPayslip={canViewAll(user?.role) ? (id) => downloadPayslips(id) : undefined}
+              onPayslip={can(user, "payroll.export") ? (id) => downloadPayslips(id) : undefined}
               payslipBusy={busy || !!dialog}
             />
-          </>
+          </Arrive>
         )
       )}
       {dialog && report && (

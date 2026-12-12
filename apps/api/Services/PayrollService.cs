@@ -87,6 +87,8 @@ public sealed class PayrollService(AppDbContext db, IAuditLogger? audit = null, 
         var period = await FrozenPeriodAsync(start, ct);
         if (period is null) return new(409);
         var previous = FrozenReport(period);
+        if (await db.SalaryPayments.AnyAsync(p => p.Year == start.Year && p.Month == start.Month && p.Category == WorkerCategories.Worker && p.VoidedUtc == null, ct))
+            return new(409, Message: "Salaries for this month have been paid. Void the payments before reopening it.");
         // Read the refreshed draft in the same transaction, following month -> settings -> workers -> attendance.
         var draft = await BuildDraftAsync(start, ct);
         db.PayrollPeriods.Remove(period);

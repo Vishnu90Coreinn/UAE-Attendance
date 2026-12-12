@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Download, MapPinOff, TriangleAlert, Clock, UserX, ChevronRight } from "lucide-react";
+import { MapPinOff, TriangleAlert, Clock, UserX, ChevronRight } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import { isReadOnly } from "../../permissions";
+import { can } from "../../permissions";
 import {
   getStaffDashboard, getStaffDay, getStaffReport, getStaffReportFile,
   type StaffDashboard, type StaffDayRow, type StaffReport,
 } from "../../api/staff";
-import { Button, Card, CardHeader, Input, LoadingState, PageHeader, Select } from "../../ui";
+import { Button, Card, CardHeader, Input, LoadingState, PageHeader, Select, ExportMenu } from "../../ui";
 import { Avatar, LiveDot, RateBar, Segmented, SegmentBar } from "./staffKit";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
@@ -24,7 +24,7 @@ function rangeFor(period: Period, anchor: string, from: string, to: string): [st
 
 export function StaffAttendancePage() {
   const { user } = useAuth();
-  const canEdit = !isReadOnly(user?.role);
+  const canEdit = can(user, "staffAttendance.edit");
   const [dash, setDash] = useState<StaffDashboard | null>(null);
   const [rows, setRows] = useState<StaffDayRow[]>([]);
   const [date, setDate] = useState(todayInUae());
@@ -74,6 +74,7 @@ export function StaffAttendancePage() {
       saveBlob(await getStaffReportFile(format, reportFrom, reportTo, department || undefined), `Staff_Attendance_${reportFrom}_${reportTo}.${format === "pdf" ? "pdf" : "xlsx"}`);
     } catch (e) {
       setFailure(errorText(e));
+      return false;
     }
   }
 
@@ -93,14 +94,14 @@ export function StaffAttendancePage() {
         <div className="grid gap-6 p-5 lg:grid-cols-[auto_1fr] lg:items-center">
           <div className="flex items-end gap-6">
             <div>
-              <p className="text-5xl font-semibold leading-none tabular-nums text-ink-900">
+              <p className="font-display text-5xl font-semibold leading-none tabular-nums text-ink-900">
                 {dash.signedIn}
                 <span className="text-2xl font-normal text-ink-500"> / {dash.total}</span>
               </p>
               <p className="mt-1 text-sm text-ink-600">signed in today</p>
             </div>
             <div className="border-l border-line pl-6">
-              <p className="flex items-center gap-2 text-3xl font-semibold leading-none tabular-nums text-ink-900">
+              <p className="flex items-center gap-2 font-display text-3xl font-semibold leading-none tabular-nums text-ink-900">
                 {inOfficeNow > 0 && <LiveDot />}
                 {inOfficeNow}
               </p>
@@ -220,12 +221,9 @@ export function StaffAttendancePage() {
         <CardHeader
           title="Report"
           description={reportFrom === reportTo ? shortDate(reportFrom) : `${shortDate(reportFrom)} to ${shortDate(reportTo)}`}
-          actions={
-            <>
-              <Button variant="secondary" icon={Download} onClick={() => void download("excel")}>Excel</Button>
-              <Button variant="secondary" icon={Download} onClick={() => void download("pdf")}>PDF</Button>
-            </>
-          }
+          actions={can(user, "staffAttendance.export") ? (
+            <ExportMenu what="Staff attendance" formats={["excel", "pdf"]} onExport={(f) => download(f as "pdf" | "excel")} />
+          ) : undefined}
         />
         <div className="flex flex-wrap items-end gap-4 px-5 pt-4">
           <Segmented

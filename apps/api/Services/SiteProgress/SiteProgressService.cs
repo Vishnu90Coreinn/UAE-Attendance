@@ -210,7 +210,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             // An empty report is only for removing the last floor; with nothing to remove, or no list sent, it is a mistake.
             if (floors.Count == 0 && (request.Floors is null || before.Count == 0))
                 return new(400, Errors: new() { ["floors"] = ["Add at least one floor."] });
-            var canLock = actorUser?.IsInRole(Roles.Manager) == true || actorUser?.IsInRole(Roles.Administrator) == true;
+            var canLock = actorUser.Can(Permissions.SiteProgress.Lock);
             if (!canLock)
             {
                 foreach (var locked in before.Where(f => f.IsLocked))

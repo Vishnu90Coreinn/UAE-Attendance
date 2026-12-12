@@ -52,6 +52,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+builder.Services.AddScoped<HrPayroll.Api.Data.Audit.IAuditContext, HrPayroll.Api.Data.Audit.HttpAuditContext>();
 
 // Authentication. Jwt settings are read lazily (when first needed) so test hosts and environment variables can
 // override them; the startup check below refuses to run without a usable key.
@@ -61,12 +62,13 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<RoleService>();
 builder.Services.AddScoped<AdminSeeder>();
 builder.Services.AddOptions<HrPayroll.Api.Services.Push.PushOptions>().BindConfiguration(HrPayroll.Api.Services.Push.PushOptions.SectionName);
 builder.Services.AddSingleton<HrPayroll.Api.Services.Push.IPushSender, HrPayroll.Api.Services.Push.WebPushSender>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Push.IPushNotifier, HrPayroll.Api.Services.Push.PushNotifier>();
 builder.Services.AddScoped<WorkerService>();
-builder.Services.AddProgressClaims();
+builder.Services.AddScoped<AuditQueryService>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<WageRedactor>();
 builder.Services.AddScoped<AttendanceService>();
@@ -74,6 +76,7 @@ builder.Services.AddScoped<LeaveService>();
 builder.Services.AddScoped<LeaveBalanceService>();
 builder.Services.AddScoped<LeaveAttendanceSync>();
 builder.Services.AddScoped<PayrollService>();
+builder.Services.AddSingleton<CompanyLogo>();
 builder.Services.AddSingleton<PayrollPdf>();
 builder.Services.AddSingleton<PayslipPdf>();
 builder.Services.AddSingleton<WorkerProfilePdf>();
@@ -82,7 +85,35 @@ builder.Services.AddScoped<AttendanceExportService>();
 builder.Services.AddScoped<LeaveExportService>();
 builder.Services.AddScoped<PayslipService>();
 builder.Services.AddScoped<DeductionService>();
+builder.Services.AddScoped<SalaryAdvanceService>();
+builder.Services.AddScoped<DeductionRequestService>();
+builder.Services.AddScoped<SalaryPaymentService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Staff.StaffPayrollFinalisationService>();
 builder.Services.AddScoped<IPayrollPeriodLock, PayrollPeriodLock>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceRedactor>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceAccountService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceCategoryService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceTransferService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinancePeriodService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceEntryService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceDashboardService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceReportService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinancePartnerService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinancePayeeService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceChequeService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceSubmitterService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceImportService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVatService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceInvoiceBridge>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceBillService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceAttentionService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceSearchService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVoucherService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerExportService>();
+builder.Services.AddScoped<HrPayroll.Api.Controllers.LedgerSyncFilter>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceReportExportService>();
+builder.Services.AddSingleton<HrPayroll.Api.Services.Finance.IReceiptStore, HrPayroll.Api.Services.Finance.FolderReceiptStore>();
 
 // Phase 3: office employees (QTN-HR-2026-005), stages 1 and 2.
 builder.Services.AddScoped<HrPayroll.Api.Services.Staff.StaffSettingsService>();
@@ -101,6 +132,7 @@ if (builder.Configuration.GetValue("Staff:RetentionEnabled", true))
 builder.Services.AddInvoicing();
 builder.Services.AddLetters();
 builder.Services.AddSiteProgress();
+builder.Services.AddProgressClaims();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
@@ -128,6 +160,8 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             {
                 var subject = context.Principal?.FindFirstValue("sub");
                 var tokenName = context.Principal?.Identity?.Name;
+                // A token made before stamps existed carries none and counts as stamp 0, so an upgrade signs nobody out until their password changes.
+                var stamp = int.TryParse(context.Principal?.FindFirstValue(JwtTokenService.SecurityStampClaim), out var parsed) ? parsed : 0;
                 if (!int.TryParse(subject, out var userId) || string.IsNullOrWhiteSpace(tokenName))
                 {
                     context.Fail("Invalid account.");
@@ -137,9 +171,9 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
                 var current = await db.Users.AsNoTracking()
                     .Where(user => user.Id == userId)
-                    .Select(user => new { user.Username, user.Role, user.IsActive })
+                    .Select(user => new { user.Username, user.Role, user.IsActive, user.SecurityStamp })
                     .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
-                if (current is null || !current.IsActive || !string.Equals(current.Username, tokenName, StringComparison.OrdinalIgnoreCase))
+                if (current is null || !current.IsActive || current.SecurityStamp != stamp || !string.Equals(current.Username, tokenName, StringComparison.OrdinalIgnoreCase))
                 {
                     context.Fail("Invalid account.");
                     return;
@@ -149,21 +183,22 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 identity.AddClaim(new Claim("sub", userId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
                 identity.AddClaim(new Claim(ClaimTypes.Name, current.Username));
                 identity.AddClaim(new Claim(ClaimTypes.Role, current.Role));
+                var (keys, isReadOnly) = await db.AccessForRoleAsync(current.Role, context.HttpContext.RequestAborted);
+                foreach (var key in keys)
+                    identity.AddClaim(new Claim(PermissionClaims.Type, key));
+                if (isReadOnly) identity.AddClaim(new Claim(PermissionClaims.ReadOnly, "true"));
                 context.Principal = new ClaimsPrincipal(identity);
             },
         };
     });
 
 builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, UnmatchedRouteFriendlyAuthorizationResultHandler>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, FinanceSubmitHandler>();
+// Every [RequirePermission] attribute is a policy built on demand from the keys it lists.
+builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.AnyUser, policy => policy.RequireAuthenticatedUser())
-    .AddPolicy(Policies.SiteProgressAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context => !context.User.IsInRole(Roles.HR)))
-    .AddPolicy(Policies.ManagerOrAdmin,policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager))
-    .AddPolicy(Policies.ManagerAdminOrHr, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.HR))
-    .AddPolicy(Policies.SupervisorOrAbove, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.Manager, Roles.Supervisor))
-    .AddPolicy(Policies.HrOrAdmin, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator, Roles.HR))
-    .AddPolicy(Policies.AdminOnly, policy => policy.RequireAuthenticatedUser().RequireRoleOrViewerRead(Roles.Administrator))
-    // Secure by default: any endpoint without its own authorization metadata needs a signed-in user.
+    .AddPolicy(Policies.FinanceSubmit, policy => policy.RequireAuthenticatedUser().AddRequirements(new FinanceSubmitRequirement()))
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Login is limited per client IP (A10). The limit is read lazily so test hosts and environment variables can override
@@ -207,7 +242,7 @@ builder.Services.AddOptions<RateLimiterOptions>().Configure<IConfiguration>((opt
     };
 });
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<HrPayroll.Api.Data.Audit.DownloadAuditFilter>())
     .ConfigureApiBehaviorOptions(options =>
         // Automatic 400s keep the C# property names ("CurrentPassword") as error keys; the web client matches
         // them to form fields by the JSON names, so re-key them in camelCase.
@@ -239,13 +274,22 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < JwtOptions.MinimumKeyLe
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    // An upgrade that copies or reshapes data may outlast the 30 seconds an ordinary request gets.
+    database.SetCommandTimeout(TimeSpan.FromMinutes(5));
+    await database.MigrateAsync();
 }
 
 // First run (A12): create the initial administrator once the database is reachable and migrated.
 using (var scope = app.Services.CreateScope())
 {
     await scope.ServiceProvider.GetRequiredService<AdminSeeder>().SeedWhenReadyAsync();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (await db.Database.CanConnectAsync() && !(await db.Database.GetPendingMigrationsAsync()).Any())
+    {
+        await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceLedgerService>().SyncAsync(app.Lifetime.ApplicationStopping);
+        await scope.ServiceProvider.GetRequiredService<HrPayroll.Api.Services.Finance.FinanceVoucherService>().SyncAsync(app.Lifetime.ApplicationStopping);
+    }
 }
 
 // Behind a load balancer (for example an AWS ALB that terminates HTTPS) the real client IP and scheme arrive in
@@ -291,7 +335,7 @@ app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
-app.UseMiddleware<ViewerReadOnlyMiddleware>();
+app.UseMiddleware<ReadOnlyAccountMiddleware>();
 app.UseMiddleware<EmployeeScopeMiddleware>();
 app.UseAuthorization();
 

@@ -1,10 +1,8 @@
 import { Check, Hourglass, Paperclip, Trash2, X, type LucideIcon } from "lucide-react";
-import type { Role } from "../../api/auth";
 import type { LeaveRequest, LeaveStatus } from "../../api/leave";
-import { isManagement } from "../../permissions";
 import { RowMenu, type RowMenuItem } from "../../ui";
 import { phoneButton } from "../../components/phoneUi";
-import { canDeleteLeave } from "./LeaveTable";
+import { canDeleteLeave, type LeaveRights } from "./LeaveTable";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
@@ -47,7 +45,7 @@ export function StatusPill({ status }: { status: LeaveStatus }) {
 
 interface LeaveListProps {
   rows: LeaveRequest[];
-  role: Role | undefined;
+  rights: LeaveRights;
   /** Signed-in username; a Supervisor may delete only their own pending requests. */
   username: string | undefined;
   busy: boolean;
@@ -57,12 +55,12 @@ interface LeaveListProps {
   onViewPhoto: (row: LeaveRequest) => void;
 }
 
-function Row({ row, role, username, busy, onApprove, onReject, onDelete, onViewPhoto }: LeaveListProps & { row: LeaveRequest }) {
-  const manage = isManagement(role);
+function Row({ row, rights, username, busy, onApprove, onReject, onDelete, onViewPhoto }: LeaveListProps & { row: LeaveRequest }) {
+  const manage = rights.decide;
   const days = `${row.days} ${row.days === 1 ? "day" : "days"}`;
   const menu: RowMenuItem[] = [
     ...(manage && row.status === "Approved" ? [{ label: "Reject", icon: X, disabled: busy, onSelect: () => onReject(row) }] : []),
-    ...(canDeleteLeave(row, role, username) ? [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => onDelete(row) }] : []),
+    ...(canDeleteLeave(row, rights, username) ? [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => onDelete(row) }] : []),
   ];
   const who =
     row.status === "Pending"
@@ -137,7 +135,7 @@ function Row({ row, role, username, busy, onApprove, onReject, onDelete, onViewP
  * decided requests follow, newest first. Each request is one card: who, what, when, and the status at the right.
  */
 export function LeaveList(props: LeaveListProps) {
-  const manage = isManagement(props.role);
+  const manage = props.rights.decide;
   const pending = props.rows.filter((r) => r.status === "Pending").sort((a, b) => a.startDate.localeCompare(b.startDate));
   const decided = props.rows.filter((r) => r.status !== "Pending").sort((a, b) => b.startDate.localeCompare(a.startDate));
   const headed = pending.length > 0 && decided.length > 0;

@@ -1,0 +1,256 @@
+
+> @hrpayroll/web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.0.5 D:/GitHubRepository/UAE-Attendance/apps/web
+
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
+ ❯ src/features/progress/SiteProgressPage.test.tsx (39 tests | 1 failed) 89920ms
+   ❯ on a phone (14)
+     × edits the site note in the open floor, with no second form 20828ms
+ ❯ src/features/workers/WorkerFormDialog.test.tsx (49 tests | 2 failed) 182696ms
+   ❯ WorkerFormDialog - overtime rate (12)
+     × rejects the overtime rate -1 without calling the API 20376ms
+     × rejects the overtime rate 1000 without calling the API 20158ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/progress/SiteProgressPage.test.tsx > on a phone > edits the site note in the open floor, with no second form
+Error: Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/progress/SiteProgressPage.test.tsx:508:3
+    506|   });
+    507|
+    508|   it("edits the site note in the open floor, with no second form", asy…
+       |   ^
+    509|     const user = await open();
+    510|     await openFloor(user, "2nd Floor (L02)");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/features/workers/WorkerFormDialog.test.tsx > WorkerFormDialog - overtime rate > rejects the overtime rate -1 without calling the API
+ FAIL  src/features/workers/WorkerFormDialog.test.tsx > WorkerFormDialog - overtime rate > rejects the overtime rate 1000 without calling the API
+Error: Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/workers/WorkerFormDialog.test.tsx:341:5
+    339|     ["1000", "Overtime rate must be at most 999.99."],
+    340|     ["2.345", "Overtime rate can have at most 2 decimal places."],
+    341|   ])("rejects the overtime rate %s without calling the API", async (va…
+       |     ^
+    342|     const { user } = setup();
+    343|     await fillValid(user);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 17 unhandled errors during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/payroll/PayrollPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/RecurringTab.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/components/Layout.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/FinanceDashboardPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/BooksPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/IncomePage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ runNextTicks node:internal/process/task_queues:65:5
+ ❯ process.processTimers node:internal/timers:538:9
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/dashboard/DashboardPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/staff/MyLeavePage.phone.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/FinanceCategoriesCard.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/FinanceReportsPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/FinanceMonthLocksCard.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/components/Layout.phone.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/finance/VatPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/components/QuickSearch.records.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/invoices/InvoicePayment.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/deductions/DeductionsPage.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files D:/GitHubRepository/UAE-Attendance/apps/web/src/features/workers/WorkersPage.phone.test.tsx.
+ ❯ node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ ❯ listOnTimeout node:internal/timers:605:17
+ ❯ process.processTimers node:internal/timers:541:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  2 failed | 78 passed (80)
+      Tests  3 failed | 745 passed (748)
+     Errors  17 errors
+   Start at  17:56:58
+   Duration  189.06s (environment 43%, tests 32%, setup 16%, import 8%, worker 1%)
+
+Environment  jsdom was created 80 times · 1181.27s total, 43% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+AUDIT_EXIT_CODE=1

@@ -1,0 +1,47 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/mobile-ux-review/mockup.html"
+        ],
+        "createdAt": "2026-11-24T03:21:01.738Z",
+        "reason": "Claude: phone-frame app bars, tab strip, date strip, selects and segmented controls are fixed-height bars whose 48-px buttons fill them by design; not text crowding"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "docs/mobile-ux-review/mockup.html"
+        ],
+        "createdAt": "2026-11-24T03:21:22.441Z",
+        "reason": "Claude: flagged element is the segmented status control (an input) inside the expanded floor, not a nested card"
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-26T10:58:12.175Z",
+        "reason": "App design system: apps/web/src/styles.css sets Inter and Plus Jakarta Sans; the guide matches the app (agent decision)"
+      },
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-11-26T10:58:12.430Z",
+        "reason": "App design system: apps/web/src/styles.css sets Inter and Plus Jakarta Sans; the guide matches the app (agent decision)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "apps/web/src/features/audit/AuditList.tsx"
+        ],
+        "createdAt": "2026-12-02T13:26:44.113Z",
+        "reason": "user's pasted revamp plan asks for a 3px severity left border on audit rows"
+      }
+    ]
+  }
+}

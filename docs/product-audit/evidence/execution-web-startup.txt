@@ -1,0 +1,1 @@
+{"host":"http://127.0.0.1:5274","api":"http://localhost:5211","artifact":"D:\\GitHubRepository\\UAE-Attendance\\apps\\web\\dist"}

@@ -12,17 +12,17 @@ namespace HrPayroll.Api.Controllers;
 public sealed class AttendanceController(AttendanceService attendance, WageRedactor wages, AttendanceExportService exports, IPushNotifier push) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.View, Permissions.Dashboard.View)]
     public async Task<IActionResult> Get([FromQuery] string? date, CancellationToken ct) => Map(await attendance.GetAsync(date, ct));
 
     [HttpPut("{date}")]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Attendance.Edit)]
     public async Task<IActionResult> Put(string date, [FromBody] List<AttendanceRequest?> rows, CancellationToken ct)
     {
         var result = await attendance.SaveAsync(date, rows, ct);
         // A supervisor sending entries for approval tells the managers there is something waiting.
         if (result is { StatusCode: 200, SubmittedForApproval: > 0 })
-            await push.NotifyRolesAsync([Roles.Manager, Roles.Administrator],
+            await push.NotifyPermissionAsync(Permissions.Attendance.Approve,
                 new("Attendance submitted", $"{User.Identity?.Name} submitted attendance for {date} ({result.SubmittedForApproval} {(result.SubmittedForApproval == 1 ? "worker" : "workers")}).", "/attendance"), CurrentUserId(), ct);
         return Map(result);
     }
@@ -31,16 +31,16 @@ public sealed class AttendanceController(AttendanceService attendance, WageRedac
         int.TryParse(User.FindFirst("sub")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
     [HttpDelete("{date}/{workerId:int}")]
-    [Authorize(Policy = Policies.SupervisorOrAbove)]
+    [RequirePermission(Permissions.Attendance.Edit)]
     public async Task<IActionResult> Delete(string date, int workerId, CancellationToken ct) => Map(await attendance.DeleteAsync(date, workerId, ct));
 
     [HttpPost("{date}/approve")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Attendance.Approve)]
     public async Task<IActionResult> Approve(string date, [FromBody] ApproveAttendanceRequest? request, CancellationToken ct) =>
         Map(await attendance.ApproveAsync(date, request?.WorkerIds, ct));
 
     [HttpPost("{date}/reject")]
-    [Authorize(Policy = Policies.ManagerOrAdmin)]
+    [RequirePermission(Permissions.Attendance.Approve)]
     public async Task<IActionResult> Reject(string date, [FromBody] RejectAttendanceRequest? request, CancellationToken ct)
     {
         var result = await attendance.RejectAsync(date, request?.WorkerIds, request?.Reason, ct);
@@ -53,15 +53,15 @@ public sealed class AttendanceController(AttendanceService attendance, WageRedac
     }
 
     [HttpGet("{date}/export/pdf")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.Export)]
     public async Task<IActionResult> ExportPdf(string date, CancellationToken ct) => await Export(date, AttendanceExportFormat.Pdf, ct);
 
     [HttpGet("{date}/export/excel")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.Export)]
     public async Task<IActionResult> ExportExcel(string date, CancellationToken ct) => await Export(date, AttendanceExportFormat.Excel, ct);
 
     [HttpGet("export/{format}")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.Export)]
     public async Task<IActionResult> ExportRange(string format, [FromQuery] string? from, [FromQuery] string? to, CancellationToken ct) =>
         format switch
         {
@@ -96,12 +96,12 @@ public sealed class AttendanceController(AttendanceService attendance, WageRedac
     }
 
     [HttpGet("summary")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.View, Permissions.Dashboard.View)]
     public async Task<IActionResult> Summary(CancellationToken ct) => Ok(await attendance.SummaryAsync(ct));
 
     /// <summary>Head-counts per day for the dashboard chart: one request instead of a full attendance sheet per day.</summary>
     [HttpGet("trend")]
-    [Authorize(Policy = Policies.AnyUser)]
+    [RequirePermission(Permissions.Attendance.View, Permissions.Dashboard.View)]
     public async Task<IActionResult> Trend([FromQuery] string? to, [FromQuery] int days = 7, CancellationToken ct = default)
     {
         var result = await attendance.TrendAsync(to, days, ct);

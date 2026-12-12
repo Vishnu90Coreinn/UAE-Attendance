@@ -1,4 +1,6 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render as renderInPage, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as requestsApi from "../../api/certificateRequests";
@@ -9,6 +11,9 @@ import * as workersApi from "../../api/workers";
 import { useAuth } from "../../contexts/AuthContext";
 import { mockViewport, restoreViewport } from "../../test-viewport";
 import { LettersPage } from "./LettersPage";
+
+/** The page keeps the open letter or request in the address, so it renders inside a router. */
+const render = (ui: ReactElement) => renderInPage(ui, { wrapper: MemoryRouter });
 
 vi.mock("../../api/letters", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/letters")>();

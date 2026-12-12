@@ -1,3 +1,4 @@
+using HrPayroll.Api.Auth;
 using System.Text.Json;
 using HrPayroll.Api.Data;
 using HrPayroll.Api.Data.Entities;
@@ -65,17 +66,24 @@ public sealed class WebPushSender(IOptions<PushOptions> options, IServiceScopeFa
 /// <summary>Works out who should hear about an event, by user type or by person, and hands the message to the sender.</summary>
 public interface IPushNotifier
 {
-    Task NotifyRolesAsync(string[] roles, PushMessage message, int? exceptUserId = null, CancellationToken ct = default);
+    /// <summary>
+    /// Tells everyone whose role holds <paramref name="key"/>, and the Administrator, who holds every key. With
+    /// <paramref name="unlessHolding"/>, roles that also hold that key are left out (the Administrator is still told).
+    /// </summary>
+    Task NotifyPermissionAsync(string key, PushMessage message, int? exceptUserId = null, CancellationToken ct = default, string? unlessHolding = null);
     Task NotifyUserAsync(int userId, PushMessage message, CancellationToken ct = default);
     Task NotifyUsernameAsync(string username, PushMessage message, CancellationToken ct = default);
 }
 
 public sealed class PushNotifier(AppDbContext db, IPushSender sender, ILogger<PushNotifier> logger) : IPushNotifier
 {
-    public async Task NotifyRolesAsync(string[] roles, PushMessage message, int? exceptUserId = null, CancellationToken ct = default)
+    public async Task NotifyPermissionAsync(string key, PushMessage message, int? exceptUserId = null, CancellationToken ct = default, string? unlessHolding = null)
     {
         if (!sender.IsConfigured) return;
-        await DeliverAsync(db.PushDevices.Where(d => d.User.IsActive && roles.Contains(d.User.Role) && d.UserId != exceptUserId), message, ct);
+        var roles = db.Roles.Where(r => r.Permissions.Any(p => p.PermissionKey == key)
+            && (unlessHolding == null || !r.Permissions.Any(p => p.PermissionKey == unlessHolding)));
+        await DeliverAsync(db.PushDevices.Where(d => d.User.IsActive && d.UserId != exceptUserId
+            && (d.User.Role == Roles.Administrator || roles.Any(r => r.Name == d.User.Role))), message, ct);
     }
 
     public async Task NotifyUserAsync(int userId, PushMessage message, CancellationToken ct = default)

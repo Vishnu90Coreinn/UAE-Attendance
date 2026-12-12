@@ -88,7 +88,10 @@ internal sealed class PdfCanvas(
     }
 
     /// <summary>Pages of one document can pass the same <c>images</c> cache so a repeated logo is embedded once.</summary>
-    /// <summary>Draws a logo scaled into the box, falling back to the bundled logo when the image cannot be read.</summary>
+    /// <summary>
+    /// A PNG or JPEG logo fitted inside the box with its shape kept, against the left edge: the space it takes never
+    /// depends on the picture's pixel size. One that cannot be embedded is replaced by the built-in logo.
+    /// </summary>
     public void Logo(byte[] data, double left, double bottom, double right, double top)
     {
         if (!TryLogo(data, left, bottom, right, top)) TryLogo(PdfText.Asset("logo.png"), left, bottom, right, top);
@@ -137,7 +140,7 @@ internal static class PdfLetterhead
     public static double Draw(PdfCanvas cv, byte[] logo, PayrollCompany company, PdfText.LetterheadDetails details,
         string title, string subtitle, string? badge)
     {
-        cv.Image(logo, Left, 767, Left + 62, 808);
+        cv.Logo(logo, Left, 767, Left + 62, 808);
 
         const double textLeft = 112;
         var y = 797.0;

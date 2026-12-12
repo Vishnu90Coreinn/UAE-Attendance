@@ -21,6 +21,8 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
         b.Property(s => s.Address1).HasMaxLength(120).IsRequired();
         b.Property(s => s.Address2).HasMaxLength(120).IsRequired();
         b.Property(s => s.Email).HasMaxLength(120).IsRequired();
+        b.Property(s => s.FinanceMobile).HasMaxLength(30).IsRequired();
+        b.Property(s => s.FinanceEmail).HasMaxLength(120).IsRequired();
         b.Property(s => s.Trn).HasMaxLength(30).IsRequired();
         b.Property(s => s.BankName).HasMaxLength(80).IsRequired();
         b.Property(s => s.AccountName).HasMaxLength(120).IsRequired();
@@ -50,6 +52,8 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
             Address1 = "Um Hurair Second",
             Address2 = "Dubai Medical, Dubai, U.A.E.",
             Email = "hr@dxbaluminium.ae",
+            FinanceMobile = "",
+            FinanceEmail = "",
             Trn = "",
             BankName = "",
             AccountName = "",
@@ -84,6 +88,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         {
             t.HasCheckConstraint("CK_Invoices_Status", "[Status] IN ('Draft','Issued','Cancelled')");
             t.HasCheckConstraint("CK_Invoices_Totals", "[SubTotal] >= 0 AND [VatTotal] >= 0 AND [Total] = [SubTotal] + [VatTotal]");
+            t.HasCheckConstraint("CK_Invoices_VatTreatment", "[VatTreatment] IN ('Standard','ZeroRated','Exempt') AND ([VatTreatment] = 'Standard' OR [VatTotal] = 0)");
             t.HasCheckConstraint("CK_Invoices_NumberWhenIssued", "([Status] = 'Draft' AND [Number] IS NULL) OR ([Status] <> 'Draft' AND [Number] IS NOT NULL)");
         });
         b.Property(i => i.Number).HasMaxLength(30);
@@ -101,6 +106,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(i => i.Project).HasMaxLength(120).IsRequired();
         b.Property(i => i.Scope).HasMaxLength(120).IsRequired();
         b.Property(i => i.Notes).HasMaxLength(300).IsRequired();
+        b.Property(i => i.VatTreatment).HasMaxLength(20).IsRequired().HasDefaultValue(FinTaxTreatments.Standard);
         b.Property(i => i.SubTotal).HasPrecision(14, 2);
         b.Property(i => i.VatTotal).HasPrecision(14, 2);
         b.Property(i => i.Total).HasPrecision(14, 2);

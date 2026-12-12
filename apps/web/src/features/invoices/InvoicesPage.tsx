@@ -1,24 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import { clearNewParam, hasNewParam } from "../../utils/startParam";
-import { AlertTriangle, ArrowLeft, Banknote, Download, Eye, FilePlus2, FileText, Hourglass, Loader2, Users } from "lucide-react";
+import { AlertTriangle, Banknote, Download, FilePlus2, FileText, Hourglass, Loader2, Users, X } from "lucide-react";
 import {
-  getInvoice, getInvoicePdf, getInvoicesCsv, listInvoiceClients, listInvoices,
+  deleteInvoice, duplicateInvoice, getInvoice, getInvoicePdf, getInvoicesCsv, listInvoiceClients, listInvoices,
   type Invoice, type InvoiceClient, type InvoiceFilters, type InvoiceStatusFilter, type InvoiceSummary,
 } from "../../api/invoices";
+import { useSearchParams } from "react-router-dom";
+import { useInnerCrumb } from "../../components/InnerCrumb";
 import { useAuth } from "../../contexts/AuthContext";
-import { isManagement } from "../../permissions";
-import { LoadingState, RowMenu, Button, Card, Pager, SortTh, usePaging, useSort, EmptyState, PageHeader, Select, StatCard, Table, TableScroll, THead, TRow, Td } from "../../ui";
+import { useInnerView } from "../../utils/useInnerView";
+import { can } from "../../permissions";
+import { Arrive, LoadingState, Mark, notify, Button, Card, Pager, SortTh, usePaging, useSort, EmptyState, PageHeader, Select, StatCard, Table, TableScroll, THead, TRow, Td } from "../../ui";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
+import { useIsDesktop } from "../../utils/useIsDesktop";
 import { LoadError } from "../workers/WorkersFeedback";
 import { ClientsDialog } from "./ClientsDialog";
 import { downloadFile } from "./download";
 import { InvoiceEditor } from "./InvoiceEditor";
+import { InvoiceRowActions, type InvoiceAction } from "./InvoiceRowActions";
 import { formatMoney } from "./invoiceMath";
 import { errorMessage, formatDate, InvoiceStatusBadges, todayInDubai } from "./invoiceUi";
-import { InvoiceView } from "./InvoiceView";
+import { CancelDialog, InvoiceView, IssueDialog, PaymentDialog } from "./InvoiceView";
 import "./invoice.css";
 
-type Mode = { kind: "list" } | { kind: "new" } | { kind: "edit"; invoice: Invoice } | { kind: "view"; invoice: Invoice };
+type Mode = { kind: "list" } | { kind: "new" } | { kind: "edit"; invoice: Invoice };
+/** A step started from a row, which has its own small dialog. */
+type Asking = { kind: "payment" | "issue" | "cancel" | "delete"; row: InvoiceSummary };
 
 const STATUS_OPTIONS: { value: InvoiceStatusFilter | ""; label: string }[] = [
   { value: "", label: "All statuses" },
@@ -44,16 +53,50 @@ function monthRange(offset: number): { from: string; to: string } {
 /** Tax invoices: Managers and the Administrator create and issue them; HR can read, print and download. */
 export function InvoicesPage() {
   const { user } = useAuth();
-  const canWrite = isManagement(user?.role);
-  const [mode, setMode] = useState<Mode>(() => (canWrite && hasNewParam() ? { kind: "new" } : { kind: "list" }));
-  useEffect(clearNewParam, []);
-  const [filters, setFilters] = useState<InvoiceFilters>({});
+  const rights = {
+    create: can(user, "invoices.create"), edit: can(user, "invoices.edit"), issue: can(user, "invoices.issue"),
+    remove: can(user, "invoices.delete"), cancel: can(user, "invoices.cancel"), removePayment: can(user, "invoices.payment.remove"),
+    download: can(user, "invoices.export"),
+  };
+  const canWrite = rights.create;
+  const canPay = can(user, "invoices.payment.add");   // HR, the accountant, records payments but does not write invoices
+  // The editor lives in the address (?invoice=new or ?invoice=<id>), so the browser's Back button returns to the list.
+  const [invoiceView, openInvoiceView, closeInvoiceView] = useInnerView("invoice");
+  const [, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Invoice | null>(null);
+  const editId = invoiceView && invoiceView !== "new" ? Number(invoiceView) || null : null;
+  const mode: Mode = invoiceView === "new" && canWrite ? { kind: "new" }
+    : editId && editing?.id === editId ? { kind: "edit", invoice: editing } : { kind: "list" };
+  useEffect(() => {
+    // The dashboard's "New invoice" arrives as ?new=1: open the editor in its place.
+    if (!hasNewParam()) return;
+    if (!canWrite) { clearNewParam(); return; }
+    setParams((p) => { const next = new URLSearchParams(p); next.delete("new"); next.set("invoice", "new"); return next; }, { replace: true });
+  }, [canWrite, setParams]);
+  useEffect(() => {
+    if (!editId || editing?.id === editId) return;
+    let cancelled = false;
+    getInvoice(editId).then((found) => { if (!cancelled) setEditing(found); })
+      .catch((e: unknown) => { if (!cancelled) { notify.error(errorMessage(e)); closeInvoiceView(); } });
+    return () => { cancelled = true; };
+  }, [editId, editing?.id, closeInvoiceView]);
+  useInnerCrumb(mode.kind === "new" ? "New tax invoice" : editId ? `Edit ${editing?.number ?? "draft invoice"}` : null, closeInvoiceView);
+  // "?q=INV-…" is how the top bar opens the list on one invoice.
+  const [filters, setFilters] = useState<InvoiceFilters>(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    return q ? { q } : {};
+  });
   const [rows, setRows] = useState<InvoiceSummary[] | null>(null);
   const [clients, setClients] = useState<InvoiceClient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [clientsOpen, setClientsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [previewing, setPreviewing] = useState<Invoice | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [downloading, setDownloading] = useState<number | null>(null);
+  const desktop = useIsDesktop();
   const activeFilters = Object.values(filters).filter((v) => v !== undefined && v !== "").length;
 
   const load = useCallback(async () => {
@@ -77,17 +120,56 @@ export function InvoicesPage() {
 
   async function open(id: number) {
     try {
-      setMode({ kind: "view", invoice: await getInvoice(id) });
+      setPreviewing(await getInvoice(id));
     } catch (e) {
-      setError(errorMessage(e));
+      notify.error(errorMessage(e));
     }
   }
 
   async function downloadPdf(row: InvoiceSummary) {
+    setDownloading(row.id);
     try {
       downloadFile(await getInvoicePdf(row.id), `${row.number ?? `Draft-${row.id}`}.pdf`);
     } catch (e) {
-      setError(errorMessage(e));
+      notify.error(errorMessage(e));
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  async function act(action: InvoiceAction, row: InvoiceSummary) {
+    if (action === "preview") return open(row.id);
+    if (action === "download") return downloadPdf(row);
+    if (action === "payment" || action === "issue" || action === "cancel" || action === "delete") return setAsking({ kind: action, row });
+    try {
+      if (action === "edit") { setEditing(await getInvoice(row.id)); openInvoiceView(String(row.id)); }
+      else {
+        setPreviewing(await duplicateInvoice(row.id));
+        notify.success("Copied to a new draft.");
+        void load();
+      }
+    } catch (e) {
+      notify.error(errorMessage(e));
+    }
+  }
+
+  /** A row's dialog finished: say so and bring the list up to date. */
+  function done(message: string) {
+    setAsking(null);
+    notify.success(message);
+    void load();
+  }
+
+  async function removeDraft(row: InvoiceSummary) {
+    setDeleting(true);
+    try {
+      await deleteInvoice(row.id);
+      done("Draft deleted.");
+    } catch (e) {
+      setAsking(null);
+      notify.error(errorMessage(e));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -96,7 +178,7 @@ export function InvoicesPage() {
     try {
       downloadFile(await getInvoicesCsv(filters), "Invoices.csv");
     } catch (e) {
-      setError(errorMessage(e));
+      notify.error(errorMessage(e));
     } finally {
       setExporting(false);
     }
@@ -124,41 +206,30 @@ export function InvoicesPage() {
   });
   const paging = usePaging(sorted);
   const thClass = "border-b border-line px-4 py-3 font-semibold";
+  const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} rights={rights} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
+
+  if (editId && mode.kind === "list") return <LoadingState label="Opening the invoice..." />;
 
   if (mode.kind === "new" || mode.kind === "edit") {
     return (
-      <section>
-        <PageHeader title={mode.kind === "new" ? "New tax invoice" : "Edit draft invoice"} />
-        <InvoiceEditor
-          invoice={mode.kind === "edit" ? mode.invoice : undefined}
-          onSaved={(invoice) => setMode({ kind: "view", invoice })}
-          onCancel={() => setMode(mode.kind === "edit" ? { kind: "view", invoice: mode.invoice } : { kind: "list" })}
-        />
-      </section>
-    );
-  }
-
-  if (mode.kind === "view") {
-    return (
-      <section>
-        <PageHeader
-          title={mode.invoice.number ?? "Draft invoice"}
-          description={mode.invoice.clientName}
-          actions={
-            <Button variant="secondary" icon={ArrowLeft} onClick={() => setMode({ kind: "list" })} className="invoice-controls">
-              All invoices
-            </Button>
-          }
-        />
-        <InvoiceView
-          invoice={mode.invoice}
-          canWrite={canWrite}
-          onChanged={(invoice) => setMode({ kind: "view", invoice })}
-          onEdit={() => setMode({ kind: "edit", invoice: mode.invoice })}
-          onDeleted={() => setMode({ kind: "list" })}
-          onOpen={(invoice) => setMode({ kind: "view", invoice })}
-        />
-      </section>
+      <Arrive key={mode.kind}>
+        <section>
+          <PageHeader title={mode.kind === "new" ? "New tax invoice" : "Edit draft invoice"} />
+          <InvoiceEditor
+            invoice={mode.kind === "edit" ? mode.invoice : undefined}
+            onSaved={(invoice) => {
+              loadClients();   // a name typed on the invoice has just joined the list
+              notify.success("Invoice saved.");
+              setPreviewing(invoice);
+              closeInvoiceView();
+            }}
+            onCancel={() => {
+              if (mode.kind === "edit") setPreviewing(mode.invoice);
+              closeInvoiceView();
+            }}
+          />
+        </section>
+      </Arrive>
     );
   }
 
@@ -166,23 +237,23 @@ export function InvoicesPage() {
     <section>
       <PageHeader
         title="Tax Invoices"
-        description="Create, issue and track UAE tax invoices (5% VAT)."
+        description="Create, issue and track UAE tax invoices."
         actions={
           <>
             <Button variant="secondary" icon={Users} onClick={() => setClientsOpen(true)}>Clients</Button>
-            <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>
-            {canWrite && <Button icon={FilePlus2} onClick={() => setMode({ kind: "new" })}>New invoice</Button>}
+            {rights.download && <Button variant="secondary" icon={exporting ? Loader2 : Download} disabled={exporting} onClick={exportCsv}>Export CSV</Button>}
+            {canWrite && <Button icon={FilePlus2} onClick={() => openInvoiceView("new")}>New invoice</Button>}
           </>
         }
       />
 
       {rows && rows.length > 0 && (
-        <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard compact label="Invoiced (AED)" value={formatMoney(invoiced)} icon={FileText} note={`${live.length} issued invoice${live.length === 1 ? "" : "s"}`} onClick={() => setFilters({ ...filters, status: undefined })} />
-          <StatCard compact label="Collected (AED)" value={formatMoney(collected)} icon={Banknote} tone="success" note={invoiced > 0 ? `${Math.round((collected / invoiced) * 100)}% of invoiced` : undefined} onClick={() => setFilters({ ...filters, status: "Paid" })} />
-          <StatCard compact label="Outstanding (AED)" value={formatMoney(outstanding)} icon={Hourglass} tone="warning" onClick={() => setFilters({ ...filters, status: "Issued" })} />
-          <StatCard compact label="Past due (AED)" value={formatMoney(overdueAmount)} icon={AlertTriangle} tone="danger" note={`${overdueRows.length} invoice${overdueRows.length === 1 ? "" : "s"}`} onClick={() => setFilters({ ...filters, status: "Overdue" })} />
-        </div>
+        <Arrive className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard compact label="Invoiced (AED)" value={<Mark value={invoiced}>{formatMoney(invoiced)}</Mark>} icon={FileText} note={`${live.length} issued invoice${live.length === 1 ? "" : "s"}`} onClick={() => setFilters({ ...filters, status: undefined })} />
+          <StatCard compact label="Collected (AED)" value={<Mark value={collected}>{formatMoney(collected)}</Mark>} icon={Banknote} tone="success" note={invoiced > 0 ? `${Math.round((collected / invoiced) * 100)}% of invoiced` : undefined} onClick={() => setFilters({ ...filters, status: "Paid" })} />
+          <StatCard compact label="Outstanding (AED)" value={<Mark value={outstanding}>{formatMoney(outstanding)}</Mark>} icon={Hourglass} tone="warning" onClick={() => setFilters({ ...filters, status: "Issued" })} />
+          <StatCard compact label="Past due (AED)" value={<Mark value={overdueAmount}>{formatMoney(overdueAmount)}</Mark>} icon={AlertTriangle} tone="danger" note={`${overdueRows.length} invoice${overdueRows.length === 1 ? "" : "s"}`} onClick={() => setFilters({ ...filters, status: "Overdue" })} />
+        </Arrive>
       )}
 
       <Card className="mb-3 p-3 md:px-4">
@@ -233,58 +304,107 @@ export function InvoicesPage() {
         </Card>
       )}
       {rows && rows.length > 0 && (
-        <Card>
-          <TableScroll>
-            <Table className="md:[&_td]:py-2 md:[&_th]:py-2.5">
-              <caption className="sr-only">Invoices</caption>
-              <THead>
-                <TRow className="hover:bg-transparent">
-                  <SortTh label="Invoice" sortKey="number" sort={sort} onToggle={toggle} className={thClass} />
-                  <SortTh label="Client" sortKey="client" sort={sort} onToggle={toggle} className={thClass} />
-                  <SortTh label="Project" sortKey="project" sort={sort} onToggle={toggle} className={thClass} />
-                  <SortTh label="Date" sortKey="date" sort={sort} onToggle={toggle} className={thClass} />
-                  <SortTh label="Due" sortKey="due" sort={sort} onToggle={toggle} className={thClass} />
-                  <SortTh label="Total (AED)" sortKey="total" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
-                  <SortTh label="Balance (AED)" sortKey="balance" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
-                  <SortTh label="Status" sortKey="status" sort={sort} onToggle={toggle} className={thClass} />
-                  <th scope="col" className={thClass}><span className="sr-only">Actions</span></th>
-                </TRow>
-              </THead>
-              <tbody>
-                {paging.pageRows.map((r) => (
-                  <TRow key={r.id}>
-                    <Td>
-                      <button type="button" className="min-h-11 whitespace-nowrap rounded font-semibold text-brand-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 md:min-h-0" onClick={() => void open(r.id)}>
-                        {r.number ?? <><span aria-hidden="true">&mdash;</span><span className="sr-only">Draft</span></>}
-                        <span className="sr-only">{`, ${r.clientName}`}</span>
-                      </button>
-                    </Td>
-                    <Td className="max-w-[16rem] break-words font-medium">{r.clientName}</Td>
-                    <Td className="max-w-[12rem] break-words">{r.project || "-"}</Td>
-                    <Td>{formatDate(r.invoiceDate)}</Td>
-                    <Td className={r.isOverdue ? "font-medium text-danger" : undefined}>{formatDate(r.dueDate)}</Td>
-                    <Td numeric>{formatMoney(r.total)}</Td>
-                    <Td numeric>{r.status === "Issued" ? formatMoney(r.balanceDue) : "-"}</Td>
-                    <Td><InvoiceStatusBadges status={r.displayStatus} overdue={r.isOverdue} dueDate={r.dueDate} /></Td>
-                    <Td className="w-12 !px-2">
-                      <RowMenu
-                        label={`More actions for the invoice to ${r.clientName} dated ${formatDate(r.invoiceDate)}`}
-                        items={[
-                          { label: "Open", icon: Eye, onSelect: () => void open(r.id) },
-                          { label: "Download PDF", icon: Download, onSelect: () => void downloadPdf(r) },
-                        ]}
-                      />
-                    </Td>
+        <Arrive order={1}>
+          <Card>
+            {desktop ? (
+            <TableScroll>
+              <Table className="md:[&_td]:py-2 md:[&_th]:py-2.5">
+                <caption className="sr-only">Invoices</caption>
+                <THead>
+                  <TRow className="hover:bg-transparent">
+                    <SortTh label="Invoice" sortKey="number" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Client" sortKey="client" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Project" sortKey="project" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Date" sortKey="date" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Due" sortKey="due" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Total (AED)" sortKey="total" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
+                    <SortTh label="Balance (AED)" sortKey="balance" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
+                    <SortTh label="Status" sortKey="status" sort={sort} onToggle={toggle} className={thClass} />
+                    <th scope="col" className={thClass}><span className="sr-only">Actions</span></th>
                   </TRow>
+                </THead>
+                <tbody>
+                  {paging.pageRows.map((r) => (
+                    <TRow key={r.id}>
+                      <Td>
+                        <button type="button" className="min-h-11 whitespace-nowrap rounded font-semibold text-brand-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500 md:min-h-0" onClick={() => void open(r.id)}>
+                          {r.number ?? <><span aria-hidden="true">&mdash;</span><span className="sr-only">Draft</span></>}
+                          <span className="sr-only">{`, ${r.clientName}`}</span>
+                        </button>
+                      </Td>
+                      <Td className="max-w-[16rem] break-words font-medium">{r.clientName}</Td>
+                      <Td className="max-w-[12rem] break-words">{r.project || "-"}</Td>
+                      <Td>{formatDate(r.invoiceDate)}</Td>
+                      <Td className={r.isOverdue ? "font-medium text-danger" : undefined}>{formatDate(r.dueDate)}</Td>
+                      <Td numeric>{formatMoney(r.total)}</Td>
+                      <Td numeric>{r.status === "Issued" ? formatMoney(r.balanceDue) : "-"}</Td>
+                      <Td><InvoiceStatusBadges status={r.displayStatus} overdue={r.isOverdue} dueDate={r.dueDate} /></Td>
+                      <Td className="!px-2">{rowActions(r)}</Td>
+                    </TRow>
+                  ))}
+                </tbody>
+              </Table>
+            </TableScroll>
+            ) : (
+              <ul className="divide-y divide-line">
+                {paging.pageRows.map((r) => (
+                  <li key={r.id} aria-label={r.number ?? `Draft for ${r.clientName}`} className="space-y-1.5 px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink-900">{r.number ?? "Draft"}</span>
+                        <span className="block break-words text-sm text-ink-700">{r.clientName}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block font-display text-base font-bold tabular-nums text-ink-900">{formatMoney(r.total)}</span>
+                        {r.status === "Issued" && r.balanceDue > 0 && <span className="block text-xs tabular-nums text-ink-500">{formatMoney(r.balanceDue)} due</span>}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-500">
+                      <InvoiceStatusBadges status={r.displayStatus} overdue={r.isOverdue} dueDate={r.dueDate} />
+                      <span>{formatDate(r.invoiceDate)}</span>
+                    </div>
+                    {rowActions(r)}
+                  </li>
                 ))}
-              </tbody>
-            </Table>
-          </TableScroll>
-          <Pager {...paging} onPage={paging.setPage} className="border-t border-line px-4 pb-3" />
-        </Card>
+              </ul>
+            )}
+            <Pager {...paging} onPage={paging.setPage} className="border-t border-line px-4 pb-3" />
+          </Card>
+        </Arrive>
       )}
 
-      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={loadClients} canWrite={canWrite} />
+      {previewing && (
+        <Dialog open onClose={() => setPreviewing(null)} title={previewing.number ?? "Draft invoice"} variant={desktop ? "center" : "sheet"} size="xl">
+          <div className="mt-3 space-y-4">
+            {desktop && <Button variant="ghost" size="sm" icon={X} onClick={() => setPreviewing(null)} className="invoice-controls text-ink-700">Close</Button>}
+            <InvoiceView
+              key={previewing.id}
+              invoice={previewing}
+              canWrite={canWrite}
+              rights={rights}
+              canPay={canPay}
+              onChanged={(invoice) => { setPreviewing(invoice); void load(); }}
+              onEdit={() => { setEditing(previewing); setPreviewing(null); openInvoiceView(String(previewing.id)); }}
+              onDeleted={() => { setPreviewing(null); void load(); }}
+              onOpen={(invoice) => { setPreviewing(invoice); void load(); }}
+            />
+          </div>
+        </Dialog>
+      )}
+
+      {asking?.kind === "payment" && (
+        <PaymentDialog open key={asking.row.id} invoiceId={asking.row.id} balance={asking.row.balanceDue} onClose={() => setAsking(null)} onDone={() => done("Payment recorded.")} />
+      )}
+      {asking?.kind === "issue" && <IssueDialog open key={asking.row.id} invoiceId={asking.row.id} onClose={() => setAsking(null)} onDone={() => done("Invoice issued.")} />}
+      {asking?.kind === "cancel" && <CancelDialog open key={asking.row.id} invoiceId={asking.row.id} onClose={() => setAsking(null)} onDone={() => done("Invoice cancelled.")} />}
+      <ConfirmDialog
+        open={asking?.kind === "delete"} title="Delete this draft?" confirmLabel="Delete draft" pending={deleting}
+        message="The draft is removed permanently. Issued invoices cannot be deleted."
+        onCancel={() => setAsking(null)}
+        onConfirm={() => { if (asking) void removeDraft(asking.row); }}
+      />
+
+      <ClientsDialog open={clientsOpen} onClose={() => setClientsOpen(false)} onChanged={loadClients} canWrite={can(user, "invoices.clients")} />
     </section>
   );
 }

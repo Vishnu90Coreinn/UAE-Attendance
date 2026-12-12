@@ -1,0 +1,1 @@
+{"label":"Supervisor","login":{"status":200,"role":"Supervisor","linkedEmployee":false,"canSubmitExpenses":false},"pages":6,"dialogs":0,"errors":0}

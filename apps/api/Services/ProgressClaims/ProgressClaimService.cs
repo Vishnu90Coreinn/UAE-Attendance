@@ -461,8 +461,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             // Keep the next tax invoice number now: the progress invoice prints it, and the tax invoice raised after the
             // certificate is issued under the same number. A reopened and resubmitted claim keeps its number.
             var counter = await db.DocumentSettings.FromSqlRaw("SELECT * FROM DocumentSettings WITH (UPDLOCK, HOLDLOCK) WHERE Id = 1").SingleAsync(ct);
-            claim.ReservedInvoiceNumber = InvoiceService.FormatNumber(counter.NextInvoiceNumber);
-            counter.NextInvoiceNumber++;
+            claim.ReservedInvoiceNumber = await InvoiceService.TakeNextNumberAsync(db, counter, ct);
         }
         claim.Status = ProgressClaimStatuses.Submitted;
         claim.SubmittedUtc = Now;
@@ -631,7 +630,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             : null;
 
     private static ProgressClaimParties Parties(ProgressLpo lpo, DocumentSettings s) => new(
-        s.CompanyName, s.Mobile, s.Email,
+        s.CompanyName, Or(s.FinanceMobile, s.Mobile), Or(s.FinanceEmail, s.Email),
         string.Join(", ", new[] { s.Address1, s.Address2 }.Where(a => !string.IsNullOrWhiteSpace(a))), s.Trn,
         s.SignerName, s.SignerTitle, lpo.Reviewer, lpo.Client.Name, lpo.Project.Name, lpo.LpoNumber, lpo.SectionTitle, lpo.Scope,
         s.CompanySubtitle, lpo.Client.Trn, lpo.Client.Address, lpo.LpoDate);

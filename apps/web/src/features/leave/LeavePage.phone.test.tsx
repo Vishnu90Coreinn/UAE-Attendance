@@ -151,7 +151,7 @@ describe("Leave on a phone", () => {
     await user.click(screen.getByRole("menuitem", { name: "Monthly report" }));
 
     const sheet = await screen.findByRole("dialog", { name: "Monthly leave report" });
-    expect(within(sheet).getByRole("button", { name: "Print PDF" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: /^Export/ })).toBeInTheDocument();
     expect(within(sheet).getByText(/for all workers/)).toBeInTheDocument();
   });
 

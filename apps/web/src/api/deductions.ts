@@ -20,6 +20,10 @@ export interface MonthDeductionWorker {
   category?: string;
   /** True when this row is the signed-in HR user's own record: only a manager or administrator may change it. */
   isSelf?: boolean;
+  /** True when Advance / Loan for this month is filled from salary advances and cannot be typed. */
+  fromAdvances?: boolean;
+  /** True for an office employee whose payroll for the month is finalised. */
+  locked?: boolean;
 }
 export interface MonthDeductions {
   month: string;
@@ -50,4 +54,20 @@ export function saveDeductions(
   workers: { workerId: number; entries: DeductionEntry[] }[],
 ): Promise<MonthDeductions> {
   return apiPut<MonthDeductions>(`/api/deductions/${encodeURIComponent(month)}`, { workers });
+}
+
+export interface DeductionAddResult {
+  /** Rows counted at once. */
+  applied: number;
+  /** Rows waiting for a manager's approval. */
+  pending: number;
+  month: MonthDeductions;
+}
+/** Adds an amount of one type to each person's month. Without the approve key, each row waits for a manager. */
+export function addDeductions(
+  month: string,
+  deductionTypeId: number,
+  rows: { workerId: number; amount: number; note: string }[],
+): Promise<DeductionAddResult> {
+  return apiPost<DeductionAddResult>(`/api/deductions/${encodeURIComponent(month)}/additions`, { deductionTypeId, rows });
 }

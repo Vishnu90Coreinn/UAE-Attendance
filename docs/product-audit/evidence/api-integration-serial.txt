@@ -1,0 +1,7 @@
+Test run for D:\GitHubRepository\UAE-Attendance\apps\api.tests\bin\Debug\net10.0\HrPayroll.Api.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\GitHubRepository\UAE-Attendance\docs\product-audit\evidence\api-integration-serial.trx
+
+Passed!  - Failed:     0, Passed:  1355, Skipped:     0, Total:  1355, Duration: 8 m 53 s - HrPayroll.Api.Tests.dll (net10.0)
+
+AUDIT_EXIT_CODE=0

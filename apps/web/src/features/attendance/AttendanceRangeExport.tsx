@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { FileSpreadsheet, FileText } from "lucide-react";
 import { getAttendanceRangeExport } from "../../api/attendance";
 import { ApiError } from "../../api/client";
 import { saveBlob } from "../payroll/downloadPdf";
+import { ExportMenu } from "../../ui";
 import { ActionFailure, SuccessRegion } from "../workers/WorkersFeedback";
 
 const MAX_DAYS = 62;
 const fieldClass =
   "min-h-11 rounded-lg border border-ink-300 bg-white px-3 text-sm text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
-const buttonClass =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ink-300 bg-white px-4 text-sm font-medium text-ink-800 hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60 max-sm:flex-1";
 
 function dayCount(from: string, to: string): number {
   return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
@@ -38,7 +36,7 @@ export function AttendanceRangeExport({ initialDate }: { initialDate: string }) 
         : null;
 
   async function download(format: "pdf" | "excel") {
-    if (exporting || problem) return;
+    if (exporting || problem) return false;
     setExporting(format);
     setError(null);
     setSuccess(null);
@@ -52,6 +50,7 @@ export function AttendanceRangeExport({ initialDate }: { initialDate: string }) 
       );
     } catch (reason) {
       setError(errorMessage(reason));
+      return false;
     } finally {
       setExporting(null);
     }
@@ -74,16 +73,7 @@ export function AttendanceRangeExport({ initialDate }: { initialDate: string }) 
           End date
           <input type="date" value={to} max={initialDate} onChange={(e) => setTo(e.target.value)} className={fieldClass} />
         </label>
-        <div className="flex flex-wrap gap-2 max-sm:w-full" role="group" aria-label="Download the selected days">
-          <button type="button" onClick={() => download("pdf")} disabled={!!problem || exporting !== null} aria-busy={exporting === "pdf"} className={buttonClass}>
-            <FileText aria-hidden="true" size={16} />
-            {exporting === "pdf" ? "Preparing..." : "PDF"}
-          </button>
-          <button type="button" onClick={() => download("excel")} disabled={!!problem || exporting !== null} aria-busy={exporting === "excel"} className={buttonClass}>
-            <FileSpreadsheet aria-hidden="true" size={16} />
-            {exporting === "excel" ? "Preparing..." : "Excel"}
-          </button>
-        </div>
+        <ExportMenu what="Attendance" formats={["excel", "pdf"]} quiet disabled={!!problem} onExport={(f) => download(f as "pdf" | "excel")} />
       </div>
       {problem && <p className="text-amber-900">{problem}</p>}
       <SuccessRegion message={success} />
