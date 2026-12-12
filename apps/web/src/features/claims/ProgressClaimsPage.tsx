@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, ClipboardList, FilePlus2, Pencil, Plus } from "lucide-react";
+import { ChevronRight, ClipboardList, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useInnerView } from "../../utils/useInnerView";
 import { useInnerCrumb } from "../../components/InnerCrumb";
-import { createClaim, listClaims, listLpos, monthLabel, type ClaimSummary, type Lpo } from "../../api/progressClaims";
+import { createClaim, deleteLpo, listClaims, listLpos, monthLabel, type ClaimSummary, type Lpo } from "../../api/progressClaims";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
 import { Button, Card, EmptyState, IconButton, LoadingState, PageHeader, Select, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, notify } from "../../ui";
 import { formatMoney } from "../invoices/invoiceMath";
 import { errorMessage } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ClaimWorkspace } from "./ClaimWorkspace";
 import { claimTone } from "./claimMath";
 import { LpoDialog } from "./LpoDialog";
@@ -34,6 +35,8 @@ export function ProgressClaimsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lpoDialog, setLpoDialog] = useState<"new" | "edit" | null>(null);
   const [starting, setStarting] = useState(false);
+  const [deletingLpo, setDeletingLpo] = useState(false);
+  const [deletePending, setDeletePending] = useState(false);
 
   const loadLpos = useCallback(() => {
     setLoadError(null);
@@ -111,7 +114,7 @@ export function ProgressClaimsPage() {
         </Card>
       ) : (
         <>
-          <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} />
+          <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} onDelete={rights.lpos ? () => setDeletingLpo(true) : undefined} />
           {openId ? (
             <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onDeleted={discardClaim} onChanged={refresh}
               onOtherLpo={(id) => { shownLpo.current = id; setLpoId(id); }} />
@@ -119,6 +122,21 @@ export function ProgressClaimsPage() {
             <ClaimsTable claims={claims} onOpen={setOpenId} />
           )}
         </>
+      )}
+
+      {lpo && (
+        <ConfirmDialog
+          open={deletingLpo} title={`Delete LPO ${lpo.lpoNumber}?`} confirmLabel="Delete LPO" pending={deletePending}
+          message="The LPO and its shutter types are removed. This cannot be undone."
+          onConfirm={() => {
+            setDeletePending(true);
+            deleteLpo(lpo.id)
+              .then(() => { notify.success(`LPO ${lpo.lpoNumber} deleted.`); setDeletingLpo(false); setLpoId(null); loadLpos(); })
+              .catch((e) => { setDeletingLpo(false); notify.error(errorMessage(e)); })
+              .finally(() => setDeletePending(false));
+          }}
+          onCancel={() => setDeletingLpo(false)}
+        />
       )}
 
       <LpoDialog
@@ -135,7 +153,7 @@ export function ProgressClaimsPage() {
  * The contract the page is about: which LPO (and the switch to another), then how far each stage and the money has been
  * certified against it.
  */
-function ContractStrip({ lpo, lpos, onPick, onEdit }: { lpo: Lpo; lpos: Lpo[]; onPick: (id: number) => void; onEdit?: () => void }) {
+function ContractStrip({ lpo, lpos, onPick, onEdit, onDelete }: { lpo: Lpo; lpos: Lpo[]; onPick: (id: number) => void; onEdit?: () => void; onDelete?: () => void }) {
   const value = lpo.lpoQty * lpo.rate;
   const meters = [
     { label: lpo.stage1Label, share: lpo.stage1Percent, done: lpo.certifiedQty1, of: lpo.lpoQty, money: false },
@@ -160,6 +178,15 @@ function ContractStrip({ lpo, lpos, onPick, onEdit }: { lpo: Lpo; lpos: Lpo[]; o
           <>
             <span className="hidden sm:contents"><Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit LPO</Button></span>
             <span className="sm:hidden"><IconButton icon={Pencil} label="Edit LPO" onClick={onEdit} /></span>
+          </>
+        )}
+        {onDelete && (
+          <>
+            <span className="hidden sm:contents">
+              <Button variant="secondary" size="sm" icon={Trash2} onClick={onDelete} disabled={lpo.claimCount > 0}
+                title={lpo.claimCount > 0 ? "This LPO has claims. Delete its draft claims first, or close it in Edit LPO." : undefined}>Delete LPO</Button>
+            </span>
+            <span className="sm:hidden"><IconButton icon={Trash2} label="Delete LPO" onClick={onDelete} disabled={lpo.claimCount > 0} /></span>
           </>
         )}
       </div>
