@@ -198,6 +198,7 @@ export interface ClaimLineInput {
 export const listLpos = (includeInactive = false) => apiGet<Lpo[]>(`/api/progress-lpos${includeInactive ? "?includeInactive=true" : ""}`);
 export const createLpo = (input: LpoInput) => apiPost<Lpo>("/api/progress-lpos", input);
 export const updateLpo = (id: number, input: LpoInput) => apiPut<Lpo>(`/api/progress-lpos/${id}`, input);
+export const deleteLpo = (id: number) => apiDelete(`/api/progress-lpos/${id}`);
 export const getLpoFloors = (id: number) => apiGet<FloorsInfo>(`/api/progress-lpos/${id}/floors`);
 export const listClaims = (lpoId: number) => apiGet<ClaimSummary[]>(`/api/progress-lpos/${lpoId}/claims`);
 
