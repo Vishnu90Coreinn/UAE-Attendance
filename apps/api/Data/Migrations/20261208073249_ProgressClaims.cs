@@ -197,9 +197,10 @@ namespace HrPayroll.Api.Data.Migrations
             {
                 foreach (var key in keys)
                 {
-                    migrationBuilder.Sql($@"INSERT INTO [RolePermissions] ([RoleId], [PermissionKey])
-                        SELECT r.[Id], N'{key}' FROM [Roles] r
-                        WHERE r.[Name] = N'{role}' AND NOT EXISTS (SELECT 1 FROM [RolePermissions] p WHERE p.[RoleId] = r.[Id] AND p.[PermissionKey] = N'{key}');");
+                    // A database without role permissions yet (production before them) grants nothing here.
+                    migrationBuilder.Sql($@"IF OBJECT_ID(N'[RolePermissions]') IS NOT NULL EXEC(N'INSERT INTO [RolePermissions] ([RoleId], [PermissionKey])
+                        SELECT r.[Id], N''{key}'' FROM [Roles] r
+                        WHERE r.[Name] = N''{role}'' AND NOT EXISTS (SELECT 1 FROM [RolePermissions] p WHERE p.[RoleId] = r.[Id] AND p.[PermissionKey] = N''{key}'')');");
                 }
             }
         }
@@ -207,7 +208,7 @@ namespace HrPayroll.Api.Data.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql(@"DELETE FROM [RolePermissions] WHERE [PermissionKey] LIKE N'claims.%';");
+            migrationBuilder.Sql(@"IF OBJECT_ID(N'[RolePermissions]') IS NOT NULL EXEC(N'DELETE FROM [RolePermissions] WHERE [PermissionKey] LIKE N''claims.%''');");
             migrationBuilder.DropTable(
                 name: "ProgressClaimLines");
 
