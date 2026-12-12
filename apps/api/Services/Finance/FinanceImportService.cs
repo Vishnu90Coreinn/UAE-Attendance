@@ -52,7 +52,52 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
         sheet.Cell(1, 10).CreateComment().AddText("Only for With VAT rows. Use the name of a VAT type exactly as it appears in the entry form, for example Standard rated 5%. Left empty, the single standard rated type is used.");
         sheet.Cell(1, 11).CreateComment().AddText("Only for With VAT rows. Yes: the Amount already contains the VAT. No: VAT is added on top of the Amount. Left empty means Yes.");
         sheet.Cell(1, 12).CreateComment().AddText("Only for With VAT expenses. The share of the VAT the company can reclaim, 0 to 100. Left empty means 100.");
+        // A second example shows a row with VAT: the amount is VAT-inclusive, 100% of the VAT is reclaimed.
+        sheet.Cell(3, 1).Value = "2026-09-26";
+        sheet.Cell(3, 2).Value = kind == FinEntryKinds.Income ? "One by Binghatti" : "Office supplies trading";
+        sheet.Cell(3, 3).Value = kind == FinEntryKinds.Income ? "Other income" : "Office Rent";
+        sheet.Cell(3, 4).Value = "Main bank account";
+        sheet.Cell(3, 5).Value = 105;
+        sheet.Cell(3, 6).Value = "INV-1001";
+        sheet.Cell(3, 7).Value = "Example row: delete it before importing";
+        sheet.Cell(3, 8).Value = "EXAMPLE-INV-1001";
+        sheet.Cell(3, 9).Value = "With VAT";
+        sheet.Cell(3, 10).Value = "Standard Rated (VAT)";
+        sheet.Cell(3, 11).Value = "Yes";
+        if (kind != FinEntryKinds.Income) sheet.Cell(3, 12).Value = 100;
         sheet.Columns().AdjustToContents();
+
+        var help = book.Worksheets.Add("How to fill");
+        string[][] lines =
+        [
+            ["Column", "What to enter"],
+            ["Date", "The transaction date, for example 2026-09-25. It cannot be in the future, before the account opened, or in a locked month."],
+            [kind == FinEntryKinds.Income ? "Received from" : "Paid to", "The name of the " + (kind == FinEntryKinds.Income ? "payer" : "payee") + ", up to 120 characters."],
+            ["Category", "The name of an active " + (kind == FinEntryKinds.Income ? "income" : "expense") + " category, exactly as in the app."],
+            ["Account", "The name of an active account, exactly as in the app."],
+            ["Amount", "A positive number. With VAT rows, see Amount includes VAT."],
+            ["Reference / Notes", "Optional. Reference up to 60 characters, notes up to 2,000."],
+            ["Source ID", "Required. The original invoice or transaction number, unique for each transaction (up to 40 characters). It stops the same row being imported twice."],
+            ["VAT treatment", "Required. Choose No VAT (the amount is saved as it is) or With VAT (the VAT is worked out and recorded for the VAT return)."],
+            ["VAT type", "With VAT rows only. The VAT type name as it appears in the entry form, such as Standard Rated (VAT), Zero Rated, Exempt or Reverse Charges (VAT). Empty uses the single Standard rated type."],
+            ["Amount includes VAT", "With VAT rows only. Yes: the Amount already contains the VAT (the total paid). No: VAT is added on top of the Amount. Empty means Yes."],
+            ["VAT recovery %", "With VAT expenses only. The share of the VAT the company can reclaim, from 0 to 100. Empty means 100."],
+            ["", ""],
+            ["Before you import", "Delete the two example rows. Nothing is imported unless every row is correct."],
+        ];
+        for (var r = 0; r < lines.Length; r++)
+        {
+            help.Cell(r + 1, 1).Value = lines[r][0];
+            help.Cell(r + 1, 2).Value = lines[r][1];
+        }
+
+        help.Row(1).Style.Font.Bold = true;
+        help.Column(1).Width = 24;
+        help.Column(2).Width = 110;
+        help.Column(2).Style.Alignment.WrapText = true;
+        help.Column(1).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+        help.Column(2).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+        sheet.SetTabActive();
         using var stream = new MemoryStream();
         book.SaveAs(stream);
         return stream.ToArray();
