@@ -138,7 +138,7 @@ must be undone.
 ## 11. Operations
 
 - Logs: `C:\inetpub\hr-payroll\logs\hrpayroll-*.log` (daily files). Every request line carries a correlation id.
-- Back up the database daily and test a restore. The finalised payroll months live there.
+- Back up the database **and the receipts folder** daily, and test a restore. The finalised payroll months live in the database (see section 14).
 - Sign-in is limited to 10 attempts per IP per minute (`RateLimiting__LoginPerMinute`) and an account locks for 15
   minutes after five wrong passwords.
 
@@ -215,3 +215,39 @@ Voucher and journal numbers come from sequences, which `db_datawriter` does not 
 `GRANT UPDATE ON SCHEMA::dbo TO [<app login>];`. Migrations then need a separate, stronger login: set
 `Database:MigrateOnStartup` to `false` and apply them during the release. Try this on the test site first, saving an
 expense, a transfer and a manual journal.
+
+## 14. Backups
+
+Two things hold the application's data. Back up both, every day, and copy both off the server.
+
+| What | Where | How |
+|---|---|---|
+| Database | SQL Server | A daily `BACKUP DATABASE` job (Task Scheduler with `sqlcmd` on SQL Express, which has no Agent) |
+| Receipts and finance documents | `Finance__ReceiptsPath` (default `App_Data\receipts` in the site folder) | `scripts\backup-receipts.ps1`, below |
+
+The site folder itself needs no backup: every deploy rebuilds it. Do note the app pool's environment variables (connection
+string, receipts path, keys), because they live in IIS and not in the repository.
+
+**Receipts.** Every uploaded file has a random name and is never changed once saved, so an incremental copy is a complete
+backup. The script copies only new files, never deletes from the backup (a file removed in the app stays there), then
+checks that every source file is in the backup with the same size and fails if one is not. Schedule it **after** the
+database backup: each file is saved before the row that refers to it, so a file copy taken later holds every file the
+database backup mentions.
+
+```powershell
+schtasks /Create /TN "HrPayroll receipts backup" /SC DAILY /ST 02:30 /RU SYSTEM /RL HIGHEST /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Backups\backup-receipts.ps1 -Source C:\inetpub\hr-payroll\App_Data\receipts -Destination D:\Backups\receipts"
+```
+
+Use the production receipts folder as the source (the test site has its own, `hr-payroll-test`), and a destination on
+**another disk**. `/F` replaces a task that already exists. Each run writes a log to `receipt-backup-logs` next to the
+destination; `schtasks /Query /TN "HrPayroll receipts backup" /V /FO LIST` shows `Last Result: 0` when it worked.
+
+**By hand** (before a release, or to test the task): run the script with the same `-Source` and `-Destination`, or
+`schtasks /Run /TN "HrPayroll receipts backup"`. It is safe at any time, including while people upload.
+
+**Off the server.** One disk is not a backup. Copy the database backups and the receipts backup to another machine, a NAS or
+cloud storage every day.
+
+**Restore test.** Restore the database to a spare database, point a test copy of the site at it
+(`ConnectionStrings__Default`) with `Finance__ReceiptsPath` set to a copy of the receipts backup, and open a few expenses
+with receipts. Do this before go-live and again each quarter.
