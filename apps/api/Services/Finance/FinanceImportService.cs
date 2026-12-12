@@ -23,7 +23,7 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
 
     private static readonly string[] DateFormats = ["yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "dd.MM.yyyy", "d MMM yyyy", "dd MMM yyyy"];
 
-    private static string[] Headers(string kind) => ["Date", kind == FinEntryKinds.Income ? "Received from" : "Paid to", "Category", "Account", "Amount", "Reference", "Notes", "Source ID", "VAT treatment"];
+    private static string[] Headers(string kind) => ["Date", kind == FinEntryKinds.Income ? "Received from" : "Paid to", "Category", "Account", "Amount", "Reference", "Notes", "Source ID", "VAT treatment", "VAT type", "Amount includes VAT", "VAT recovery %"];
 
     /// <summary>An empty sheet with the right columns and one example row, so the person filling it in sees what is expected.</summary>
     public static byte[] Template(string kind)
@@ -46,6 +46,12 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
         sheet.Cell(2, 7).Value = "Example row: delete it before importing";
         sheet.Cell(2, 8).Value = "EXAMPLE-000004";
         sheet.Cell(2, 9).Value = "No VAT";
+        // Pick from the list: the sheet only offers the values the import understands.
+        sheet.Range(2, 9, 1000, 9).CreateDataValidation().List("\"No VAT,With VAT\"", true);
+        sheet.Range(2, 11, 1000, 11).CreateDataValidation().List("\"Yes,No\"", true);
+        sheet.Cell(1, 10).CreateComment().AddText("Only for With VAT rows. Use the name of a VAT type exactly as it appears in the entry form, for example Standard rated 5%. Left empty, the single standard rated type is used.");
+        sheet.Cell(1, 11).CreateComment().AddText("Only for With VAT rows. Yes: the Amount already contains the VAT. No: VAT is added on top of the Amount. Left empty means Yes.");
+        sheet.Cell(1, 12).CreateComment().AddText("Only for With VAT expenses. The share of the VAT the company can reclaim, 0 to 100. Left empty means 100.");
         sheet.Columns().AdjustToContents();
         using var stream = new MemoryStream();
         book.SaveAs(stream);
@@ -69,6 +75,15 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
         if (cell.DataType == XLDataType.Number) { amount = Convert.ToDecimal(cell.GetDouble(), CultureInfo.InvariantCulture); return true; }
         var text = cell.GetFormattedString().Replace("AED", "", StringComparison.OrdinalIgnoreCase).Replace(",", "").Trim();
         return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out amount);
+    }
+
+    private static bool TryYesNo(string? text, out bool value)
+    {
+        value = true;
+        if (text is null) return true;
+        if (text.Equals("Yes", StringComparison.OrdinalIgnoreCase) || text.Equals("Y", StringComparison.OrdinalIgnoreCase)) return true;
+        if (text.Equals("No", StringComparison.OrdinalIgnoreCase) || text.Equals("N", StringComparison.OrdinalIgnoreCase)) { value = false; return true; }
+        return false;
     }
 
     public async Task<FinResult<FinImportResult>> RunAsync(string kind, Stream file, bool commit, CancellationToken ct)
@@ -97,11 +112,12 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
 
             var categories = await db.FinCategories.AsNoTracking().Where(c => c.Kind == kind).ToListAsync(ct);
             var accounts = await db.FinAccounts.AsNoTracking().ToListAsync(ct);
+            var taxTypes = await db.FinTaxTypes.AsNoTracking().Where(t => t.IsActive).OrderBy(t => t.SortOrder).ToListAsync(ct);
             var today = FinanceRules.Today(time);
             var lockedCache = new Dictionary<(int, int), string?>();
 
             string? Cell(IXLRow r, string heading) => columns.TryGetValue(heading, out var c) ? Text(r.Cell(c)) : null;
-            var parsed = new List<(IXLRow Row, DateOnly? Date, string? Party, FinCategory? Category, FinAccount? Account, decimal? Amount, string? Reference, string? Notes, string? SourceId, List<string> Problems)>();
+            var parsed = new List<(IXLRow Row, DateOnly? Date, string? Party, FinCategory? Category, FinAccount? Account, decimal? Amount, string? Reference, string? Notes, string? SourceId, List<string> Problems, FinTaxType? Tax, bool Inclusive, decimal Recovery, decimal TaxAmount)>();
             foreach (var row in dataRows)
             {
                 var problems = new List<string>();
@@ -131,6 +147,7 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                 if (!TryAmount(row.Cell(columns["Amount"]), out var a)) problems.Add("The amount is missing or not a number.");
                 else if (FinanceRules.AmountError(a) is { } amountError) problems.Add(amountError);
                 else amount = a;
+                var typedAmount = amount;
 
                 var reference = Cell(row, "Reference");
                 if (reference?.Length > 60) problems.Add("The reference is longer than 60 characters.");
@@ -147,10 +164,54 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                 var sourceId = Cell(row, "Source ID")?.ToUpperInvariant();
                 if (sourceId is null || sourceId.Length > 40)
                     problems.Add("Enter the original transaction ID (up to 40 characters).");
-                if (!string.Equals(Cell(row, "VAT treatment"), "No VAT", StringComparison.OrdinalIgnoreCase))
-                    problems.Add("Enter No VAT only for a transaction with no reportable VAT. Record all other transactions with their VAT through the normal entry form.");
+                // VAT: "No VAT" saves the amount as it is. "With VAT" needs a VAT type; the amount is then split into net and VAT the way the entry form does it.
+                var vatTreatment = Cell(row, "VAT treatment");
+                var vatTypeName = Cell(row, "VAT type");
+                FinTaxType? tax = null;
+                var inclusive = true;
+                var recovery = 100m;
+                var taxAmount = 0m;
+                if (string.Equals(vatTreatment, "No VAT", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (vatTypeName is not null) problems.Add("A VAT type is filled in, but VAT treatment is No VAT. Change VAT treatment to With VAT, or clear the VAT type.");
+                }
+                else if (string.Equals(vatTreatment, "With VAT", StringComparison.OrdinalIgnoreCase))
+                {
+                    var names = string.Join(", ", taxTypes.Select(t => t.Name));
+                    if (vatTypeName is null)
+                    {
+                        var standard = taxTypes.Where(t => t.Treatment == FinTaxTreatments.Standard).ToList();
+                        if (standard.Count == 1) tax = standard[0];
+                        else problems.Add($"Choose the VAT type. Available: {names}.");
+                    }
+                    else
+                    {
+                        tax = taxTypes.FirstOrDefault(t => string.Equals(t.Name, vatTypeName, StringComparison.OrdinalIgnoreCase));
+                        if (tax is null) problems.Add($"There is no VAT type called \"{vatTypeName}\". Available: {names}.");
+                    }
 
-                parsed.Add((row, date, party, category, account, amount, reference, notes, sourceId, problems));
+                    if (!TryYesNo(Cell(row, "Amount includes VAT"), out inclusive)) problems.Add("Amount includes VAT must be Yes or No.");
+
+                    var recoveryText = Cell(row, "VAT recovery %");
+                    if (recoveryText is not null)
+                    {
+                        if (!decimal.TryParse(recoveryText.Replace("%", "").Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out recovery) || recovery < 0m || recovery > 100m || !FinanceCalculator.IsMoney(recovery))
+                            problems.Add("VAT recovery % must be a number from 0 to 100.");
+                        else if (kind == FinEntryKinds.Income && recovery != 100m) problems.Add("VAT recovery applies only to expenses.");
+                    }
+
+                    if (tax is not null && typedAmount is { } typed && problems.Count == 0)
+                    {
+                        (var gross, _, taxAmount) = FinanceCalculator.Vat(typed, tax.Treatment, tax.Rate, inclusive);
+                        if (FinanceRules.AmountError(gross) is { } grossError) problems.Add(grossError);
+                        else amount = gross;
+                    }
+                }
+                else problems.Add(vatTreatment is null
+                    ? "VAT treatment is empty. Choose No VAT or With VAT."
+                    : $"VAT treatment \"{vatTreatment}\" is not recognised. Choose No VAT or With VAT.");
+
+                parsed.Add((row, date, party, category, account, amount, reference, notes, sourceId, problems, tax, inclusive, recovery, taxAmount));
             }
 
             var source = SourceFor(kind);
@@ -168,7 +229,7 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
 
             var seen = new Dictionary<string, (DateOnly Date, string Party, int Category, int Account, decimal Amount, string Reference, string Notes)>(StringComparer.OrdinalIgnoreCase);
             var result = new List<FinImportRow>();
-            var ready = new List<(DateOnly Date, string Party, FinCategory Category, FinAccount Account, decimal Amount, string? Reference, string? Notes, string SourceId)>();
+            var ready = new List<(DateOnly Date, string Party, FinCategory Category, FinAccount Account, decimal Amount, string? Reference, string? Notes, string SourceId, FinTaxType? Tax, bool Inclusive, decimal Recovery, decimal TaxAmount)>();
             foreach (var p in parsed)
             {
                 var status = "Ready";
@@ -182,7 +243,20 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                     {
                         var priorRow = (prior.EntryDate, prior.Party.ToUpperInvariant(), prior.CategoryId, prior.AccountId, prior.Amount, prior.Reference ?? "", prior.Notes ?? "");
                         if (row == priorRow) { status = "Duplicate"; problems = ["This source ID has already been imported."]; }
-                        else { status = "Error"; problems = ["This source ID was imported with different details. Reconcile the entry before importing."]; }
+                        else
+                        {
+                            status = "Error";
+                            var differs = new List<string>();
+                            if (row.Item1 != priorRow.EntryDate) differs.Add($"date (saved {FinanceRules.Format(prior.EntryDate)})");
+                            if (row.Item2 != priorRow.Item2) differs.Add($"name (saved \"{prior.Party}\")");
+                            if (row.Item3 != prior.CategoryId) differs.Add("category");
+                            if (row.Item4 != prior.AccountId) differs.Add("account");
+                            if (row.Item5 != prior.Amount) differs.Add($"amount (saved {prior.Amount:N2})");
+                            if (row.Item6 != priorRow.Item6) differs.Add("reference");
+                            if (row.Item7 != priorRow.Item7) differs.Add("notes");
+                            problems = [$"Source ID {sourceId} is already saved as {prior.EntryNo} and differs in: {string.Join(", ", differs)}. " +
+                                "If it is the same transaction, remove this row. If it is a different one, give it its own Source ID."];
+                        }
                     }
                     else if (legacyKeys.Contains((row.Item1, row.Item4, row.Item5, row.Item2)))
                     {
@@ -192,12 +266,12 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                     else if (seen.TryGetValue(sourceId, out var earlier))
                     {
                         status = earlier == row ? "Duplicate" : "Error";
-                        problems = [earlier == row ? "This source ID repeats the same transaction in this file." : "This source ID appears on different transactions in this file."];
+                        problems = [earlier == row ? "This source ID repeats the same transaction in this file." : $"Source ID {sourceId} is used on a different transaction earlier in this file. Give each transaction its own Source ID."];
                     }
                     else
                     {
                         seen.Add(sourceId, row);
-                        ready.Add((p.Date.Value, p.Party, p.Category, p.Account, p.Amount.Value, p.Reference, p.Notes, sourceId));
+                        ready.Add((p.Date.Value, p.Party, p.Category, p.Account, p.Amount.Value, p.Reference, p.Notes, sourceId, p.Tax, p.Inclusive, p.Recovery, p.TaxAmount));
                     }
                 }
 
@@ -226,6 +300,7 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                 {
                     Kind = kind, EntryNo = prefix + number.ToString("000000"), EntryDate = r.Date, CategoryId = r.Category.Id, Party = r.Party, AccountId = r.Account.Id,
                     Amount = r.Amount, Reference = r.Reference, Notes = r.Notes, CreatedBy = actor, CreatedUtc = now, ExternalSource = source, ExternalId = r.SourceId,
+                    TaxTypeId = r.Tax?.Id, TaxRate = r.Tax?.Rate ?? 0m, TaxAmount = r.TaxAmount, TaxInclusive = r.Inclusive, RecoverableTaxPercent = r.Recovery,
                 };
                 entry.Lines.Add(new FinEntryLine { CategoryId = r.Category.Id, Amount = r.Amount });
                 db.FinEntries.Add(entry);
