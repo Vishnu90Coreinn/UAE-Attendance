@@ -83,3 +83,39 @@ it("blocks saving when receiving accounts cannot be loaded", async () => {
   expect(screen.getByRole("button", { name: "Save payment" })).toBeDisabled();
   expect(invoicesApi.addPayment).not.toHaveBeenCalled();
 });
+
+const inBooks: Invoice = { ...invoice, payments: [{ ...invoice.payments[0], inBooks: true }] };
+const cheque = new File(["%PDF-1.4 cheque"], "cheque-0042.pdf", { type: "application/pdf" });
+
+it("keeps a receipt picked in the payment form with the payment it created", async () => {
+  const recorded: Invoice = { ...inBooks, payments: [...inBooks.payments, { id: 2, paidDate: "2026-12-01", amount: 85, method: "Cheque", reference: "0042", recordedBy: "mgr", inBooks: true, files: [] }] };
+  vi.mocked(invoicesApi.addPayment).mockResolvedValue(recorded);
+  vi.mocked(invoicesApi.addPaymentFiles).mockResolvedValue(recorded);
+  render(<InvoiceView invoice={inBooks} canWrite onChanged={() => {}} onEdit={() => {}} onDeleted={() => {}} onOpen={() => {}} />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Record payment" }));
+  await userEvent.selectOptions(await screen.findByLabelText("Paid into"), "3");
+  await userEvent.upload(screen.getByLabelText("Receipt (optional)"), cheque);
+  await userEvent.click(screen.getByRole("button", { name: "Save payment" }));
+
+  await waitFor(() => expect(invoicesApi.addPaymentFiles).toHaveBeenCalledWith(7, 2, [cheque]));
+});
+
+it("lets a recorded payment gain its receipt later, and shows the receipt it has", async () => {
+  vi.mocked(invoicesApi.addPaymentFiles).mockResolvedValue(inBooks);
+  const onChanged = vi.fn();
+  const { rerender } = render(<InvoiceView invoice={inBooks} canWrite onChanged={onChanged} onEdit={() => {}} onDeleted={() => {}} onOpen={() => {}} />);
+
+  await userEvent.click(screen.getByRole("button", { name: /Attach a receipt to the payment of 20\.00/ }));
+  await userEvent.upload(document.querySelector('input[type="file"]') as HTMLInputElement, cheque);
+  await waitFor(() => expect(invoicesApi.addPaymentFiles).toHaveBeenCalledWith(7, 1, [cheque]));
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+
+  rerender(<InvoiceView invoice={{ ...inBooks, payments: [{ ...inBooks.payments[0], files: [{ id: 9, fileName: "cheque-0042.pdf", contentType: "application/pdf", sizeBytes: 15 }] }] }} canWrite onChanged={onChanged} onEdit={() => {}} onDeleted={() => {}} onOpen={() => {}} />);
+  expect(screen.getByRole("button", { name: /cheque-0042\.pdf/ })).toBeInTheDocument();
+});
+
+it("offers no attach button for a payment that is not in the books, since it has no entry to keep the receipt with", () => {
+  render(<InvoiceView invoice={invoice} canWrite onChanged={() => {}} onEdit={() => {}} onDeleted={() => {}} onOpen={() => {}} />);
+  expect(screen.queryByRole("button", { name: /Attach a receipt/ })).not.toBeInTheDocument();
+});
