@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Ban, Copy, Download, Loader2, Pencil, Send, Trash2, Wallet } from "lucide-react";
+import { Ban, Copy, Download, Loader2, Paperclip, Pencil, Send, Trash2, Wallet } from "lucide-react";
 import {
-  addPayment, cancelInvoice, deleteInvoice, duplicateInvoice, getInvoicePdf, issueInvoice, removePayment, type Invoice,
+  addPayment, addPaymentFiles, cancelInvoice, deleteInvoice, duplicateInvoice, getInvoicePdf, getPaymentFile, issueInvoice, removePayment, type Invoice, type InvoicePayment,
 } from "../../api/invoices";
 import { getDocumentSettings } from "../../api/documentSettings";
 import { listFinAccounts, type FinAccount } from "../../api/finance";
+import { receiptProblem, shrinkPhoto } from "../finance/receiptFile";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
@@ -108,6 +109,7 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
                     <Th>Method</Th>
                     <Th>Reference</Th>
                     <Th>Recorded by</Th>
+                    <Th>Receipt</Th>
                     {may.removePayment && issued && <Th><span className="sr-only">Actions</span></Th>}
                   </TRow>
                 </THead>
@@ -119,6 +121,7 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
                       <Td>{p.method}{p.inBooks === false && <span className="block text-xs text-ink-500">Not in the books</span>}</Td>
                       <Td>{p.reference || "-"}</Td>
                       <Td>{p.recordedBy}</Td>
+                      <Td><PaymentReceipts invoiceId={invoice.id} payment={p} canAttach={canPay && p.inBooks !== false} busy={busy} onChanged={onChanged} /></Td>
                       {may.removePayment && issued && (
                         <Td>
                           <IconButton
@@ -244,6 +247,57 @@ export function CancelDialog({ open, onClose, onDone, invoiceId }: { open: boole
   );
 }
 
+/** The receipts kept with one payment, each opening in a new tab, and (for those who record payments) a button to add more. */
+function PaymentReceipts({ invoiceId, payment, canAttach, busy, onChanged }: { invoiceId: number; payment: InvoicePayment; canAttach: boolean; busy: boolean; onChanged: (i: Invoice) => void }) {
+  const files = payment.files ?? [];
+  const input = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  async function open(fileId: number) {
+    try {
+      const url = URL.createObjectURL(await getPaymentFile(invoiceId, payment.id, fileId));
+      window.open(url, "_blank", "noopener");
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      notify.error(errorMessage(e));
+    }
+  }
+  async function attach(chosen: FileList | null) {
+    const picked = Array.from(chosen ?? []);
+    if (input.current) input.current.value = "";
+    if (picked.length === 0) return;
+    const problem = picked.map(receiptProblem).find((p) => p !== null);
+    if (problem) { notify.error(problem); return; }
+    setWorking(true);
+    try {
+      onChanged(await addPaymentFiles(invoiceId, payment.id, await Promise.all(picked.map(shrinkPhoto))));
+      notify.success("Receipt attached.");
+    } catch (e) {
+      notify.error(errorMessage(e));
+    } finally {
+      setWorking(false);
+    }
+  }
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {files.map((f) => (
+        <button key={f.id} type="button" className="inline-flex max-w-[16rem] items-center gap-1 text-left text-sm text-brand-700 underline-offset-2 hover:underline" onClick={() => open(f.id)}>
+          <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{f.fileName}</span>
+        </button>
+      ))}
+      {files.length === 0 && !canAttach && <span className="text-ink-500">-</span>}
+      {canAttach && files.length < 5 && (
+        <>
+          <input ref={input} type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => void attach(e.target.files)} />
+          <Button variant="secondary" size="sm" icon={working ? Loader2 : Paperclip} disabled={busy || working} onClick={() => input.current?.click()}
+            aria-label={`Attach a receipt to the payment of ${formatMoney(payment.amount)} on ${formatDate(payment.paidDate)}`}>
+            {files.length === 0 ? "Attach receipt" : "Add"}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** How an invoice can be paid. The server keeps the words as text, so payments recorded before this list still show as typed. */
 const PAYMENT_METHODS = ["Bank transfer", "Cash", "Cheque", "Card", "Other"];
 
@@ -256,6 +310,7 @@ export function PaymentDialog({ open, balance, invoiceId, onClose, onDone }: { o
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [accountsError, setAccountsError] = useState<string | null>(null);
   const [accountId, setAccountId] = useState("");
+  const [receipts, setReceipts] = useState<File[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const first = useRef<HTMLInputElement>(null);
@@ -281,11 +336,23 @@ export function PaymentDialog({ open, balance, invoiceId, onClose, onDone }: { o
     else if (Number(amount) > balance) found.amount = `The payment is more than the balance due (${formatMoney(balance)}).`;
     if (!paidDate) found.paidDate = "Enter the payment date.";
     if (accountsLoading || accountsError || accountId === "") found.accountId = "Choose the account the money went into.";
+    const bad = receipts.map(receiptProblem).find((p) => p !== null);
+    if (bad) found.receipt = bad;
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setPending(true);
     try {
-      onDone(await addPayment(invoiceId, { paidDate, amount: Number(amount), method, reference, accountId: accountId ? Number(accountId) : undefined }));
+      let saved = await addPayment(invoiceId, { paidDate, amount: Number(amount), method, reference, accountId: accountId ? Number(accountId) : undefined });
+      if (receipts.length > 0) {
+        // The payment is already recorded; a failed upload must not look like a failed payment.
+        const created = saved.payments.reduce((a, b) => (b.id > a.id ? b : a));
+        try {
+          saved = await addPaymentFiles(invoiceId, created.id, await Promise.all(receipts.map(shrinkPhoto)));
+        } catch (e) {
+          notify.error(`The payment was recorded, but the receipt could not be attached: ${errorMessage(e)} Attach it from the payments table.`);
+        }
+      }
+      onDone(saved);
     } catch (e) {
       const server = fieldErrors(e);
       setErrors(Object.keys(server).length > 0 ? server : { amount: errorMessage(e) });
@@ -310,6 +377,9 @@ export function PaymentDialog({ open, balance, invoiceId, onClose, onDone }: { o
           {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}
         </Select>
         <TextField label="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} error={errors.reference} maxLength={60} />
+        <TextField label="Receipt (optional)" type="file" accept="application/pdf,image/jpeg,image/png" multiple error={errors.receipt}
+          hint="A cheque copy or bank slip: PDF, JPEG or PNG, up to 5 MB each. You can also add it later."
+          onChange={(e) => setReceipts(Array.from(e.target.files ?? []))} />
         <div className="flex flex-wrap justify-end gap-3">
           <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>
           <Button type="submit" icon={pending ? Loader2 : Wallet} disabled={pending || accountsLoading || !!accountsError || accounts.length === 0}>Save payment</Button>

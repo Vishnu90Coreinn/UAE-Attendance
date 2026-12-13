@@ -23,7 +23,7 @@ public sealed record InvoicePaymentRequest(DateOnly? PaidDate, decimal? Amount, 
 
 public sealed record InvoiceLineResponse(int LineNo, string Description, decimal Quantity, decimal Rate, decimal Taxable, decimal Vat, decimal Amount);
 
-public sealed record InvoicePaymentResponse(int Id, DateOnly PaidDate, decimal Amount, string Method, string Reference, string RecordedBy, bool InBooks = false);
+public sealed record InvoicePaymentResponse(int Id, DateOnly PaidDate, decimal Amount, string Method, string Reference, string RecordedBy, bool InBooks = false, IReadOnlyList<FinAttachmentResponse>? Files = null);
 
 /// <summary>The company block printed on an invoice: live settings for a draft, the copy taken at issue for an issued invoice.</summary>
 public sealed record InvoiceCompany(

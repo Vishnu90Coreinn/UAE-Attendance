@@ -81,6 +81,23 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) 
     [RequirePermission(Permissions.Invoices.PaymentAdd)]
     public async Task<IActionResult> AddPayment(int id, InvoicePaymentRequest request, CancellationToken ct) => Map(await invoices.AddPaymentAsync(id, request, ct));
 
+    [HttpPost("{id:int}/payments/{paymentId:int}/files")]
+    [RequirePermission(Permissions.Invoices.PaymentAdd)]
+    [RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> AddPaymentFiles(int id, int paymentId, [FromForm] List<IFormFile>? files, CancellationToken ct) =>
+        Map(await invoices.AddPaymentFilesAsync(id, paymentId, files ?? [], ct));
+
+    [HttpGet("{id:int}/payments/{paymentId:int}/files/{fileId:int}")]
+    [RequirePermission(Permissions.Invoices.View)]
+    public async Task<IActionResult> PaymentFile(int id, int paymentId, int fileId, CancellationToken ct)
+    {
+        var found = await invoices.OpenPaymentFileAsync(id, paymentId, fileId, ct);
+        if (found is null) return Problem(statusCode: 404, title: "The file was not found.");
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentDisposition = $"inline; filename=\"receipt{Path.GetExtension(found.Value.Attachment.StoredName)}\"";
+        return File(found.Value.Content, found.Value.Attachment.ContentType);
+    }
+
     [HttpDelete("{id:int}/payments/{paymentId:int}")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
     [RequirePermission(Permissions.Invoices.PaymentRemove)]

@@ -55,6 +55,49 @@ public class InvoiceReceivablesTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private static JsonElement Row(JsonElement report, int id) => report.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("invoiceId").GetInt32() == id);
 
+    private static readonly byte[] ChequeCopy = "%PDF-1.4 cheque copy"u8.ToArray();
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> UploadAsync(string token, string url, params (string Name, byte[] Bytes)[] files)
+    {
+        var content = new MultipartFormDataContent();
+        foreach (var (name, bytes) in files) content.Add(new ByteArrayContent(bytes), "files", name);
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await api.Client.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement);
+    }
+
+    [Fact]
+    public async Task APaymentCanKeepItsReceipt_ReadItBack_AndOnlyThroughItsOwnInvoice()
+    {
+        var token = await ManagerAsync();
+        var account = await TestFinance.AddAccountAsync(api.ConnectionString, opening: 5_000m, openingDate: Today.AddDays(-90));
+        var id = await IssueAsync(token, Today.AddDays(-10), Today.AddDays(20));
+        var other = await IssueAsync(token, Today.AddDays(-10), Today.AddDays(20));
+        var paid = await PayAsync(token, id, 500m, account.Id);
+        var paymentId = paid.Body.GetProperty("payments")[0].GetProperty("id").GetInt32();
+        Assert.Equal(0, paid.Body.GetProperty("payments")[0].GetProperty("files").GetArrayLength());
+
+        var added = await UploadAsync(token, $"/api/invoices/{id}/payments/{paymentId}/files", ("cheque-0042.pdf", ChequeCopy));
+        Assert.Equal(HttpStatusCode.OK, added.Status);
+        var file = added.Body.GetProperty("payments")[0].GetProperty("files")[0];
+        Assert.Equal("cheque-0042.pdf", file.GetProperty("fileName").GetString());
+
+        var read = new HttpRequestMessage(HttpMethod.Get, $"/api/invoices/{id}/payments/{paymentId}/files/{file.GetProperty("id").GetInt32()}");
+        read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await api.Client.SendAsync(read);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(ChequeCopy, await response.Content.ReadAsByteArrayAsync());
+
+        // The same file is not reachable through another invoice, and a file that is not a PDF/JPEG/PNG is refused.
+        var wrong = new HttpRequestMessage(HttpMethod.Get, $"/api/invoices/{other}/payments/{paymentId}/files/{file.GetProperty("id").GetInt32()}");
+        wrong.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.SendAsync(wrong)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(token, $"/api/invoices/{id}/payments/{paymentId}/files", ("note.txt", "hello"u8.ToArray()))).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await UploadAsync(token, $"/api/invoices/{other}/payments/{paymentId}/files", ("cheque.pdf", ChequeCopy))).Status);
+    }
+
     [Fact]
     public async Task IssuePayRemoveCancel_KeepsReceivablesSalesVatAndBankInStep()
     {

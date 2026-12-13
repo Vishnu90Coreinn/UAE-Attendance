@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetAnyFile, apiGetBlob, apiGetFile, apiPost, apiPostForm, apiPut } from "./client";
 
 export type InvoiceStatus = "Draft" | "Issued" | "Cancelled";
 /** What the list shows: the stored status refined by payments. Overdue is a separate flag. */
@@ -48,6 +48,15 @@ export interface InvoicePayment {
   recordedBy: string;
   /** True when the money was put into a bank or cash account, so the books know about it. */
   inBooks?: boolean;
+  /** Receipts (cheque copy, bank slip) kept with the payment. */
+  files?: InvoicePaymentFile[];
+}
+
+export interface InvoicePaymentFile {
+  id: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export interface InvoiceCompany {
@@ -170,6 +179,15 @@ export function cancelInvoice(id: number, reason: string): Promise<Invoice> {
 }
 export function addPayment(id: number, input: PaymentInput): Promise<Invoice> {
   return apiPost<Invoice>(`/api/invoices/${id}/payments`, input);
+}
+/** Keeps receipts with a recorded payment; answers with the updated invoice. */
+export function addPaymentFiles(id: number, paymentId: number, files: File[]): Promise<Invoice> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file, file.name);
+  return apiPostForm<Invoice>(`/api/invoices/${id}/payments/${paymentId}/files`, form);
+}
+export function getPaymentFile(id: number, paymentId: number, fileId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/invoices/${id}/payments/${paymentId}/files/${fileId}`);
 }
 export async function removePayment(id: number, paymentId: number): Promise<Invoice> {
   // The server answers with the updated invoice, which the typed helper for DELETE does not return.
