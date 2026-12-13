@@ -162,6 +162,8 @@ POST /api/invoices/{id}/duplicate                           -           yes     
 POST /api/invoices/{id}/issue                               -           yes         yes         -           -           -           -           -           -           -
 POST /api/invoices/{id}/payments                            -           yes         yes         -           yes         -           -           -           yes         -
 DELETE /api/invoices/{id}/payments/{paymentId}              -           yes         yes         -           -           -           -           -           -           -
+POST /api/invoices/{id}/payments/{paymentId}/files          -           yes         yes         -           yes         -           -           -           yes         -
+GET /api/invoices/{id}/payments/{paymentId}/files/{fileId}  -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/invoices/{id}/pdf                                  -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/leave                                              -           yes         yes         yes         yes         yes         -           yes         yes         -
 POST /api/leave                                             -           yes         yes         yes         -           -           -           yes         -           -

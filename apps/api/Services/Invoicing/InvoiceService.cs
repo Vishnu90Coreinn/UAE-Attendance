@@ -17,7 +17,7 @@ public sealed record InvoiceFile(byte[] Content, string FileName, string Content
 /// Tax invoices: draft, issue (assigns the next gap-free number and locks), cancel, payments, duplicate, list and CSV.
 /// All amounts are computed here by <see cref="InvoiceCalculator"/>; whatever the browser previewed is never trusted.
 /// </summary>
-public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProvider time, IHttpContextAccessor httpContext, Finance.FinanceInvoiceBridge bridge, Finance.FinancePeriodService periods)
+public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProvider time, IHttpContextAccessor httpContext, Finance.FinanceInvoiceBridge bridge, Finance.FinancePeriodService periods, Finance.FinanceEntryService entries)
 {
     public const decimal MaxAmount = 999_999_999.99m;
     public const decimal MaxTotal = 9_999_999_999.99m;
@@ -236,6 +236,33 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         audit.Write("InvoiceCancelled", entityType: nameof(Invoice), entityId: Id(id), details: new { number = invoice.Number, reason });
         await db.SaveChangesAsync(ct);
         return new(200, await ToResponseAsync(invoice, ct));
+    }
+
+    /// <summary>Adds a receipt (cheque copy, bank slip) to a recorded payment. It is kept with the income entry the payment created.</summary>
+    public async Task<DocumentResult> AddPaymentFilesAsync(int id, int paymentId, IReadOnlyList<IFormFile> files, CancellationToken ct)
+    {
+        var payment = await db.InvoicePayments.AsNoTracking().SingleOrDefaultAsync(p => p.InvoiceId == id && p.Id == paymentId, ct);
+        if (payment is null) return new(404);
+        if (payment.FinEntryId is not { } entryId) return new(409, Message: "This payment was recorded before invoices were tied to the books, so it has no entry to attach a receipt to.");
+        var added = await entries.AddFilesAsync(entryId, files, ct);
+        if (added.Status == 404) return new(409, Message: "The income entry of this payment was not found.");
+        if (added.Errors is { } errors) return new(400, Errors: errors);
+        if (added.Status != 200) return new(409, Message: added.Title ?? "The receipt could not be attached.");
+        audit.Write("InvoicePaymentReceiptAdded", entityType: nameof(Invoice), entityId: Id(id), details: new { paymentId, files = files.Count });
+        await db.SaveChangesAsync(ct);
+        return await GetAsync(id, ct);
+    }
+
+    /// <summary>A receipt of one of this invoice's payments, or null when the payment or the file is not on this invoice.</summary>
+    public async Task<(FinAttachment Attachment, Stream Content)?> OpenPaymentFileAsync(int id, int paymentId, int fileId, CancellationToken ct)
+    {
+        var entryId = await db.InvoicePayments.AsNoTracking().Where(p => p.InvoiceId == id && p.Id == paymentId).Select(p => p.FinEntryId).SingleOrDefaultAsync(ct);
+        if (entryId is null) return null;
+        var found = await entries.OpenAttachmentAsync(fileId, ct);
+        if (found is null) return null;
+        if (found.Value.Attachment.EntryId == entryId) return found;
+        await found.Value.Content.DisposeAsync();
+        return null;
     }
 
     public async Task<DocumentResult> AddPaymentAsync(int id, InvoicePaymentRequest request, CancellationToken ct)
@@ -486,6 +513,9 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         }
         else company = CompanyOf(await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct));
         var paid = i.Payments.Sum(p => p.Amount);
+        var entryIds = i.Payments.Where(p => p.FinEntryId != null).Select(p => p.FinEntryId!.Value).ToList();
+        var files = entryIds.Count == 0 ? Enumerable.Empty<FinAttachment>().ToLookup(f => f.EntryId)
+            : (await db.FinAttachments.AsNoTracking().Where(f => entryIds.Contains(f.EntryId)).OrderBy(f => f.Id).ToListAsync(ct)).ToLookup(f => f.EntryId);
         var images = await db.DocumentSettings.AsNoTracking().Where(s => s.Id == DocumentSettings.SingletonId)
             .Select(s => new { HasLogo = s.Logo != null, HasSeal = s.Seal != null }).SingleAsync(ct);
         var live = company with { HasLogo = images.HasLogo, HasSeal = images.HasSeal };
@@ -493,7 +523,8 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
             i.Id, i.Number, i.Status, DisplayStatus(i.Status, i.Total, paid), IsOverdue(i.Status, i.Total, paid, i.DueDate),
             i.ClientId, i.ClientName, i.ClientTrn, i.ClientAddress, i.InvoiceDate, i.DueDate, i.PaymentTerms, i.LpoRef, i.Project, i.Scope, i.Notes,
             i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineResponse(l.LineNo, l.Description, l.Quantity, l.Rate, l.Taxable, l.Vat, l.Amount)).ToList(),
-            i.Payments.OrderBy(p => p.PaidDate).ThenBy(p => p.Id).Select(p => new InvoicePaymentResponse(p.Id, p.PaidDate, p.Amount, p.Method, p.Reference, p.RecordedBy, p.FinEntryId != null)).ToList(),
+            i.Payments.OrderBy(p => p.PaidDate).ThenBy(p => p.Id).Select(p => new InvoicePaymentResponse(p.Id, p.PaidDate, p.Amount, p.Method, p.Reference, p.RecordedBy, p.FinEntryId != null,
+                p.FinEntryId is { } entryId ? files[entryId].Select(f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes)).ToList() : [])).ToList(),
             i.SubTotal, i.VatTotal, i.Total, paid, i.Status == InvoiceStatuses.Issued ? i.Total - paid : 0m, AmountInWords.Aed(i.Total),
             live, i.CreatedBy, i.IssuedUtc, i.IssuedBy, i.CancelledUtc, i.CancelReason, i.PcRef, i.VatTreatment);
     }
