@@ -97,7 +97,7 @@ export function EntryDetails({ entry, onClose, onReceipt, compact }: Props) {
             </li>)}
           </ul> : <div className="mt-3 flex items-start gap-3 rounded-lg border border-dashed border-ink-200 px-3 py-4">
             <Paperclip aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-ink-400" />
-            <div><p className="text-sm font-medium text-ink-700">{entry.advanceWorkerId != null ? "No signed copy attached" : income ? "No attachment" : "No supporting document"}</p><p className="mt-1 text-xs text-ink-500">{income ? "Supporting documents are optional for income records." : entry.advanceWorkerId != null ? "The signed voucher is the supporting record for this advance." : "No receipt or supplier invoice was attached to this record."}</p></div>
+            <div><p className="text-sm font-medium text-ink-700">{entry.advanceWorkerId != null ? "No signed copy attached" : income ? "No attachment" : entry.noReceiptReason ? `No receipt: ${entry.noReceiptReason}` : "No supporting document"}</p><p className="mt-1 text-xs text-ink-500">{income ? "Supporting documents are optional for income records." : entry.advanceWorkerId != null ? "The signed voucher is the supporting record for this advance." : "No receipt or supplier invoice was attached to this record."}</p></div>
           </div>}
         </section>
 

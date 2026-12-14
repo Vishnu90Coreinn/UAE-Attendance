@@ -79,7 +79,7 @@ public sealed record FinEntryResponse(
     IReadOnlyList<FinAttachmentResponse> Attachments,
     string? VoidedBy = null, DateTime? VoidedUtc = null, int? ReplacesEntryId = null, string? ReplacesEntryNo = null, string? ReplacedByEntryNo = null, int? PartnerId = null,
     int? PayeeId = null, IReadOnlyList<FinEntryLineResponse>? Lines = null,
-    int? TaxTypeId = null, decimal TaxRate = 0m, decimal TaxAmount = 0m, bool TaxInclusive = true, int? InvoiceId = null, int? BillId = null, decimal RecoverableTaxPercent = 100m, int? ClientId = null, int? AdvanceWorkerId = null, bool IsSalary = false);
+    int? TaxTypeId = null, decimal TaxRate = 0m, decimal TaxAmount = 0m, bool TaxInclusive = true, int? InvoiceId = null, int? BillId = null, decimal RecoverableTaxPercent = 100m, int? ClientId = null, int? AdvanceWorkerId = null, bool IsSalary = false, string? NoReceiptReason = null);
 
 /// <summary>The filtered expenses, newest first, with their total. Voided rows are listed only when asked for and never counted in the total.</summary>
 public sealed record FinEntryList(IReadOnlyList<FinEntryResponse> Items, decimal Total, int Count, bool Truncated, int PendingCount = 0, decimal PendingTotal = 0m, int MatchingCount = 0, int MissingDocumentCount = 0);
@@ -113,6 +113,9 @@ public sealed class FinExpenseForm
     /// <summary>Whether the amount typed already contains the VAT (the default) or the VAT is added on top. Reverse charge ignores it.</summary>
     public bool? TaxInclusive { get; init; }
     public decimal RecoverableTaxPercent { get; init; } = 100m;
+
+    /// <summary>An expense with no receipt or invoice to attach: why. Required then; ignored when papers are attached.</summary>
+    public string? NoReceiptReason { get; init; }
     public IFormFileCollection? Files { get; init; }
 
     /// <summary>When correcting: the receipts of the original entry to keep. Others are left behind with the voided original.</summary>
@@ -376,7 +379,7 @@ public sealed record FinVatRow(int TaxTypeId, string TaxType, string Treatment, 
 public sealed record FinVatLine(string Source, int Id, string Number, string Date, string Party, decimal Net, decimal Vat, decimal RecoverableVat);
 
 /// <summary>Entries in the period with no VAT type recorded: they are left out of the return until one is chosen.</summary>
-public sealed record FinVatUnrecorded(int Count, decimal Amount);
+public sealed record FinVatUnrecorded(int Count, decimal Amount, IReadOnlyList<FinVatLine>? Lines = null);
 
 /// <summary>
 /// The VAT figures for a period, from the entries. <c>OutputVat</c> is VAT charged on sales plus VAT on reverse-charge purchases; <c>InputVat</c> is VAT paid on purchases
@@ -384,7 +387,7 @@ public sealed record FinVatUnrecorded(int Count, decimal Amount);
 /// </summary>
 public sealed record FinVatReport(
     string From, string To, IReadOnlyList<FinVatRow> Sales, IReadOnlyList<FinVatRow> Purchases, decimal OutputVat, decimal InputVat, decimal NetPayable,
-    FinVatUnrecorded UnrecordedSales, FinVatUnrecorded UnrecordedPurchases);
+    FinVatUnrecorded UnrecordedSales, FinVatUnrecorded UnrecordedPurchases, decimal VatPaid = 0m, decimal VatRefunded = 0m);
 
 /// <summary>One financial year (1 January to 31 December) and whether it is closed. <see cref="Blocker"/> says why it cannot be closed yet.</summary>
 public sealed record FinYearResponse(

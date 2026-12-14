@@ -64,6 +64,7 @@ public class FinanceVatSettlementTests(ReceiptsFixture api) : IClassFixture<Rece
         var after = (await SendAsync(HttpMethod.Get, vat, token)).Body;
         Assert.Equal(before.GetProperty("outputVat").GetDecimal(), after.GetProperty("outputVat").GetDecimal());           // and not part of the VAT return
         Assert.Equal(before.GetProperty("inputVat").GetDecimal(), after.GetProperty("inputVat").GetDecimal());
+        Assert.Equal(before.GetProperty("vatPaid").GetDecimal() + 500m, after.GetProperty("vatPaid").GetDecimal());       // but the page can say how much has been paid so far
         Assert.Equal(before.GetProperty("unrecordedPurchases").GetProperty("count").GetInt32(), after.GetProperty("unrecordedPurchases").GetProperty("count").GetInt32());
         Assert.True((await SendAsync(HttpMethod.Get, "/api/finance/ledger/check", token)).Body.GetProperty("allAgree").GetBoolean());
     }

@@ -265,7 +265,7 @@ it("refuses to save an expense without a receipt, before it reaches the server",
   await user.type(within(dialog).getByLabelText("Amount (AED)"), "20");
   await user.click(within(dialog).getByRole("button", { name: "Save expense" }));
 
-  expect(await within(dialog).findByText("Attach the receipt or supplier invoice.")).toBeInTheDocument();
+  expect(await within(dialog).findByText(/Attach the receipt or supplier invoice, or tick/)).toBeInTheDocument();
   expect(within(dialog).getByText("Choose a category.")).toBeInTheDocument();
   expect(within(dialog).getByText("Enter who was paid.")).toBeInTheDocument();
   expect(financeApi.createFinEntry).not.toHaveBeenCalled();
@@ -402,7 +402,7 @@ it("refuses a correction that would leave the expense with no receipt", async ()
   await user.click(within(dialog).getByLabelText(/Keep permit\.pdf/));
   await user.click(within(dialog).getByRole("button", { name: "Save correction" }));
 
-  expect(await within(dialog).findByText("Attach the receipt or supplier invoice.")).toBeInTheDocument();
+  expect(await within(dialog).findByText(/Attach the receipt or supplier invoice, or tick/)).toBeInTheDocument();
   expect(financeApi.correctFinEntry).not.toHaveBeenCalled();
 });
 
@@ -450,4 +450,26 @@ it("adds an expense category from the form and chooses it", async () => {
 
   await waitFor(() => expect(within(dialog).getByLabelText("Category")).toHaveValue("23"));
   expect(financeApi.createFinCategory).toHaveBeenCalledWith("Expense", "Site transport");
+});
+
+it("saves an expense with no receipt only with a reason, and starts its VAT as not recoverable", async () => {
+  vi.mocked(financeApi.createFinEntry).mockResolvedValue(entry({ id: 10, entryNo: "EXP-000010", amount: 15, party: "Taxi", noReceiptReason: "Cash fare, none given" }));
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "Add expense" }));
+  const dialog = await screen.findByRole("dialog");
+
+  await user.type(within(dialog).getByLabelText("Amount (AED)"), "15");
+  await user.selectOptions(within(dialog).getByLabelText("Category"), "1");
+  await user.selectOptions(within(dialog).getByLabelText("Paid from"), "1");
+  await user.type(within(dialog).getByLabelText("Paid to"), "Taxi");
+  await user.click(within(dialog).getByLabelText("I have no receipt for this"));
+  await user.click(within(dialog).getByRole("button", { name: "Save expense" }));
+  expect(await within(dialog).findByText(/Say why there is no receipt/)).toBeInTheDocument();
+  expect(financeApi.createFinEntry).not.toHaveBeenCalled();
+
+  await user.type(within(dialog).getByLabelText("Why is there no receipt?"), "Cash fare, none given");
+  await user.click(within(dialog).getByRole("button", { name: "Save expense" }));
+
+  await waitFor(() => expect(financeApi.createFinEntry).toHaveBeenCalledWith("Expense", expect.objectContaining({ noReceiptReason: "Cash fare, none given", files: [], recoverableTaxPercent: 0 })));
 });

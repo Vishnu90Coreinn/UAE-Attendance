@@ -301,6 +301,9 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
         Assert.Equal(1000m, purchases["ReverseCharge"].GetProperty("net").GetDecimal());
         Assert.Equal(1, vat.GetProperty("unrecordedPurchases").GetProperty("count").GetInt32());
         Assert.Equal(70m, vat.GetProperty("unrecordedPurchases").GetProperty("amount").GetDecimal());
+        var unclassified = vat.GetProperty("unrecordedPurchases").GetProperty("lines").EnumerateArray().Single();   // the entry itself is listed so it can be opened and corrected
+        Assert.Equal(70m, unclassified.GetProperty("net").GetDecimal());
+        Assert.Equal(0m, unclassified.GetProperty("vat").GetDecimal());
     }
 
     [Fact]

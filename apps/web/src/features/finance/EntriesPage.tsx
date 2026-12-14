@@ -75,6 +75,7 @@ function EntryMeta({ entry, locked, compact = false }: { entry: FinEntry; locked
     <span className={cx("flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden", compact ? "text-xs [&>span]:text-xs" : "mt-1")}>
       {entry.status === "Voided" && <StatusBadge tone="danger" variant="soft">{entry.voidReason?.startsWith("Rejected") ? "Rejected" : "Voided"}</StatusBadge>}
       {entry.status === "Pending" && <StatusBadge tone="warning" variant="soft">Waiting for approval</StatusBadge>}
+      {entry.noReceiptReason && <StatusBadge tone="warning" variant="soft">No receipt</StatusBadge>}
       {entry.replacesEntryNo && <span className="text-[13px] text-ink-600">Corrects {entry.replacesEntryNo}</span>}
       {entry.replacedByEntryNo && <span className="text-[13px] text-ink-600">Replaced by {entry.replacedByEntryNo}</span>}
       {entry.invoiceId != null && <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800" title="Change or remove it on the tax invoice">Payment on a tax invoice</span>}
@@ -184,8 +185,8 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const [accountId, setAccountId] = useState(() => params.get("account") ?? "");
   const [min, setMin] = useState("");
   const [max, setMax] = useState("");
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(() => params.get("q") ?? "");   // the VAT page links here with the entry number
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [showFilters, setShowFilters] = useState(false);
   const [lists, setLists] = useState<{ accounts: FinAccount[]; categories: FinCategory[] } | null>(null);
   const [fetchedResult, setResult] = useState<FinEntryList | null>(null);

@@ -51,13 +51,24 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
             })
             .Where(r => r.Count > 0).ToList();
 
-        FinVatUnrecorded Unrecorded(string kind) { var m = entries.Where(e => e.Kind == kind && e.TaxTypeId == null).ToList(); return new(m.Count, m.Sum(e => e.Amount)); }
+        // Entries with no VAT type are listed (oldest first) so each can be opened and corrected; the amount is the whole amount, as there is no VAT to take out of it.
+        FinVatUnrecorded Unrecorded(string kind)
+        {
+            var m = entries.Where(e => e.Kind == kind && e.TaxTypeId == null).OrderBy(e => e.Date).ThenBy(e => e.Number).ToList();
+            return new(m.Count, m.Sum(e => e.Amount), m.Select(e => new FinVatLine(e.Source, e.Id, e.Number, FinanceRules.Format(e.Date), e.Party, e.Amount, 0m, 0m)).ToList());
+        }
 
         var sales = Rows(FinEntryKinds.Income);
         var purchases = Rows(FinEntryKinds.Expense);
         var reverse = purchases.Where(r => r.Treatment == FinTaxTreatments.ReverseCharge).Sum(r => r.Vat);
         var output = sales.Where(r => r.Treatment == FinTaxTreatments.Standard).Sum(r => r.Vat) + reverse;
         var input = purchases.Where(r => r.Treatment is FinTaxTreatments.Standard or FinTaxTreatments.ReverseCharge).Sum(r => r.RecoverableVat);
-        return FinResult<FinVatReport>.Ok(new(FinanceRules.Format(start), FinanceRules.Format(end), sales, purchases, output, input, output - input, Unrecorded(FinEntryKinds.Income), Unrecorded(FinEntryKinds.Expense)));
+        // Money already paid to (or received back from) the tax authority, by the date it was booked. These are not part of the return itself.
+        var settled = await db.FinEntries.AsNoTracking()
+            .Where(e => e.Status == FinStatuses.Active && (e.CategoryId == FinanceRules.VatPaymentCategoryId || e.CategoryId == FinanceRules.VatRefundCategoryId) && e.EntryDate >= start && e.EntryDate <= end)
+            .Select(e => new { e.CategoryId, e.Amount }).ToListAsync(ct);
+        var paid = settled.Where(e => e.CategoryId == FinanceRules.VatPaymentCategoryId).Sum(e => e.Amount);
+        var refunded = settled.Where(e => e.CategoryId == FinanceRules.VatRefundCategoryId).Sum(e => e.Amount);
+        return FinResult<FinVatReport>.Ok(new(FinanceRules.Format(start), FinanceRules.Format(end), sales, purchases, output, input, output - input, Unrecorded(FinEntryKinds.Income), Unrecorded(FinEntryKinds.Expense), paid, refunded));
     }
 }
