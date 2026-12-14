@@ -86,3 +86,29 @@ it("lists the bills behind a VAT total when its type is selected", async () => {
   fireEvent.click(type);
   expect(screen.queryByText("INV-000185")).not.toBeInTheDocument();
 });
+
+it("shows what has been paid to the tax authority and opens the payment form for the rest", async () => {
+  const { default: userEvent } = await import("@testing-library/user-event");
+  vi.mocked(financeApi.getFinVatReport).mockResolvedValue(report({ netPayable: 95, vatPaid: 35, unrecordedPurchases: { count: 0, amount: 0 } }));
+  vi.mocked(financeApi.listFinAccounts).mockResolvedValue([{ id: 1, name: "Main bank", isActive: true }] as financeApi.FinAccount[]);
+  vi.mocked(financeApi.listFinCategories).mockResolvedValue([{ id: 13, kind: "Expense", name: "VAT paid to tax authority", isActive: true, noVat: true }] as financeApi.FinCategory[]);
+  vi.mocked(financeApi.listFinParties).mockResolvedValue([]);
+  vi.mocked(financeApi.listFinPayees).mockResolvedValue([]);
+  vi.mocked(financeApi.listFinTaxTypes).mockResolvedValue([]);
+  render(<MemoryRouter><VatPage /></MemoryRouter>);
+
+  expect(await screen.findByText(/Paid so far/)).toHaveTextContent("Paid so far: AED 35.00. Still to pay: AED 60.00.");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Record payment" }));
+
+  expect(await screen.findByRole("dialog", { name: "Record VAT payment" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Amount (AED)")).toHaveValue("60");
+  expect(screen.getByLabelText("Category")).toBeDisabled();
+});
+
+it("offers a refund instead of a payment when VAT is to be reclaimed", async () => {
+  vi.mocked(financeApi.getFinVatReport).mockResolvedValue(report({ netPayable: -40, outputVat: 10, inputVat: 50, unrecordedPurchases: { count: 0, amount: 0 } }));
+  render(<MemoryRouter><VatPage /></MemoryRouter>);
+
+  expect(await screen.findByRole("button", { name: "Record refund received" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Record payment" })).not.toBeInTheDocument();
+});
