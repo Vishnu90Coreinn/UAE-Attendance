@@ -81,6 +81,7 @@ public sealed class FinEntryConfiguration : IEntityTypeConfiguration<FinEntry>
         builder.Property(e => e.Amount).HasPrecision(12, 2);
         builder.Property(e => e.Reference).HasMaxLength(60);
         builder.Property(e => e.Notes).HasMaxLength(2000);
+        builder.Property(e => e.NoReceiptReason).HasMaxLength(200);
         builder.Property(e => e.Status).HasMaxLength(10).IsRequired();
         builder.Property(e => e.VoidReason).HasMaxLength(300);
         builder.Property(e => e.VoidedBy).HasMaxLength(50);

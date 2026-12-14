@@ -40,7 +40,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         files.Select(f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes)).ToList(),
         e.VoidedBy, e.VoidedUtc, e.ReplacesEntryId, replacesNo, replacedByNo, e.PartnerId, e.PayeeId,
         e.Lines.OrderByDescending(l => l.Amount).ThenBy(l => l.Id).Select(l => new FinEntryLineResponse(l.CategoryId, l.Category.Name, l.Amount, l.Note)).ToList(),
-        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId, e.AdvanceWorkerId, e.IsSalary);
+        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId, e.AdvanceWorkerId, e.IsSalary, e.NoReceiptReason);
 
     /// <summary>EntryNo of the entry each given entry replaces, and of the entry that replaced it.</summary>
     private async Task<(Dictionary<int, string> Replaces, Dictionary<int, string> ReplacedBy)> ChainAsync(IReadOnlyCollection<FinEntry> rows, CancellationToken ct)
@@ -405,8 +405,11 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             }
         }
 
-        if (kind == FinEntryKinds.Expense && !system && incoming.Count + kept.Count == 0 && !errors.ContainsKey("files"))
-            errors["files"] = ["Attach the receipt or supplier invoice."];
+        // An expense needs its papers, or a written reason why there are none (a cash fare, a tip); the reason is kept on the entry and in the audit log.
+        var noReceiptReason = incoming.Count + kept.Count == 0 ? FinanceRules.Clean(form.NoReceiptReason) : null;
+        if (noReceiptReason is { Length: > 200 }) errors["noReceiptReason"] = ["Keep the reason to 200 characters."];
+        else if (kind == FinEntryKinds.Expense && !system && incoming.Count + kept.Count == 0 && noReceiptReason is null && !errors.ContainsKey("files"))
+            errors["files"] = ["Attach the receipt or supplier invoice, or say why there is none."];
         if (errors.Count > 0) return FinResult<FinEntryResponse>.Invalid(errors);
 
         // A locked month takes nothing new, and nothing may leave it either.
@@ -436,7 +439,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             {
                 Kind = kind, EntryNo = "PENDING", EntryDate = date, CategoryId = category!.Id, Party = party!, AccountId = account!.Id,
                 Amount = amount, Reference = FinanceRules.Clean(form.Reference), Notes = FinanceRules.Clean(form.Notes),
-                TaxTypeId = taxType?.Id, TaxRate = taxRate, TaxAmount = taxAmount, TaxInclusive = inclusive, RecoverableTaxPercent = recovery,
+                TaxTypeId = taxType?.Id, TaxRate = taxRate, TaxAmount = taxAmount, TaxInclusive = inclusive, RecoverableTaxPercent = recovery, NoReceiptReason = kind == FinEntryKinds.Expense ? noReceiptReason : null,
                 CreatedBy = actor, CreatedUtc = now, ReplacesEntryId = replaces?.Id, PartnerId = partner?.Id, PayeeId = payee?.Id, ClientId = client?.Id, Lines = lineRows,
                 Status = pending ? FinStatuses.Pending : FinStatuses.Active, AdvanceWorkerId = advanceWorkerId, IsSalary = salary,
             };
@@ -478,7 +481,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
             }
 
             audit.Write(pending ? "FinExpenseSubmitted" : AuditName(kind, "Created"), entityType: nameof(FinEntry), entityId: entry.Id.ToString(),
-                details: new { entry.EntryNo, category = category.Name, account = account.Name, entry.Amount, date = FinanceRules.Format(date), receipts = attachments.Count, replaces = replaces?.EntryNo });
+                details: new { entry.EntryNo, category = category.Name, account = account.Name, entry.Amount, date = FinanceRules.Format(date), receipts = attachments.Count, noReceiptReason = entry.NoReceiptReason, replaces = replaces?.EntryNo });
             await db.SaveChangesAsync(ct);
             if (own is not null) await own.CommitAsync(ct);
 
