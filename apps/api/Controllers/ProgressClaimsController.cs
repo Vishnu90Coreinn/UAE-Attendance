@@ -33,6 +33,10 @@ public sealed class ProgressLposController(ProgressClaimService claims) : Invoic
     [HttpPut("{id:int}")]
     [RequirePermission(Permissions.ProgressClaims.Lpos)]
     public async Task<IActionResult> Update(int id, ProgressLpoRequest request, CancellationToken ct) => Map(await claims.UpdateLpoAsync(id, request, ct));
+
+    [HttpDelete("{id:int}")]
+    [RequirePermission(Permissions.ProgressClaims.Lpos)]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct) => Map(await claims.DeleteLpoAsync(id, ct));
 }
 
 /// <summary>Monthly progress claims: mark, submit, certify, then create the tax invoice for the certified amount.</summary>

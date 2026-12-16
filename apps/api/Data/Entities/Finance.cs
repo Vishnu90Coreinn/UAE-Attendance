@@ -141,6 +141,9 @@ public sealed class FinEntry
     /// <summary>Supplier invoice, cheque or licence number, or the income reference. Not unique.</summary>
     public string? Reference { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>An expense saved with no receipt or supplier invoice: why there is none. Null when papers are attached.</summary>
+    public string? NoReceiptReason { get; set; }
     public string Status { get; set; } = FinStatuses.Active;
     public string? VoidReason { get; set; }
     public string? VoidedBy { get; set; }

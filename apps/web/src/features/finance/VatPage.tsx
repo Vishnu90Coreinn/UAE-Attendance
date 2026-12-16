@@ -1,13 +1,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
-import { getFinVatFile, getFinanceTaxPeriod, type FinanceTaxPeriodSettings, getFinVatReport, type FinVatReport, type FinVatRow } from "../../api/finance";
+import { getFinVatFile, getFinanceTaxPeriod, type FinanceTaxPeriodSettings, getFinVatReport, type FinVatReport, type FinVatRow, type FinVatUnrecorded, listFinAccounts, listFinCategories, type FinAccount, type FinCategory, type FinEntryKind } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { TextField } from "../../components/TextField";
 import { Arrive, Card, ExportMenu, fileFormat, type ExportFormat, CardHeader, EmptyState, LoadingState, PageHeader, cx, notify, segmentClass, segmentGroupClass } from "../../ui";
 import { LoadError } from "../workers/WorkersFeedback";
 import { saveBlob } from "../payroll/downloadPdf";
 import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
+import { vatBoxes } from "./vatBoxes";
+import { EntryDialog } from "./EntryDialog";
+import { useIsDesktop } from "../../utils/useIsDesktop";
 import { assignedVatPeriod, vatDueDate, vatQuarter } from "./vatPeriods";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
@@ -31,7 +34,17 @@ function failure(error: unknown): string {
 function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; vatLabel: string }) {
   const [open, setOpen] = useState<number[]>([]);
   const toggle = (id: number) => setOpen((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
-  const recoverable = (value: number) => vatLabel === "VAT / recoverable" && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(value)}</span>;
+  // On purchases, say how much of the VAT can be reclaimed and, when some cannot, how much is blocked (a partly claimable cost, such as entertainment).
+  const recoverable = (vat: number, value: number) => {
+    if (vatLabel !== "VAT / recoverable") return false;
+    const blocked = Math.round((vat - value) * 100) / 100;
+    return (
+      <span className="block text-xs font-normal text-ink-600">
+        Recoverable: {formatMoney(value)}
+        {blocked > 0 && <span className="block font-medium text-amber-800">Not recoverable: {formatMoney(blocked)}</span>}
+      </span>
+    );
+  };
   return (
     <Card>
       <CardHeader title={title} description={rows.some((r) => r.lines?.length) ? "Select a VAT type to see the bills behind its total." : undefined} />
@@ -65,7 +78,7 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(r.net)}</td>
-                      <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(r.vat))}>{formatMoney(r.vat)}{recoverable(r.recoverableVat ?? r.vat)}</td>
+                      <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(r.vat))}>{formatMoney(r.vat)}{recoverable(r.vat, r.recoverableVat ?? r.vat)}</td>
                     </tr>
                     {expanded && r.lines?.map((l) => (
                       <tr key={`${l.source}-${l.id}`} className="bg-ink-50/60 text-[13px]">
@@ -75,7 +88,7 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
                           <span className="block text-xs text-ink-600">{l.source} · {formatDay(l.date)}</span>
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">{formatMoney(l.net)}</td>
-                        <td className={cx("px-4 py-2 text-right tabular-nums", quietZero(l.vat))}>{formatMoney(l.vat)}{recoverable(l.recoverableVat)}</td>
+                        <td className={cx("px-4 py-2 text-right tabular-nums", quietZero(l.vat))}>{formatMoney(l.vat)}{recoverable(l.vat, l.recoverableVat)}</td>
                       </tr>
                     ))}
                   </Fragment>
@@ -85,6 +98,92 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+/** The entries left out of the return because they have no VAT type, each with a link to open and correct it. */
+function Unclassified({ sales, purchases }: { sales: FinVatUnrecorded; purchases: FinVatUnrecorded }) {
+  const [open, setOpen] = useState(false);
+  const groups = [
+    { key: "sales", title: "Sales", to: "/finance/income", data: sales },
+    { key: "purchases", title: "Purchases", to: "/finance/expenses", data: purchases },
+  ];
+  return (
+    <section role="status" aria-label="Entries without a VAT type" className="rounded-lg border border-amber-200 bg-amber-50 text-sm text-amber-900">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <p>
+          {sales.count} sales (AED {formatMoney(sales.amount)}) and {purchases.count} purchases (AED {formatMoney(purchases.amount)}) have no VAT type, so they are not in these figures. Correct each one and choose its VAT type before filing.
+        </p>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex min-h-9 items-center gap-1 font-medium underline">
+          {open ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />}
+          {open ? "Hide entries" : "Show entries"}
+        </button>
+      </div>
+      {open && (
+        <div className="max-h-96 space-y-4 overflow-y-auto border-t border-amber-200 px-4 py-3">
+          {groups.map((g) => g.data.count > 0 && (
+            <div key={g.key}>
+              <h3 className="text-xs font-semibold uppercase tracking-wide">{g.title}</h3>
+              <ul className="mt-1 divide-y divide-amber-200/70">
+                {(g.data.lines ?? []).map((l) => {
+                  const to = l.source === "Bill" ? `/finance/bills?q=${encodeURIComponent(l.number)}` : l.source === "Invoice" ? null : `${g.to}?period=all&q=${encodeURIComponent(l.number)}`;
+                  return (
+                    <li key={`${l.source}-${l.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+                      <span className="min-w-0">
+                        <span className="font-semibold">{l.number}</span>{l.party && <span> · {l.party}</span>}
+                        <span className="block text-xs">{l.source} · {formatDay(l.date)}</span>
+                      </span>
+                      <span className="flex items-center gap-4">
+                        <span className="font-semibold tabular-nums">AED {formatMoney(l.net)}</span>
+                        {to ? <Link to={to} className="font-medium underline">Open to set VAT type</Link> : <Link to="/invoices" className="font-medium underline">Open invoices</Link>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {g.data.lines && g.data.lines.length < g.data.count && <p className="mt-1 text-xs">Showing {g.data.lines.length} of {g.data.count}.</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The figures grouped by the boxes of the FTA VAT 201 return, so they can be copied across as they are. */
+function BoxesCard({ report }: { report: FinVatReport }) {
+  const { sales, purchases } = vatBoxes(report);
+  const part = (title: string, boxes: typeof sales, purchase: boolean) => (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[30rem] table-fixed text-sm">
+        <caption className="sr-only">{title}: VAT 201 boxes</caption>
+        <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+          <tr>
+            <th scope="col" className="w-[52%] px-4 py-2.5 text-left font-semibold">{title}</th>
+            <th scope="col" className="px-4 py-2.5 text-right font-semibold">Amount</th>
+            <th scope="col" className="px-4 py-2.5 text-right font-semibold">{purchase ? "VAT / recoverable" : "VAT"}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {boxes.map((b) => (
+            <tr key={b.box}>
+              <td className="px-4 py-2.5"><span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded bg-ink-100 px-1.5 text-xs font-semibold tabular-nums text-ink-800">{b.box}</span>{b.label}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(b.net)}</td>
+              <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(b.vat))}>{formatMoney(b.vat)}{b.recoverable !== undefined && b.recoverable !== b.vat && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(b.recoverable)}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <Card>
+      <CardHeader title="VAT 201 boxes" description="The same figures in the order of the return. Sales are not split by emirate here, so divide box 1 when you enter it." />
+      <div className="divide-y divide-line border-t border-line">
+        {part("Sales and outputs", sales, false)}
+        {part("Expenses and inputs", purchases, true)}
+      </div>
     </Card>
   );
 }
@@ -100,6 +199,21 @@ export function VatPage() {
   const [preset, setPreset] = useState<VatPreset | "custom">("quarter");
   const [report, setReport] = useState<FinVatReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const desktop = useIsDesktop();
+  // Paying VAT to the tax authority (or receiving a refund) is booked through the normal entry form, locked to its own category.
+  const [settling, setSettling] = useState<{ kind: FinEntryKind; categoryId: number; amount?: number; accounts: FinAccount[]; categories: FinCategory[] } | null>(null);
+  const [opening, setOpening] = useState(false);
+  async function startSettling(kind: FinEntryKind, categoryId: number, amount: number) {
+    setOpening(true);
+    try {
+      const [accounts, categories] = await Promise.all([listFinAccounts(), listFinCategories(true)]);
+      setSettling({ kind, categoryId, amount: amount > 0 ? amount : undefined, accounts: accounts.filter((a) => a.isActive), categories: categories.filter((c) => c.id === categoryId) });
+    } catch (e) {
+      notify.error(failure(e));
+    } finally {
+      setOpening(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -126,6 +240,10 @@ export function VatPage() {
   // A due date means something only for exactly one quarter (the whole of it, or the part of it that has passed).
   const picked = range.from && taxPeriod?.confirmed ? assignedVatPeriod(range.from, taxPeriod.months, taxPeriod.startMonth) : null;
   const filing = picked && picked.from === range.from && (range.to === picked.to || (range.to === today && picked.to > today)) ? picked : null;
+  const refund = !!report && report.netPayable < 0;
+  const settled = report ? (report.vatPaid ?? 0) - (report.vatRefunded ?? 0) : 0;
+  const outstanding = report ? Math.round((Math.abs(report.netPayable) - (refund ? -settled : settled)) * 100) / 100 : 0;
+  const canSettle = refund ? can(viewer, "finance.income.create") : can(viewer, "finance.expenses.create");
   const unrecorded = report ? report.unrecordedSales.count + report.unrecordedPurchases.count : 0;
   return (
     <section className="space-y-5">
@@ -163,6 +281,18 @@ export function VatPage() {
                 <div className="md:col-span-1">
                   <p id="vat-net" className="flex items-center gap-2 text-sm font-medium text-white/75"><Receipt aria-hidden="true" size={16} /> {report.netPayable >= 0 ? "VAT to pay" : "VAT to reclaim"}</p>
                   <p className="mt-2 font-display text-4xl font-bold tracking-tight tabular-nums"><span className="mr-2 text-lg font-medium text-white/70">AED</span>{formatMoney(Math.abs(report.netPayable))}</p>
+                  {(settled !== 0 || report.netPayable !== 0) && (
+                    <p className="mt-2 text-sm text-white/80">
+                      {settled !== 0 && <>{refund ? "Received so far" : "Paid so far"}: <strong className="tabular-nums text-white">AED {formatMoney(Math.abs(settled))}</strong>. </>}
+                      {outstanding > 0 ? <>{refund ? "Still to receive" : "Still to pay"}: <strong className="tabular-nums text-white">AED {formatMoney(outstanding)}</strong>.</> : settled !== 0 && <strong className="text-white">Settled.</strong>}
+                    </p>
+                  )}
+                  {canSettle && report.netPayable !== 0 && (
+                    <button type="button" disabled={opening} onClick={() => void (refund ? startSettling("Income", 14, outstanding) : startSettling("Expense", 13, outstanding))}
+                      className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-semibold text-sidebar hover:bg-white/90 disabled:opacity-60">
+                      {refund ? "Record refund received" : "Record payment"}
+                    </button>
+                  )}
                 </div>
                 <p className="text-sm text-white/80 md:col-span-1">VAT charged on sales and on reverse-charge purchases<span className="mt-1 block font-display text-xl font-semibold tabular-nums text-white">AED {formatMoney(report.outputVat)}</span></p>
                 <p className="text-sm text-white/80 md:col-span-1">VAT paid on purchases, which can be reclaimed<span className="mt-1 block font-display text-xl font-semibold tabular-nums text-white">AED {formatMoney(report.inputVat)}</span></p>
@@ -177,12 +307,10 @@ export function VatPage() {
             </p>
           )}
           {unrecorded > 0 && (
-            <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              {report.unrecordedSales.count} sales (AED {formatMoney(report.unrecordedSales.amount)}) and {report.unrecordedPurchases.count} purchases (AED {formatMoney(report.unrecordedPurchases.amount)}) have no VAT type, so they are not in these figures.{" "}
-              <Link to="/finance/income" className="font-medium underline">Review income</Link> and <Link to="/finance/expenses" className="font-medium underline">review expenses</Link> to classify these entries before filing.
-            </p>
+            <Unclassified sales={report.unrecordedSales} purchases={report.unrecordedPurchases} />
           )}
           <Arrive order={1} className="space-y-5">
+            <BoxesCard report={report} />
             <Block title="Sales" rows={report.sales} vatLabel="VAT charged" />
             <Block title="Purchases" rows={report.purchases} vatLabel="VAT / recoverable" />
           </Arrive>
@@ -190,6 +318,21 @@ export function VatPage() {
             <Card><EmptyState icon={Receipt} title="No entries in this period" description="Record an expense or income and choose its VAT type." /></Card>
           )}
         </>
+      )}
+      {settling && (
+        <EntryDialog
+          kind={settling.kind}
+          accounts={settling.accounts}
+          categories={settling.categories}
+          variant={desktop ? "center" : "sheet"}
+          preset={{ categoryId: settling.categoryId, amount: settling.amount, party: "Federal Tax Authority", title: settling.kind === "Income" ? "Record VAT refund received" : "Record VAT payment" }}
+          onClose={() => setSettling(null)}
+          onSaved={(entry) => {
+            setSettling(null);
+            notify.success(`${entry.entryNo}: AED ${formatMoney(entry.amount)} ${entry.kind === "Income" ? "received from" : "paid to"} ${entry.party} was recorded.`);
+            setRange((r) => ({ ...r }));
+          }}
+        />
       )}
     </section>
   );

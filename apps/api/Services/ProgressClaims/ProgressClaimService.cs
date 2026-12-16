@@ -69,6 +69,22 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         return await GetLpoAsync(id, ct);
     }
 
+    /// <summary>
+    /// Removes an LPO and its shutter types. An LPO that has any claim, draft or not, is kept: its claims and tax invoices are
+    /// records, so it is closed instead (Edit LPO).
+    /// </summary>
+    public async Task<DocumentResult> DeleteLpoAsync(int id, CancellationToken ct)
+    {
+        var lpo = await db.ProgressLpos.SingleOrDefaultAsync(l => l.Id == id, ct);
+        if (lpo is null) return new(404);
+        if (await db.ProgressClaims.AnyAsync(c => c.LpoId == id, ct))
+            return new(409, Message: "This LPO has claims, so it cannot be deleted. Delete its draft claims first, or close the LPO in Edit LPO if the work is finished.");
+        db.ProgressLpos.Remove(lpo);
+        audit.Write("ProgressLpoDeleted", entityType: nameof(ProgressLpo), entityId: Id(id), details: new { lpo.LpoNumber, lpo.LpoQty, lpo.Rate });
+        await db.SaveChangesAsync(ct);
+        return new(204);
+    }
+
     private async Task<DocumentResult> GetLpoCreatedAsync(int id, CancellationToken ct)
     {
         var result = await GetLpoAsync(id, ct);

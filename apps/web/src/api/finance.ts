@@ -166,6 +166,8 @@ export interface FinEntry {
   advanceWorkerId?: number | null;
   /** A salary payment: it is voided on the payroll screen, not here. */
   isSalary?: boolean;
+  /** An expense saved with no receipt: why there is none. */
+  noReceiptReason?: string | null;
   /** Largest first. More than one line means the entry is split between categories. */
   lines?: FinEntryLine[];
   /** VAT: the type chosen (null when none was recorded), the rate that applied, and the VAT on the entry. */
@@ -218,6 +220,8 @@ export interface FinEntryInput {
   files: File[];
   /** When correcting: receipts of the original entry to keep. */
   keepAttachmentIds?: number[];
+  /** Expense with nothing to attach: why. Sent only when no files are attached. */
+  noReceiptReason?: string;
   payeeId?: number | null;
   /** Income only. */
   clientId?: number | null;
@@ -251,6 +255,7 @@ export function listFinParties(kind: FinEntryKind): Promise<string[]> {
 function entryForm(input: FinEntryInput): FormData {
   const form = new FormData();
   form.set("recoverableTaxPercent", String(input.recoverableTaxPercent ?? 100));
+  if (input.noReceiptReason && input.files.length === 0) form.set("noReceiptReason", input.noReceiptReason);
   form.set("entryDate", input.entryDate);
   form.set("categoryId", String(input.categoryId));
   if (input.payeeId) form.set("payeeId", String(input.payeeId));
@@ -1032,6 +1037,8 @@ export interface FinVatRow {
   vat: number;
   recoverableVat?: number;
 }
+/** Entries with no VAT type: how many, their total, and (newest API) each one so it can be opened and corrected. */
+export interface FinVatUnrecorded { count: number; amount: number; lines?: FinVatLine[] }
 export interface FinVatReport {
   from: string;
   to: string;
@@ -1043,8 +1050,11 @@ export interface FinVatReport {
   inputVat: number;
   /** Output less input: positive is owed, negative is a refund. */
   netPayable: number;
-  unrecordedSales: { count: number; amount: number };
-  unrecordedPurchases: { count: number; amount: number };
+  unrecordedSales: FinVatUnrecorded;
+  unrecordedPurchases: FinVatUnrecorded;
+  /** Already paid to the tax authority, and received back from it, with entry dates in the period. */
+  vatPaid?: number;
+  vatRefunded?: number;
 }
 export function getFinVatReport(from: string, to: string): Promise<FinVatReport> {
   return apiGet(`/api/finance/reports/vat?from=${from}&to=${to}`);

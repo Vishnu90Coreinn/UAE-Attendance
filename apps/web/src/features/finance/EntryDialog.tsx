@@ -10,8 +10,8 @@ import { formatMoney, isVatSettlementCategory, todayInUae, parseMoneyInput, vatO
 import { NewCategory } from "./NewCategory";
 import { formatBytes, receiptProblem, RECEIPT_MAX_FILES, shrinkPhoto } from "./receiptFile";
 
-type FieldName = "recoverableTaxPercent" | "taxTypeId" | "amount" | "entryDate" | "categoryId" | "accountId" | "party" | "reference" | "notes" | "files" | "payeeId" | "clientId" | "lines";
-const FIELDS: FieldName[] = ["recoverableTaxPercent", "taxTypeId", "amount", "entryDate", "categoryId", "accountId", "party", "reference", "notes", "files", "payeeId", "clientId", "lines"];
+type FieldName = "noReceiptReason" | "recoverableTaxPercent" | "taxTypeId" | "amount" | "entryDate" | "categoryId" | "accountId" | "party" | "reference" | "notes" | "files" | "payeeId" | "clientId" | "lines";
+const FIELDS: FieldName[] = ["noReceiptReason", "recoverableTaxPercent", "taxTypeId", "amount", "entryDate", "categoryId", "accountId", "party", "reference", "notes", "files", "payeeId", "clientId", "lines"];
 
 interface LineDraft {
   categoryId: string;
@@ -45,18 +45,20 @@ interface EntryDialogProps {
   submit?: { payees: FinPayee[]; taxTypes?: FinTaxType[] };
   /** When given, the form offers "New category"; the caller adds what was made to its list. */
   onCategoryCreated?: (category: FinCategory) => void;
+  /** Opens a new entry already filled in and locked to one category (paying VAT to the tax authority, from the VAT page). */
+  preset?: { categoryId: number; amount?: number; party?: string; title?: string };
 }
 
 /** Record an expense (receipt required) or an income (attachment optional). The amount comes first and the last account and category are remembered. */
-export function EntryDialog({ kind, entry, accounts, categories: allCategories, onClose, onSaved, onSavedAndContinue, variant, submit: submitMode, onCategoryCreated }: EntryDialogProps) {
+export function EntryDialog({ kind, entry, accounts, categories: allCategories, onClose, onSaved, onSavedAndContinue, variant, submit: submitMode, onCategoryCreated, preset }: EntryDialogProps) {
   const categories = useMemo(() => allCategories.filter((c) => !c.isSystem), [allCategories]);   // the app's own categories are posted by the app, never picked here
   const income = kind === "Income";
   const LAST_CATEGORY = lastCategoryKey(kind);
-  const [amount, setAmount] = useState(entry ? String(entry.amount) : "");
+  const [amount, setAmount] = useState(entry ? String(entry.amount) : preset?.amount ? String(preset.amount) : "");
   const [date, setDate] = useState(entry?.entryDate ?? todayInUae());
-  const [categoryId, setCategoryId] = useState(() => (entry ? String(entry.categoryId) : remembered(LAST_CATEGORY, categories.map((c) => c.id))));
+  const [categoryId, setCategoryId] = useState(() => (entry ? String(entry.categoryId) : preset ? String(preset.categoryId) : remembered(LAST_CATEGORY, categories.map((c) => c.id))));
   const [accountId, setAccountId] = useState(() => (entry ? String(entry.accountId) : "") || remembered(LAST_ACCOUNT, accounts.map((a) => a.id)) || (accounts.length === 1 ? String(accounts[0].id) : ""));
-  const [party, setParty] = useState(entry?.party ?? "");
+  const [party, setParty] = useState(entry?.party ?? preset?.party ?? "");
   const [payees, setPayees] = useState<FinPayee[]>(submitMode?.payees ?? []);
   const [taxTypes, setTaxTypes] = useState<FinTaxType[]>(submitMode?.taxTypes ?? []);
   const [taxStatus, setTaxStatus] = useState<"loading" | "ready" | "error">(submitMode ? "ready" : "loading");
@@ -81,6 +83,17 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
   const [taxTouched, setTaxTouched] = useState(Boolean(entry));
   const [taxInclusive, setTaxInclusive] = useState(true);
   const [recovery, setRecovery] = useState(String(entry?.recoverableTaxPercent ?? 100));
+  // An expense with no receipt: the reason is required, and the VAT starts as not recoverable because there is no tax invoice to claim it on.
+  const [noReceipt, setNoReceipt] = useState(!!entry?.noReceiptReason);
+  const [noReceiptReason, setNoReceiptReason] = useState(entry?.noReceiptReason ?? "");
+  const [recoveryBeforeNoReceipt, setRecoveryBeforeNoReceipt] = useState<string | null>(null);
+  function toggleNoReceipt(on: boolean) {
+    setNoReceipt(on);
+    setErrors((c) => ({ ...c, files: undefined, noReceiptReason: undefined }));
+    if (submitMode) return;   // staff cannot set VAT recovery; the Manager decides at approval
+    if (on) { setRecoveryBeforeNoReceipt(recovery); setRecovery("0"); }
+    else if (recoveryBeforeNoReceipt !== null) { setRecovery(recoveryBeforeNoReceipt); setRecoveryBeforeNoReceipt(null); }
+  }
   const [payeeId, setPayeeId] = useState(entry?.payeeId ? String(entry.payeeId) : "");
   // Income picks from the client list the invoices use; expenses pick from the saved payees.
   const [clients, setClients] = useState<FinClient[]>([]);
@@ -225,7 +238,9 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
     if (!vatSettlement && ((taxTypes.length > 0 && taxTypeId === "") || (taxTypeId !== "" && taxTypeId !== "0" && !chosenTax))) {
       next.taxTypeId = "Choose the VAT type, or \"No VAT recorded\" if this carries none.";
     }
-    if (!income && files.length + keep.length === 0) next.files = "Attach the receipt or supplier invoice.";
+    const hasPapers = files.length + keep.length > 0;
+    if (!income && !hasPapers && !noReceipt) next.files = "Attach the receipt or supplier invoice, or tick \"I have no receipt\" and say why.";
+    if (!income && !hasPapers && noReceipt && !noReceiptReason.trim()) next.noReceiptReason = "Say why there is no receipt, for example \"Taxi fare, none given\".";
     setErrors(next);
     setGeneral(null);
     if (Object.keys(next).length > 0 || value === null) return;
@@ -233,7 +248,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
     setPending(true);
     try {
       const primary = split && lineInput ? [...lineInput].sort((a, b) => b.amount - a.amount)[0].categoryId : Number(categoryId);
-      const input = { recoverableTaxPercent: income ? 100 : parseMoneyInput(recovery)!, taxTypeId: Number(taxTypeId || 0), taxInclusive, entryDate: date, categoryId: primary, accountId: Number(accountId), party: party.trim(), amount: value, reference: reference.trim(), notes: notes.trim(), files, keepAttachmentIds: keep, payeeId: payeeId ? Number(payeeId) : null, clientId: offered.some((c) => String(c.id) === clientId) ? Number(clientId) : null, lines: lineInput };
+      const input = { recoverableTaxPercent: income ? 100 : parseMoneyInput(recovery)!, taxTypeId: Number(taxTypeId || 0), taxInclusive, entryDate: date, categoryId: primary, accountId: Number(accountId), party: party.trim(), amount: value, reference: reference.trim(), notes: notes.trim(), files, noReceiptReason: !income && files.length + keep.length === 0 && noReceipt ? noReceiptReason.trim() : undefined, keepAttachmentIds: keep, payeeId: payeeId ? Number(payeeId) : null, clientId: offered.some((c) => String(c.id) === clientId) ? Number(clientId) : null, lines: lineInput };
       const saved = submitMode ? await submitFinExpense(input) : entry ? await correctFinEntry(kind, entry.id, input) : await createFinEntry(kind, input);
       try {
         localStorage.setItem(LAST_ACCOUNT, accountId);
@@ -289,7 +304,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
   }
 
   return (
-    <Dialog open title={entry ? (income ? "Correct income" : "Correct expense") : income ? "Add income" : "Add expense"} onClose={pending ? () => {} : onClose} initialFocusRef={amountRef} variant={variant} size="wide">
+    <Dialog open title={preset?.title ?? (entry ? (income ? "Correct income" : "Correct expense") : income ? "Add income" : "Add expense")} onClose={pending ? () => {} : onClose} initialFocusRef={amountRef} variant={variant} size="wide">
       <form onSubmit={submit} noValidate className="mt-4 space-y-4">
         {entry && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{entry.entryNo} will be voided and kept, and what you save here replaces it with a new number.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -342,17 +357,17 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
             </div>
           ) : (
             <div>
-              <Select label="Category" value={categoryId} error={errors.categoryId} onChange={(e) => pickCategory(e.target.value)}>
+              <Select label="Category" value={categoryId} error={errors.categoryId} disabled={!!preset} onChange={(e) => pickCategory(e.target.value)}>
                 <option value="">Choose a category</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <button type="button" onClick={startSplit} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline md:min-h-9">
+                {!preset && <button type="button" onClick={startSplit} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline md:min-h-9">
                   <Split aria-hidden="true" size={14} /> Split between categories
-                </button>
-                {onCategoryCreated && <NewCategory kind={kind} onCreated={takeNewCategory} />}
+                </button>}
+                {onCategoryCreated && !preset && <NewCategory kind={kind} onCreated={takeNewCategory} />}
               </div>
             </div>
           )}
@@ -435,7 +450,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
         )}
         <fieldset className="rounded-lg border border-dashed border-ink-300 p-4" aria-describedby="receipt-help">
           <legend className="px-1 text-sm font-medium text-ink-800">{income ? "Attachment (optional)" : "Receipt or supplier invoice"}</legend>
-          <p id="receipt-help" className="text-sm text-ink-600">{income ? "Optional, for example a remittance advice or the cheque." : "Required."} A photo, a PDF or a PNG, up to 5 MB each, at most {RECEIPT_MAX_FILES} files.</p>
+          <p id="receipt-help" className="text-sm text-ink-600">{income ? "Optional, for example a remittance advice or the cheque." : "Required, unless there really is none."} A photo, a PDF or a PNG, up to 5 MB each, at most {RECEIPT_MAX_FILES} files.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {variant === "sheet" && (
               <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ink-300 bg-white px-4 text-sm font-medium text-ink-800 hover:bg-ink-50 focus-within:outline-2 focus-within:outline-brand-500 md:min-h-10">
@@ -472,6 +487,20 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
                 </li>
               ))}
             </ul>
+          )}
+          {!income && files.length + keep.length === 0 && (
+            <div className="mt-3">
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink-800">
+                <input type="checkbox" className="size-5" checked={noReceipt} onChange={(e) => toggleNoReceipt(e.target.checked)} />
+                I have no receipt for this
+              </label>
+              {noReceipt && (
+                <div className="mt-2">
+                  <TextField label="Why is there no receipt?" value={noReceiptReason} maxLength={200} onChange={(e) => setNoReceiptReason(e.target.value)} error={errors.noReceiptReason}
+                    hint={submitMode ? "A Manager sees this when approving." : "Kept on the entry and marked \"No receipt\". The VAT starts as not recoverable, as there is no tax invoice."} />
+                </div>
+              )}
+            </div>
           )}
           {errors.files && <p role="alert" className="mt-2 text-sm text-danger">{errors.files}</p>}
         </fieldset>

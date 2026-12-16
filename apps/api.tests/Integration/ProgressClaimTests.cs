@@ -493,5 +493,32 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, next, [Line("14", "CW04", 1, 1)], "2026-11")).StatusCode);
     }
 
+    [Fact]
+    public async Task AnLpoWithNoClaims_CanBeDeleted_AndOneWithClaimsCannot()
+    {
+        var s = await SetupAsync();
+        var claim = await NewClaimAsync(s);
+
+        // A claim, even a draft, keeps its LPO: the claims and tax invoices are records.
+        var refused = await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{s.Lpo}", token: s.Manager);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager)).StatusCode);
+
+        // Once the draft claim is gone the LPO can go too, with its shutter types.
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-claims/{claim}", token: s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{s.Lpo}", token: s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{s.Lpo}", token: s.Manager)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeletingAnLpo_NeedsTheLpoPermission()
+    {
+        var s = await SetupAsync();
+        var viewer = await RoleUserAsync("claims.view", "claims.edit");
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{s.Lpo}", token: viewer)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager)).StatusCode);
+    }
+
     private static async Task<JsonElement> Json(HttpResponseMessage response) => await TestWorkers.ReadJsonAsync(response);
 }
