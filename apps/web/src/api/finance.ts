@@ -1302,6 +1302,11 @@ export interface FinAttention {
   vatDaysLeft: number;
   vatPeriodConfirmed?: boolean;
 }
+/** How many staff expenses wait for a decision. Only people who approve them may ask. */
+export function getPendingExpenseCount(): Promise<{ count: number }> {
+  return apiGet<{ count: number }>("/api/finance/expenses/pending-count");
+}
+
 export function getFinAttention(): Promise<FinAttention> {
   return apiGet<FinAttention>("/api/finance/attention");
 }

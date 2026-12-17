@@ -83,6 +83,7 @@ GET /api/finance/dashboard                                  -           yes     
 GET /api/finance/expenses                                   -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/finance/expenses                                  -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/expenses/parties                           -           yes         yes         -           yes         yes         -           -           yes         -
+GET /api/finance/expenses/pending-count                     -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/expenses/{id}                              -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/finance/expenses/{id}                              -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/expenses/{id}/approve                     -           yes         yes         -           yes         -           -           -           yes         -

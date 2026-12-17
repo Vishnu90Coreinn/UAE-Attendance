@@ -62,6 +62,11 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.SetupStaff)]
     public async Task<IActionResult> SetSubmitter(int userId, [FromBody] FinSubmitterRequest? request, CancellationToken ct) => Map(await submitters.SetAsync(userId, request ?? new(), ct));
 
+    /// <summary>How many staff expenses wait for a decision, for the approver's bell and menu badge.</summary>
+    [HttpGet("expenses/pending-count")]
+    [RequirePermission(Permissions.Finance.ExpensesApprove)]
+    public async Task<IActionResult> PendingExpenseCount(CancellationToken ct) => Ok(new { count = await entries.PendingExpenseCountAsync(ct) });
+
     [HttpPost("expenses/{id:int}/approve")]
     [RequirePermission(Permissions.Finance.ExpensesApprove)]
     public async Task<IActionResult> ApproveExpense(int id, CancellationToken ct) => Map(await entries.ApproveAsync(id, ct));
