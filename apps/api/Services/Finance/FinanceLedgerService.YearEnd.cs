@@ -62,7 +62,7 @@ public sealed partial class FinanceLedgerService
         var pending = await db.FinEntries.CountAsync(e => e.Status == FinStatuses.Pending && e.EntryDate.Year == year, ct);
         if (pending > 0) return $"{pending} staff expense{(pending == 1 ? "" : "s")} dated in {year} still wait for approval. Approve or reject them first.";
         if (activeAccounts == 0) return $"There is no income or expense in {year}, so there is nothing to close.";
-        return null;
+        return await ApprovalBlockerAsync(year, ct);
     }
 
     public async Task<FinResult<FinYearResponse>> CloseYearAsync(int year, CancellationToken ct)
@@ -129,6 +129,9 @@ public sealed partial class FinanceLedgerService
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var original = await db.Journals.Include(j => j.Lines).SingleAsync(j => j.Id == close.Id, ct);
             await ReverseAsync(original, transaction, ct);
+            // The partners approved a year that is now open again: they approve it afresh before it is closed a second time.
+            await db.FinYearApprovalRequests.Where(r => r.Year == year && r.Status == FinYearApprovalStatuses.Open)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, FinYearApprovalStatuses.Superseded), ct);
             audit.Write("LedgerYearReopened", entityType: nameof(Journal), entityId: year.ToString(), details: new { year, journal = original.Number, reason = text });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);

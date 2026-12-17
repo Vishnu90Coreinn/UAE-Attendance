@@ -2,6 +2,7 @@ using HrPayroll.Api.Auth;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using HrPayroll.Api.Services.Finance;
+using HrPayroll.Api.Services.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +11,7 @@ namespace HrPayroll.Api.Controllers;
 /// <summary>The books: chart of accounts, ledger, journals, trial balance and the safety checks. Managers and Administrators and the read-only Partner see them.</summary>
 [ApiController]
 [Route("api/finance/ledger")]
-public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerExportService exports) : ControllerBase
+public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerExportService exports, FinanceYearApprovalService approvals, YearEndAgreementPdf agreement, IPushNotifier push) : ControllerBase
 {
     private static DateOnly? Date(string? text) => FinanceRules.TryParseDate(text, out var d) ? d : null;
 
@@ -122,6 +123,81 @@ public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerE
     [HttpPost("years/{year:int}/close")]
     [RequirePermission(Permissions.Finance.BooksCloseYear)]
     public async Task<IActionResult> CloseYear(int year, CancellationToken ct) => Map(await ledger.CloseYearAsync(year, ct));
+
+    private const string YearEndUrl = "/finance/books?tab=year";
+
+    /// <summary>Where a year stands with the partners: who has approved, and whether the signed-in user is a partner who still can.</summary>
+    [HttpGet("years/{year:int}/approval")]
+    [RequirePermission(Permissions.Finance.BooksView)]
+    public async Task<IActionResult> YearApproval(int year, CancellationToken ct) => Map(await approvals.GetAsync(year, ct));
+
+    /// <summary>Send a finished year to the partners for approval. Closing it waits until every active partner has approved.</summary>
+    [HttpPost("years/{year:int}/approval/request")]
+    [RequirePermission(Permissions.Finance.BooksCloseYear)]
+    public async Task<IActionResult> RequestYearApproval(int year, CancellationToken ct)
+    {
+        var result = await approvals.RequestAsync(year, ct);
+        if (result is { Status: 200, Value: { } sent })
+            foreach (var partner in sent.Partners.Where(p => p.UserId is not null))
+                await push.NotifyUserAsync(partner.UserId!.Value, new($"Approve the {year} accounts", $"The {year} year-end accounts are ready for your approval.", YearEndUrl), ct);
+        return Map(result);
+    }
+
+    /// <summary>The signed-in partner approves the year, confirming with their own password.</summary>
+    [HttpPost("years/{year:int}/approval/approve")]
+    [RequirePermission(Permissions.Finance.BooksApproveYear)]
+    public async Task<IActionResult> ApproveYear(int year, [FromBody] FinYearApproveRequest? request, CancellationToken ct)
+    {
+        var result = await approvals.ApproveAsync(year, request?.Password, ct);
+        await TellApproversIfCompleteAsync(year, result, ct);
+        return Map(result);
+    }
+
+    /// <summary>A Manager records a partner's approval from the signed paper, with the scan if there is one.</summary>
+    [HttpPost("years/{year:int}/approval/paper")]
+    [RequirePermission(Permissions.Finance.BooksCloseYear)]
+    [RequestSizeLimit(10_000_000)]
+    public async Task<IActionResult> RecordPaperApproval(int year, [FromForm] FinYearPaperForm? form, CancellationToken ct)
+    {
+        var result = await approvals.RecordPaperAsync(year, form ?? new(), ct);
+        await TellApproversIfCompleteAsync(year, result, ct);
+        return Map(result);
+    }
+
+    private async Task TellApproversIfCompleteAsync(int year, FinResult<FinYearApprovalResponse> result, CancellationToken ct)
+    {
+        if (result is { Status: 200, Value.State: "Approved" })
+            await push.NotifyPermissionAsync(Permissions.Finance.BooksCloseYear, new($"{year} approved by the partners", $"Every partner has approved {year}. It can be closed now.", YearEndUrl), null, ct);
+    }
+
+    /// <summary>The partners' discharge agreement for the year, with the figures and who has approved.</summary>
+    [HttpGet("years/{year:int}/approval/agreement")]
+    [RequirePermission(Permissions.Finance.BooksView)]
+    public async Task<IActionResult> YearAgreement(int year, CancellationToken ct)
+    {
+        var data = await approvals.AgreementAsync(year, ct);
+        if (data.Value is not { } agreementData) return Map(data);
+        try
+        {
+            return File(agreement.Generate(agreementData), "application/pdf", $"Partners-Agreement-{year}.pdf");
+        }
+        catch (PdfTextNotSupportedException)
+        {
+            return Problem(statusCode: 422, title: "The PDF supports English text. A partner name uses another script.");
+        }
+    }
+
+    /// <summary>The scan of a signed paper approval.</summary>
+    [HttpGet("years/approvals/{approvalId:int}/file")]
+    [RequirePermission(Permissions.Finance.BooksView)]
+    public async Task<IActionResult> YearApprovalFile(int approvalId, CancellationToken ct)
+    {
+        var found = await approvals.OpenFileAsync(approvalId, ct);
+        if (found is null) return Problem(statusCode: 404, title: "The file was not found.");
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentDisposition = $"inline; filename=\"approval{System.IO.Path.GetExtension(found.Value.File.StoredName)}\"";
+        return File(found.Value.Content, found.Value.File.ContentType ?? "application/octet-stream");
+    }
 
     /// <summary>Administrator only: undo the closing journal of the latest closed year, with a reason.</summary>
     [HttpPost("years/{year:int}/reopen")]

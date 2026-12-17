@@ -1,26 +1,29 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Loader2, Save } from "lucide-react";
-import { createFinPartner, updateFinPartner, type FinPartner } from "../../api/finance";
+import { createFinPartner, updateFinPartner, type FinPartner, type FinPartnerLogin } from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
-import { Button } from "../../ui";
+import { Button, Select } from "../../ui";
 import { parseMoneyInput } from "./financeFormat";
 
 interface PartnerDialogProps {
   /** Null adds a partner; a partner edits that partner. */
   partner: FinPartner | null;
+  /** Users a partner can be linked to, so they approve the year-end with their own login. */
+  logins?: FinPartnerLogin[];
   variant: "center" | "sheet";
   onClose: () => void;
   onSaved: (partner: FinPartner, message: string) => void;
 }
 
 /** A partner's name and the capital they had put in before this app was used. */
-export function PartnerDialog({ partner, variant, onClose, onSaved }: PartnerDialogProps) {
+export function PartnerDialog({ partner, logins = [], variant, onClose, onSaved }: PartnerDialogProps) {
+  const [login, setLogin] = useState(partner?.userId ? String(partner.userId) : "");
   const [name, setName] = useState(partner?.name ?? "");
   const [opening, setOpening] = useState(partner ? String(partner.openingCapital) : "0");
   const [active, setActive] = useState(partner?.isActive ?? true);
-  const [errors, setErrors] = useState<{ name?: string; openingCapital?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; openingCapital?: string; userId?: string }>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -37,13 +40,13 @@ export function PartnerDialog({ partner, variant, onClose, onSaved }: PartnerDia
 
     setPending(true);
     try {
-      const input = { name: name.trim(), openingCapital: value, isActive: active };
+      const input = { name: name.trim(), openingCapital: value, isActive: active, ...(login ? { userId: Number(login) } : partner?.userId ? { clearUserId: true } : {}) };
       const saved = partner ? await updateFinPartner(partner.id, input) : await createFinPartner(input);
       onSaved(saved, partner ? `${saved.name} was updated.` : `${saved.name} was added as a partner.`);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors) {
-        setErrors({ name: error.fieldErrors.name?.join(" "), openingCapital: error.fieldErrors.openingCapital?.join(" ") });
-        const rest = Object.entries(error.fieldErrors).filter(([key]) => key !== "name" && key !== "openingCapital").flatMap(([, messages]) => messages);
+        setErrors({ name: error.fieldErrors.name?.join(" "), openingCapital: error.fieldErrors.openingCapital?.join(" "), userId: error.fieldErrors.userId?.join(" ") });
+        const rest = Object.entries(error.fieldErrors).filter(([key]) => key !== "name" && key !== "openingCapital" && key !== "userId").flatMap(([, messages]) => messages);
         setGeneral(rest.length ? rest.join(" ") : null);
       } else {
         setGeneral(error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
@@ -66,6 +69,11 @@ export function PartnerDialog({ partner, variant, onClose, onSaved }: PartnerDia
           autoComplete="off"
           hint="Capital this partner put in before this app was used. It is already inside the account opening balances, so it does not change them. Later capital is added with Add capital."
         />
+        <Select label="Login for year-end approval" value={login} onChange={(e) => setLogin(e.target.value)} error={errors.userId}
+          hint="The partner signs in with this login to approve each year before it is closed. Leave empty if a Manager will record their signed paper instead.">
+          <option value="">No login (signed paper)</option>
+          {logins.map((l) => <option key={l.id} value={l.id}>{l.username} ({l.role})</option>)}
+        </Select>
         {partner && (
           <label className="flex min-h-11 items-center gap-3 text-sm text-ink-900">
             <input type="checkbox" className="size-5" checked={active} onChange={(e) => setActive(e.target.checked)} />

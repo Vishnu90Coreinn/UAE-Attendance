@@ -104,6 +104,8 @@ builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceChequeService>(
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceSubmitterService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceImportService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceYearApprovalService>();
+builder.Services.AddSingleton<HrPayroll.Api.Services.Finance.YearEndAgreementPdf>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVatService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceInvoiceBridge>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceBillService>();

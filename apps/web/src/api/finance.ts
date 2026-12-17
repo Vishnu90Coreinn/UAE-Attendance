@@ -466,15 +466,28 @@ export interface FinPartner {
   share: number;
   movementCount: number;
   lastMovementDate: string | null;
+  /** The login this partner approves the year-end with. */
+  userId?: number | null;
+  userName?: string | null;
+}
+/** A user a partner can be linked to. */
+export interface FinPartnerLogin {
+  id: number;
+  username: string;
+  role: string;
 }
 export interface FinPartners {
   partners: FinPartner[];
   totalCapital: number;
+  logins?: FinPartnerLogin[];
 }
 export interface FinPartnerInput {
   name: string;
   openingCapital: number;
   isActive?: boolean;
+  /** Link a login; `clearUserId` removes the link. Left out, the link stays. */
+  userId?: number;
+  clearUserId?: boolean;
 }
 export type FinCapitalKind = "Capital" | "CapitalOut";
 export type FinCapitalEntry = Omit<FinEntry, "kind"> & { kind: FinCapitalKind };
@@ -1090,6 +1103,61 @@ export function closeFinYear(year: number): Promise<FinYear> {
 }
 export function reopenFinYear(year: number, reason: string): Promise<FinYear> {
   return apiPost<FinYear>(`/api/finance/ledger/years/${year}/reopen`, { reason });
+}
+
+// ---- Partners approve the year before it is closed ----
+export interface FinYearApprovalPartner {
+  partnerId: number;
+  name: string;
+  userId: number | null;
+  hasLogin: boolean;
+  status: "Approved" | "Waiting";
+  method: "App" | "Paper" | null;
+  approvedUtc: string | null;
+  recordedBy: string | null;
+  note: string | null;
+  approvalId: number | null;
+  hasFile: boolean;
+}
+/** None: nobody asked yet. Changed: the books moved after the request, so it has to be sent again. NotRequired: no active partners. */
+export type FinYearApprovalState = "NotRequired" | "None" | "Waiting" | "Changed" | "Approved";
+export interface FinYearApproval {
+  year: number;
+  state: FinYearApprovalState;
+  required: boolean;
+  yearOver: boolean;
+  closed: boolean;
+  requestedUtc: string | null;
+  requestedBy: string | null;
+  revenue: number | null;
+  expenses: number | null;
+  net: number | null;
+  partners: FinYearApprovalPartner[];
+  /** The signed-in user is a partner who has not approved yet. */
+  canApprove: boolean;
+  message: string | null;
+}
+export function getFinYearApproval(year: number): Promise<FinYearApproval> {
+  return apiGet<FinYearApproval>(`/api/finance/ledger/years/${year}/approval`);
+}
+export function requestFinYearApproval(year: number): Promise<FinYearApproval> {
+  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/request`, {});
+}
+export function approveFinYear(year: number, password: string): Promise<FinYearApproval> {
+  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/approve`, { password });
+}
+export function recordFinYearPaperApproval(year: number, input: { partnerId: number; note: string; file: File | null }): Promise<FinYearApproval> {
+  const form = new FormData();
+  form.append("partnerId", String(input.partnerId));
+  form.append("note", input.note);
+  if (input.file) form.append("file", input.file);
+  return apiPostForm<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/paper`, form);
+}
+export function getFinYearAgreement(year: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/ledger/years/${year}/approval/agreement`);
+}
+export function getFinYearApprovalFile(approvalId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/ledger/years/approvals/${approvalId}/file`);
 }
 
 // ---- Receivables (unpaid tax invoices) ----

@@ -108,6 +108,7 @@
     "finance.books.recurring",
     "finance.books.chart",
     "finance.books.closeYear",
+    "finance.books.approveYear",
     "finance.books.admin",
     "finance.reports.view",
     "finance.reports.export",

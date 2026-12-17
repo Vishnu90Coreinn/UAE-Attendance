@@ -33,16 +33,26 @@ public sealed class FinancePartnerService(AppDbContext db, IAuditLogger audit, F
         }).ToList();
         var shares = FinanceCalculator.Shares(nets);
 
+        var users = await db.Users.AsNoTracking().Where(u => u.IsActive || partners.Select(p => p.UserId).Contains(u.Id)).OrderBy(u => u.Username)
+            .Select(u => new FinPartnerLogin(u.Id, u.Username, u.Role)).ToListAsync(ct);
         var rows = partners.Select((p, i) =>
         {
             var s = sums.SingleOrDefault(x => x.PartnerId == p.Id);
             return new FinPartnerResponse(p.Id, p.Name, p.OpeningCapital, p.IsActive, p.SortOrder, s?.Added ?? 0m, s?.Returned ?? 0m, nets[i], shares[i],
-                s?.Count ?? 0, s?.Last is { } last ? FinanceRules.Format(last) : null);
+                s?.Count ?? 0, s?.Last is { } last ? FinanceRules.Format(last) : null, p.UserId, users.FirstOrDefault(u => u.Id == p.UserId)?.Username);
         }).ToList();
-        return new FinPartnersResponse(rows, nets.Sum());
+        return new FinPartnersResponse(rows, nets.Sum(), users);
     }
 
     private async Task<FinPartnerResponse> OneAsync(int id, CancellationToken ct) => (await ListAsync(ct)).Partners.Single(p => p.Id == id);
+
+    private async Task<string?> LoginErrorAsync(FinPartnerRequest request, int? partnerId, CancellationToken ct)
+    {
+        if (request.UserId is not { } userId) return null;
+        if (!await db.Users.AnyAsync(u => u.Id == userId && u.IsActive, ct)) return "That login was not found, or it is switched off.";
+        if (await db.FinPartners.AnyAsync(p => p.UserId == userId && p.Id != partnerId, ct)) return "That login already belongs to another partner.";
+        return null;
+    }
 
     private static Dictionary<string, string[]> Validate(FinPartnerRequest request)
     {
@@ -64,10 +74,11 @@ public sealed class FinancePartnerService(AppDbContext db, IAuditLogger audit, F
         if (errors.Count == 0 && await db.FinPartners.AnyAsync(p => p.Name == name, ct)) errors["name"] = ["A partner with this name already exists."];
         if (errors.Count == 0 && (request.OpeningCapital ?? 0m) != 0m && await periods.AnyLockedAsync(ct))
             errors["openingCapital"] = ["A month has been locked, so opening figures are settled. Record the capital as an entry instead."];
+        if (errors.Count == 0 && await LoginErrorAsync(request, null, ct) is { } loginError) errors["userId"] = [loginError];
         if (errors.Count > 0) return FinResult<FinPartnerResponse>.Invalid(errors);
 
         var now = DateTime.UtcNow;
-        var partner = new FinPartner { Name = name!, OpeningCapital = request.OpeningCapital ?? 0m, SortOrder = request.SortOrder ?? 0, CreatedUtc = now, UpdatedUtc = now };
+        var partner = new FinPartner { Name = name!, OpeningCapital = request.OpeningCapital ?? 0m, SortOrder = request.SortOrder ?? 0, UserId = request.UserId, CreatedUtc = now, UpdatedUtc = now };
         db.FinPartners.Add(partner);
         try
         {
@@ -96,11 +107,13 @@ public sealed class FinancePartnerService(AppDbContext db, IAuditLogger audit, F
         var opening = request.OpeningCapital ?? partner.OpeningCapital;
         if (errors.Count == 0 && opening != partner.OpeningCapital && await periods.AnyLockedAsync(ct))
             errors["openingCapital"] = ["A month has been locked, so opening figures are settled. Unlock every month first to change this."];
+        if (errors.Count == 0 && await LoginErrorAsync(request, id, ct) is { } loginError) errors["userId"] = [loginError];
         if (errors.Count > 0) return FinResult<FinPartnerResponse>.Invalid(errors);
 
         var active = request.IsActive ?? partner.IsActive;
         var order = request.SortOrder ?? partner.SortOrder;
-        if (partner.Name != name || partner.OpeningCapital != opening || partner.IsActive != active || partner.SortOrder != order)
+        var login = request.ClearUserId == true ? null : request.UserId ?? partner.UserId;
+        if (partner.Name != name || partner.OpeningCapital != opening || partner.IsActive != active || partner.SortOrder != order || partner.UserId != login)
         {
             audit.Write("FinPartnerUpdated", entityType: nameof(FinPartner), entityId: partner.Id.ToString(),
                 details: new { before = new { partner.Name, partner.OpeningCapital, partner.IsActive }, after = new { Name = name, OpeningCapital = opening, IsActive = active } });
@@ -108,6 +121,7 @@ public sealed class FinancePartnerService(AppDbContext db, IAuditLogger audit, F
             partner.OpeningCapital = opening;
             partner.IsActive = active;
             partner.SortOrder = order;
+            partner.UserId = login;
             partner.UpdatedUtc = DateTime.UtcNow;
             try
             {
