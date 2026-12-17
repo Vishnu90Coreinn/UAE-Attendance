@@ -82,12 +82,21 @@ public static class PermissionRules
         // Roles are a tab of the User Manager.
         Need(Permissions.RolesAccess.Manage, Permissions.Users.View);
 
+        // Apartments are saved with the report, which takes editing it.
+        Need(Permissions.SiteProgress.Apartments, Permissions.SiteProgress.Edit);
+
         // A lock is saved with the floors, which takes editing them.
         Need(Permissions.SiteProgress.Lock, Permissions.SiteProgress.Edit);
 
         // A claim is marked against the project's WIR-approved floors; an LPO names a project and a client.
         Need(Permissions.ProgressClaims.Edit, Permissions.SiteProgress.View);
+        // Submitting, reopening and deleting a claim all start from having it open to work on.
+        Need(Permissions.ProgressClaims.Submit, Permissions.ProgressClaims.Edit);
+        Need(Permissions.ProgressClaims.Reopen, Permissions.ProgressClaims.Edit);
+        Need(Permissions.ProgressClaims.Delete, Permissions.ProgressClaims.Edit);
         Need(Permissions.ProgressClaims.Lpos, Permissions.SiteProgress.View, Permissions.Invoices.View);
+        Need(Permissions.ProgressClaims.LposAdd, Permissions.SiteProgress.View, Permissions.Invoices.View);
+        Need(Permissions.ProgressClaims.LposDelete, Permissions.SiteProgress.View, Permissions.Invoices.View);
         // Raising a claim's tax invoice creates an invoice, and linking one picks from the invoice list.
         Need(Permissions.ProgressClaims.Invoice, Permissions.Invoices.Create, Permissions.Invoices.View);
 

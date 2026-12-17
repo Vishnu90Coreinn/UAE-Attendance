@@ -10,6 +10,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { ChangePasswordDialog } from "../features/auth/ChangePasswordDialog";
 import { useAttendanceSummary } from "../features/attendance/useAttendanceSummary";
 import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
+import { usePendingExpenses } from "../features/dashboard/usePendingExpenses";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -68,13 +69,15 @@ export function Layout() {
     ? (attendanceSummary?.submittedTotal ?? 0)
     : (attendanceSummary?.rejectedTotal ?? 0);
   // Each menu entry counts its own module; the bell counts every decision waiting, the same way the dashboard does.
-  const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve");
+  const approvesExpenses = can(user, "finance.expenses.approve");
+  const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve") || approvesExpenses;
+  const expensesWaiting = usePendingExpenses(approvesExpenses, pathname);
   const leaveWaiting = useLeaveWaiting(manages, pathname, { leave: can(user, "leave.view"), staffLeave: can(user, "staffLeave.view") });
-  const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave;
+  const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave + expensesWaiting;
   const bell = manages
     ? { count: decisions, to: "/dashboard", title: "Needs your decision", label: decisions > 0 ? `Needs your decision: ${decisions} ${decisions === 1 ? "item" : "items"}` : "Needs your decision: nothing" }
     : { count: attendanceAttention, to: "/attendance", title: "Attendance alerts", label: attendanceAttention > 0 ? `Attendance alerts: ${attendanceAttention} need attention` : "Attendance alerts: none" };
-  const badges = { attendance: attendanceAttention, leave: leaveWaiting.leave, "staff-leave": leaveWaiting.staffLeave };
+  const badges = { attendance: attendanceAttention, leave: leaveWaiting.leave, "staff-leave": leaveWaiting.staffLeave, "finance-expenses": expensesWaiting };
 
   function handleSignOut() {
     forgetDeviceOnSignOut();

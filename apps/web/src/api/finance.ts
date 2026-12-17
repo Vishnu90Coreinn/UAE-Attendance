@@ -617,6 +617,8 @@ export interface FinCheque {
   createdUtc: string;
   /** Received cheques: the bank the cheque is drawn on. */
   drawerBank?: string | null;
+  /** A photo or PDF of the cheque, kept with it. */
+  files?: FinAttachment[];
 }
 
 export interface FinChequeList {
@@ -1257,6 +1259,18 @@ export function postDueRecurringJournals(): Promise<RecurringRunResult> {
   return apiPost<RecurringRunResult>("/api/finance/ledger/recurring/post-due", {});
 }
 
+export function uploadFinChequeFiles(id: number, files: File[]): Promise<FinCheque> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file, file.name);
+  return apiPostForm<FinCheque>(`/api/finance/cheques/${id}/files`, form);
+}
+export function removeFinChequeFile(id: number, fileId: number): Promise<FinCheque> {
+  return apiDeleteJson<FinCheque>(`/api/finance/cheques/${id}/files/${fileId}`, {});
+}
+export function getFinChequeFile(fileId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/cheques/files/${fileId}`);
+}
+
 export function uploadFinBillFiles(id: number, files: File[]): Promise<FinBill> {
   const form = new FormData();
   for (const file of files) form.append("files", file);
@@ -1288,6 +1302,11 @@ export interface FinAttention {
   vatDaysLeft: number;
   vatPeriodConfirmed?: boolean;
 }
+/** How many staff expenses wait for a decision. Only people who approve them may ask. */
+export function getPendingExpenseCount(): Promise<{ count: number }> {
+  return apiGet<{ count: number }>("/api/finance/expenses/pending-count");
+}
+
 export function getFinAttention(): Promise<FinAttention> {
   return apiGet<FinAttention>("/api/finance/attention");
 }

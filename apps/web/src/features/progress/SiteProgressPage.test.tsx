@@ -294,7 +294,7 @@ describe("Site Progress page", () => {
     expect(api.saveReport).not.toHaveBeenCalled();
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5), []);
     expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
     expect(screen.queryByRole("rowheader", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
@@ -317,7 +317,7 @@ describe("Site Progress page", () => {
     await user.click(screen.getByRole("button", { name: "Delete Ground Floor (L00)" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, []);
+    expect(api.saveReport).toHaveBeenCalledWith(1, [], []);
     expect(await screen.findByText("No floors in this report")).toBeInTheDocument();
   });
 
@@ -529,7 +529,7 @@ describe("on a phone", () => {
     await user.click(screen.getByRole("menuitem", { name: "Delete floor" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5), []);
     expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save report" })).not.toBeInTheDocument();

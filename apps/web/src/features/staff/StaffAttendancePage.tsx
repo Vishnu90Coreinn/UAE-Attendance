@@ -25,6 +25,7 @@ function rangeFor(period: Period, anchor: string, from: string, to: string): [st
 export function StaffAttendancePage() {
   const { user } = useAuth();
   const canEdit = can(user, "staffAttendance.edit");
+  const canRemove = can(user, "staffAttendance.remove");
   const [dash, setDash] = useState<StaffDashboard | null>(null);
   const [rows, setRows] = useState<StaffDayRow[]>([]);
   const [date, setDate] = useState(todayInUae());
@@ -207,7 +208,7 @@ export function StaffAttendancePage() {
                     <td className="px-4 py-2 tabular-nums">{r.day.firstIn ?? "-"}</td>
                     <td className="px-4 py-2 tabular-nums">{r.day.lastOut ?? "-"}</td>
                     <td className="px-4 py-2 text-right tabular-nums">{r.day.hours ? r.day.hours.toFixed(2) : "-"}</td>
-                    <td className="px-4 py-2 text-right"><Button size="sm" variant="secondary" onClick={() => setOpen({ workerId: r.workerId, date })}>{canEdit && r.workerId !== user?.employeeId ? "Review" : "View"}</Button></td>
+                    <td className="px-4 py-2 text-right"><Button size="sm" variant="secondary" onClick={() => setOpen({ workerId: r.workerId, date })}>{(canEdit || canRemove) && r.workerId !== user?.employeeId ? "Review" : "View"}</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -272,7 +273,7 @@ export function StaffAttendancePage() {
         </div>
       </Card>
 
-      {open && <StaffDayDialog workerId={open.workerId} date={open.date} canEdit={canEdit && open.workerId !== user?.employeeId} onClose={() => setOpen(null)} onChanged={() => void loadDay()} />}
+      {open && <StaffDayDialog workerId={open.workerId} date={open.date} canEdit={canEdit && open.workerId !== user?.employeeId} canRemove={canRemove && open.workerId !== user?.employeeId} onClose={() => setOpen(null)} onChanged={() => void loadDay()} />}
     </section>
   );
 }

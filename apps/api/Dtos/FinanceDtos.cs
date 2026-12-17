@@ -212,7 +212,7 @@ public sealed class FinPartnerRequest
 public sealed record FinChequeResponse(
     int Id, string Direction, string Serial, decimal Amount, string PartyName, string IssueDate, string DueDate, int AccountId, string AccountName,
     string Status, string? StatusDate, string? StatusNote, int? EntryId, string? EntryNo, string? Notes, bool IsOpen, bool IsPostDated, bool IsOverdue,
-    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null);
+    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null, IReadOnlyList<FinAttachmentResponse>? Files = null);
 
 /// <summary>Open cheques are money already committed (issued) or expected (received). Totals cover every match, not just the rows shown.</summary>
 public sealed record FinChequeList(IReadOnlyList<FinChequeResponse> Items, int Count, decimal OpenIssued, decimal OpenReceived, bool Truncated, int OverdueCount = 0);

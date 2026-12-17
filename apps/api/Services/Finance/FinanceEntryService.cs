@@ -129,6 +129,10 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
     /// <summary>A staff member's expense: saved as Pending, with a number, until a Manager approves or rejects it. Counts in nothing meanwhile.</summary>
     public Task<FinResult<FinEntryResponse>> SubmitAsync(FinExpenseForm form, CancellationToken ct) => SaveAsync(FinEntryKinds.Expense, form, null, ct, pending: true);
 
+    /// <summary>How many staff expenses are waiting for a decision: the number the approver's bell and menu show.</summary>
+    public Task<int> PendingExpenseCountAsync(CancellationToken ct) =>
+        db.FinEntries.CountAsync(e => e.Kind == FinEntryKinds.Expense && e.Status == FinStatuses.Pending, ct);
+
     public async Task<FinResult<FinEntryResponse>> ApproveAsync(int id, CancellationToken ct)
     {
         var entry = await db.FinEntries.Include(e => e.Account).SingleOrDefaultAsync(e => e.Id == id && e.Kind == FinEntryKinds.Expense, ct);

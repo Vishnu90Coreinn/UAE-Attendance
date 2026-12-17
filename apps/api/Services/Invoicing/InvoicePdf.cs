@@ -131,7 +131,7 @@ public sealed class InvoicePdf
             var first = y - M(20, 13.5);
             cv.Text(line.LineNo.ToString(CultureInfo.InvariantCulture), Left + 10, first, size);
             for (var i = 0; i < wrapped.Count; i++) cv.Text(wrapped[i], DescriptionLeft, first - i * leading, size);
-            cv.RightText(Num(line.Quantity), 356, first, size);
+            cv.RightText(line.Quantity.ToString("#,##0.00#", CultureInfo.InvariantCulture), 356, first, size);
             cv.RightText(Num(line.Rate), 420, first, size);
             cv.RightText(Num(line.Vat), 484, first, size);
             cv.RightText(Num(line.Amount), Right - 8, first, size, true);

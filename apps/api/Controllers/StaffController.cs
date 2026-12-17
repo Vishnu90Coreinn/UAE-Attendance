@@ -216,7 +216,7 @@ public sealed class StaffController(
     public async Task<IActionResult> AddPunch(ManualPunchRequest request, CancellationToken ct) => Map(await attendance.AddManualPunchAsync(request, UserId, ct));
 
     [HttpPost("punches/{id:long}/void")]
-    [RequirePermission(Permissions.StaffAttendance.Edit)]
+    [RequirePermission(Permissions.StaffAttendance.Remove)]
     public async Task<IActionResult> VoidPunch(long id, VoidPunchRequest request, CancellationToken ct) => Map(await attendance.VoidPunchAsync(id, request, UserId, ct));
 
     [HttpGet("report")]

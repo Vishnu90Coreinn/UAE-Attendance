@@ -85,6 +85,11 @@ export function amountInWords(amount: number): string {
   return fils > 0 ? `${words} and ${numberWords(fils)} Fils` : words;
 }
 
+/** A quantity as invoices print it: two decimals, three when the quantity has them (a running-metre claim: 23.882). */
+export function formatQuantity(value: number): string {
+  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+}
+
 export function formatMoney(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }

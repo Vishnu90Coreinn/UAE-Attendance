@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<SiteProject> SiteProjects => Set<SiteProject>();
     public DbSet<SiteProgressReport> SiteProgressReports => Set<SiteProgressReport>();
     public DbSet<SiteProgressFloor> SiteProgressFloors => Set<SiteProgressFloor>();
+    public DbSet<SiteProgressApartment> SiteProgressApartments => Set<SiteProgressApartment>();
     public DbSet<ProgressLpo> ProgressLpos => Set<ProgressLpo>();
     public DbSet<ProgressItemType> ProgressItemTypes => Set<ProgressItemType>();
     public DbSet<ProgressClaim> ProgressClaims => Set<ProgressClaim>();
@@ -68,6 +69,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<FinBill> FinBills => Set<FinBill>();
     public DbSet<FinBillLine> FinBillLines => Set<FinBillLine>();
     public DbSet<FinBillAttachment> FinBillAttachments => Set<FinBillAttachment>();
+    public DbSet<FinChequeAttachment> FinChequeAttachments => Set<FinChequeAttachment>();
     public DbSet<FinTaxType> FinTaxTypes => Set<FinTaxType>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<Journal> Journals => Set<Journal>();

@@ -4,9 +4,23 @@ namespace HrPayroll.Api.Data.Entities;
 // item, the client's Progress Payment Certificate, and the tax invoice raised for the certified amount.
 // Design: the "Progress Invoice & BOQ" design note.
 
+/// <summary>How an LPO is measured, which also decides how its claims are marked and priced.</summary>
+public static class ProgressUnits
+{
+    /// <summary>Shutters by size, priced per m² in two stages split by percent.</summary>
+    public const string SquareMetre = "SQM";
+    /// <summary>
+    /// Running metres (balustrade): the metres of each apartment come from Site Progress, a floor is claimed once all its
+    /// apartments are complete, and every part (two to four, each with its own rate) is claimed together.
+    /// </summary>
+    public const string LinearMetre = "LM";
+    public static readonly string[] All = [SquareMetre, LinearMetre];
+}
+
 /// <summary>
-/// A client's purchase order (LPO) for installation work priced per m², paid in two stages: alignment of the outer frames
-/// (<see cref="Stage1Percent"/>, 15% on One By Binghatti) and installation of the shutters with glass (the rest).
+/// A client's purchase order (LPO) for installation work. Per m² it is paid in two stages: alignment of the outer frames
+/// (<see cref="Stage1Percent"/>, 15% on One By Binghatti) and installation of the shutters with glass (the rest). Per running
+/// metre it is paid in up to four parts at the amounts the LPO gives each (<see cref="PartRate1"/> and the others), always together.
 /// </summary>
 public sealed class ProgressLpo
 {
@@ -29,15 +43,28 @@ public sealed class ProgressLpo
     /// <summary>The work, as written on the tax invoice: "Installation of Sliding Door Shutter".</summary>
     public string Scope { get; set; } = "";
 
-    /// <summary>Contract quantity in m².</summary>
+    /// <summary>One of <see cref="ProgressUnits"/>.</summary>
+    public string Unit { get; set; } = ProgressUnits.SquareMetre;
+
+    /// <summary>Contract quantity in the LPO's unit.</summary>
     public decimal LpoQty { get; set; }
 
-    /// <summary>Rate per m² (AED), excluding VAT.</summary>
+    /// <summary>Rate per unit (AED), excluding VAT; for running metres, the parts added up.</summary>
     public decimal Rate { get; set; }
 
     public string Stage1Label { get; set; } = "";
     public decimal Stage1Percent { get; set; }
     public string Stage2Label { get; set; } = "";
+
+    /// <summary>The third and fourth parts of a running-metre LPO; empty when it has fewer.</summary>
+    public string Stage3Label { get; set; } = "";
+    public string Stage4Label { get; set; } = "";
+
+    /// <summary>AED per running metre of each part; zero on an m² LPO, whose rates come from the percent split.</summary>
+    public decimal PartRate1 { get; set; }
+    public decimal PartRate2 { get; set; }
+    public decimal PartRate3 { get; set; }
+    public decimal PartRate4 { get; set; }
 
     /// <summary>The size new item types start with (mm).</summary>
     public int DefaultWidth { get; set; }
@@ -120,7 +147,7 @@ public sealed class ProgressClaim
     public string PcRef { get; set; } = "";
     public DateOnly? CertifiedDate { get; set; }
 
-    /// <summary>The m² the client certified for each stage; at most what was claimed.</summary>
+    /// <summary>The quantity the client certified for each stage or part; at most what was claimed.</summary>
     public decimal? CertifiedQty1 { get; set; }
     public decimal? CertifiedQty2 { get; set; }
     public DateTime? CertifiedUtc { get; set; }
@@ -144,8 +171,10 @@ public sealed class ProgressClaim
 }
 
 /// <summary>
-/// One floor × item of a claim's BOQ: how many units had their frames aligned and how many had shutters and glass installed
-/// this month. The item's size is copied in so a later size change never alters a claim.
+/// One row of a claim's BOQ. For shutters, a floor × item: how many units had their frames aligned and how many had shutters
+/// and glass installed this month, with the item's size copied in so a later size change never alters a claim. For running
+/// metres, an apartment of a claimed floor (its number in <c>ItemCode</c>): its metres, copied from Site Progress when the claim
+/// was saved, which every part of the LPO is claimed on.
 /// </summary>
 public sealed class ProgressClaimLine
 {
@@ -159,4 +188,5 @@ public sealed class ProgressClaimLine
     public int InstalledQty { get; set; }
     public int Width { get; set; }
     public int Height { get; set; }
+    public decimal Metres { get; set; }
 }

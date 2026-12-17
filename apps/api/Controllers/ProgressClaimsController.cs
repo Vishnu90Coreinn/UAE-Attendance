@@ -27,7 +27,7 @@ public sealed class ProgressLposController(ProgressClaimService claims) : Invoic
     public async Task<IActionResult> Claims(int id, CancellationToken ct) => Map(await claims.ListClaimsAsync(id, ct));
 
     [HttpPost]
-    [RequirePermission(Permissions.ProgressClaims.Lpos)]
+    [RequirePermission(Permissions.ProgressClaims.LposAdd)]
     public async Task<IActionResult> Create(ProgressLpoRequest request, CancellationToken ct) => Map(await claims.CreateLpoAsync(request, ct));
 
     [HttpPut("{id:int}")]
@@ -35,7 +35,7 @@ public sealed class ProgressLposController(ProgressClaimService claims) : Invoic
     public async Task<IActionResult> Update(int id, ProgressLpoRequest request, CancellationToken ct) => Map(await claims.UpdateLpoAsync(id, request, ct));
 
     [HttpDelete("{id:int}")]
-    [RequirePermission(Permissions.ProgressClaims.Lpos)]
+    [RequirePermission(Permissions.ProgressClaims.LposDelete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) => Map(await claims.DeleteLpoAsync(id, ct));
 }
 
@@ -56,15 +56,15 @@ public sealed class ProgressClaimsController(ProgressClaimService claims, Progre
     public async Task<IActionResult> Update(int id, ProgressClaimUpdateRequest request, CancellationToken ct) => Map(await claims.UpdateClaimAsync(id, request, ct));
 
     [HttpDelete("{id:int}")]
-    [RequirePermission(Permissions.ProgressClaims.Edit)]
+    [RequirePermission(Permissions.ProgressClaims.Delete)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) => Map(await claims.DeleteClaimAsync(id, ct));
 
     [HttpPost("{id:int}/submit")]
-    [RequirePermission(Permissions.ProgressClaims.Edit)]
+    [RequirePermission(Permissions.ProgressClaims.Submit)]
     public async Task<IActionResult> Submit(int id, CancellationToken ct) => Map(await claims.SubmitClaimAsync(id, ct));
 
     [HttpPost("{id:int}/reopen")]
-    [RequirePermission(Permissions.ProgressClaims.Edit)]
+    [RequirePermission(Permissions.ProgressClaims.Reopen)]
     public async Task<IActionResult> Reopen(int id, CancellationToken ct) => Map(await claims.ReopenClaimAsync(id, ct));
 
     [HttpPost("{id:int}/certify")]

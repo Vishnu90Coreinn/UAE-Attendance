@@ -3,6 +3,7 @@ using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using HrPayroll.Api.Services.Finance;
+using HrPayroll.Api.Services.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,7 +16,7 @@ namespace HrPayroll.Api.Controllers;
 [ApiController]
 [ServiceFilter(typeof(LedgerSyncFilter))]
 [Route("api/finance/my")]
-public sealed class FinanceSubmitController(FinanceEntryService entries, FinanceAccountService accounts, FinanceCategoryService categories, FinancePayeeService payees, IHttpContextAccessor http) : ControllerBase
+public sealed class FinanceSubmitController(FinanceEntryService entries, FinanceAccountService accounts, FinanceCategoryService categories, FinancePayeeService payees, IHttpContextAccessor http, IPushNotifier push) : ControllerBase
 {
     private string Me => FinanceRules.Actor(http);
 
@@ -57,7 +58,16 @@ public sealed class FinanceSubmitController(FinanceEntryService entries, Finance
     [HttpPost("expenses")]
     [Authorize(Policy = Policies.FinanceSubmit)]
     [RequestSizeLimit(30_000_000)]
-    public async Task<IActionResult> Submit([FromForm] FinExpenseForm? form, CancellationToken ct) => Map(await entries.SubmitAsync(form ?? new(), ct));
+    public async Task<IActionResult> Submit([FromForm] FinExpenseForm? form, CancellationToken ct)
+    {
+        var result = await entries.SubmitAsync(form ?? new(), ct);
+        // Whoever may approve staff expenses is told one is waiting, and the page it opens lists exactly those.
+        if (result is { Status: 201, Value: FinEntryResponse submitted })
+            await push.NotifyPermissionAsync(Permissions.Finance.ExpensesApprove,
+                new("Expense waiting for approval", $"{submitted.CreatedBy}: {submitted.Party}, AED {submitted.Amount:N2} ({submitted.EntryNo})", "/finance/expenses?view=pending&period=all"),
+                FinanceRules.UserId(http), ct);
+        return Map(result);
+    }
 
     /// <summary>A receipt on one of the caller's own expenses.</summary>
     [HttpGet("attachments/{id:int}")]

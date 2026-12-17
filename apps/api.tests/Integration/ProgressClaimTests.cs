@@ -356,8 +356,8 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await MarkAsync(s, claim, October())).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
 
-        // Someone who marks and submits claims can also take one back; certifying is a different permission.
-        var marker = await RoleUserAsync("claims.view", "claims.edit", "progress.view");
+        // Marking, submitting and reopening are separate permissions, and so is certifying.
+        var marker = await RoleUserAsync("claims.view", "claims.edit", "claims.submit", "claims.reopen", "progress.view");
         Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/certify", new { pcRef = "X", certifiedDate = "2026-11-07", certifiedQty1 = 1, certifiedQty2 = 1 }, marker)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, marker)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, marker)).StatusCode);
@@ -369,6 +369,64 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/tax-invoice", new { }, certifier)).StatusCode);
         var finance = await RoleUserAsync("claims.view", "claims.invoice", "invoices.view", "invoices.create");
         Assert.Equal(HttpStatusCode.Created, (await api.PostAsync($"/api/progress-claims/{claim}/tax-invoice", new { }, finance)).StatusCode);
+    }
+
+    [Fact]
+    public async Task MarkingSubmittingReopeningAndDeletingAClaim_AreFourPermissions()
+    {
+        var s = await SetupAsync();
+        var editor = await RoleUserAsync("claims.view", "claims.edit", "progress.view");
+        var claim = (await Json(await api.PostAsync("/api/progress-claims", new { lpoId = s.Lpo }, editor))).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/progress-claims/{claim}", new { claimDate = "2026-11-06", claimMonth = "2026-10", lines = October() }, editor)).StatusCode);
+
+        // Someone who may mark a claim cannot send it, take it back, or delete it.
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, editor)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, editor)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-claims/{claim}", null, editor)).StatusCode);
+
+        var submitter = await RoleUserAsync("claims.view", "claims.edit", "claims.submit", "progress.view");
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, submitter)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, submitter)).StatusCode);
+        var reopener = await RoleUserAsync("claims.view", "claims.edit", "claims.reopen", "progress.view");
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{claim}/reopen", new { }, reopener)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-claims/{claim}", null, reopener)).StatusCode);
+        var deleter = await RoleUserAsync("claims.view", "claims.edit", "claims.delete", "progress.view");
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-claims/{claim}", null, deleter)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AddingChangingAndDeletingAnLpo_AreThreePermissions()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var projectId = lpo.GetProperty("projectId").GetInt32();
+        var clientId = lpo.GetProperty("clientId").GetInt32();
+        var keys = new[] { "claims.view", "progress.view", "invoices.view" };
+
+        var changer = await RoleUserAsync([.. keys, "claims.lpos"]);
+        var adder = await RoleUserAsync([.. keys, "claims.lpos.add"]);
+        var deleter = await RoleUserAsync([.. keys, "claims.lpos.delete"]);
+        var number = "AII-PO-" + Guid.NewGuid().ToString("N")[..8];
+
+        // Changing needs the change right, adding the add right, deleting the delete right: none gives another.
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync("/api/progress-lpos", Lpo(projectId, clientId, number), changer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/progress-lpos", Lpo(projectId, clientId, number), adder)).StatusCode);
+        var added = (await Json(await api.GetAsync("/api/progress-lpos", s.Manager))).EnumerateArray().Single(l => l.GetProperty("lpoNumber").GetString() == number).GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{added}", Lpo(projectId, clientId, number, isActive: true), adder)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/progress-lpos/{added}", Lpo(projectId, clientId, number, isActive: true), changer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{added}", null, changer)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/progress-lpos/{added}", null, deleter)).StatusCode);
+    }
+
+    [Fact]
+    public async Task RemovingASignIn_NeedsItsOwnPermission_ButAddingOneDoesNot()
+    {
+        var adder = await RoleUserAsync("staffAttendance.view", "staffAttendance.edit");
+        var remover = await RoleUserAsync("staffAttendance.view", "staffAttendance.remove");
+        var voidBody = new { reason = "Entered by mistake" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.PostAsync("/api/staff/punches/999999/void", voidBody, adder)).StatusCode);
+        // Allowed in: it reaches the punch, which does not exist.
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await api.PostAsync("/api/staff/punches/999999/void", voidBody, remover)).StatusCode);
     }
 
     [Fact]
