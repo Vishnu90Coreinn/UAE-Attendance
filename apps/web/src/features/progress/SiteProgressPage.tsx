@@ -59,6 +59,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const desktop = useIsDesktop();
   /** Supervisors, Managers and the Administrator enter progress; HR reads, prints and exports. */
   const canEdit = can(user, "progress.edit");
+  const canSetup = can(user, "progress.apartments");
   const canExport = can(user, "progress.export");
   const canLock = can(user, "progress.lock");
   const canManage = can(user, "progress.projects");
@@ -282,6 +283,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       floors={floors.map((f) => f.floor)}
       apartments={apartments}
       canEdit={canEdit}
+      canSetup={canSetup}
       lockedFloors={new Set(canLock ? [] : floors.filter((f) => f.isLocked).map((f) => f.floor.toLowerCase()))}
       onChange={(next) => { setApartments(next); setSuccess(null); }}
     />

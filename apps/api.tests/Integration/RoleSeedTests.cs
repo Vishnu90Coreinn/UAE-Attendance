@@ -49,6 +49,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["deductions.approve"] = "POST /api/deduction-requests/{id}/approve",
         ["staffAttendance.view"] = "GET /api/staff/attendance",
         ["staffAttendance.edit"] = "POST /api/staff/punches",
+        ["staffAttendance.remove"] = "POST /api/staff/punches/{id}/void",
         ["staffAttendance.export"] = "GET /api/staff/report/export/{format}",
         ["staffLeave.view"] = "GET /api/staff/leave",
         ["staffLeave.approve"] = "POST /api/staff/leave/{id}/approve",
@@ -80,9 +81,14 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["claims.view"] = "GET /api/progress-lpos",
         ["claims.export"] = "GET /api/progress-claims/{id}/pdf",
         ["claims.edit"] = "POST /api/progress-claims",
+        ["claims.submit"] = "POST /api/progress-claims/{id}/submit",
+        ["claims.reopen"] = "POST /api/progress-claims/{id}/reopen",
+        ["claims.delete"] = "DELETE /api/progress-claims/{id}",
         ["claims.certify"] = "POST /api/progress-claims/{id}/certify",
         ["claims.invoice"] = "POST /api/progress-claims/{id}/tax-invoice",
-        ["claims.lpos"] = "POST /api/progress-lpos",
+        ["claims.lpos.add"] = "POST /api/progress-lpos",
+        ["claims.lpos"] = "PUT /api/progress-lpos/{id}",
+        ["claims.lpos.delete"] = "DELETE /api/progress-lpos/{id}",
         ["finance.overview.view"] = "GET /api/finance/dashboard",
         ["finance.accounts.view"] = "GET /api/finance/accounts",
         ["finance.accounts.manage"] = "POST /api/finance/accounts",
@@ -144,6 +150,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
     [
         "workers.pay.view", "workers.pay.edit",                                   // fields hidden or locked
         "leave.delete", "deductions.own", "progress.lock",                        // depend on the record
+        "progress.apartments",                                                    // checked when the report is saved, by what changed
         "letters.prepareOwn", "letters.prepareAll", "letters.prepareEmployee",    // depend on whose request it is
         "settings.view",                                                          // settings reads are open to other screens
     ];

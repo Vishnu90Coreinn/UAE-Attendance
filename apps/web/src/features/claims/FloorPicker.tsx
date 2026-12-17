@@ -1,9 +1,12 @@
 import { AlertTriangle, CheckCheck, Lock, Ruler } from "lucide-react";
 import type { BalustradeApartment, BalustradeFloor } from "../../api/progressClaims";
+import { Link } from "react-router-dom";
 import { cx } from "../../ui";
 import { metresText } from "./metreMath";
 
 interface FloorPickerProps {
+  /** The LPO's Site Progress project, named in the empty state. */
+  projectName?: string;
   /** Floors with apartments in Site Progress, with whether each is complete or already claimed. */
   floors: BalustradeFloor[];
   /** The floors on this claim. */
@@ -22,7 +25,7 @@ const floorName = (floor: string) => (/^\d+[a-z]?$/i.test(floor.trim()) ? `Floor
  * once every apartment has all its glass installed, and all four parts are claimed on it together. A floor that is not
  * complete says what is missing, so nobody has to guess why it can't be ticked.
  */
-export function FloorPicker({ floors, chosen, editable, claimedApartments, onToggle, onChooseReady }: FloorPickerProps) {
+export function FloorPicker({ projectName, floors, chosen, editable, claimedApartments, onToggle, onChooseReady }: FloorPickerProps) {
   const on = new Set(chosen.map((f) => f.toLowerCase()));
   // A saved claim keeps its floors even when they have since been claimed or changed in Site Progress.
   const rows = [
@@ -39,7 +42,13 @@ export function FloorPicker({ floors, chosen, editable, claimedApartments, onTog
     return (
       <div className="px-4 py-12 text-center text-sm text-ink-600">
         <Ruler aria-hidden="true" className="mx-auto mb-2 text-ink-400" size={24} />
-        {editable ? "No floors have apartments in Site Progress yet. Add the apartments there first." : "No floors were chosen on this claim."}
+        {editable ? (
+          <>
+            <p>{projectName ? `No floor of ${projectName} has apartments in Site Progress yet.` : "No floor has apartments in Site Progress yet."}</p>
+            <p className="mt-1">Add the apartments there first, then come back to claim the complete floors.</p>
+            <Link to="/progress" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 font-medium text-brand-700 hover:bg-ink-50">Open Site Progress</Link>
+          </>
+        ) : "No floors were chosen on this claim."}
       </div>
     );
   }
@@ -74,10 +83,10 @@ export function FloorPicker({ floors, chosen, editable, claimedApartments, onTog
                 : null;
           return (
             <li key={f.floor} className={cx(blocked && "bg-ink-50/50")}>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+              <label htmlFor={id} className={cx("flex min-h-12 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3", editable && !blocked && "cursor-pointer hover:bg-ink-50/60")}>
                 <input id={id} type="checkbox" checked={checked} disabled={!editable || blocked} onChange={() => onToggle(f.floor)}
                   className="size-5 shrink-0 accent-brand-600 disabled:opacity-40" />
-                <label htmlFor={id} className={cx("min-w-24 font-display font-semibold", blocked ? "text-ink-500" : "text-ink-900")}>{floorName(f.floor)}</label>
+                <span className={cx("min-w-24 font-display font-semibold", blocked ? "text-ink-500" : "text-ink-900")}>{floorName(f.floor)}</span>
                 {why ? (
                   <span className={cx("inline-flex items-center gap-1 text-xs font-medium", f.claimed ? "text-ink-600" : "text-amber-800")}>
                     {f.claimed ? <Lock aria-hidden="true" size={12} /> : <AlertTriangle aria-hidden="true" size={12} />}{why}
@@ -88,9 +97,9 @@ export function FloorPicker({ floors, chosen, editable, claimedApartments, onTog
                 <span className="ml-auto text-sm tabular-nums text-ink-700">
                   {f.apartments.length} apartment{f.apartments.length === 1 ? "" : "s"} · <span className="font-semibold text-ink-900">{metresText(f.metres)} LM</span>
                 </span>
-              </div>
+              </label>
               <details className="px-4 pb-3 pl-[3.25rem]">
-                <summary className="cursor-pointer text-xs font-medium text-brand-700 hover:underline">Apartments</summary>
+                <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand-700 hover:underline">See the apartments</summary>
                 <table className="mt-2 w-full max-w-lg text-sm">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-ink-500">

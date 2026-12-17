@@ -199,6 +199,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
             </label>
           ))}
         </div>
+        {numbered && <p className="mt-1 text-xs text-ink-600">Fixed: claims already use this measure.</p>}
         {errors.unit && <p className="mt-1 text-sm text-danger">{errors.unit}</p>}
       </fieldset>
 
@@ -210,7 +211,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
             <option value="">Choose a client</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Select label="Site Progress project" value={form.projectId ?? ""} onChange={(e) => set("projectId", num(e.target.value))} error={errors.projectId} hint={lm ? "Its floors are offered when claiming." : "Floors are claimed once their WIR is approved here."}>
+          <Select label="Site Progress project" value={form.projectId ?? ""} onChange={(e) => set("projectId", num(e.target.value))} error={errors.projectId} hint={lm ? "The apartments of this project's floors in Site Progress are what you claim." : "Floors are claimed once their WIR is approved here."}>
             <option value="">Choose a project</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>

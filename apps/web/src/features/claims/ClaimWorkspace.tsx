@@ -24,6 +24,9 @@ import {
 
 interface Rights {
   edit: boolean;
+  submit: boolean;
+  reopen: boolean;
+  delete: boolean;
   certify: boolean;
   /** Create or link the tax invoice of a certified claim. */
   invoice: boolean;
@@ -219,16 +222,18 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
             )}
             {editable && (
               <>
-                <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>
+                {rights.delete && <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>}
                 {/* Below xl the sticky total bar carries Save. */}
                 <span className="hidden xl:contents">
                   <Button variant="secondary" size="sm" icon={Save} disabled={!dirty || !!busy} onClick={save}>{isPending("save") ? "Saving…" : "Save"}</Button>
                 </span>
-                <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
-                  title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
+                {rights.submit && (
+                  <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
+                    title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
+                )}
               </>
             )}
-            {status === "Submitted" && rights.edit && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
+            {status === "Submitted" && rights.reopen && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
             {status === "Submitted" && rights.certify && <Button size="sm" icon={BadgeCheck} disabled={!!busy} onClick={() => setCertifying(true)}>Record certification</Button>}
             {status === "Certified" && (claim.invoiceId ? (
               <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
@@ -278,7 +283,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
           )}
 
           {lm && (
-            <FloorPicker floors={floorsInfo?.balustrade ?? []} chosen={floors} editable={editable} claimedApartments={claimedApartments}
+            <FloorPicker projectName={lpo.projectName} floors={floorsInfo?.balustrade ?? []} chosen={floors} editable={editable} claimedApartments={claimedApartments}
               onToggle={toggleFloor} onChooseReady={chooseReady} />
           )}
 
@@ -566,7 +571,55 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
         {live && <p className="mt-2 text-xs text-warning">Worked out from the marks on screen. Save to keep them.</p>}
       </div>
 
-      {rows.map((s, i) => {
+      {isMetres(lpo) && rows.length > 0 && (() => {
+        // Every part follows the same metres, so the quantity is shown once and the parts only add their rate and amount.
+        const s = rows[0];
+        const done = s.lpoQty > 0 ? Math.min(100, (s.previousQty / s.lpoQty) * 100) : 0;
+        const now = s.lpoQty > 0 ? Math.min(100 - done, (s.currentQty / s.lpoQty) * 100) : 0;
+        return (
+          <>
+            <div className="border-b border-line p-4">
+              <p className="text-sm font-semibold text-ink-900">Running metres</p>
+              <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink-100" role="img"
+                aria-label={`${qty(s.previousQty)} LM claimed before, ${qty(s.currentQty)} LM now, of ${qty(s.lpoQty)} LM`}>
+                <div className="bg-ink-400" style={{ width: `${done}%` }} />
+                <div className="bg-brand-500" style={{ width: `${now}%` }} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                <div><dt className="text-ink-500">Before</dt><dd className="tabular-nums text-ink-800">{qty(s.previousQty)}</dd></div>
+                <div><dt className="text-brand-700">This claim</dt><dd className="font-semibold tabular-nums text-ink-900">{qty(s.currentQty)}</dd></div>
+                <div><dt className="text-ink-500">Pending</dt><dd className={cx("tabular-nums", s.pendingQty < 0 ? "font-semibold text-danger" : "text-ink-800")}>{qty(s.pendingQty)}</dd></div>
+              </dl>
+              {s.pendingQty < 0 && (
+                <p className="mt-2 text-xs text-danger">
+                  {qty(-s.pendingQty)} LM over the LPO quantity of {qty(s.lpoQty)} LM. You can still submit, but the client can certify only up to the LPO quantity.
+                </p>
+              )}
+            </div>
+            <table className="w-full border-b border-line text-sm tabular-nums">
+              <caption className="sr-only">Amount of each part on this claim</caption>
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-ink-500">
+                  <th scope="col" className="px-4 pb-1 pt-3 font-semibold">Part</th>
+                  <th scope="col" className="px-2 pb-1 pt-3 text-right font-semibold">AED / LM</th>
+                  <th scope="col" className="px-4 pb-1 pt-3 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={p.label} className="border-t border-line">
+                    <th scope="row" className="px-4 py-2 text-left font-medium text-ink-800">{p.label}</th>
+                    <td className="px-2 py-2 text-right text-ink-600">{formatMoney(p.rate)}</td>
+                    <td className="px-4 py-2 text-right font-semibold text-ink-900">{formatMoney(p.currentAmount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
+
+      {!isMetres(lpo) && rows.map((s, i) => {
         const done = s.lpoQty > 0 ? Math.min(100, ((s.previousQty) / s.lpoQty) * 100) : 0;
         const now = s.lpoQty > 0 ? Math.min(100 - done, (s.currentQty / s.lpoQty) * 100) : 0;
         return (

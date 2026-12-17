@@ -21,7 +21,11 @@ const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2,
 /** Progress claims against an LPO: mark the BOQ, send the progress invoice, record what the client certified, raise the tax invoice. */
 export function ProgressClaimsPage() {
   const { user } = useAuth();
-  const rights = { edit: can(user, "claims.edit"), certify: can(user, "claims.certify"), invoice: can(user, "claims.invoice"), download: can(user, "claims.export"), lpos: can(user, "claims.lpos") };
+  const rights = {
+    edit: can(user, "claims.edit"), submit: can(user, "claims.submit"), reopen: can(user, "claims.reopen"), delete: can(user, "claims.delete"),
+    certify: can(user, "claims.certify"), invoice: can(user, "claims.invoice"), download: can(user, "claims.export"),
+    lpoAdd: can(user, "claims.lpos.add"), lpos: can(user, "claims.lpos"), lpoDelete: can(user, "claims.lpos.delete"),
+  };
   const [lpos, setLpos] = useState<Lpo[] | null>(null);
   // Chosen once the LPOs are loaded, so a remembered LPO that no longer exists is never asked for.
   const [lpoId, setLpoId] = useState<number | null>(null);
@@ -94,10 +98,12 @@ export function ProgressClaimsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Progress Claims"
-        description="Mark the BOQ each month, send the progress invoice, then raise the tax invoice for what the client certifies."
+        description={lpo && isMetres(lpo)
+          ? "Claim each floor once it is complete, send the progress invoice, then raise the tax invoice for what the client certifies."
+          : "Mark the BOQ each month, send the progress invoice, then raise the tax invoice for what the client certifies."}
         actions={
           <>
-            {rights.lpos && <Button variant="secondary" icon={Plus} onClick={() => setLpoDialog("new")}>Add LPO</Button>}
+            {rights.lpoAdd && <Button variant="secondary" icon={Plus} onClick={() => setLpoDialog("new")}>Add LPO</Button>}
             {rights.edit && lpo && (
               <Button icon={FilePlus2} disabled={starting || !lpo.isActive || lpo.openClaimId != null || (!isMetres(lpo) && lpo.itemTypes.length === 0)}
                 title={lpo.openClaimId != null ? "Finish the open claim first: one claim is open at a time." : undefined}
@@ -110,12 +116,12 @@ export function ProgressClaimsPage() {
       {!lpo ? (
         <Card>
           <EmptyState icon={ClipboardList} title="No LPOs yet"
-            description={rights.lpos ? "Add the client's LPO with its quantity and rates to start claiming." : "Ask a manager to add the client's LPO."}
-            action={rights.lpos ? <Button icon={Plus} onClick={() => setLpoDialog("new")}>Add LPO</Button> : undefined} />
+            description={rights.lpoAdd ? "Add the client's LPO with its quantity and rates to start claiming." : "Ask a manager to add the client's LPO."}
+            action={rights.lpoAdd ? <Button icon={Plus} onClick={() => setLpoDialog("new")}>Add LPO</Button> : undefined} />
         </Card>
       ) : (
         <>
-          <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} onDelete={rights.lpos ? () => setDeletingLpo(true) : undefined} />
+          <ContractStrip lpo={lpo} lpos={lpos} onPick={setLpoId} onEdit={rights.lpos ? () => setLpoDialog("edit") : undefined} onDelete={rights.lpoDelete ? () => setDeletingLpo(true) : undefined} />
           {openId ? (
             <ClaimWorkspace key={openId} claimId={openId} lpo={lpo} rights={rights} onClose={() => setOpenId(null)} onDeleted={discardClaim} onChanged={refresh}
               onOtherLpo={(id) => { shownLpo.current = id; setLpoId(id); }} />
@@ -128,7 +134,7 @@ export function ProgressClaimsPage() {
       {lpo && (
         <ConfirmDialog
           open={deletingLpo} title={`Delete LPO ${lpo.lpoNumber}?`} confirmLabel="Delete LPO" pending={deletePending}
-          message="The LPO and its shutter types are removed. This cannot be undone."
+          message={lpo && isMetres(lpo) ? "The LPO is removed. This cannot be undone." : "The LPO and its shutter types are removed. This cannot be undone."}
           onConfirm={() => {
             setDeletePending(true);
             deleteLpo(lpo.id)
@@ -159,8 +165,9 @@ function ContractStrip({ lpo, lpos, onPick, onEdit, onDelete }: { lpo: Lpo; lpos
   const lm = isMetres(lpo);
   const unit = unitLabel(lpo.unit);
   // The share each meter is labelled with: the stage's percent, or on running metres the part's AED rate.
+  // A running-metre LPO is claimed in one quantity that every part follows, so it gets one meter; its parts and rates are listed below.
   const stages = lm
-    ? lpoParts(lpo).map((p) => ({ label: p.label, share: `AED ${p.rate}`, done: p.certified, of: lpo.lpoQty, money: false }))
+    ? [{ label: "Certified running metres", share: null as string | null, done: lpo.certifiedQty1, of: lpo.lpoQty, money: false }]
     : [
       { label: lpo.stage1Label, share: `${lpo.stage1Percent}%`, done: lpo.certifiedQty1, of: lpo.lpoQty, money: false },
       { label: lpo.stage2Label, share: `${100 - lpo.stage1Percent}%`, done: lpo.certifiedQty2, of: lpo.lpoQty, money: false },
@@ -177,7 +184,7 @@ function ContractStrip({ lpo, lpos, onPick, onEdit, onDelete }: { lpo: Lpo; lpos
         <p className="order-last w-full text-sm text-ink-600 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
           <span className="block font-medium text-ink-900 sm:inline">{lpo.clientName}</span>
           <span className="whitespace-nowrap tabular-nums"><span className="hidden sm:inline"> · </span>{qty(lpo.lpoQty)} {unit} at AED {formatMoney(lpo.rate)}</span>{" "}
-          <span className="whitespace-nowrap">· {lm ? `${stages.length} parts` : `${lpo.itemTypes.length} shutter types`}</span>
+          <span className="whitespace-nowrap">· {lm ? `${lpoParts(lpo).length} parts` : `${lpo.itemTypes.length} shutter types`}</span>
           {!lpo.isActive && <span className="ml-2 rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">Closed</span>}
         </p>
         {onEdit && (
@@ -196,7 +203,15 @@ function ContractStrip({ lpo, lpos, onPick, onEdit, onDelete }: { lpo: Lpo; lpos
           </>
         )}
       </div>
-      <div className={cx("grid divide-y divide-line sm:divide-x sm:divide-y-0", meters.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
+      {lm && (
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 border-b border-line bg-ink-50/50 px-4 py-2.5 text-sm text-ink-700" aria-label="Parts and rates per running metre">
+          {lpoParts(lpo).map((p) => (
+            <li key={p.label} className="tabular-nums"><span className="text-ink-600">{p.label}</span> <span className="font-semibold text-ink-900">AED {formatMoney(p.rate)}</span></li>
+          ))}
+          <li className="tabular-nums text-ink-600">= <span className="font-semibold text-ink-900">AED {formatMoney(lpo.rate)}</span> per LM</li>
+        </ul>
+      )}
+      <div className={cx("grid divide-y divide-line sm:divide-x sm:divide-y-0", meters.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
         {meters.map((m) => {
           const pct = m.of > 0 ? Math.min(100, (m.done / m.of) * 100) : 0;
           const fmt = m.money ? formatMoney : qty;

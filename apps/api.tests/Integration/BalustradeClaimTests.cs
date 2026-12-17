@@ -223,6 +223,65 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task ASupervisor_CanUpdateApartments_ButNotOnAFloorAManagerLocked()
+    {
+        var s = await SetupAsync();
+        var (_, supervisor) = await TestWorkers.SignInAsync(api, Roles.Supervisor);
+        object Floor25(bool locked) => new { floor = "25", frames = 0, glass = 0, shutters = 0, alignment = "NotComplete", completion = "InProgress", wirStatus = "Pending", remarks = "", isLocked = locked };
+        object[] Apartments(int installedFirstOnFloor25, int installedOnFloor26) =>
+            Floor25Apartments(installedFirstOnFloor25).Concat([Apt("26", "1", installedOnFloor26, 9.52m)]).ToArray();
+        Task<HttpResponseMessage> Save(string token, object[] apartments) =>
+            api.SendAsync(HttpMethod.Put, $"/api/site-progress/{s.Project}/2026-12-02", new { floors = new[] { Floor25(true), Flr("26") }, apartments }, token);
+
+        // The manager locks floor 25 and saves its apartments as they are.
+        Assert.Equal(HttpStatusCode.OK, (await Save(s.Manager, Apartments(20, 5))).StatusCode);
+
+        // A supervisor can update the other floor...
+        Assert.Equal(HttpStatusCode.OK, (await Save(supervisor, Apartments(20, 12))).StatusCode);
+        // ...but not touch the locked one, however small the change.
+        var refused = await Save(supervisor, Apartments(19, 12));
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("locked", await refused.Content.ReadAsStringAsync());
+        // The manager still can.
+        Assert.Equal(HttpStatusCode.OK, (await Save(s.Manager, Apartments(19, 12))).StatusCode);
+    }
+
+    private static object[] Floor25Apartments(int installedFirst) =>
+        Floor25.Select((a, i) => Apt("25", a.Apartment, i == 0 ? installedFirst : 20, a.Metres)).ToArray();
+
+    [Fact]
+    public async Task SettingApartmentsUp_NeedsItsOwnRight_ButUpdatingGlassDoesNot()
+    {
+        var s = await SetupAsync();
+        var (_, supervisor) = await TestWorkers.SignInAsync(api, Roles.Supervisor);
+        Task<HttpResponseMessage> Save(string token, object[] apartments) =>
+            api.SendAsync(HttpMethod.Put, $"/api/site-progress/{s.Project}/2026-12-03", new { floors = new[] { Flr("25"), Flr("26") }, apartments }, token);
+        object[] With(Func<(string Apartment, decimal Metres), object> floor25, params object[] more) => Floor25.Select(floor25).Concat(more).ToArray();
+        object Same((string Apartment, decimal Metres) a) => Apt("25", a.Apartment, 20, a.Metres);
+        var floor26 = Apt("26", "1", 5, 9.52m);
+
+        // Glass installed is the supervisor's daily job.
+        Assert.Equal(HttpStatusCode.OK, (await Save(supervisor, With(a => Apt("25", a.Apartment, 7, a.Metres), floor26))).StatusCode);
+        // Metres, glass count, adding and removing are setup.
+        foreach (var attempt in new[]
+                 {
+                     With(a => Apt("25", a.Apartment, 20, a.Metres + 1), floor26),
+                     With(a => Apt("25", a.Apartment, 20, a.Metres, total: 25), floor26),
+                     With(Same, floor26, Apt("25", "99", 0, 5m)),
+                     Floor25.Skip(1).Select(Same).Concat([floor26]).ToArray(),
+                 })
+        {
+            var refused = await Save(supervisor, attempt);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains("Set up apartments", await refused.Content.ReadAsStringAsync());
+        }
+        // Saving the report with the same apartments (a new day carries them over) is not setup.
+        Assert.Equal(HttpStatusCode.OK, (await Save(supervisor, With(Same, floor26))).StatusCode);
+        // A manager has the right.
+        Assert.Equal(HttpStatusCode.OK, (await Save(s.Manager, With(a => Apt("25", a.Apartment, 20, a.Metres + 1), floor26))).StatusCode);
+    }
+
+    [Fact]
     public async Task ABalustradeLpo_CanBeDeleted_UntilItHasClaims()
     {
         var s = await SetupAsync();

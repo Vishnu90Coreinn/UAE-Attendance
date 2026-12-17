@@ -216,6 +216,10 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             // An empty report is only for removing the last floor; with nothing to remove, or no list sent, it is a mistake.
             if (floors.Count == 0 && (request.Floors is null || before.Count == 0))
                 return new(400, Errors: new() { ["floors"] = ["Add at least one floor."] });
+            // Updating the glass installed is editing the report; setting apartments up (adding, removing, glass count, metres) is its own right,
+            // because the metres decide what is invoiced.
+            if (request.Apartments is not null && !actorUser.Can(Permissions.SiteProgress.Apartments) && ApartmentSetupChanged(apartmentsBefore, request.Apartments))
+                return new(403, Message: "Updating the glass installed is allowed, but adding or removing apartments and changing their glass count or metres needs the \"Set up apartments\" right.");
             var canLock = actorUser.Can(Permissions.SiteProgress.Lock);
             if (!canLock)
             {
@@ -422,7 +426,18 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
     private static string ApartmentsOf(string floor, IEnumerable<SiteProgressApartmentResponse> apartments) =>
         string.Join("|", apartments.Where(a => string.Equals(a.Floor, floor, StringComparison.OrdinalIgnoreCase))
             .OrderBy(a => a.Apartment, StringComparer.OrdinalIgnoreCase)
-            .Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Apartment}/{a.GlassTotal}/{a.GlassInstalled}/{a.Metres}")));
+            .Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Apartment}/{a.GlassTotal}/{a.GlassInstalled}/{a.Metres:0.###}")));
+
+    /// <summary>True when the apartments sent differ from those saved in anything but the glass installed.</summary>
+    private static bool ApartmentSetupChanged(IReadOnlyList<SiteProgressApartmentResponse> saved, List<SiteProgressApartmentRequest?> sent)
+    {
+        static string Key(string? floor, string? apartment) => $"{Clean(floor).ToLowerInvariant()}|{Clean(apartment).ToLowerInvariant()}";
+        var before = saved.ToDictionary(a => Key(a.Floor, a.Apartment), a => (a.GlassTotal, Metres: decimal.Round(a.Metres, 3)));
+        var after = new Dictionary<string, (int GlassTotal, decimal Metres)>();
+        foreach (var a in sent.Where(a => a is not null))
+            after[Key(a!.Floor, a.Apartment)] = (a.GlassTotal ?? 0, decimal.Round(a.Metres ?? 0, 3));
+        return before.Count != after.Count || before.Any(b => !after.TryGetValue(b.Key, out var now) || now != b.Value);
+    }
 
     private static SiteProgressFloorResponse ToResponse(SiteProgressFloor f) => new(f.Floor, f.Frames, f.Glass, f.Shutters, f.Alignment, f.Completion, f.WirStatus, f.Remarks, f.IsLocked);
 
