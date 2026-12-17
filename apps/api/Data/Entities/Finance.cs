@@ -425,6 +425,21 @@ public sealed class FinBillAttachment
     public DateTime UploadedUtc { get; set; }
 }
 
+/// <summary>A photo or PDF of a cheque, kept with it. The file lives in the receipts folder; only its details are here.</summary>
+public sealed class FinChequeAttachment
+{
+    public int Id { get; set; }
+    public int ChequeId { get; set; }
+    public FinCheque Cheque { get; set; } = null!;
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string StoredName { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string UploadedBy { get; set; } = "";
+    public DateTime UploadedUtc { get; set; }
+}
+
 public sealed class FinBillLine
 {
     public int Id { get; set; }

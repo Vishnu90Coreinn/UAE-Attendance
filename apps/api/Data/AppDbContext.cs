@@ -69,6 +69,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<FinBill> FinBills => Set<FinBill>();
     public DbSet<FinBillLine> FinBillLines => Set<FinBillLine>();
     public DbSet<FinBillAttachment> FinBillAttachments => Set<FinBillAttachment>();
+    public DbSet<FinChequeAttachment> FinChequeAttachments => Set<FinChequeAttachment>();
     public DbSet<FinTaxType> FinTaxTypes => Set<FinTaxType>();
     public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
     public DbSet<Journal> Journals => Set<Journal>();

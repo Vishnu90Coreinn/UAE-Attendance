@@ -1,11 +1,14 @@
-import { ArrowUpRight, CalendarDays, Pencil, Printer } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, CalendarDays, FileText, Pencil, Printer } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { FinCheque, FinChequeStatus } from "../../api/finance";
+import { getFinChequeFile, type FinCheque, type FinChequeStatus } from "../../api/finance";
 import { Dialog } from "../../components/Dialog";
 import { Button, buttonClass, cx, StatusBadge } from "../../ui";
 import { STATUS_ACTIONS } from "./ChequeStatusDialog";
 import { CHEQUE_TONES } from "./chequePresentation";
 import { formatDay, formatMoney } from "./financeFormat";
+import { ReceiptDialog } from "./ReceiptDialog";
+import { formatBytes } from "./receiptFile";
 
 interface Props {
   cheque: FinCheque;
@@ -19,6 +22,8 @@ interface Props {
 
 export function ChequeDetails({ cheque: c, compact, canEdit, canMove, onClose, onEdit, onStatus }: Props) {
   const issued = c.direction === "Issued";
+  const [viewing, setViewing] = useState<number | null>(null);
+  const files = c.files ?? [];
   const fields = "mt-4 grid grid-cols-1 gap-x-6 gap-y-4 min-[380px]:grid-cols-2 [&_dt]:text-xs [&_dt]:text-ink-500 [&_dd]:mt-1 [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-ink-800";
   return (
     <Dialog open framed title={`Cheque ${c.serial}`} variant={compact ? "sheet" : "drawer"} onClose={onClose}
@@ -38,6 +43,26 @@ export function ChequeDetails({ cheque: c, compact, canEdit, canMove, onClose, o
           {!issued && c.drawerBank && <div><dt>Drawer bank</dt><dd>{c.drawerBank}</dd></div>}
         </dl></section>
         <section className="border-t border-line pt-5"><h3 className="text-sm font-semibold text-ink-900">Linked payment</h3>{c.entryNo ? <Link to={`/finance/${issued ? "expenses" : "income"}?q=${encodeURIComponent(c.entryNo)}`} className="mt-2 inline-flex min-h-11 items-center gap-2 font-mono text-sm font-medium text-brand-700">{c.entryNo}<ArrowUpRight aria-hidden="true" size={14} /></Link> : <p className="mt-2 text-sm text-ink-500">No expense or income linked.</p>}<p className="mt-1 text-xs leading-relaxed text-ink-500">The register tracks the cheque. Linked entries determine its treatment in the books.</p></section>
+        <section aria-label="Cheque copy" className="border-t border-line pt-5">
+          <h3 className="text-sm font-semibold text-ink-900">Photo or PDF of the cheque</h3>
+          {files.length === 0 ? (
+            <p className="mt-2 text-sm text-ink-500">{canEdit && c.isOpen ? "Nothing attached. Use Edit cheque to add a photo or PDF." : "Nothing attached."}</p>
+          ) : (
+            <ul className="mt-3 space-y-2">
+              {files.map((f, i) => (
+                <li key={f.id}>
+                  <button type="button" onClick={() => setViewing(i)} aria-label={`View ${f.fileName}`}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-lg bg-ink-50 px-3 py-2 text-start text-sm hover:bg-ink-100 focus-visible:outline-2 focus-visible:outline-brand-500">
+                    <FileText aria-hidden="true" size={16} className="shrink-0 text-ink-500" />
+                    <span className="min-w-0 flex-1 truncate font-medium text-brand-700">{f.fileName}</span>
+                    <span className="shrink-0 text-xs text-ink-500">{formatBytes(f.sizeBytes)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {viewing !== null && <ReceiptDialog title={`Cheque ${c.serial}`} files={files} startIndex={viewing} variant={compact ? "sheet" : "center"} onClose={() => setViewing(null)} fetchFile={getFinChequeFile} noun="File" />}
         {c.notes && <section className="border-t border-line pt-5"><h3 className="text-sm font-semibold text-ink-900">Notes</h3><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-ink-600">{c.notes}</p></section>}
         <section className="border-t border-line pt-5"><h3 className="text-sm font-semibold text-ink-900">Record history</h3><dl className={fields}><div><dt>Entered by</dt><dd>{c.createdBy}</dd></div><div><dt>Created · your time</dt><dd>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(c.createdUtc))}</dd></div>{c.statusDate && <div><dt>Latest status date</dt><dd>{formatDay(c.statusDate)}</dd></div>}</dl>{c.statusNote && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-ink-50 p-3 text-sm leading-relaxed text-ink-600">{c.statusNote}</p>}</section>
       </div>

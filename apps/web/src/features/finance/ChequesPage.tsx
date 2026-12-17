@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, FileCheck2, MoreHorizontal, Plus, Printer, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileCheck2, MoreHorizontal, Paperclip, Plus, Printer, Search, SlidersHorizontal, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { listFinAccounts, listFinCheques, type FinAccount, type FinCheque, type FinChequeDirection, type FinChequeFilter, type FinChequeList, type FinChequeStatus } from "../../api/finance";
 import { ApiError } from "../../api/client";
@@ -111,7 +111,7 @@ export function ChequesPage() {
   function move(cheque: FinCheque, next: FinChequeStatus) { setDetails(null); setMoving({ cheque, status: next }); }
   function edit(cheque: FinCheque) { setDetails(null); setEditing(cheque); }
   const tools = (c: FinCheque) => <ChequeTools cheque={c} canEdit={canEdit} canMove={canMove} onDetails={() => setDetails(c)} onStatus={s => move(c, s)} />;
-  const party = (c: FinCheque) => <button type="button" aria-label={`View details for cheque ${c.serial}`} onClick={() => setDetails(c)} className="min-h-9 break-words text-start text-sm font-semibold text-ink-900 underline-offset-4 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500">{c.partyName}</button>;
+  const party = (c: FinCheque) => <button type="button" aria-label={`View details for cheque ${c.serial}`} onClick={() => setDetails(c)} className="min-h-9 break-words text-start text-sm font-semibold text-ink-900 underline-offset-4 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500">{c.partyName}{c.files && c.files.length > 0 && <Paperclip aria-label={`${c.files.length} file${c.files.length === 1 ? "" : "s"} attached`} role="img" size={13} className="ms-1.5 inline text-ink-500" />}</button>;
   const amount = (c: FinCheque) => <span className={cx("whitespace-nowrap font-display text-base font-semibold tabular-nums", c.status === "Cancelled" ? "text-ink-500 line-through" : "text-ink-900")}><span className="me-1 text-xs font-medium text-ink-500">AED</span>{formatMoney(c.amount)}</span>;
 
   return (

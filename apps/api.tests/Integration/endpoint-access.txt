@@ -71,9 +71,12 @@ PUT /api/finance/categories/{id}                            -           yes     
 PUT /api/finance/categories/{id}/tax-default                -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/cheques                                    -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/finance/cheques                                   -           yes         yes         -           yes         -           -           -           yes         -
+GET /api/finance/cheques/files/{fileId}                     -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/cheques/summary                            -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/cheques/{id}                               -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/finance/cheques/{id}                               -           yes         yes         -           yes         -           -           -           yes         -
+POST /api/finance/cheques/{id}/files                        -           yes         yes         -           yes         -           -           -           yes         -
+DELETE /api/finance/cheques/{id}/files/{fileId}             -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/cheques/{id}/status                       -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/clients                                    -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/dashboard                                  -           yes         yes         -           yes         yes         -           -           yes         -
