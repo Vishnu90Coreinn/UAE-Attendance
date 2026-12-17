@@ -2089,8 +2089,8 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal>("Rate")
                         .HasPrecision(14, 2)
@@ -2738,16 +2738,12 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal?>("CertifiedQty1")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal?>("CertifiedQty2")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
-
-                    b.Property<decimal?>("CertifiedQty3")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<DateTime?>("CertifiedUtc")
                         .HasColumnType("datetime2");
@@ -2811,7 +2807,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressClaims", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressClaims_Certified", "([CertifiedQty1] IS NULL OR [CertifiedQty1] >= 0) AND ([CertifiedQty2] IS NULL OR [CertifiedQty2] >= 0) AND ([CertifiedQty3] IS NULL OR [CertifiedQty3] >= 0)");
+                            t.HasCheckConstraint("CK_ProgressClaims_Certified", "([CertifiedQty1] IS NULL OR [CertifiedQty1] >= 0) AND ([CertifiedQty2] IS NULL OR [CertifiedQty2] >= 0)");
                         });
                 });
 
@@ -2845,17 +2841,9 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("Metres1")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
-
-                    b.Property<decimal>("Metres2")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
-
-                    b.Property<decimal>("Metres3")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                    b.Property<decimal>("Metres")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
@@ -2870,7 +2858,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressClaimLines", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressClaimLines_Figures", "[AlignedQty] >= 0 AND [InstalledQty] >= 0 AND (([Width] > 0 AND [Height] > 0) OR ([Width] = 0 AND [Height] = 0)) AND [Metres1] >= 0 AND [Metres2] >= 0 AND [Metres3] >= 0");
+                            t.HasCheckConstraint("CK_ProgressClaimLines_Figures", "[AlignedQty] >= 0 AND [InstalledQty] >= 0 AND (([Width] > 0 AND [Height] > 0) OR ([Width] = 0 AND [Height] = 0)) AND [Metres] >= 0");
                         });
                 });
 
@@ -2967,16 +2955,12 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("decimal(14,2)");
 
                     b.Property<decimal>("OpeningQty1")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal>("OpeningQty2")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
-
-                    b.Property<decimal>("OpeningQty3")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal>("PartRate1")
                         .HasPrecision(14, 2)
@@ -2987,6 +2971,10 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("decimal(14,2)");
 
                     b.Property<decimal>("PartRate3")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("PartRate4")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
@@ -3033,6 +3021,13 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("nvarchar(120)")
                         .HasDefaultValue("");
 
+                    b.Property<string>("Stage4Label")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("Unit")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -3054,7 +3049,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressLpos", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1 AND [OpeningQty3] >= 0 AND [PartRate1] >= 0 AND [PartRate2] >= 0 AND [PartRate3] >= 0 AND [Unit] IN ('SQM', 'LM')");
+                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1 AND [PartRate1] >= 0 AND [PartRate2] >= 0 AND [PartRate3] >= 0 AND [PartRate4] >= 0 AND [Unit] IN ('SQM', 'LM')");
                         });
                 });
 
@@ -3306,6 +3301,53 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasFilter("[VoidedUtc] IS NULL");
 
                     b.ToTable("SalaryPayments");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressApartment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Apartment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+                    b.Property<string>("Floor")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+                    b.Property<int>("GlassInstalled")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GlassTotal")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Metres")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "Floor", "Apartment")
+                        .IsUnique();
+
+                    b.ToTable("SiteProgressApartments", t =>
+                        {
+                            t.HasCheckConstraint("CK_SiteProgressApartments_Figures", "[GlassTotal] >= 1 AND [GlassInstalled] >= 0 AND [GlassInstalled] <= [GlassTotal] AND [Metres] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>
@@ -4600,6 +4642,17 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Navigation("Worker");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressApartment", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.SiteProgressReport", "Report")
+                        .WithMany("Apartments")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>
                 {
                     b.HasOne("HrPayroll.Api.Data.Entities.SiteProgressReport", "Report")
@@ -4770,6 +4823,8 @@ namespace HrPayroll.Api.Data.Migrations
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressReport", b =>
                 {
+                    b.Navigation("Apartments");
+
                     b.Navigation("Floors");
                 });
 #pragma warning restore 612, 618

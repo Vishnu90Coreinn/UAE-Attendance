@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<SiteProject> SiteProjects => Set<SiteProject>();
     public DbSet<SiteProgressReport> SiteProgressReports => Set<SiteProgressReport>();
     public DbSet<SiteProgressFloor> SiteProgressFloors => Set<SiteProgressFloor>();
+    public DbSet<SiteProgressApartment> SiteProgressApartments => Set<SiteProgressApartment>();
     public DbSet<ProgressLpo> ProgressLpos => Set<ProgressLpo>();
     public DbSet<ProgressItemType> ProgressItemTypes => Set<ProgressItemType>();
     public DbSet<ProgressClaim> ProgressClaims => Set<ProgressClaim>();

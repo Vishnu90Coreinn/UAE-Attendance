@@ -60,11 +60,11 @@ export interface Lpo {
   firstNumber: number;
   floors: FloorSetup[];
   unit: ProgressUnit;
-  /** The third part of a running-metre LPO; empty when it has two. */
+  /** The third and fourth parts of a running-metre LPO; empty when it has fewer. */
   stage3Label: string;
+  stage4Label: string;
   rate3: number;
-  certifiedQty3: number;
-  openingQty3: number;
+  rate4: number;
 }
 
 export interface LpoInput {
@@ -90,14 +90,34 @@ export interface LpoInput {
   floors: FloorSetup[];
   unit: ProgressUnit;
   stage3Label: string;
+  stage4Label: string;
   /** AED per running metre of each part. */
   partRate1: number | null;
   partRate2: number | null;
   partRate3: number | null;
-  openingQty3: number | null;
+  partRate4: number | null;
+}
+
+/** An apartment of a floor in Site Progress: its glass and the running metres its balustrade is priced on. */
+export interface BalustradeApartment {
+  apartment: string;
+  glassTotal: number;
+  glassInstalled: number;
+  metres: number;
+}
+
+/** A floor with apartments in Site Progress. Complete when all glass is installed; claimed when an earlier claim has it. */
+export interface BalustradeFloor {
+  floor: string;
+  complete: boolean;
+  claimed: boolean;
+  metres: number;
+  apartments: BalustradeApartment[];
 }
 
 export interface FloorsInfo {
+  /** The floors of a running-metre LPO's project that have apartments. */
+  balustrade?: BalustradeFloor[] | null;
   /** Date of the Site Progress report the WIR statuses come from; null when the project has none. */
   reportDate: string | null;
   /** WIR-approved floors, with the frames and shutters Site Progress counts on each: the most a claim can align and install. */
@@ -113,9 +133,8 @@ export interface ClaimLine {
   width: number;
   height: number;
   unitArea: number;
-  metres1: number;
-  metres2: number;
-  metres3: number;
+  /** Running metres of the apartment (itemCode) on a running-metre claim. */
+  metres: number;
 }
 
 export interface StageFigures {
@@ -139,9 +158,7 @@ export interface EarlierCount {
   itemCode: string;
   aligned: number;
   installed: number;
-  metres1?: number;
-  metres2?: number;
-  metres3?: number;
+  metres?: number;
 }
 
 export interface ClaimFigures {
@@ -157,6 +174,7 @@ export interface ClaimFigures {
   alignedUnits: number;
   installedUnits: number;
   stage3?: StageFigures | null;
+  stage4?: StageFigures | null;
   unit?: ProgressUnit;
 }
 
@@ -187,7 +205,6 @@ interface ClaimCommon {
   pcRef: string;
   certifiedQty1: number | null;
   certifiedQty2: number | null;
-  certifiedQty3?: number | null;
   certifiedAmount: number | null;
   invoiceId: number | null;
   invoiceNumber: string | null;
@@ -197,7 +214,6 @@ interface ClaimCommon {
 export interface ClaimSummary extends ClaimCommon {
   currentQty1: number;
   currentQty2: number;
-  currentQty3: number;
   subTotal: number;
   total: number;
 }
@@ -220,9 +236,6 @@ export interface ClaimLineInput {
   itemCode?: string;
   alignedQty?: number;
   installedQty?: number;
-  metres1?: number;
-  metres2?: number;
-  metres3?: number;
 }
 
 export const listLpos = (includeInactive = false) => apiGet<Lpo[]>(`/api/progress-lpos${includeInactive ? "?includeInactive=true" : ""}`);
@@ -239,7 +252,7 @@ export const updateClaim = (id: number, input: { claimDate: string; claimMonth: 
 export const deleteClaim = (id: number) => apiDelete(`/api/progress-claims/${id}`);
 export const submitClaim = (id: number) => apiPost<Claim>(`/api/progress-claims/${id}/submit`, {});
 export const reopenClaim = (id: number) => apiPost<Claim>(`/api/progress-claims/${id}/reopen`, {});
-export const certifyClaim = (id: number, input: { pcRef: string; certifiedDate: string; certifiedQty1: number; certifiedQty2: number; certifiedQty3?: number }) =>
+export const certifyClaim = (id: number, input: { pcRef: string; certifiedDate: string; certifiedQty1: number; certifiedQty2?: number }) =>
   apiPost<Claim>(`/api/progress-claims/${id}/certify`, input);
 export const createClaimTaxInvoice = (id: number) => apiPost<Invoice>(`/api/progress-claims/${id}/tax-invoice`, {});
 export const linkClaimInvoice = (id: number, invoiceId: number) => apiPost<Claim>(`/api/progress-claims/${id}/link-invoice`, { invoiceId });

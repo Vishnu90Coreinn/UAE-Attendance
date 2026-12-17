@@ -328,10 +328,10 @@ public sealed class ProgressClaimPdf
             Left, y, 7.4, false, PdfStyle.Muted);
     }
 
-    /// <summary>The running-metre BOQ: for each floor, a row a part with the metres done, its rate and the amount.</summary>
+    /// <summary>The running-metre BOQ, laid out like the client's sheet: floor, apartment, scope, rate, QTY LM and total.</summary>
     private static readonly (string Head, double Right, bool Number)[] MetreCols =
     [
-        ("SL No", 76, false), ("Floor", 150, false), ("Description", 360, false), ("QTY (LM)", 420, true), ("Unit Rate", 478, true), ("Total", PRight, true),
+        ("Floor", 76, false), ("Aprt No", 134, false), ("Scope", 330, false), ("Rate AED", 392, true), ("QTY LM", 462, true), ("Total", PRight, true),
     ];
 
     private static void DrawMetreBoq(Func<PdfCanvas> newPage, ProgressClaimResponse claim, byte[]? logo)
@@ -345,55 +345,47 @@ public sealed class ProgressClaimPdf
 
         // Each row is the part's running total less what the rows above came to, so the rows add up to the invoice to the fils.
         var done = new decimal[stages.Count];
-        var sl = 0;
-        decimal amount = 0;
-        foreach (var line in claim.Lines.Where(l => l.Metres1 > 0 || l.Metres2 > 0 || l.Metres3 > 0))
+        decimal amount = 0, metres = 0;
+        string? floor = null;
+        foreach (var apartment in claim.Lines.Where(l => l.Metres > 0))
         {
-            var metres = new[] { line.Metres1, line.Metres2, line.Metres3 };
-            sl++;
-            var firstOfFloor = true;
+            var newFloor = !string.Equals(apartment.Floor, floor, StringComparison.OrdinalIgnoreCase);
+            if (y - stages.Count * 13 < 60) { cv = newPage(); y = BoqHeader(cv, 806, MetreCols); newFloor = true; }
+            if (newFloor && floor is not null) cv.Rule(Left, PRight, y, 0.8, PdfStyle.TealPale);
+            floor = apartment.Floor;
+            metres += apartment.Metres;
             for (var i = 0; i < stages.Count; i++)
             {
-                if (metres[i] <= 0) continue;
-                var value = ProgressClaimCalculator.Money((done[i] + metres[i]) * stages[i].Rate) - ProgressClaimCalculator.Money(done[i] * stages[i].Rate);
-                done[i] += metres[i];
+                var value = ProgressClaimCalculator.Money((done[i] + apartment.Metres) * stages[i].Rate) - ProgressClaimCalculator.Money(done[i] * stages[i].Rate);
+                done[i] += apartment.Metres;
                 amount += value;
-                var label = cv.Wrap(stages[i].Label, MetreCols[2].Right - MetreCols[1].Right - 8, 7.6);
-                var height = Math.Max(1, label.Count) * 9.5 + 5.5;
-                if (y - height < 55) { cv = newPage(); y = BoqHeader(cv, 806, MetreCols); firstOfFloor = true; }
-                if (firstOfFloor)
+                if (i == 0)
                 {
-                    cv.Text(sl.ToString(CultureInfo.InvariantCulture), Left + 4, y - 10.5, 7.6);
-                    cv.Text(cv.Fit(FloorNumber(line.Floor), MetreCols[1].Right - MetreCols[0].Right - 8, 7.6, true), MetreCols[0].Right + 4, y - 10.5, 7.6, true);
+                    if (newFloor) cv.Text(cv.Fit(FloorNumber(apartment.Floor), MetreCols[0].Right - Left - 8, 7.6, true), Left + 4, y - 10, 7.6, true);
+                    cv.Text(cv.Fit(apartment.ItemCode, MetreCols[1].Right - MetreCols[0].Right - 8, 7.6, true), MetreCols[0].Right + 4, y - 10, 7.6, true);
                 }
-                for (var j = 0; j < label.Count; j++) cv.Text(label[j], MetreCols[1].Right + 4, y - 10.5 - j * 9.5, 7.6);
-                cv.RightText(Num(metres[i]), MetreCols[3].Right - 4, y - 10.5, 7.6);
-                cv.RightText(Num(stages[i].Rate), MetreCols[4].Right - 4, y - 10.5, 7.6);
-                cv.RightText(Num(value), MetreCols[5].Right - 4, y - 10.5, 7.6, true);
-                firstOfFloor = false;
-                y -= height;
+                cv.Text(cv.Fit(stages[i].Label, MetreCols[2].Right - MetreCols[1].Right - 8, 7.6), MetreCols[1].Right + 4, y - 10, 7.6);
+                cv.RightText(Num0(stages[i].Rate), MetreCols[3].Right - 4, y - 10, 7.6);
+                cv.RightText(Metres(apartment.Metres), MetreCols[4].Right - 4, y - 10, 7.6);
+                cv.RightText(Num(value), MetreCols[5].Right - 4, y - 10, 7.6, true);
+                y -= 13;
                 cv.Rule(Left, PRight, y, 0.3, PdfStyle.Hairline);
             }
-            cv.Rule(Left, PRight, y, 0.8, PdfStyle.TealPale);
         }
 
-        // The parts cover the same metres, so their quantities are totalled one by one and only the money is added up.
-        if (y - 18 - stages.Count * 13 < 55) { cv = newPage(); y = 806; }
+        if (y < 90) { cv = newPage(); y = 806; }
         cv.Fill(Left, y - 18, PRight - Left, 18, PdfStyle.Teal);
         cv.Text("Total", Left + 4, y - 12.5, 8, true, PdfStyle.White);
+        cv.RightText(Num0(f.TotalRate), MetreCols[3].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
+        cv.RightText(Metres(metres), MetreCols[4].Right - 4, y - 12.5, 7.8, true, PdfStyle.White);
         cv.RightText(Num(amount), PRight - 4, y - 12.5, 7.8, true, PdfStyle.White);
-        y -= 18;
-        for (var i = 0; i < stages.Count; i++)
-        {
-            cv.Text(cv.Fit(stages[i].Label, 320, 7.6), MetreCols[1].Right + 4 - 74, y - 10, 7.6, false, PdfStyle.Muted);
-            cv.RightText($"{Num(done[i])} LM", MetreCols[4].Right - 4, y - 10, 7.6);
-            cv.RightText(Num(ProgressClaimCalculator.Money(done[i] * stages[i].Rate)), PRight - 4, y - 10, 7.6);
-            y -= 13;
-        }
-        y -= 18;
+        y -= 30;
         cv.Text($"The total equals the progress invoice's amount without VAT ({Num(f.SubTotal)} AED). Claim month {MonthName(claim.ClaimMonth)}.",
             Left, y, 7.4, false, PdfStyle.Muted);
     }
+
+    /// <summary>Running metres to three decimals, without trailing zeros (9.52, 23.882).</summary>
+    private static string Metres(decimal value) => value.ToString("0.0##", CultureInfo.InvariantCulture);
 
     /// <summary>Title band, as on the client's sheet: the project, then the scope.</summary>
     private static double BoqTitle(PdfCanvas cv, ProgressClaimParties p, double y)

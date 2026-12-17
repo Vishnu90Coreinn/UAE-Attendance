@@ -16,7 +16,7 @@ import { LpoDialog } from "./LpoDialog";
 import { isMetres, lpoParts, unitLabel } from "./metreMath";
 
 const LPO_KEY = "progressClaims.lpo";
-const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /** Progress claims against an LPO: mark the BOQ, send the progress invoice, record what the client certified, raise the tax invoice. */
 export function ProgressClaimsPage() {
@@ -226,10 +226,10 @@ function ContractStrip({ lpo, lpos, onPick, onEdit, onDelete }: { lpo: Lpo; lpos
 function ClaimsTable({ claims, lpo, onOpen }: { claims: ClaimSummary[] | null; lpo: Lpo; onOpen: (id: number) => void }) {
   if (!claims) return <LoadingState label="Loading claims" rows={4} />;
   if (claims.length === 0) {
-    return <Card><EmptyState icon={ClipboardList} title="No claims on this LPO yet" description={isMetres(lpo) ? "Start a claim to enter the metres done this month." : "Start a claim to mark the shutters done this month."} /></Card>;
+    return <Card><EmptyState icon={ClipboardList} title="No claims on this LPO yet" description={isMetres(lpo) ? "Start a claim to choose the floors that are complete." : "Start a claim to mark the shutters done this month."} /></Card>;
   }
   const rows = [...claims].reverse();
-  const quantities = isMetres(lpo) ? lpoParts(lpo).map((p) => `${p.label}, LM`) : ["Aligned m²", "Installed m²"];
+  const quantities = isMetres(lpo) ? ["Claimed LM"] : ["Aligned m²", "Installed m²"];
   const invoiceText = (c: ClaimSummary) =>
     c.invoiceId ? `${c.invoiceNumber ?? "Tax invoice"} · ${c.invoiceStatus}` : c.status === "Certified" ? "Tax invoice not raised" : null;
   return (
@@ -276,7 +276,7 @@ function ClaimsTable({ claims, lpo, onOpen }: { claims: ClaimSummary[] | null; l
                 </Td>
                 <Td>{monthLabel(c.claimMonth)}</Td>
                 <Td><StatusBadge tone={claimTone(c.status)}>{c.status}</StatusBadge></Td>
-                {[c.currentQty1, c.currentQty2, c.currentQty3].slice(0, quantities.length).map((n, i) => <Td key={i} numeric>{qty(n)}</Td>)}
+                {[c.currentQty1, c.currentQty2].slice(0, quantities.length).map((n, i) => <Td key={i} numeric>{qty(n)}</Td>)}
                 <Td numeric>{formatMoney(c.subTotal)}</Td>
                 <Td numeric>{c.certifiedAmount != null ? formatMoney(c.certifiedAmount) : "—"}</Td>
                 <Td>{c.invoiceId ? `${c.invoiceNumber ?? "Tax invoice"} · ${c.invoiceStatus}` : c.status === "Certified" ? <span className="text-warning">Not raised</span> : "—"}</Td>

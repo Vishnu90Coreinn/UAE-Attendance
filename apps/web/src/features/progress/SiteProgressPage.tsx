@@ -9,6 +9,7 @@ import {
   getReport,
   listProjects,
   saveReport,
+  type SiteApartment,
   type SiteFloor,
   type SiteProject,
   type SiteReport,
@@ -19,6 +20,7 @@ import { LoadingState, Button, Card, EmptyState, PageHeader, RowMenu, Select, cx
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
+import { BalustradePanel } from "./BalustradePanel";
 import { FloorDialog } from "./FloorDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FloorList, type FloorRow } from "./FloorList";
@@ -66,6 +68,8 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const [projectId, setProjectId] = useState<number | null>(null);
   const [report, setReport] = useState<SiteReport | null>(null);
   const [floors, setFloors] = useState<SiteFloor[]>([]);
+  /** Balustrade apartments of the floors, saved with the report. */
+  const [apartments, setApartments] = useState<SiteApartment[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -91,9 +95,9 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const project = projects?.find((p) => p.id === projectId) ?? null;
   const dirty = useMemo(() => {
     if (!report) return false;
-    if (!report.exists) return floors.length > 0;
-    return JSON.stringify(floors) !== JSON.stringify(report.floors);
-  }, [floors, report]);
+    if (!report.exists) return floors.length > 0 || apartments.length > 0;
+    return JSON.stringify(floors) !== JSON.stringify(report.floors) || JSON.stringify(apartments) !== JSON.stringify(report.apartments ?? []);
+  }, [floors, apartments, report]);
 
   /** How many floors differ from the saved report: edited, added or removed. */
   const changedFloors = useMemo(() => {
@@ -103,6 +107,14 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     const gone = report.floors.filter((b) => !floors.some((f) => f.floor === b.floor)).length;
     return edited + gone;
   }, [floors, report]);
+
+  /** How many apartments differ from the saved report: added, edited or removed. */
+  const changedApartments = useMemo(() => {
+    const key = (a: SiteApartment) => `${a.floor.toLowerCase()}|${a.apartment.toLowerCase()}`;
+    const saved = new Map((report?.apartments ?? []).map((a) => [key(a), JSON.stringify(a)]));
+    const edited = apartments.filter((a) => saved.get(key(a)) !== JSON.stringify(a)).length;
+    return edited + (report?.apartments ?? []).filter((b) => !apartments.some((a) => key(a) === key(b))).length;
+  }, [apartments, report]);
 
   const loadProjects = useCallback(async () => {
     try {
@@ -126,6 +138,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       const loaded = await getReport(projectId);
       setReport(loaded);
       setFloors(loaded.floors);
+      setApartments(loaded.apartments ?? []);
     } catch (error) {
       setReport(null);
       setLoadError(message(error));
@@ -176,9 +189,10 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     setFailure(null);
     setSuccess(null);
     try {
-      const saved = await saveReport(projectId, floors);
+      const saved = await saveReport(projectId, floors, apartments);
       setReport(saved);
       setFloors(saved.floors);
+      setApartments(saved.apartments ?? []);
       setSuccess("Report saved.");
     } catch (error) {
       setFailure(message(error));
@@ -195,17 +209,21 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     const next = floors.filter((_, i) => i !== index);
     setSuccess(null);
     setFailure(null);
-    if (report?.floors.every((saved) => next.some((f) => f.floor === saved.floor))) setFloors(next);
-    else setDeletingFloor({ index, name: floors[index].floor });
+    if (report?.floors.every((saved) => next.some((f) => f.floor === saved.floor))) {
+      setFloors(next);
+      setApartments((current) => current.filter((a) => next.some((f) => f.floor === a.floor)));
+    } else setDeletingFloor({ index, name: floors[index].floor });
   }
 
   async function confirmDeleteFloor() {
     if (projectId === null || !deletingFloor) return;
     setDeletePending(true);
     try {
-      const saved = await saveReport(projectId, floors.filter((_, i) => i !== deletingFloor.index));
+      const kept = floors.filter((_, i) => i !== deletingFloor.index);
+      const saved = await saveReport(projectId, kept, apartments.filter((a) => kept.some((f) => f.floor === a.floor)));
       setReport(saved);
       setFloors(saved.floors);
+      setApartments(saved.apartments ?? []);
       setSuccess(`Deleted ${deletingFloor.name}.`);
     } catch (error) {
       setFailure(message(error));
@@ -224,6 +242,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       await deleteProject(deletingProject.id);
       setReport(null);
       setFloors([]);
+      setApartments([]);
       setSuccess(`Deleted ${deletingProject.name}.`);
       await loadProjects();
     } catch (error) {
@@ -248,10 +267,25 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
   function applyFloor(floor: SiteFloor) {
     if (!editing) return;
+    // A renamed floor takes its apartments with it.
+    if (editing.index !== null && floors[editing.index].floor !== floor.floor) {
+      const was = floors[editing.index].floor;
+      setApartments((current) => current.map((a) => (a.floor === was ? { ...a, floor: floor.floor } : a)));
+    }
     setFloors((current) => (editing.index === null ? [...current, floor] : current.map((f, i) => (i === editing.index ? floor : f))));
     setEditing(null);
     setSuccess(null);
   }
+
+  const balustrade = (
+    <BalustradePanel
+      floors={floors.map((f) => f.floor)}
+      apartments={apartments}
+      canEdit={canEdit}
+      lockedFloors={new Set(canLock ? [] : floors.filter((f) => f.isLocked).map((f) => f.floor.toLowerCase()))}
+      onChange={(next) => { setApartments(next); setSuccess(null); }}
+    />
+  );
 
   const takenNames = floors.filter((_, i) => i !== editing?.index).map((f) => f.floor);
 
@@ -366,7 +400,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       <ConfirmDialog
         open={deletingFloor !== null}
         title="Delete floor?"
-        message={`${deletingFloor?.name ?? "This floor"} is removed from the report straight away. Earlier days keep it in their history.${dirty ? " Your other unsaved changes are saved with it." : ""}`}
+        message={`${deletingFloor?.name ?? "This floor"}${apartments.some((a) => a.floor === deletingFloor?.name) ? " and its apartments are" : " is"} removed from the report straight away. Earlier days keep ${apartments.some((a) => a.floor === deletingFloor?.name) ? "them" : "it"} in their history.${dirty ? " Your other unsaved changes are saved with it." : ""}`}
         confirmLabel="Delete floor"
         pending={deletePending}
         onConfirm={() => void confirmDeleteFloor()}
@@ -425,7 +459,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     ];
 
     return (
-      <section className={`min-w-0 ${PAGE_GAP}`}>
+      <section className={cx("min-w-0", PAGE_GAP, canEdit && dirty && !noting && "pb-28")}>
         {guardNavigation && <UnsavedChangesGuard dirty={dirty} pending={saving} subject="site progress changes" />}
         <div className="space-y-2">
           <PhoneTitle
@@ -559,12 +593,15 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                   </button>
                 )}
 
+                {balustrade}
+
                 {canEdit && dirty && !noting && (
                   <ProgressSaveBar
                     changed={changedFloors}
+                    apartmentsChanged={changedApartments}
                     saving={saving}
                     canSave={floors.length > 0}
-                    onDiscard={() => setFloors(report.floors)}
+                    onDiscard={() => { setFloors(report.floors); setApartments(report.apartments ?? []); }}
                     onSave={() => void save()}
                   />
                 )}
@@ -668,7 +705,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
           )}
 
           {view === "current" && report && (
-            <div className="payroll-report">
+            <div className={cx("payroll-report", canEdit && dirty && "pb-24")}>
               <SummaryBar kpis={kpis} floorCount={floors.length} />
 
               {desktop ? (
@@ -683,6 +720,8 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                 </>
               )}
 
+              <div className="payroll-controls mt-4">{balustrade}</div>
+
               {canEdit &&
                 (dirty ? (
                   <div className="payroll-controls sticky bottom-20 z-20 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-xl md:bottom-4">
@@ -690,7 +729,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                       Unsaved changes
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="secondary" icon={Undo2} onClick={() => setFloors(report.floors)} disabled={saving}>
+                      <Button variant="secondary" icon={Undo2} onClick={() => { setFloors(report.floors); setApartments(report.apartments ?? []); }} disabled={saving}>
                         Discard changes
                       </Button>
                       <Button icon={Save} onClick={() => void save()} disabled={saving || floors.length === 0}>

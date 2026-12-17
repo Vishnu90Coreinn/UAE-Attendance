@@ -38,7 +38,7 @@ public static class ProgressClaimCalculator
     public sealed record Part(string Label, decimal Weight, decimal Rate, decimal Previous, decimal Current);
 
     /// <summary>
-    /// The stage or part rows (two or three) and the totals. <c>Previous</c> is the quantity certified on the earlier claims;
+    /// The stage or part rows (two to four) and the totals. <c>Previous</c> is the quantity certified on the earlier claims;
     /// what was paid is those quantities at the stage rates, excluding VAT.
     /// </summary>
     public static ProgressClaimFigures Compute(decimal lpoQty, string unit, IReadOnlyList<Part> parts, int alignedUnits, int installedUnits)
@@ -48,7 +48,7 @@ public static class ProgressClaimCalculator
         var vat = Money(subTotal * VatRate);
         return new(stages[0], stages[1], parts.Sum(p => p.Rate), stages.Sum(s => s.LpoAmount), stages.Sum(s => s.PaidAmount),
             stages.Sum(s => s.PendingAmount), subTotal, vat, subTotal + vat, alignedUnits, installedUnits,
-            stages.Count > 2 ? stages[2] : null, unit);
+            stages.Count > 2 ? stages[2] : null, unit, stages.Count > 3 ? stages[3] : null);
     }
 
     /// <summary>The certified amount excluding VAT: each stage's certified quantity at its rate.</summary>

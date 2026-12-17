@@ -25,17 +25,17 @@ function blank(): LpoInput {
     scope: "Installation of Sliding Door Shutter", lpoQty: null, rate: null, stage1Label: "Alignment of outer frames",
     stage1Percent: 15, stage2Label: "Installation of shutters with glass", defaultWidth: 2400, defaultHeight: 3300,
     reviewer: "", isActive: null, itemTypes: [], openingQty1: 0, openingQty2: 0, firstNumber: 1, floors: [],
-    unit: "SQM", stage3Label: "", partRate1: null, partRate2: null, partRate3: null, openingQty3: 0,
+    unit: "SQM", stage3Label: "", stage4Label: "", partRate1: null, partRate2: null, partRate3: null, partRate4: null,
   };
 }
 
 const SHUTTER_TEXT = {
   sectionTitle: "SLIDING DOOR SHUTTER", scope: "Installation of Sliding Door Shutter", stage1Label: "Alignment of outer frames",
-  stage2Label: "Installation of shutters with glass", stage3Label: "",
+  stage2Label: "Installation of shutters with glass", stage3Label: "", stage4Label: "",
 };
 const BALUSTRADE_TEXT = {
-  sectionTitle: "BALUSTRADE", scope: "Installation of Balustrade", stage1Label: "Installation of balustrade bracket with glass and top rail",
-  stage2Label: "Installation of F bracket", stage3Label: "Installation of gasket and accessories",
+  sectionTitle: "BALUSTRADE", scope: "Installation of balustrade bracket with glass & top rail", stage1Label: "F Brackets",
+  stage2Label: "Gasket", stage3Label: "Glass", stage4Label: "Top Rail",
 };
 
 function fromLpo(l: Lpo): LpoInput {
@@ -45,13 +45,14 @@ function fromLpo(l: Lpo): LpoInput {
     defaultWidth: l.defaultWidth, defaultHeight: l.defaultHeight, reviewer: l.reviewer, isActive: l.isActive, itemTypes: l.itemTypes.map((t) => ({ ...t })),
     openingQty1: l.openingQty1, openingQty2: l.openingQty2, firstNumber: l.firstNumber,
     floors: l.floors.map((f) => ({ ...f })),
-    unit: l.unit, stage3Label: l.stage3Label, openingQty3: l.openingQty3,
-    partRate1: l.unit === "LM" ? l.rate1 : null, partRate2: l.unit === "LM" ? l.rate2 : null, partRate3: l.unit === "LM" && l.stage3Label ? l.rate3 : null,
+    unit: l.unit, stage3Label: l.stage3Label, stage4Label: l.stage4Label,
+    partRate1: l.unit === "LM" ? l.rate1 : null, partRate2: l.unit === "LM" ? l.rate2 : null,
+    partRate3: l.unit === "LM" && l.stage3Label ? l.rate3 : null, partRate4: l.unit === "LM" && l.stage4Label ? l.rate4 : null,
   };
 }
 
 const num = (value: string): number | null => (value.trim() === "" || Number.isNaN(Number(value)) ? null : Number(value));
-const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /**
  * Adds or changes an LPO: how it is measured, its contract, the claims made before the app and, for shutters, the types and
@@ -94,7 +95,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
   useEffect(() => {
     void listProjects().then(setProjects).catch(() => setProjects([]));
     void listInvoiceClients().then(setClients).catch(() => setClients([]));
-    if (lpo) void getLpoFloors(lpo.id).then((f) => setProjectFloors([...f.approved.map((a) => a.floor), ...f.notApproved])).catch(() => setProjectFloors([]));
+    if (lpo) void getLpoFloors(lpo.id).then((f) => setProjectFloors([...f.approved.map((a) => a.floor), ...f.notApproved, ...(f.balustrade ?? []).map((b) => b.floor)])).catch(() => setProjectFloors([]));
   }, [lpo]);
 
   const set = <K extends keyof LpoInput>(key: K, value: LpoInput[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -109,11 +110,12 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
       return next;
     });
   const parts = [
-    { name: "stage1Label", rate: "partRate1", opening: "openingQty1" },
-    { name: "stage2Label", rate: "partRate2", opening: "openingQty2" },
-    { name: "stage3Label", rate: "partRate3", opening: "openingQty3" },
+    { name: "stage1Label", rate: "partRate1" },
+    { name: "stage2Label", rate: "partRate2" },
+    { name: "stage3Label", rate: "partRate3" },
+    { name: "stage4Label", rate: "partRate4" },
   ] as const;
-  const metreRate = round2((form.partRate1 ?? 0) + (form.partRate2 ?? 0) + (form.stage3Label.trim() ? form.partRate3 ?? 0 : 0));
+  const metreRate = round2((form.partRate1 ?? 0) + (form.partRate2 ?? 0) + (form.stage3Label.trim() ? form.partRate3 ?? 0 : 0) + (form.stage4Label.trim() ? form.partRate4 ?? 0 : 0));
   const setType = (index: number, patch: Partial<ItemType>) =>
     setForm((f) => ({ ...f, itemTypes: f.itemTypes.map((t, i) => (i === index ? { ...t, ...patch } : t)) }));
   const size = () => ({ width: form.defaultWidth ?? 2400, height: form.defaultHeight ?? 3300 });
@@ -225,7 +227,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
       </Section>
 
       {lm && (
-        <Section title="Quantity and parts" hint="Each part is claimed in running metres at its own rate. Leave the third part empty if the LPO has two.">
+        <Section title="Quantity and parts" hint="Each part has its own rate per running metre, and all of them are claimed together on a floor. Leave the third and fourth parts empty if the LPO has fewer.">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Input label="LPO quantity (LM)" type="number" inputMode="decimal" step="0.01" value={form.lpoQty ?? ""} onChange={(e) => set("lpoQty", num(e.target.value))} error={errors.lpoQty} />
           </div>
@@ -263,11 +265,9 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
 
       <Section title="Claims made before the app" hint="If earlier months were claimed on paper, enter what the client certified so the next claim carries on from it.">
         {lm ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {parts.filter((p, i) => i < 2 || form.stage3Label.trim()).map((p, i) => (
-              <Input key={p.opening} label={`Part ${i + 1} certified (LM)`} type="number" inputMode="decimal" step="0.01" min={0} value={form[p.opening] ?? ""} disabled={locked}
-                onChange={(e) => set(p.opening, num(e.target.value))} error={errors[p.opening]} />
-            ))}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Certified before the app (LM)" type="number" inputMode="decimal" step="0.001" min={0} value={form.openingQty1 ?? ""} disabled={locked}
+              onChange={(e) => set("openingQty1", num(e.target.value))} error={errors.openingQty1} hint="Running metres the client certified on paper, for all parts." />
             <Input label="First claim number here" type="number" inputMode="numeric" min={1} value={form.firstNumber ?? ""} disabled={numbered}
               onChange={(e) => set("firstNumber", num(e.target.value))} error={errors.firstNumber}
               hint={numbered ? "Fixed: claims are numbered already." : `The next claim is PI-${String(form.firstNumber ?? 1).padStart(5, "0")}.`} />
@@ -294,6 +294,30 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
           )}
         </p>}
       </Section>
+
+      {lm && (
+        <Section title="Floors claimed before the app"
+          hint={lpo ? "Tick the floors the paper claims already covered, so they aren't offered again. Floors come from the apartments in Site Progress." : "Save the LPO first; the floors with apartments are listed here then."}>
+          {floorError && <p className="text-sm text-danger">{floorError}</p>}
+          {lpo && floorNames.length > 0 && (
+            <ul className="grid gap-2 sm:grid-cols-3">
+              {floorNames.map((floor) => {
+                const f = setupOf(floor);
+                const claimed = f.alignedBefore || f.installedBefore;
+                return (
+                  <li key={floor}>
+                    <label className={cx("flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border p-2.5 text-sm", claimed ? "border-brand-600 bg-brand-50" : "border-line hover:bg-ink-50")}>
+                      <input type="checkbox" className="size-5 accent-brand-600" checked={claimed}
+                        onChange={(e) => setFloor(floor, e.target.checked ? { alignedBefore: true, installedBefore: true } : { alignedBefore: false, installedBefore: false })} />
+                      <span className="font-medium text-ink-900">{floor}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Section>
+      )}
 
       {!lm && <><Section title={`Shutter types (${form.itemTypes.length})`}
         actions={

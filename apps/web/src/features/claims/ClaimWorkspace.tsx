@@ -14,8 +14,8 @@ import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import { LinkInvoiceDialog } from "./LinkInvoiceDialog";
-import { MetreMarks } from "./MetreMarks";
-import { isMetres, liveMetreFigures, metresOf, stagesOf, toMetreGrid, unitLabel, type MetreGrid } from "./metreMath";
+import { FloorPicker } from "./FloorPicker";
+import { isMetres, liveBalustradeFigures, selectedMetres, stagesOf, unitLabel } from "./metreMath";
 import {
   areaOf, claimTone, claimWhole, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, liveFigures, restOfFloor, siteCap,
   type SiteCount,
@@ -44,7 +44,7 @@ interface ClaimWorkspaceProps {
 }
 
 
-const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 function toGrid(claim: Claim): { floors: string[]; grid: Grid } {
   const floors: string[] = [];
@@ -63,7 +63,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const [loadError, setLoadError] = useState<string | null>(null);
   const [floors, setFloors] = useState<string[]>([]);
   const [grid, setGrid] = useState<Grid>({});
-  const [metres, setMetres] = useState<MetreGrid>({});
   const [claimDate, setClaimDate] = useState("");
   const [claimMonth, setClaimMonth] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -83,7 +82,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
     setClaim(c);
     setFloors(g.floors);
     setGrid(g.grid);
-    setMetres(toMetreGrid(c.lines));
     setClaimDate(c.claimDate);
     setClaimMonth(c.claimMonth);
     setDirty(false);
@@ -107,9 +105,21 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const editable = claim?.status === "Draft" && rights.edit;
   const types = lpo.itemTypes;
   const lm = isMetres(lpo);
+  // The floors on a running-metre claim, with the apartments the saved claim holds for them.
+  const claimedApartments = useMemo(() => {
+    const byFloor: Record<string, { apartment: string; glassTotal: number; glassInstalled: number; metres: number }[]> = {};
+    for (const l of claim?.lines ?? []) (byFloor[l.floor] ??= []).push({ apartment: l.itemCode, glassTotal: 0, glassInstalled: 0, metres: l.metres });
+    return byFloor;
+  }, [claim]);
+  const chosenMetres = useMemo(() => {
+    const listed = floorsInfo?.balustrade ?? [];
+    const known = selectedMetres(floors, listed);
+    const unlisted = floors.filter((f) => !listed.some((l) => l.floor.toLowerCase() === f.toLowerCase()));
+    return Math.round((known + unlisted.reduce((s, f) => s + (claimedApartments[f] ?? []).reduce((m, a) => m + a.metres, 0), 0)) * 1000) / 1000;
+  }, [floors, floorsInfo, claimedApartments]);
   const figures: ClaimFigures | null = useMemo(
-    () => (claim ? (editable ? (lm ? liveMetreFigures(claim.figures, metres) : liveFigures(claim.figures, grid, types)) : claim.figures) : null),
-    [claim, editable, lm, metres, grid, types],
+    () => (claim ? (editable ? (lm ? liveBalustradeFigures(claim.figures, chosenMetres) : liveFigures(claim.figures, grid, types)) : claim.figures) : null),
+    [claim, editable, lm, chosenMetres, grid, types],
   );
   const approved = useMemo(() => new Set(floorsInfo?.approved.map((f) => f.floor.toLowerCase()) ?? []), [floorsInfo]);
   const sites = useMemo(() => new Map<string, SiteCount>((floorsInfo?.approved ?? []).map((f) => [f.floor.toLowerCase(), { frames: f.frames, shutters: f.shutters }])), [floorsInfo]);
@@ -126,13 +136,13 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
     setGrid((g) => ({ ...g, [floor]: claimWhole(earlier, floor, { ...g[floor], [code]: { aligned: 0, installed: value } }) }));
     setDirty(true);
   };
-  const setMetre = (floor: string, part: number, value: string) => {
-    setMetres((m) => ({ ...m, [floor]: [0, 1, 2].map((i) => (i === part ? value : m[floor]?.[i] ?? "")) }));
-    setDirty(true);
+  const toggleFloor = (floor: string) => {
+    if (floors.some((f) => f.toLowerCase() === floor.toLowerCase())) removeFloor(floor);
+    else addFloors([floor]);
   };
-  const sameAsFirst = (floor: string) => {
-    setMetres((m) => ({ ...m, [floor]: stagesOf(figures).map(() => m[floor]?.[0] ?? "") }));
-    setDirty(true);
+  const chooseReady = () => {
+    const ready = (floorsInfo?.balustrade ?? []).filter((f) => f.complete && !f.claimed && f.metres > 0).map((f) => f.floor);
+    addFloors(ready.filter((f) => !floors.some((x) => x.toLowerCase() === f.toLowerCase())));
   };
   const addFloors = (names: string[]) => {
     if (names.length === 0) return;
@@ -145,7 +155,6 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const removeFloor = (floor: string) => {
     setFloors((f) => f.filter((x) => x !== floor));
     setGrid((g) => Object.fromEntries(Object.entries(g).filter(([k]) => k !== floor)));
-    setMetres((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== floor)));
     setDirty(true);
   };
   const change = (names: string[], next: (floor: string, marks: Record<string, Cell> | undefined) => Record<string, Cell>) => {
@@ -177,7 +186,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
     run("save", () => updateClaim(claim.id, {
       claimDate, claimMonth,
       lines: lm
-        ? floors.map((floor) => ({ floor, metres1: metresOf(metres[floor]?.[0]), metres2: metresOf(metres[floor]?.[1]), metres3: metresOf(metres[floor]?.[2]) }))
+        ? floors.map((floor) => ({ floor }))
         : floors.flatMap((floor) => floorCodes(lpo).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
     }), (c) => { adopt(c); notify.success(`${c.number} saved.`); });
 
@@ -245,10 +254,10 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
         <Card className="min-w-0 p-0">
           <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
             <div className="min-w-0">
-              <h3 className="font-display text-base font-semibold text-ink-900">{lm ? "Metres by floor" : "BOQ marks"}</h3>
+              <h3 className="font-display text-base font-semibold text-ink-900">{lm ? "Floors to claim" : "BOQ marks"}</h3>
               <p className="text-sm text-ink-600">
                 {lm
-                  ? editable ? "Enter the running metres done this month, part by part." : "The metres claimed, by floor and part."
+                  ? editable ? "Tick the floors that are complete. All four parts are claimed on them together." : "The floors claimed, with their apartments and metres."
                   : editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
               </p>
             </div>
@@ -269,8 +278,8 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
           )}
 
           {lm && (
-            <MetreMarks floors={floors} grid={metres} parts={stagesOf(figures)} addable={addable.map((f) => f.floor)} earlier={claim.earlier}
-              editable={editable} onAdd={addFloors} onRemove={removeFloor} onChange={setMetre} onSameAsFirst={sameAsFirst} />
+            <FloorPicker floors={floorsInfo?.balustrade ?? []} chosen={floors} editable={editable} claimedApartments={claimedApartments}
+              onToggle={toggleFloor} onChooseReady={chooseReady} />
           )}
 
           {!lm && editable && (

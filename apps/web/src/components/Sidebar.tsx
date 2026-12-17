@@ -52,7 +52,7 @@ export function Sidebar({ items, collapsed, badges }: SidebarProps) {
     <nav
       aria-label="Main"
       className={cx(
-        "shrink-0 overflow-y-auto bg-sidebar py-4 text-brand-100 transition-[width] duration-200",
+        "h-full shrink-0 overflow-y-auto bg-sidebar py-4 text-brand-100 transition-[width] duration-200",
         collapsed ? "w-[4.5rem] px-2" : "w-64 px-3",
       )}
     >

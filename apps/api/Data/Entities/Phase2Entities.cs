@@ -262,6 +262,24 @@ public sealed class SiteProgressReport
     public string UpdatedBy { get; set; } = "";
     public DateTime UpdatedUtc { get; set; }
     public List<SiteProgressFloor> Floors { get; set; } = [];
+    public List<SiteProgressApartment> Apartments { get; set; } = [];
+}
+
+/// <summary>
+/// An apartment on a floor, with its balustrade glass (Nos) and the running metres of balustrade it is priced on. Created in
+/// Site Progress the way floors are; each daily report keeps its own copy, so earlier days stay readable.
+/// </summary>
+public sealed class SiteProgressApartment
+{
+    public int Id { get; set; }
+    public int ReportId { get; set; }
+    public SiteProgressReport Report { get; set; } = null!;
+    public int SortOrder { get; set; }
+    public string Floor { get; set; } = "";
+    public string Apartment { get; set; } = "";
+    public int GlassTotal { get; set; }
+    public int GlassInstalled { get; set; }
+    public decimal Metres { get; set; }
 }
 
 public sealed class SiteProgressFloor

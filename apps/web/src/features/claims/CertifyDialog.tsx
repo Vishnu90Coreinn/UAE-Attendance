@@ -5,7 +5,7 @@ import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { Button, Input, notify } from "../../ui";
 import { VAT } from "./claimMath";
-import { stagesOf, unitLabel } from "./metreMath";
+import { isMetres, stagesOf, unitLabel } from "./metreMath";
 import { formatMoney, round2 } from "../invoices/invoiceMath";
 import { errorMessage, fieldErrors, todayInDubai } from "../invoices/invoiceUi";
 
@@ -23,16 +23,23 @@ export function CertifyDialog({ claim, lpo, onClose, onCertified }: CertifyDialo
   const [date, setDate] = useState(todayInDubai());
   const unit = unitLabel(lpo.unit);
   const stages = stagesOf(f);
-  // What the LPO still has room for in each stage or part; the client cannot certify past it.
-  const left = [lpo.certifiedQty1, lpo.certifiedQty2, lpo.certifiedQty3].slice(0, stages.length).map((done) => Math.max(0, round2(lpo.lpoQty - done)));
-  const [typed, setTyped] = useState(() => stages.map((s, i) => String(Math.min(s.currentQty, left[i]))));
+  const lm = isMetres(lpo);
+  // Shutters are certified a stage; a running-metre claim in one quantity that all its parts follow.
+  const tracks = lm
+    ? [{ label: "Certified running metres (all parts)", s: stages[0], done: lpo.certifiedQty1 }]
+    : stages.map((s, i) => ({ label: s.label, s, done: i === 0 ? lpo.certifiedQty1 : lpo.certifiedQty2 }));
+  const places = lm ? 3 : 2;
+  const roundTo = (n: number) => Math.round(n * 10 ** places) / 10 ** places;
+  // What the LPO still has room for; the client cannot certify past it.
+  const left = tracks.map((t) => Math.max(0, roundTo(lpo.lpoQty - t.done)));
+  const [typed, setTyped] = useState(() => tracks.map((t, i) => String(Math.min(t.s.currentQty, left[i]))));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
   const certified = typed.map((t) => Number(t) || 0);
-  const subTotal = round2(stages.reduce((sum, s, i) => sum + round2(certified[i] * s.rate), 0));
+  const subTotal = round2(stages.reduce((sum, s, i) => sum + round2(certified[lm ? 0 : i] * s.rate), 0));
   const short = subTotal < f.subTotal;
-  const capped = stages.some((s, i) => s.currentQty > left[i]);
+  const capped = tracks.some((t, i) => t.s.currentQty > left[i]);
   const over = certified.map((q, i) => q > left[i]);
 
   async function save(event: FormEvent) {
@@ -40,7 +47,7 @@ export function CertifyDialog({ claim, lpo, onClose, onCertified }: CertifyDialo
     setSaving(true);
     setErrors({});
     try {
-      const c = await certifyClaim(claim.id, { pcRef: pcRef.trim(), certifiedDate: date, certifiedQty1: certified[0], certifiedQty2: certified[1], certifiedQty3: certified[2] });
+      const c = await certifyClaim(claim.id, { pcRef: pcRef.trim(), certifiedDate: date, certifiedQty1: certified[0], certifiedQty2: lm ? undefined : certified[1] });
       notify.success(`${c.number} certified for AED ${formatMoney(c.certifiedAmount ?? subTotal)} excl. VAT.`);
       onCertified(c);
     } catch (error) {
@@ -61,11 +68,12 @@ export function CertifyDialog({ claim, lpo, onClose, onCertified }: CertifyDialo
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Payment certificate ref." value={pcRef} onChange={(e) => setPcRef(e.target.value)} error={errors.pcRef} placeholder="PC-03" />
           <TextField label="Certified on" type="date" value={date} onChange={(e) => setDate(e.target.value)} error={errors.certifiedDate} />
-          {stages.map((s, i) => (
-            <Input key={i} label={`${s.label} (${unit})`} type="number" inputMode="decimal" step="0.01" min={0} value={typed[i]}
+          {tracks.map(({ label, s }, i) => (
+            <Input key={i} label={`${label} (${unit})`} type="number" inputMode="decimal" step={lm ? "0.001" : "0.01"} min={0} value={typed[i]}
               onChange={(e) => setTyped((t) => t.map((v, j) => (j === i ? e.target.value : v)))}
-              error={errors[`certifiedQty${i + 1}`] ?? (over[i] ? `Only ${left[i].toFixed(2)} ${unit} is left on the LPO.` : undefined)}
-              hint={`Claimed ${s.currentQty.toFixed(2)} at ${formatMoney(s.rate)} · ${left[i].toFixed(2)} left on the LPO`} />
+              error={errors[`certifiedQty${i + 1}`] ?? (over[i] ? `Only ${left[i].toFixed(places)} ${unit} is left on the LPO.` : undefined)}
+              hint={lm ? `Claimed ${s.currentQty.toFixed(places)} · ${left[i].toFixed(places)} left on the LPO · AED ${formatMoney(stages.reduce((sum, p) => sum + p.rate, 0))} per LM over ${stages.length} parts`
+                : `Claimed ${s.currentQty.toFixed(places)} at ${formatMoney(s.rate)} · ${left[i].toFixed(places)} left on the LPO`} />
           ))}
         </div>
         {capped && (
