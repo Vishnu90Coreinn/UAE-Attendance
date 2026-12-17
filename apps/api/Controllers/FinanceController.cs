@@ -3,6 +3,7 @@ using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using HrPayroll.Api.Services.Finance;
+using HrPayroll.Api.Services.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,7 @@ namespace HrPayroll.Api.Controllers;
 [ApiController]
 [ServiceFilter(typeof(LedgerSyncFilter))]
 [Route("api/finance")]
-public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat) : ControllerBase
+public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat, IPushNotifier push) : ControllerBase
 {
     private IActionResult Map<T>(FinResult<T> result) => result.Status switch
     {
@@ -69,11 +70,23 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
 
     [HttpPost("expenses/{id:int}/approve")]
     [RequirePermission(Permissions.Finance.ExpensesApprove)]
-    public async Task<IActionResult> ApproveExpense(int id, CancellationToken ct) => Map(await entries.ApproveAsync(id, ct));
+    public async Task<IActionResult> ApproveExpense(int id, CancellationToken ct)
+    {
+        var result = await entries.ApproveAsync(id, ct);
+        if (result is { Status: 200, Value: FinEntryResponse e })
+            await push.NotifyUsernameAsync(e.CreatedBy, new("Expense approved", $"{e.Party}, AED {e.Amount:N2} ({e.EntryNo})", "/my-expenses"), ct);
+        return Map(result);
+    }
 
     [HttpPost("expenses/{id:int}/reject")]
     [RequirePermission(Permissions.Finance.ExpensesApprove)]
-    public async Task<IActionResult> RejectExpense(int id, [FromBody] FinVoidRequest? request, CancellationToken ct) => Map(await entries.RejectAsync(id, request?.Reason, ct));
+    public async Task<IActionResult> RejectExpense(int id, [FromBody] FinVoidRequest? request, CancellationToken ct)
+    {
+        var result = await entries.RejectAsync(id, request?.Reason, ct);
+        if (result is { Status: 200, Value: FinEntryResponse e })
+            await push.NotifyUsernameAsync(e.CreatedBy, new("Expense rejected", $"{e.Party}, AED {e.Amount:N2} ({e.EntryNo}): {e.VoidReason?.Replace("Rejected: ", "")}", "/my-expenses"), ct);
+        return Map(result);
+    }
 
     // --- VAT ---------------------------------------------------------------------------------------------------
 

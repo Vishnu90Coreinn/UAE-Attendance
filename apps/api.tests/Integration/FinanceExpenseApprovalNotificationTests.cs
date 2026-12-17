@@ -89,4 +89,32 @@ public class FinanceExpenseApprovalNotificationTests(PushApiFixture api) : IClas
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/finance/expenses/pending-count", supervisor.Token)).Response.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/finance/expenses/pending-count", staff.Token)).Response.StatusCode);
     }
+
+    [Fact]
+    public async Task TheSubmitter_IsToldWhenTheirExpenseIsApprovedOrRejected_AndNobodyElseIs()
+    {
+        var manager = await SubscribedAsync(Roles.Manager);
+        var staff = await SubscribedAsync(Roles.Employee);
+        var other = await SubscribedAsync(Roles.Employee);
+        var account = (await TestFinance.AddAccountAsync(api.ConnectionString, opening: 5_000m)).Id;
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+            await db.FinAccounts.Where(a => a.Id == account).ExecuteUpdateAsync(s => s.SetProperty(a => a.StaffCanUse, true));
+        var staffId = (await SendAsync(HttpMethod.Get, "/api/finance/submitters", manager.Token)).Body.EnumerateArray()
+            .Single(u => u.GetProperty("username").GetString() == staff.User.Username).GetProperty("userId").GetInt32();
+        await SendAsync(HttpMethod.Put, $"/api/finance/submitters/{staffId}", manager.Token, new { canSubmit = true });
+
+        var first = (await SendAsync(HttpMethod.Post, "/api/finance/my/expenses", staff.Token, content: Form(account, 40m, "Stationery"))).Body.GetProperty("id").GetInt32();
+        var second = (await SendAsync(HttpMethod.Post, "/api/finance/my/expenses", staff.Token, content: Form(account, 60m, "Taxi"))).Body.GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/expenses/{first}/approve", manager.Token)).Response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/expenses/{second}/reject", manager.Token, new { reason = "No receipt" })).Response.StatusCode);
+
+        var told = SentTo(staff.Endpoint);
+        var approved = Assert.Single(told, m => m.Title == "Expense approved");
+        Assert.Contains("Stationery", approved.Body);
+        var rejected = Assert.Single(told, m => m.Title == "Expense rejected");
+        Assert.Contains("No receipt", rejected.Body);
+        Assert.All(told.Where(m => m.Title != "Expense waiting for approval"), m => Assert.Equal("/my-expenses", m.Url));
+        Assert.Empty(SentTo(other.Endpoint));
+    }
 }
