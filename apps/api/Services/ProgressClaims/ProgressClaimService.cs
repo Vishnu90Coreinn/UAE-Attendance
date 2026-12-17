@@ -356,26 +356,37 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
 
     /// <summary>
     /// The floors of a running-metre LPO's project that have apartments in the latest Site Progress report, each with its
-    /// apartments and metres. A floor is complete when every apartment has all its glass installed; it is claimed once an
-    /// earlier claim (not the draft being edited) or the paper claims before the app have it.
+    /// apartments and metres. A floor need not be complete to be claimed: each apartment can be claimed for the share of its
+    /// glass that is installed (metres x installed / total), less what earlier claims (not the draft being edited) already
+    /// billed. A floor claimed on paper before the app counts as fully claimed.
     /// </summary>
     private async Task<(string? Date, List<ProgressBalustradeFloor> Floors)> BalustradeFloorsAsync(int lpoId, int projectId, string floorsJson, CancellationToken ct)
     {
         var report = await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Include(r => r.Apartments)
             .Where(r => r.ProjectId == projectId).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct);
         if (report is null) return (null, []);
-        var claimed = new HashSet<string>(
+        var paper = new HashSet<string>(
             (JsonSerializer.Deserialize<List<ProgressFloorSetupDto>>(floorsJson, JsonOptions) ?? []).Where(f => f.AlignedBefore || f.InstalledBefore).Select(f => f.Floor ?? ""),
             StringComparer.OrdinalIgnoreCase);
-        claimed.UnionWith(await db.ProgressClaimLines.AsNoTracking()
-            .Where(l => l.Claim.LpoId == lpoId && l.Claim.Status != ProgressClaimStatuses.Draft).Select(l => l.Floor).Distinct().ToListAsync(ct));
+        var billed = (await db.ProgressClaimLines.AsNoTracking()
+            .Where(l => l.Claim.LpoId == lpoId && l.Claim.Status != ProgressClaimStatuses.Draft).Select(l => new { l.Floor, l.ItemCode, l.Metres }).ToListAsync(ct))
+            .GroupBy(l => (l.Floor.ToLowerInvariant(), l.ItemCode.ToLowerInvariant())).ToDictionary(g => g.Key, g => g.Sum(l => l.Metres));
         var order = report.Floors.OrderBy(f => f.SortOrder).Select(f => f.Floor).ToList();
         var floors = report.Apartments.GroupBy(a => a.Floor, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => { var i = order.FindIndex(f => string.Equals(f, g.Key, StringComparison.OrdinalIgnoreCase)); return i < 0 ? int.MaxValue : i; })
             .Select(g =>
             {
-                var apartments = g.OrderBy(a => a.SortOrder).Select(a => new ProgressBalustradeApartment(a.Apartment, a.GlassTotal, a.GlassInstalled, a.Metres)).ToList();
-                return new ProgressBalustradeFloor(g.Key, apartments.All(a => a.GlassInstalled >= a.GlassTotal), claimed.Contains(g.Key), apartments.Sum(a => a.Metres), apartments);
+                var apartments = g.OrderBy(a => a.SortOrder).Select(a =>
+                {
+                    var share = a.GlassTotal <= 0 ? 1m : Math.Min(1m, (decimal)a.GlassInstalled / a.GlassTotal);
+                    var installed = Math.Round(a.Metres * share, 3, MidpointRounding.AwayFromZero);
+                    var before = paper.Contains(g.Key) ? a.Metres : billed.GetValueOrDefault((g.Key.ToLowerInvariant(), a.Apartment.ToLowerInvariant()));
+                    return new ProgressBalustradeApartment(a.Apartment, a.GlassTotal, a.GlassInstalled, Math.Max(0m, installed - before), a.Metres, before);
+                }).ToList();
+                var total = apartments.Sum(a => a.TotalMetres);
+                var claimedMetres = apartments.Sum(a => a.ClaimedMetres);
+                var available = apartments.Sum(a => a.Metres);
+                return new ProgressBalustradeFloor(g.Key, apartments.All(a => a.GlassInstalled >= a.GlassTotal), total > 0m && claimedMetres >= total, available, apartments, total, claimedMetres);
             }).ToList();
         return (report.ReportDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), floors);
     }
@@ -521,7 +532,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
 
     /// <summary>
     /// A running-metre claim's lines: for each floor chosen, one line an apartment with its metres, copied from Site Progress.
-    /// Only a complete floor (all glass installed in every apartment) that no earlier claim has can be claimed.
+    /// A floor need not be complete: each apartment is claimed for its installed share, less what earlier claims billed.
     /// </summary>
     private async Task<List<ProgressClaimLine>> BalustradeLinesAsync(ProgressLpo lpo, List<ProgressClaimLineRequest?> requested,
         Dictionary<string, string[]> errors, CancellationToken ct)
@@ -538,14 +549,10 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
             else if (!seen.Add(name)) errors[key] = [$"{FloorName(name)} is listed twice."];
             else if (floor is null) errors[key] = [$"{FloorName(name)} has no apartments in Site Progress, so it cannot be claimed."];
             else if (floor.Claimed) errors[key] = [$"{FloorName(floor.Floor)} has already been claimed."];
-            else if (!floor.Complete)
-            {
-                var open = floor.Apartments.Count(a => a.GlassInstalled < a.GlassTotal);
-                errors[key] = [$"{FloorName(floor.Floor)} is not complete: {open} apartment{(open == 1 ? " still has" : "s still have")} glass to install. A floor is claimed only when all of it is done."];
-            }
-            else if (floor.Metres <= 0) errors[key] = [$"{FloorName(floor.Floor)} has no metres entered in Site Progress."];
+            else if (floor.TotalMetres <= 0) errors[key] = [$"{FloorName(floor.Floor)} has no metres entered in Site Progress."];
+            else if (floor.Metres <= 0) errors[key] = [$"{FloorName(floor.Floor)} has no new glass installed to claim: everything installed so far was claimed before."];
             else
-                foreach (var a in floor.Apartments)
+                foreach (var a in floor.Apartments.Where(a => a.Metres > 0m))
                     lines.Add(new ProgressClaimLine { SortOrder = lines.Count, Floor = floor.Floor, ItemCode = a.Apartment, Metres = a.Metres });
         }
         return lines;
@@ -584,16 +591,15 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         var others = await db.ProgressClaims.AsNoTracking().Include(c => c.Lines).Where(c => c.LpoId == claim.LpoId && c.Id != id).ToListAsync(ct);
         if (metres)
         {
-            // The floors must still be complete, with the apartments and metres the claim was saved with.
+            // Each line must still be within what is claimable now: glass can only have been taken back out of Site Progress, or another claim submitted, since it was saved.
             var (_, site) = await BalustradeFloorsAsync(claim.LpoId, claim.Lpo.ProjectId, claim.Lpo.FloorsJson, ct);
             var changed = claim.Lines.GroupBy(l => l.Floor, StringComparer.OrdinalIgnoreCase).Where(g =>
             {
                 var now = site.FirstOrDefault(f => string.Equals(f.Floor, g.Key, StringComparison.OrdinalIgnoreCase));
-                return now is null || !now.Complete || now.Apartments.Count != g.Count()
-                    || !now.Apartments.All(a => g.Any(l => string.Equals(l.ItemCode, a.Apartment, StringComparison.OrdinalIgnoreCase) && l.Metres == a.Metres));
+                return now is null || g.Any(l => !now.Apartments.Any(a => string.Equals(a.Apartment, l.ItemCode, StringComparison.OrdinalIgnoreCase) && l.Metres <= a.Metres));
             }).Select(g => FloorName(g.Key)).ToList();
             if (changed.Count > 0)
-                return new(409, Message: $"Site Progress has changed on {string.Join(", ", changed)} since this claim was saved (the floor is no longer complete, or its apartments or metres differ). Open the claim and save it again.");
+                return new(409, Message: $"Site Progress has changed on {string.Join(", ", changed)} since this claim was saved (less glass is installed now, or another claim has billed it). Open the claim and save it again.");
         }
         var over = metres ? [] : OverSite(claim, claim.Lines, others, floorsNow);
         if (over.Count > 0) return new(409, Message: string.Join(" ", over.Select(o => o.Text)));

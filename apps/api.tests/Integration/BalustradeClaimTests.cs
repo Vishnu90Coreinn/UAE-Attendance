@@ -102,7 +102,8 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         var floors = (await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}/floors", s.Manager))).GetProperty("balustrade").EnumerateArray().ToList();
         var f25 = floors.Single(f => f.GetProperty("floor").GetString() == "25");
         Assert.False(f25.GetProperty("complete").GetBoolean());   // the last apartment has 19 of 20 glass
-        Assert.Equal(153.048m, f25.GetProperty("metres").GetDecimal());
+        Assert.Equal(153.048m, f25.GetProperty("totalMetres").GetDecimal());
+        Assert.Equal(152.572m, f25.GetProperty("metres").GetDecimal());   // claimable now: the last apartment has 19 of 20 glass, so 9.044 of its 9.52
         Assert.Equal(10, f25.GetProperty("apartments").GetArrayLength());
 
         var noPart4Rate = await api.PostAsync("/api/progress-lpos", Lpo(s.Project, s.Client, s.Number + "-B", partRate4: null), s.Manager);
@@ -111,18 +112,19 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task AFloor_IsClaimedOnlyWhenComplete_WithAllFourPartsTogether()
+    public async Task AFloor_IsClaimedWithAllFourPartsTogether_AndAnIncompleteOneBillsOnlyWhatIsInstalled()
     {
         var s = await SetupAsync(installedOfLast: 19);
         var claim = await NewClaimAsync(s);
 
-        var notDone = await MarkAsync(s, claim, Floor("25"));
-        Assert.Equal(HttpStatusCode.BadRequest, notDone.StatusCode);
-        Assert.Contains("not complete", await notDone.Content.ReadAsStringAsync());
-        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(s, claim, Floor("26"))).StatusCode);   // 5 of 20 glass
+        // An incomplete floor can be claimed: each apartment bills its installed share.
+        var part = await Json(await MarkAsync(s, claim, Floor("25"), Floor("26")));
+        var partLines = part.GetProperty("lines").EnumerateArray().ToList();
+        Assert.Equal(11, partLines.Count);
+        Assert.Equal(152.572m + 2.38m, partLines.Sum(l => l.GetProperty("metres").GetDecimal()));   // floor 25 less 1/20 of apartment 13; floor 26 is 5 of 20 glass
         Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(s, claim, Floor("99"))).StatusCode);   // no apartments
 
-        // The last glass goes in: the floor can be claimed.
+        // The last glass goes in: the floor is claimed whole.
         Assert.Equal(HttpStatusCode.OK, (await SaveSiteAsync(s, [Flr("25"), Flr("26")], Apartments25().Concat([Apt("26", "1", 5, 9.52m)]).ToArray(), "2026-12-05")).StatusCode);
         var marked = await Json(await MarkAsync(s, claim, Floor("25")));
         var lines = marked.GetProperty("lines").EnumerateArray().ToList();
@@ -139,12 +141,45 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
 
         // What Site Progress shows after the claim was saved changes it: the claim can't be sent until it is saved again.
         Assert.Equal(HttpStatusCode.OK, (await SaveSiteAsync(s, [Flr("25"), Flr("26")],
-            Floor25.Select((a, i) => Apt("25", a.Apartment, 20, i == 1 ? 24m : a.Metres)).Concat([Apt("26", "1", 5, 9.52m)]).ToArray(), "2026-12-06")).StatusCode);
+            Floor25.Select((a, i) => Apt("25", a.Apartment, 20, i == 1 ? 20m : a.Metres)).Concat([Apt("26", "1", 5, 9.52m)]).ToArray(), "2026-12-06")).StatusCode);
         var stale = await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Contains("Site Progress has changed", await stale.Content.ReadAsStringAsync());
         var remarked = await Json(await MarkAsync(s, claim, Floor("25")));
-        Assert.Equal(16835.28m + 0.118m * 110m, remarked.GetProperty("figures").GetProperty("subTotal").GetDecimal() + 0m, 2);
+        Assert.Equal(149.166m * 110m, remarked.GetProperty("figures").GetProperty("subTotal").GetDecimal(), 2);
+    }
+
+    [Fact]
+    public async Task APartClaim_LeavesTheRestOfTheFloor_ForALaterClaim()
+    {
+        var s = await SetupAsync(installedOfLast: 10);   // the last apartment is half done
+        var first = await NewClaimAsync(s);
+        var marked = await Json(await MarkAsync(s, first, Floor("25")));
+        Assert.Equal(153.048m - 4.76m, marked.GetProperty("lines").EnumerateArray().Sum(l => l.GetProperty("metres").GetDecimal()));
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{first}/submit", new { }, s.Manager)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await CertifyAsync(s, first, 100m)).StatusCode);   // the next claim starts once this one is certified
+
+        async Task<JsonElement> Floor25State() => (await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}/floors", s.Manager)))
+            .GetProperty("balustrade").EnumerateArray().Single(f => f.GetProperty("floor").GetString() == "25");
+
+        // Nothing new is installed, so there is nothing to claim yet; the floor is not "claimed" because it is not all billed.
+        var waiting = await Floor25State();
+        Assert.Equal(0m, waiting.GetProperty("metres").GetDecimal());
+        Assert.False(waiting.GetProperty("claimed").GetBoolean());
+        var idle = await NewClaimAsync(s);
+        var nothing = await MarkAsync(s, idle, Floor("25"));
+        Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
+        Assert.Contains("no new glass", await nothing.Content.ReadAsStringAsync());
+
+        // The rest of the glass goes in: only that apartment's remaining half is claimable, and then the floor is fully claimed.
+        Assert.Equal(HttpStatusCode.OK, (await SaveSiteAsync(s, [Flr("25"), Flr("26")], Apartments25().Concat([Apt("26", "1", 5, 9.52m)]).ToArray(), "2026-12-05")).StatusCode);
+        Assert.Equal(4.76m, (await Floor25State()).GetProperty("metres").GetDecimal());
+        var rest = await Json(await MarkAsync(s, idle, Floor("25")));
+        var line = Assert.Single(rest.GetProperty("lines").EnumerateArray());
+        Assert.Equal("13", line.GetProperty("itemCode").GetString());
+        Assert.Equal(4.76m, line.GetProperty("metres").GetDecimal());
+        Assert.Equal(HttpStatusCode.OK, (await api.PostAsync($"/api/progress-claims/{idle}/submit", new { }, s.Manager)).StatusCode);
+        Assert.True((await Floor25State()).GetProperty("claimed").GetBoolean());
     }
 
     [Fact]

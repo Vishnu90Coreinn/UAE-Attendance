@@ -32,7 +32,7 @@ const FIELD =
 /**
  * Balustrade by apartment, one line a floor. Open a floor and each apartment is a card with a square for every glass panel:
  * tap a square to fill up to it. "Update glass" is the daily job; "Edit apartments" is setup (glass count, metres, add, remove).
- * A floor reads as complete when every apartment has all its glass in, which is when it can be claimed in Progress Claims.
+ * A floor reads as complete when every apartment has all its glass in. Progress Claims bills the glass installed so far, so a floor need not be complete to be claimed.
  * Edits join the report's other changes and are saved with "Save report".
  */
 export function BalustradePanel({ floors, apartments, canEdit, canSetup, lockedFloors, onChange }: BalustradePanelProps) {
@@ -56,7 +56,7 @@ export function BalustradePanel({ floors, apartments, canEdit, canSetup, lockedF
   if (apartments.length === 0 && !started) {
     return (
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="text-sm text-ink-600">Balustrade? Track its glass and running metres apartment by apartment; a floor is claimed once all its apartments are done.</p>
+        <p className="text-sm text-ink-600">Balustrade? Track its glass and running metres apartment by apartment; a floor can be claimed for the glass installed so far.</p>
         <Button variant="secondary" icon={Ruler} onClick={() => { setStarted(true); setMode("edit"); show(floors[0]); }}>Track balustrade apartments</Button>
       </Card>
     );

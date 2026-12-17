@@ -135,15 +135,16 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     public async Task<IActionResult> Cheque(int id, CancellationToken ct) => Map(await cheques.GetAsync(id, ct));
 
     [HttpPost("cheques")]
-    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    [RequirePermission(Permissions.Finance.ChequesAdd)]
     public async Task<IActionResult> CreateCheque([FromBody] FinChequeRequest? request, CancellationToken ct) => Map(await cheques.CreateAsync(request ?? new(), ct));
 
     [HttpPut("cheques/{id:int}")]
     [RequirePermission(Permissions.Finance.ChequesEdit)]
     public async Task<IActionResult> UpdateCheque(int id, [FromBody] FinChequeRequest? request, CancellationToken ct) => Map(await cheques.UpdateAsync(id, request ?? new(), ct));
 
+    // Adding a cheque attaches its photo straight after saving it, so whoever may add a cheque may add files; taking a file off is a change.
     [HttpPost("cheques/{id:int}/files")]
-    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    [RequirePermission(Permissions.Finance.ChequesAdd, Permissions.Finance.ChequesEdit)]
     [RequestSizeLimit(30_000_000)]
     public async Task<IActionResult> AddChequeFiles(int id, [FromForm] List<IFormFile>? files, CancellationToken ct) => Map(await cheques.AddFilesAsync(id, files ?? [], ct));
 

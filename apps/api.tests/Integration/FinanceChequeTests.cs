@@ -22,6 +22,49 @@ public class FinanceChequeTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private async Task<int> BankAsync() => (await TestFinance.AddAccountAsync(api.ConnectionString, opening: 30_000m)).Id;
 
+    private async Task<string> RoleUserAsync(params string[] keys)
+    {
+        var admin = (await TestWorkers.SignInAsync(api, Roles.Administrator)).Token;
+        var name = $"Role {Guid.NewGuid():N}"[..30];
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/roles", new { name, description = "", isReadOnly = false, assignableByUserManagers = false, permissions = keys }, admin)).StatusCode);
+        var username = TestUsers.UniqueName();
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/users", new { username, password = TestUsers.DefaultPassword, role = name }, admin)).StatusCode);
+        return await TestUsers.LoginAsync(api.Client, username);
+    }
+
+    [Fact]
+    public async Task AddingAndChangingACheque_AreSeparateRights()
+    {
+        var manager = await ManagerAsync();
+        var account = await BankAsync();
+        var adder = await RoleUserAsync("finance.cheques.view", "finance.cheques.add");
+        var changer = await RoleUserAsync("finance.cheques.view", "finance.cheques.edit");
+
+        // Adding does not allow changing, and changing does not allow adding.
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Post, "/api/finance/cheques", changer, JsonContent.Create(new
+        {
+            direction = "Issued", serial = "SPLIT-0", amount = 50m, partyName = "Someone", issueDate = D(TestFinance.Today.AddDays(-10)), dueDate = D(TestFinance.Today), accountId = account,
+        })))).StatusCode);
+        var created = await IssueAsync(adder, account, "SPLIT-1", 100m);
+        Assert.Equal(HttpStatusCode.Created, created.Response.StatusCode);
+        var id = created.Body.GetProperty("id").GetInt32();
+        var change = new { direction = "Issued", serial = "SPLIT-1", amount = 120m, partyName = "Someone", issueDate = D(TestFinance.Today.AddDays(-10)), dueDate = D(TestFinance.Today.AddDays(3)), accountId = account };
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Put, $"/api/finance/cheques/{id}", adder, JsonContent.Create(change)))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.SendAsync(Req(HttpMethod.Put, $"/api/finance/cheques/{id}", changer, JsonContent.Create(change)))).StatusCode);
+
+        // Whoever adds a cheque can attach its photo; taking a file off is a change.
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"u8.ToArray());
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "files", "cheque.pdf");
+        var uploaded = await api.Client.SendAsync(Req(HttpMethod.Post, $"/api/finance/cheques/{id}/files", adder, form));
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        var fileId = (await TestWorkers.ReadJsonAsync(uploaded)).GetProperty("files")[0].GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Delete, $"/api/finance/cheques/{id}/files/{fileId}", adder))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await api.Client.SendAsync(Req(HttpMethod.Delete, $"/api/finance/cheques/{id}/files/{fileId}", changer))).StatusCode);
+        _ = manager;
+    }
+
     [Fact]
     public async Task List_PagesKeepFilteredCommitmentsAndOverdueCount()
     {
