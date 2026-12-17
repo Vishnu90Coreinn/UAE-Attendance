@@ -144,7 +144,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
     else addFloors([floor]);
   };
   const chooseReady = () => {
-    const ready = (floorsInfo?.balustrade ?? []).filter((f) => f.complete && !f.claimed && f.metres > 0).map((f) => f.floor);
+    const ready = (floorsInfo?.balustrade ?? []).filter((f) => !f.claimed && f.metres > 0).map((f) => f.floor);
     addFloors(ready.filter((f) => !floors.some((x) => x.toLowerCase() === f.toLowerCase())));
   };
   const addFloors = (names: string[]) => {
@@ -262,7 +262,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
               <h3 className="font-display text-base font-semibold text-ink-900">{lm ? "Floors to claim" : "BOQ marks"}</h3>
               <p className="text-sm text-ink-600">
                 {lm
-                  ? editable ? "Tick the floors that are complete. All four parts are claimed on them together." : "The floors claimed, with their apartments and metres."
+                  ? editable ? "Tick the floors to claim. A floor that is not finished bills only the glass installed so far. All four parts are claimed together." : "The floors claimed, with their apartments and metres."
                   : editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
               </p>
             </div>

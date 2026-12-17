@@ -103,16 +103,25 @@ export interface BalustradeApartment {
   apartment: string;
   glassTotal: number;
   glassInstalled: number;
+  /** What can be claimed now: the installed share of the apartment, less what earlier claims billed. */
   metres: number;
+  /** The apartment's full metres, and how many earlier claims billed. */
+  totalMetres?: number;
+  claimedMetres?: number;
 }
 
-/** A floor with apartments in Site Progress. Complete when all glass is installed; claimed when an earlier claim has it. */
+/**
+ * A floor with apartments in Site Progress. It need not be complete to be claimed: `metres` is what can be claimed now (the glass
+ * installed so far, less what earlier claims billed). `claimed` means nothing is left to bill.
+ */
 export interface BalustradeFloor {
   floor: string;
   complete: boolean;
   claimed: boolean;
   metres: number;
   apartments: BalustradeApartment[];
+  totalMetres?: number;
+  claimedMetres?: number;
 }
 
 export interface FloorsInfo {

@@ -166,6 +166,7 @@ public static class Permissions
         public const string PettyCashView = "finance.pettyCash.view";
         public const string PettyCashManage = "finance.pettyCash.manage";
         public const string ChequesView = "finance.cheques.view";
+        public const string ChequesAdd = "finance.cheques.add";
         public const string ChequesEdit = "finance.cheques.edit";
         public const string ChequesStatus = "finance.cheques.status";
         public const string VouchersView = "finance.vouchers.view";
@@ -321,7 +322,8 @@ public static class Permissions
         new(Finance.PettyCashView, "Finance: Petty Cash", "See petty cash"),
         new(Finance.PettyCashManage, "Finance: Petty Cash", "Give or take back petty cash"),
         new(Finance.ChequesView, "Finance: Cheques", "See cheques"),
-        new(Finance.ChequesEdit, "Finance: Cheques", "Add or change cheques"),
+        new(Finance.ChequesAdd, "Finance: Cheques", "Add cheques"),
+        new(Finance.ChequesEdit, "Finance: Cheques", "Change cheques and their files"),
         new(Finance.ChequesStatus, "Finance: Cheques", "Mark cheques cleared, bounced or cancelled"),
         new(Finance.VouchersView, "Finance: Vouchers", "See and download vouchers"),
         new(Finance.VouchersEdit, "Finance: Vouchers", "Change vouchers"),

@@ -7,7 +7,7 @@ import { metresText } from "./metreMath";
 interface FloorPickerProps {
   /** The LPO's Site Progress project, named in the empty state. */
   projectName?: string;
-  /** Floors with apartments in Site Progress, with whether each is complete or already claimed. */
+  /** Floors with apartments in Site Progress, with what can be claimed on each now. */
   floors: BalustradeFloor[];
   /** The floors on this claim. */
   chosen: string[];
@@ -21,9 +21,9 @@ interface FloorPickerProps {
 const floorName = (floor: string) => (/^\d+[a-z]?$/i.test(floor.trim()) ? `Floor ${floor.trim()}` : floor);
 
 /**
- * The floors of a balustrade LPO. Apartments, glass and metres come from Site Progress; a floor can be put on the claim only
- * once every apartment has all its glass installed, and all four parts are claimed on it together. A floor that is not
- * complete says what is missing, so nobody has to guess why it can't be ticked.
+ * The floors of a balustrade LPO. Apartments, glass and metres come from Site Progress. A floor need not be finished to be
+ * claimed: it bills the glass installed so far, less what earlier claims billed, and all four parts are claimed together.
+ * A floor with nothing new to bill says why, so nobody has to guess why it can't be ticked.
  */
 export function FloorPicker({ projectName, floors, chosen, editable, claimedApartments, onToggle, onChooseReady }: FloorPickerProps) {
   const on = new Set(chosen.map((f) => f.toLowerCase()));
@@ -32,11 +32,11 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
     ...floors.map((f) => ({ ...f, apartments: on.has(f.floor.toLowerCase()) && claimedApartments[f.floor] ? claimedApartments[f.floor] : f.apartments })),
     ...chosen.filter((c) => !floors.some((f) => f.floor.toLowerCase() === c.toLowerCase())).map((c) => {
       const apartments = claimedApartments[c] ?? [];
-      return { floor: c, complete: true, claimed: false, metres: apartments.reduce((s, a) => s + a.metres, 0), apartments };
+      return { floor: c, complete: true, claimed: false, metres: apartments.reduce((s, a) => s + a.metres, 0), apartments, totalMetres: undefined, claimedMetres: undefined };
     }),
   ];
   const visible = editable ? rows : rows.filter((r) => on.has(r.floor.toLowerCase()));
-  const ready = floors.filter((f) => f.complete && !f.claimed && f.metres > 0 && !on.has(f.floor.toLowerCase()));
+  const ready = floors.filter((f) => !f.claimed && f.metres > 0 && !on.has(f.floor.toLowerCase()));
 
   if (visible.length === 0) {
     return (
@@ -45,7 +45,7 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
         {editable ? (
           <>
             <p>{projectName ? `No floor of ${projectName} has apartments in Site Progress yet.` : "No floor has apartments in Site Progress yet."}</p>
-            <p className="mt-1">Add the apartments there first, then come back to claim the complete floors.</p>
+            <p className="mt-1">Add the apartments there first, then come back to claim the floors.</p>
             <Link to="/progress" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 font-medium text-brand-700 hover:bg-ink-50">Open Site Progress</Link>
           </>
         ) : "No floors were chosen on this claim."}
@@ -59,8 +59,8 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
           <p className="text-sm text-ink-600">
             {ready.length > 0
-              ? `${ready.length} complete floor${ready.length === 1 ? " is" : "s are"} ready to claim.`
-              : chosen.length > 0 ? "Every complete floor is on this claim." : "No complete floor is waiting to be claimed."}
+              ? `${ready.length} floor${ready.length === 1 ? " has" : "s have"} glass installed that is not claimed yet.`
+              : chosen.length > 0 ? "Every floor with unclaimed glass is on this claim." : "No floor has unclaimed glass right now."}
           </p>
           <button type="button" disabled={ready.length === 0} onClick={onChooseReady}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink-800 hover:bg-ink-50 disabled:opacity-50">
@@ -72,14 +72,15 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
         {visible.map((f) => {
           const checked = on.has(f.floor.toLowerCase());
           const open = f.apartments.filter((a) => a.glassInstalled < a.glassTotal).length;
-          const blocked = !checked && (f.claimed || !f.complete || f.metres <= 0);
+          const blocked = !checked && (f.claimed || f.metres <= 0);
+          const part = !f.complete && f.metres > 0;
           const id = `claim-floor-${f.floor}`.replace(/\s+/g, "-");
           const why = f.claimed
             ? "Claimed before"
             : f.metres <= 0
-              ? "No metres entered"
-              : !f.complete
-                ? `${open} of ${f.apartments.length} apartment${f.apartments.length === 1 ? "" : "s"} still to finish`
+              ? (f.totalMetres ?? 1) <= 0 ? "No metres entered" : "No new glass installed to claim"
+              : part
+                ? `Part claim: ${open} of ${f.apartments.length} apartment${f.apartments.length === 1 ? "" : "s"} still to finish`
                 : null;
           return (
             <li key={f.floor} className={cx(blocked && "bg-ink-50/50")}>
@@ -96,6 +97,7 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
                 )}
                 <span className="ml-auto text-sm tabular-nums text-ink-700">
                   {f.apartments.length} apartment{f.apartments.length === 1 ? "" : "s"} · <span className="font-semibold text-ink-900">{metresText(f.metres)} LM</span>
+                  {f.totalMetres != null && f.totalMetres > f.metres && <span className="text-ink-500"> of {metresText(f.totalMetres)}</span>}
                 </span>
               </label>
               <details className="px-4 pb-3 pl-[3.25rem]">
@@ -103,7 +105,7 @@ export function FloorPicker({ projectName, floors, chosen, editable, claimedApar
                 <table className="mt-2 w-full max-w-lg text-sm">
                   <thead>
                     <tr className="text-left text-xs uppercase tracking-wide text-ink-500">
-                      <th className="py-1 pr-3 font-semibold">Apt</th><th className="py-1 pr-3 text-right font-semibold">Glass</th><th className="py-1 text-right font-semibold">Metres (LM)</th>
+                      <th className="py-1 pr-3 font-semibold">Apt</th><th className="py-1 pr-3 text-right font-semibold">Glass</th><th className="py-1 text-right font-semibold">To claim (LM)</th>
                     </tr>
                   </thead>
                   <tbody>

@@ -41,13 +41,15 @@ public sealed record ProgressLpoResponse(
 public sealed record ProgressFloorOption(string Floor, string WirStatus, int Frames, int Shutters);
 
 /// <summary>An apartment of a floor in Site Progress: its glass and the running metres its balustrade is priced on.</summary>
-public sealed record ProgressBalustradeApartment(string Apartment, int GlassTotal, int GlassInstalled, decimal Metres);
+/// <summary>Metres is what can be claimed now: the installed share of the apartment, less what earlier claims already billed.</summary>
+public sealed record ProgressBalustradeApartment(string Apartment, int GlassTotal, int GlassInstalled, decimal Metres, decimal TotalMetres = 0m, decimal ClaimedMetres = 0m);
 
 /// <summary>
 /// A floor that has apartments in Site Progress. <c>Complete</c> means every apartment has all its glass installed, which is
 /// when the floor can be claimed; <c>Claimed</c> means an earlier claim (or the paper claims before the app) already has it.
 /// </summary>
-public sealed record ProgressBalustradeFloor(string Floor, bool Complete, bool Claimed, decimal Metres, IReadOnlyList<ProgressBalustradeApartment> Apartments);
+/// <summary>Metres is what can be claimed now. A floor need not be complete: the installed part can be claimed and the rest later. Claimed means nothing is left to claim.</summary>
+public sealed record ProgressBalustradeFloor(string Floor, bool Complete, bool Claimed, decimal Metres, IReadOnlyList<ProgressBalustradeApartment> Apartments, decimal TotalMetres = 0m, decimal ClaimedMetres = 0m);
 
 public sealed record ProgressFloorsResponse(string? ReportDate, IReadOnlyList<ProgressFloorOption> Approved, IReadOnlyList<string> NotApproved,
     IReadOnlyList<ProgressBalustradeFloor>? Balustrade = null);

@@ -42,6 +42,7 @@ function ChequeTools({ cheque: c, canEdit, canMove, onDetails, onStatus }: { che
 /** Cheque commitments and collections, with status transitions supplied by the server. */
 export function ChequesPage() {
   const { user } = useAuth();
+  const canAdd = can(user, "finance.cheques.add");
   const canEdit = can(user, "finance.cheques.edit");
   const canMove = can(user, "finance.cheques.status");
   const navigate = useNavigate();
@@ -81,13 +82,13 @@ export function ChequesPage() {
     try {
       const [list, accounts] = await Promise.all([
         listFinCheques(filter),
-        canEdit ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
+        canAdd || canEdit ? listFinAccounts() : Promise.resolve([] as FinAccount[]),
       ]);
       if (request === latest.current) setLoad({ status: "ready", filter, list, accounts });
     } catch (error) {
       if (request === latest.current) setLoad({ status: "error", message: failure(error) });
     }
-  }, [canEdit, filter]);
+  }, [canAdd, canEdit, filter]);
   useEffect(() => {
     void refresh();
     return () => { latest.current++; };
@@ -118,9 +119,9 @@ export function ChequesPage() {
     <section className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="font-display text-2xl font-bold tracking-tight text-ink-900">Cheques</h2><p className="mt-1 text-sm text-ink-600">Track issued and received cheques, due dates and clearing.</p></div>
-        {canEdit && <Button icon={Plus} disabled={!ready || !hasBank} onClick={() => setEditing("new")}>Add cheque</Button>}
+        {canAdd && <Button icon={Plus} disabled={!ready || !hasBank} onClick={() => setEditing("new")}>Add cheque</Button>}
       </header>
-      {canEdit && ready && !hasBank && <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Add an active bank account before recording a cheque. <Link to="/finance/accounts" className="font-medium underline">Open Accounts</Link></p>}
+      {canAdd && ready && !hasBank && <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Add an active bank account before recording a cheque. <Link to="/finance/accounts" className="font-medium underline">Open Accounts</Link></p>}
 
       <section aria-label="Cheque summary" className="@container rounded-xl border border-line bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs text-ink-500"><span>{from || to ? `Cheque dates: ${from ? formatDay(from) : "Any"} – ${to ? formatDay(to) : "Any"}` : "All cheque dates"} · {chips.length ? "Filters applied" : "Current view"}</span><span>Open amounts are commitments, not balances</span></div>
@@ -146,7 +147,7 @@ export function ChequesPage() {
         {chips.length > 0 && <div aria-label="Applied filters" className="flex flex-wrap gap-2">{chips.map(c => <button key={c.label} type="button" onClick={c.clear} aria-label={`Remove ${c.label} filter`} className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-ink-50 px-3 text-xs text-ink-700"><span className="truncate">{c.label}</span><X aria-hidden="true" size={12} className="shrink-0" /></button>)}<Button size="sm" variant="ghost" onClick={clearFilters}>Clear filters</Button></div>}
       </div>
 
-      {load.status === "error" ? <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} /> : !ready ? <LoadingState label="Loading cheques..." /> : ready.list.items.length === 0 ? <Card><EmptyState icon={FileCheck2} title={chips.length ? "No cheques match" : view === "open" ? "No open cheques" : "No cheques yet"} description={chips.length ? "Try another view or clear the filters." : "Record issued and received cheques to track their due dates and clearing."} action={canEdit && hasBank && !chips.length ? <Button icon={Plus} onClick={() => setEditing("new")}>Add a cheque</Button> : undefined} /></Card> : desktop ? (
+      {load.status === "error" ? <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} /> : !ready ? <LoadingState label="Loading cheques..." /> : ready.list.items.length === 0 ? <Card><EmptyState icon={FileCheck2} title={chips.length ? "No cheques match" : view === "open" ? "No open cheques" : "No cheques yet"} description={chips.length ? "Try another view or clear the filters." : "Record issued and received cheques to track their due dates and clearing."} action={canAdd && hasBank && !chips.length ? <Button icon={Plus} onClick={() => setEditing("new")}>Add a cheque</Button> : undefined} /></Card> : desktop ? (
         <Card><TableScroll><Table className="[&_tbody_td]:py-2.5 [&_tbody_td]:align-middle"><THead><tr><Th>Cheque date</Th><Th>Cheque / party</Th><Th>Account</Th><Th align="right">Amount</Th><Th>Status</Th><Th align="right">Actions</Th></tr></THead><tbody>
           {ready.list.items.map(c => <TRow key={c.id}><Td className="min-w-32"><ChequeDue cheque={c} /></Td><Td className="min-w-48 max-w-xs">{party(c)}<p className="text-xs text-ink-500"><span className="font-mono">#{c.serial}</span> · {c.direction}</p>{c.entryNo && <p className="mt-1 font-mono text-xs text-ink-500">{c.entryNo}</p>}</Td><Td className="max-w-48 text-[13px]">{c.accountName}</Td><Td numeric>{amount(c)}</Td><Td><StatusBadge tone={CHEQUE_TONES[c.status]} variant="soft">{c.status}</StatusBadge></Td><Td>{tools(c)}</Td></TRow>)}
         </tbody></Table></TableScroll></Card>
