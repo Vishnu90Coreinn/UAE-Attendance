@@ -435,6 +435,21 @@ public sealed class FinBillAttachmentConfiguration : IEntityTypeConfiguration<Fi
     }
 }
 
+public sealed class FinChequeAttachmentConfiguration : IEntityTypeConfiguration<FinChequeAttachment>
+{
+    public void Configure(EntityTypeBuilder<FinChequeAttachment> builder)
+    {
+        builder.Property(a => a.FileName).HasMaxLength(120).IsRequired();
+        builder.Property(a => a.ContentType).HasMaxLength(40).IsRequired();
+        builder.Property(a => a.StoredName).HasMaxLength(80).IsRequired();
+        builder.Property(a => a.Sha256).HasMaxLength(64).IsRequired();
+        builder.Property(a => a.UploadedBy).HasMaxLength(50).IsRequired();
+        builder.Property(a => a.UploadedUtc).HasColumnType("datetime2");
+        builder.HasOne(a => a.Cheque).WithMany().HasForeignKey(a => a.ChequeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => a.ChequeId);
+    }
+}
+
 public sealed class FinVoucherConfiguration : IEntityTypeConfiguration<FinVoucher>
 {
     public void Configure(EntityTypeBuilder<FinVoucher> builder)

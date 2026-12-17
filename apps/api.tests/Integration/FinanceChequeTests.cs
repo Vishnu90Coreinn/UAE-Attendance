@@ -203,4 +203,79 @@ public class FinanceChequeTests(ApiFixture api) : IClassFixture<ApiFixture>
         var supervisor = (await TestWorkers.SignInAsync(api, Roles.Supervisor)).Token;
         Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Get, "/api/finance/cheques", supervisor))).StatusCode);
     }
+
+    private static readonly byte[] ChequePdf = "%PDF-1.4 cheque copy"u8.ToArray();
+    // The first bytes of a JPEG and a PNG: enough for the file to be recognised by its content.
+    private static readonly byte[] ChequeJpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01];
+    private static readonly byte[] ChequePng = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D];
+
+    private async Task<(HttpStatusCode Status, JsonElement Body)> UploadAsync(string token, int cheque, params (string Name, byte[] Bytes)[] files)
+    {
+        var content = new MultipartFormDataContent();
+        foreach (var (name, bytes) in files) content.Add(new ByteArrayContent(bytes), "files", name);
+        var response = await api.Client.SendAsync(Req(HttpMethod.Post, $"/api/finance/cheques/{cheque}/files", token, content));
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement);
+    }
+
+    [Fact]
+    public async Task ThePhotoOrPdfOfACheque_CanBeKept_ListedWithIt_ReadBack_AndRemoved()
+    {
+        var token = await ManagerAsync();
+        var account = await BankAsync();
+        var cheque = (await IssueAsync(token, account, "FILE-1", 500m)).Body.GetProperty("id").GetInt32();
+        Assert.Equal(0, (await TestWorkers.ReadJsonAsync(await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques/{cheque}", token)))).GetProperty("files").GetArrayLength());
+
+        var added = await UploadAsync(token, cheque, ("front.jpg", ChequeJpeg), ("scan.pdf", ChequePdf));
+        Assert.Equal(HttpStatusCode.OK, added.Status);
+        var files = added.Body.GetProperty("files").EnumerateArray().ToList();
+        Assert.Equal(["front.jpg", "scan.pdf"], files.Select(f => f.GetProperty("fileName").GetString()));
+        Assert.Equal(["image/jpeg", "application/pdf"], files.Select(f => f.GetProperty("contentType").GetString()));
+
+        // The register lists the files with each cheque, so the screen needs no second call.
+        var list = await TestWorkers.ReadJsonAsync(await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques?accountId={account}", token)));
+        Assert.Equal(2, list.GetProperty("items")[0].GetProperty("files").GetArrayLength());
+
+        var fileId = files[1].GetProperty("id").GetInt32();
+        var download = await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques/files/{fileId}", token));
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(ChequePdf, await download.Content.ReadAsByteArrayAsync());
+
+        var removed = await TestWorkers.ReadJsonAsync(await api.Client.SendAsync(Req(HttpMethod.Delete, $"/api/finance/cheques/{cheque}/files/{fileId}", token)));
+        Assert.Equal(1, removed.GetProperty("files").GetArrayLength());
+        Assert.Equal(HttpStatusCode.NotFound, (await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques/files/{fileId}", token))).StatusCode);
+    }
+
+    [Fact]
+    public async Task AChequeFile_IsJudgedByItsBytes_LimitedInNumber_AndNotKeptOnACancelledCheque()
+    {
+        var token = await ManagerAsync();
+        var account = await BankAsync();
+        var cheque = (await IssueAsync(token, account, "FILE-2", 500m)).Body.GetProperty("id").GetInt32();
+
+        var script = await UploadAsync(token, cheque, ("cheque.jpg", "<script>alert(1)</script>"u8.ToArray()));
+        Assert.Equal(HttpStatusCode.BadRequest, script.Status);                       // not a picture, whatever it is called
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(token, cheque)).Status);   // nothing chosen
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(token, cheque, ("big.png", [.. ChequePng, .. new byte[6 * 1024 * 1024]]))).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await UploadAsync(token, cheque, [.. Enumerable.Range(0, 6).Select(i => ($"f{i}.pdf", ChequePdf))])).Status);
+        Assert.Equal(HttpStatusCode.OK, (await UploadAsync(token, cheque, ("ok.png", ChequePng))).Status);
+
+        var (_, cancelled) = await PostAsync(token, $"/api/finance/cheques/{cheque}/status", new { status = "Cancelled", date = D(TestFinance.Today), note = "Written twice" });
+        Assert.Equal("Cancelled", cancelled.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await UploadAsync(token, cheque, ("late.pdf", ChequePdf))).Status);
+    }
+
+    [Fact]
+    public async Task ChequeFiles_FollowTheChequePermissions()
+    {
+        var token = await ManagerAsync();
+        var account = await BankAsync();
+        var cheque = (await IssueAsync(token, account, "FILE-3", 500m)).Body.GetProperty("id").GetInt32();
+        var fileId = (await UploadAsync(token, cheque, ("front.jpg", ChequeJpeg))).Body.GetProperty("files")[0].GetProperty("id").GetInt32();
+
+        var supervisor = (await TestWorkers.SignInAsync(api, Roles.Supervisor)).Token;   // no finance access at all
+        Assert.Equal(HttpStatusCode.Forbidden, (await UploadAsync(supervisor, cheque, ("x.jpg", ChequeJpeg))).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Get, $"/api/finance/cheques/files/{fileId}", supervisor))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.Client.SendAsync(Req(HttpMethod.Delete, $"/api/finance/cheques/{cheque}/files/{fileId}", supervisor))).StatusCode);
+    }
 }

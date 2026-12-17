@@ -124,6 +124,26 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.ChequesEdit)]
     public async Task<IActionResult> UpdateCheque(int id, [FromBody] FinChequeRequest? request, CancellationToken ct) => Map(await cheques.UpdateAsync(id, request ?? new(), ct));
 
+    [HttpPost("cheques/{id:int}/files")]
+    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    [RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> AddChequeFiles(int id, [FromForm] List<IFormFile>? files, CancellationToken ct) => Map(await cheques.AddFilesAsync(id, files ?? [], ct));
+
+    [HttpDelete("cheques/{id:int}/files/{fileId:int}")]
+    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    public async Task<IActionResult> RemoveChequeFile(int id, int fileId, CancellationToken ct) => Map(await cheques.RemoveFileAsync(id, fileId, ct));
+
+    [HttpGet("cheques/files/{fileId:int}")]
+    [RequirePermission(Permissions.Finance.ChequesView)]
+    public async Task<IActionResult> ChequeFile(int fileId, CancellationToken ct)
+    {
+        var found = await cheques.OpenFileAsync(fileId, ct);
+        if (found is null) return Problem(statusCode: 404, title: "The file was not found.");
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentDisposition = $"inline; filename=\"cheque{System.IO.Path.GetExtension(found.Value.File.StoredName)}\"";
+        return File(found.Value.Content, found.Value.File.ContentType);
+    }
+
     [HttpPost("cheques/{id:int}/status")]
     [RequirePermission(Permissions.Finance.ChequesStatus)]
     public async Task<IActionResult> ChequeStatus(int id, [FromBody] FinChequeStatusRequest? request, CancellationToken ct) => Map(await cheques.ChangeStatusAsync(id, request ?? new(), ct));
