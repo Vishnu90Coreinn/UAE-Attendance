@@ -15,6 +15,9 @@ public sealed record FinYearApprovalResponse(
 public sealed class FinYearApproveRequest
 {
     public string? Password { get; set; }
+
+    /// <summary>The partner's drawn signature as a PNG, base64 (a data URL is accepted). Required to approve in the app.</summary>
+    public string? Signature { get; set; }
 }
 
 public sealed class FinYearPaperForm

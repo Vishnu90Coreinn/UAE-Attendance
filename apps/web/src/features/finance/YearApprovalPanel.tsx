@@ -6,6 +6,7 @@ import {
   type FinYearApproval, type FinYearApprovalPartner,
 } from "../../api/finance";
 import { Dialog } from "../../components/Dialog";
+import { SignaturePad } from "../../components/SignaturePad";
 import { TextField } from "../../components/TextField";
 import { Button, cx, notify } from "../../ui";
 import { formatMoney } from "./financeFormat";
@@ -183,6 +184,8 @@ export function YearApprovalPanel({ year, canManage, mayApprove = true, onChange
 function ApproveDialog({ data, onClose, onApproved }: { data: FinYearApproval; onClose: () => void; onApproved: (next: FinYearApproval) => void }) {
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [signature, setSignature] = useState<string | null>(null);
+  const [signError, setSignError] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>();
   const [pending, setPending] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
@@ -190,13 +193,15 @@ function ApproveDialog({ data, onClose, onApproved }: { data: FinYearApproval; o
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!agreed) return setError("Tick the box to confirm.");
+    if (!signature) return setSignError("Sign in the box to approve.");
     if (!password) return setError("Enter your password to approve.");
     setPending(true);
     setError(undefined);
     try {
-      onApproved(await approveFinYear(data.year, password));
+      onApproved(await approveFinYear(data.year, password, signature));
     } catch (e) {
-      setError(e instanceof ApiError && e.fieldErrors?.password ? e.fieldErrors.password.join(" ") : failure(e));
+      if (e instanceof ApiError && e.fieldErrors?.signature) setSignError(e.fieldErrors.signature.join(" "));
+      else setError(e instanceof ApiError && e.fieldErrors?.password ? e.fieldErrors.password.join(" ") : failure(e));
     } finally {
       setPending(false);
     }
@@ -215,6 +220,12 @@ function ApproveDialog({ data, onClose, onApproved }: { data: FinYearApproval; o
           <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>{CONFIRMATION}</span>
         </label>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink-900">Your signature</p>
+          <SignaturePad label="Signature box: draw your signature with a finger, pen or mouse" invalid={!!signError && !signature} disabled={pending}
+            onChange={(png) => { setSignature(png); if (png) setSignError(null); }} />
+          {signError ? <p role="alert" className="mt-1 text-sm text-red-700">{signError}</p> : <p className="mt-1 text-xs text-ink-600">It is printed beside your name on the agreement.</p>}
+        </div>
         <TextField label="Your password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} inputRef={ref} autoComplete="current-password" error={error} />
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>

@@ -43,6 +43,9 @@ public sealed class FinPartner
 
     /// <summary>The login this partner approves the year-end with. Without one, a Manager records the partner's approval from the signed paper.</summary>
     public int? UserId { get; set; }
+
+    /// <summary>Emirates ID or passport number, printed beside the partner's signature on the year-end agreement.</summary>
+    public string? IdNumber { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
     public DateTime CreatedUtc { get; set; }
@@ -102,6 +105,9 @@ public sealed class FinYearApproval
     public string? FileName { get; set; }
     public string? ContentType { get; set; }
     public string? StoredName { get; set; }
+
+    /// <summary>The partner's drawn signature (PNG), given when they approved in the app. Paper approvals have none: it is signed in ink.</summary>
+    public byte[]? Signature { get; set; }
 }
 
 public static class FinStatuses

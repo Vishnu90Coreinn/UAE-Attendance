@@ -7,7 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace HrPayroll.Api.Services.Finance;
 
 /// <summary>What the agreement PDF prints: the year, its figures and where each partner stands.</summary>
-public sealed record FinYearAgreement(int Year, DateOnly ClosingDate, DateOnly IssuedOn, string CompanyName, decimal? Revenue, decimal? Expenses, string State, DateTime? RequestedUtc, IReadOnlyList<FinYearApprovalPartner> Partners);
+public sealed record FinYearAgreement(int Year, DateOnly ClosingDate, DateOnly IssuedOn, string CompanyName, decimal? Revenue, decimal? Expenses, string State, DateTime? RequestedUtc, IReadOnlyList<FinYearApprovalPartner> Partners,
+    string TradeLicense = "", IReadOnlyDictionary<int, string>? PartnerIds = null,
+    string SignerName = "", string SignerTitle = "", byte[]? Seal = null, byte[]? Signature = null,
+    IReadOnlyDictionary<int, byte[]>? PartnerSignatures = null);
 
 /// <summary>
 /// The partners approve a finished year before it can be closed. A Manager sends the year for approval; each partner approves it with
@@ -87,10 +90,30 @@ public sealed class FinanceYearApprovalService(
         return FinResult<FinYearApprovalResponse>.Ok(await BuildAsync(year, ct));
     }
 
-    /// <summary>The signed-in partner approves the year, confirming with their own password.</summary>
-    public async Task<FinResult<FinYearApprovalResponse>> ApproveAsync(int year, string? password, CancellationToken ct)
+    private const int MaxSignatureBytes = 200_000;
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>The drawn signature must be a PNG of reasonable size, sent as base64 (with or without the data-URL prefix).</summary>
+    private static bool TryReadSignature(string? text, out byte[] png, out string error)
+    {
+        png = [];
+        error = "Sign in the box to approve.";
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var raw = text.Trim();
+        var comma = raw.IndexOf(',');
+        if (raw.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && comma > 0) raw = raw[(comma + 1)..];
+        try { png = Convert.FromBase64String(raw); }
+        catch (FormatException) { error = "The signature could not be read. Sign again."; return false; }
+        if (png.Length > MaxSignatureBytes) { error = "The signature is too large. Sign again, smaller."; return false; }
+        if (png.Length < PngHeader.Length || !png.AsSpan(0, PngHeader.Length).SequenceEqual(PngHeader)) { error = "The signature could not be read. Sign again."; return false; }
+        return true;
+    }
+
+    /// <summary>The signed-in partner approves the year, confirming with their own password and signing on screen.</summary>
+    public async Task<FinResult<FinYearApprovalResponse>> ApproveAsync(int year, string? password, string? signature, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(password)) return FinResult<FinYearApprovalResponse>.Invalid("password", "Enter your password to approve.");
+        if (!TryReadSignature(signature, out var drawn, out var signatureError)) return FinResult<FinYearApprovalResponse>.Invalid("signature", signatureError);
         var uid = FinanceRules.UserId(http);
         var user = uid is { } id ? await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct) : null;
         if (user is null) return new FinResult<FinYearApprovalResponse>(403, Title: "Sign in to approve.");
@@ -109,7 +132,7 @@ public sealed class FinanceYearApprovalService(
 
         request.Approvals.Add(new FinYearApproval
         {
-            PartnerId = partner.Id, PartnerName = partner.Name, Method = FinYearApprovalMethods.App, ApprovedUtc = DateTime.UtcNow, RecordedBy = user.Username,
+            PartnerId = partner.Id, PartnerName = partner.Name, Method = FinYearApprovalMethods.App, ApprovedUtc = DateTime.UtcNow, RecordedBy = user.Username, Signature = drawn,
         });
         audit.Write("FinYearApproved", entityType: nameof(FinYearApprovalRequest), entityId: year.ToString(), details: new { year, partner = partner.Name, method = "App" });
         await db.SaveChangesAsync(ct);
@@ -183,7 +206,13 @@ public sealed class FinanceYearApprovalService(
         var state = await GetAsync(year, ct);
         if (state.Value is not { } s) return new FinResult<FinYearAgreement>(state.Status, Title: state.Title, Errors: state.Errors);
         if (!s.Required) return FinResult<FinYearAgreement>.Conflict("There are no active partners, so there is no agreement to print.");
-        var company = await db.DocumentSettings.AsNoTracking().Where(d => d.Id == DocumentSettings.SingletonId).Select(d => d.CompanyName).SingleOrDefaultAsync(ct) ?? "";
-        return FinResult<FinYearAgreement>.Ok(new FinYearAgreement(year, new DateOnly(year, 12, 31), FinanceRules.Today(time), company, s.Revenue, s.Expenses, s.State, s.RequestedUtc, s.Partners));
+        var company = await db.DocumentSettings.AsNoTracking().Where(d => d.Id == DocumentSettings.SingletonId).Select(d => new { d.CompanyName, d.TradeLicense, d.SignerName, d.SignerTitle, d.Seal, d.Signature }).SingleOrDefaultAsync(ct);
+        var ids = await db.FinPartners.AsNoTracking().Where(p => p.IdNumber != null).ToDictionaryAsync(p => p.Id, p => p.IdNumber!, ct);
+        var open = await OpenRequestAsync(year, ct);
+        var drawn = s.State is "Waiting" or "Approved" && open is not null
+            ? open.Approvals.Where(a => a.Signature is { Length: > 0 }).ToDictionary(a => a.PartnerId, a => a.Signature!)
+            : [];
+        return FinResult<FinYearAgreement>.Ok(new FinYearAgreement(year, new DateOnly(year, 12, 31), FinanceRules.Today(time), company?.CompanyName ?? "", s.Revenue, s.Expenses, s.State, s.RequestedUtc, s.Partners,
+            company?.TradeLicense ?? "", ids, company?.SignerName ?? "", company?.SignerTitle ?? "", company?.Seal, company?.Signature, drawn));
     }
 }

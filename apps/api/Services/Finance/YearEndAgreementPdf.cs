@@ -1,5 +1,6 @@
 using System.Globalization;
 using HrPayroll.Api.Dtos;
+using HrPayroll.Api.Services.Staff;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Writer;
 
@@ -32,9 +33,28 @@ public sealed class YearEndAgreementPdf
     private static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
     private static string Day(DateOnly d) => d.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
 
+    /// <summary>Draws a PNG or JPEG inside the box, keeping its shape and sitting on its bottom edge. A picture that cannot be read is left out.</summary>
+    private static void Place(PdfCanvas cv, byte[] data, double x, double bottom, double maxWidth, double maxHeight)
+    {
+        var size = LetterPdf.ImageSize.Read(data);
+        if (size is null) return;
+        var scale = Math.Min(maxWidth / size.Value.Width, maxHeight / size.Value.Height);
+        var w = size.Value.Width * scale;
+        var h = size.Value.Height * scale;
+        try
+        {
+            if (size.Value.Jpeg) cv.Jpeg(data, x, bottom, w, h);
+            else cv.Image(data, x, bottom, x + w, bottom + h);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            // An artwork file the PDF cannot embed is left out rather than stopping the agreement.
+        }
+    }
+
     public byte[] Generate(FinYearAgreement a)
     {
-        foreach (var text in new[] { a.CompanyName }.Concat(a.Partners.Select(p => p.Name)).Concat(a.Partners.Select(p => p.RecordedBy ?? "")).Concat(a.Partners.Select(p => p.Note ?? "")))
+        foreach (var text in new[] { a.CompanyName, a.TradeLicense, a.SignerName, a.SignerTitle }.Concat(a.PartnerIds?.Values ?? []).Concat(a.Partners.Select(p => p.Name)).Concat(a.Partners.Select(p => p.RecordedBy ?? "")).Concat(a.Partners.Select(p => p.Note ?? "")))
             PdfText.EnsurePrintable(text);
         try
         {
@@ -74,7 +94,7 @@ public sealed class YearEndAgreementPdf
 
             Para($"This Agreement is made on {Day(a.IssuedOn)}, by and between the undersigned partners of:");
             Para($"Company Name: {(a.CompanyName.Length > 0 ? a.CompanyName : "______________________________")}", 10, true, 2);
-            Para("Trade License No.: ______________________________", 10, false, 10);
+            Para($"Trade License No.: {(a.TradeLicense.Length > 0 ? a.TradeLicense : "______________________________")}", 10, false, 10);
             Para("WHEREAS:", 10, true, 3);
             Para($"The partners have mutually agreed to review, examine, and approve the company's financial records, accounting books, financial statements, bank transactions, income, expenses, liabilities, and all related financial documents concerning the previous financial period ending on {Day(a.ClosingDate)} (the financial year {a.Year}).", 10, false, 8);
             Para("NOW, THEREFORE, THE PARTNERS HEREBY AGREE AND DECLARE AS FOLLOWS:", 10, true, 6);
@@ -138,24 +158,41 @@ public sealed class YearEndAgreementPdf
                 {
                     Need(20);
                     cv.Text(label, Left, y, 9.5);
+                    // The date is the day the partner approved (Dubai time); the signature itself stays for the pen.
+                    if (label == "Signature:" && a.PartnerSignatures?.GetValueOrDefault(p.PartnerId) is { Length: > 0 } drawn)
+                        Place(cv, drawn, Left + 154, y + 1, 150, 24);
+                    if (label == "Date:" && p.ApprovedUtc is { } approved)
+                        cv.Text(Day(DateOnly.FromDateTime(StaffTime.ToLocal(approved))), Left + 154, y, 9.5);
+                    // The number is printed when it is on file; the line stays for a partner to write it in otherwise.
+                    if (label.StartsWith("Emirates", StringComparison.Ordinal) && a.PartnerIds?.GetValueOrDefault(p.PartnerId) is { Length: > 0 } id)
+                        cv.Text(cv.Fit(id, 226, 9.5), Left + 154, y, 9.5);
                     cv.Rule(Left + 150, Left + 380, y - 2, 0.5, PdfStyle.Ink);
                     y -= 22;
                 }
                 y -= 6;
             }
 
-            Need(96);
+            Need(210);
             cv.Rule(Left, Right, y + 6, 0.5, PdfStyle.Hairline);
             y -= 10;
             Para("FOR AND ON BEHALF OF THE COMPANY", 10, true, 4);
             Para($"Company Name: {a.CompanyName}", 10, false, 6);
-            foreach (var label in new[] { "Authorized Signatory:", "Company Stamp:" })
-            {
-                Need(34);
-                cv.Text(label, Left, y, 9.5);
-                cv.Rule(Left + 150, Left + 380, y - 2, 0.5, PdfStyle.Ink);
-                y -= 28;
-            }
+
+            // The authorised signatory: their picture signature sits on the line when one is uploaded, with the name and title under it.
+            y -= 36;
+            cv.Text("Authorized Signatory:", Left, y, 9.5);
+            if (a.Signature is { Length: > 0 }) Place(cv, a.Signature, Left + 154, y + 1, 150, 38);
+            cv.Rule(Left + 150, Left + 380, y - 2, 0.5, PdfStyle.Ink);
+            if (a.SignerName.Length > 0) cv.Text(cv.Fit(a.SignerName, 226, 9.5, true), Left + 154, y - 14, 9.5, true);
+            if (a.SignerTitle.Length > 0) cv.Text(cv.Fit(a.SignerTitle, 226, 8.5), Left + 154, y - 25, 8.5, false, PdfStyle.Muted);
+            y -= 52;
+
+            // The company stamp: the seal from the company settings, or an empty space for the stamp.
+            y -= 64;
+            cv.Text("Company Stamp:", Left, y + 28, 9.5);
+            if (a.Seal is { Length: > 0 }) Place(cv, a.Seal, Left + 154, y, 110, 64);
+            cv.Rule(Left + 150, Left + 380, y - 2, 0.5, PdfStyle.Ink);
+            y -= 16;
             return document.Build();
         }
         catch (InvalidOperationException ex) when (ex.Message.StartsWith("The font does not contain a character:", StringComparison.Ordinal))

@@ -23,6 +23,9 @@ public sealed class DocumentSettings
     public string FinanceMobile { get; set; } = "";
     public string FinanceEmail { get; set; } = "";
     public string Trn { get; set; } = "";
+
+    /// <summary>The trade licence number, printed on the partners' year-end agreement.</summary>
+    public string TradeLicense { get; set; } = "";
     public string BankName { get; set; } = "";
     public string AccountName { get; set; } = "";
     public string AccountNumber { get; set; } = "";

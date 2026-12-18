@@ -21,6 +21,7 @@ const FIELDS: { key: TextKey; label: string; max: number; group: Group }[] = [
   { key: "address1", label: "Address line 1", max: 120, group: "company" },
   { key: "address2", label: "Address line 2", max: 120, group: "company" },
   { key: "trn", label: "Company TRN", max: 30, group: "company" },
+  { key: "tradeLicense", label: "Trade licence no.", max: 40, group: "company" },
   { key: "mobile", label: "HR mobile", max: 30, group: "hr" },
   { key: "email", label: "HR email", max: 120, group: "hr" },
   { key: "financeMobile", label: "Finance mobile", max: 30, group: "finance" },

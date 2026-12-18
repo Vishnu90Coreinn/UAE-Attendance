@@ -469,6 +469,8 @@ export interface FinPartner {
   /** The login this partner approves the year-end with. */
   userId?: number | null;
   userName?: string | null;
+  /** Emirates ID or passport number, printed beside the partner's signature on the year-end agreement. */
+  idNumber?: string | null;
 }
 /** A user a partner can be linked to. */
 export interface FinPartnerLogin {
@@ -488,6 +490,8 @@ export interface FinPartnerInput {
   /** Link a login; `clearUserId` removes the link. Left out, the link stays. */
   userId?: number;
   clearUserId?: boolean;
+  /** Emirates ID or passport number. Empty clears it. */
+  idNumber?: string;
 }
 export type FinCapitalKind = "Capital" | "CapitalOut";
 export type FinCapitalEntry = Omit<FinEntry, "kind"> & { kind: FinCapitalKind };
@@ -1143,8 +1147,9 @@ export function getFinYearApproval(year: number): Promise<FinYearApproval> {
 export function requestFinYearApproval(year: number): Promise<FinYearApproval> {
   return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/request`, {});
 }
-export function approveFinYear(year: number, password: string): Promise<FinYearApproval> {
-  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/approve`, { password });
+/** `signature` is the partner's drawn signature as a PNG data URL. */
+export function approveFinYear(year: number, password: string, signature: string): Promise<FinYearApproval> {
+  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/approve`, { password, signature });
 }
 export function recordFinYearPaperApproval(year: number, input: { partnerId: number; note: string; file: File | null }): Promise<FinYearApproval> {
   const form = new FormData();

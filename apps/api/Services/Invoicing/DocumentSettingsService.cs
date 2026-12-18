@@ -31,6 +31,7 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
         new("financeMobile", 30, false, r => r.FinanceMobile, s => s.FinanceMobile, (s, v) => s.FinanceMobile = v),
         new("financeEmail", 120, false, r => r.FinanceEmail, s => s.FinanceEmail, (s, v) => s.FinanceEmail = v),
         new("trn", 30, false, r => r.Trn, s => s.Trn, (s, v) => s.Trn = v),
+        new("tradeLicense", 40, false, r => r.TradeLicense, s => s.TradeLicense, (s, v) => s.TradeLicense = v),
         new("bankName", 80, false, r => r.BankName, s => s.BankName, (s, v) => s.BankName = v),
         new("accountName", 120, false, r => r.AccountName, s => s.AccountName, (s, v) => s.AccountName = v),
         new("accountNumber", 40, false, r => r.AccountNumber, s => s.AccountNumber, (s, v) => s.AccountNumber = v),
@@ -151,5 +152,5 @@ public sealed class DocumentSettingsService(AppDbContext db, IAuditLogger audit,
         s.CompanyName, s.CompanySubtitle, s.CompanyNameAr, s.Mobile, s.Address1, s.Address2, s.Email, s.Trn, s.BankName,
         s.AccountName, s.AccountNumber, s.Iban, s.DefaultPaymentTerms, s.DefaultInvoiceNotes, s.NextInvoiceNumber,
         s.SignerName, s.SignerTitle, s.Logo is not null, s.Seal is not null, s.Signature is not null,
-        s.FinanceMobile, s.FinanceEmail);
+        s.FinanceMobile, s.FinanceEmail, s.TradeLicense);
 }

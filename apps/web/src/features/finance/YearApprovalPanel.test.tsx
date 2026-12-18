@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
@@ -51,7 +51,11 @@ describe("YearApprovalPanel", () => {
     expect(screen.queryByRole("button", { name: "Review and approve 2026" })).not.toBeInTheDocument();
   });
 
-  it("lets a partner approve only after confirming and entering their password", async () => {
+  it("lets a partner approve only after confirming, signing and entering their password", async () => {
+    // jsdom has no canvas: a stand-in that accepts the drawing calls and hands back a picture.
+    const ctx = { scale: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(), save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(), clearRect: vi.fn() };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,SIGNED");
     vi.mocked(financeApi.getFinYearApproval).mockResolvedValue({ ...base, canApprove: true });
     vi.mocked(financeApi.approveFinYear).mockResolvedValue({ ...base, state: "Approved", canApprove: false });
     render(<YearApprovalPanel year={2026} canManage={false} onChanged={() => {}} />);
@@ -65,7 +69,16 @@ describe("YearApprovalPanel", () => {
 
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(screen.getByRole("button", { name: "Approve 2026" }));
-    await waitFor(() => expect(financeApi.approveFinYear).toHaveBeenCalledWith(2026, "secret"));
+    expect(await screen.findByText("Sign in the box to approve.")).toBeInTheDocument();
+    expect(financeApi.approveFinYear).not.toHaveBeenCalled();
+
+    const box = screen.getByRole("img", { name: /Signature box/ });
+    fireEvent.pointerDown(box, { clientX: 10, clientY: 20, pointerId: 1 });
+    fireEvent.pointerMove(box, { clientX: 60, clientY: 40, pointerId: 1 });
+    fireEvent.pointerUp(box, { clientX: 60, clientY: 40, pointerId: 1 });
+    expect(screen.queryByText("Sign in the box to approve.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Approve 2026" }));
+    await waitFor(() => expect(financeApi.approveFinYear).toHaveBeenCalledWith(2026, "secret", "data:image/png;base64,SIGNED"));
   });
 
   it("records a signed paper, and shows nothing when there are no partners", async () => {

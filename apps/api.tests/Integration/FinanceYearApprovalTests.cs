@@ -24,6 +24,9 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
         return (response.StatusCode, string.IsNullOrWhiteSpace(text) || response.Content.Headers.ContentType?.MediaType?.EndsWith("json", StringComparison.Ordinal) != true ? default : JsonDocument.Parse(text).RootElement);
     }
 
+    /// <summary>A 1x1 PNG standing in for a partner's drawn signature.</summary>
+    private const string Signature = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
     private static List<PushMessage> SentTo(string endpoint) => RecordingPushSender.Sent.Where(s => s.Endpoint == endpoint).Select(s => s.Message).ToList();
 
     private async Task<(User User, string Token, string Endpoint)> LoginAsync(string role)
@@ -103,16 +106,20 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
         Assert.Empty(SentTo(other.Endpoint));
 
         // Only a linked partner can approve, and only with their own password.
-        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", outsider.Token, new { password = TestUsers.DefaultPassword })).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", outsider.Token, new { password = TestUsers.DefaultPassword, signature = Signature })).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", other.Token, new { password = "x" })).Status);
-        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = "wrong-password" })).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = "wrong-password", signature = Signature })).Status);
         var mine = (await SendAsync(HttpMethod.Get, $"/api/finance/ledger/years/{Year}/approval", partnerA.Token)).Body;
         Assert.True(mine.GetProperty("canApprove").GetBoolean());
-        var approved = await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword });
+        var unsigned = await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword });
+        Assert.Equal(HttpStatusCode.BadRequest, unsigned.Status);
+        Assert.Contains("signature", unsigned.Body.GetProperty("errors").EnumerateObject().Select(e => e.Name));
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword, signature = "bm90IGEgcG5n" })).Status);
+        var approved = await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword, signature = Signature });
         Assert.Equal(HttpStatusCode.OK, approved.Status);
         Assert.Equal("Waiting", approved.Body.GetProperty("state").GetString());
         Assert.False(approved.Body.GetProperty("canApprove").GetBoolean());
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword })).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partnerA.Token, new { password = TestUsers.DefaultPassword, signature = Signature })).Status);
 
         // One partner is still out, so it cannot be closed, and the message says who.
         var years = (await SendAsync(HttpMethod.Get, "/api/finance/ledger/years", manager.Token)).Body;
@@ -132,6 +139,18 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
             { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", manager.Token) } });
         Assert.Equal(HttpStatusCode.OK, file.StatusCode);
 
+        // The trade licence (company settings) and a partner's Emirates ID / passport number are printed when they are on file.
+        var companySettings = (await SendAsync(HttpMethod.Get, "/api/documents/settings", manager.Token)).Body;
+        var edited = JsonSerializer.Deserialize<Dictionary<string, object?>>(companySettings.GetRawText())!;
+        edited["tradeLicense"] = "CN-1234567";
+        var saved = await SendAsync(HttpMethod.Put, "/api/documents/settings", manager.Token, edited);
+        Assert.True(saved.Status == HttpStatusCode.OK, saved.Body.ToString());
+        var partnerName = (await SendAsync(HttpMethod.Get, "/api/finance/partners", manager.Token)).Body.GetProperty("partners").EnumerateArray()
+            .Single(p => p.GetProperty("id").GetInt32() == paperPartner).GetProperty("name").GetString();
+        var withId = await SendAsync(HttpMethod.Put, $"/api/finance/partners/{paperPartner}", manager.Token, new { name = partnerName, idNumber = "784-1990-1234567-1" });
+        Assert.Equal(HttpStatusCode.OK, withId.Status);
+        Assert.Equal("784-1990-1234567-1", withId.Body.GetProperty("idNumber").GetString());
+
         // The agreement prints with the figures and both partners.
         var pdf = await api.Client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/finance/ledger/years/{Year}/approval/agreement")
             { Headers = { Authorization = new AuthenticationHeaderValue("Bearer", manager.Token) } });
@@ -143,6 +162,9 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
             Assert.Contains("18,000.00", text);
             Assert.Contains("31 December 2023", text);
             Assert.Contains("Signed", text);
+            Assert.Contains("CN-1234567", text);
+            Assert.NotEmpty(document.GetPages().SelectMany(pg => pg.GetImages()));
+            Assert.Contains("784-1990-1234567-1", text);
         }
 
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/close", manager.Token)).Status);
@@ -166,7 +188,7 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
         await SendAsync(HttpMethod.Post, "/api/finance/ledger/sync", manager.Token);
 
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/request", manager.Token)).Status);
-        Assert.Equal("Approved", (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partner.Token, new { password = TestUsers.DefaultPassword })).Body.GetProperty("state").GetString());
+        Assert.Equal("Approved", (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partner.Token, new { password = TestUsers.DefaultPassword, signature = Signature })).Body.GetProperty("state").GetString());
 
         // A new expense dated in the year: what the partner approved is not what the books say now.
         await TestFinance.AddEntryAsync(api.ConnectionString, account, "Expense", 500m, new DateOnly(Year, 7, 1), categoryId: 5);
@@ -180,7 +202,7 @@ public class FinanceYearApprovalTests(PushApiFixture api) : IClassFixture<PushAp
         var again = await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/request", manager.Token);
         Assert.Equal("Waiting", again.Body.GetProperty("state").GetString());
         Assert.Equal(17_500m, again.Body.GetProperty("net").GetDecimal());
-        Assert.Equal("Approved", (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partner.Token, new { password = TestUsers.DefaultPassword })).Body.GetProperty("state").GetString());
+        Assert.Equal("Approved", (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/approval/approve", partner.Token, new { password = TestUsers.DefaultPassword, signature = Signature })).Body.GetProperty("state").GetString());
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/finance/ledger/years/{Year}/close", manager.Token)).Status);
     }
 

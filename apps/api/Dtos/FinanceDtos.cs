@@ -195,7 +195,7 @@ public sealed record FinReport(
 /// </summary>
 public sealed record FinPartnerResponse(
     int Id, string Name, decimal OpeningCapital, bool IsActive, int SortOrder, decimal Added, decimal Returned, decimal NetCapital, decimal Share,
-    int MovementCount, string? LastMovementDate, int? UserId = null, string? UserName = null);
+    int MovementCount, string? LastMovementDate, int? UserId = null, string? UserName = null, string? IdNumber = null);
 
 /// <summary>A user a partner can be linked to, so they approve the year-end with their own login.</summary>
 public sealed record FinPartnerLogin(int Id, string Username, string Role);
@@ -213,6 +213,9 @@ public sealed class FinPartnerRequest
     /// <summary>The login this partner approves the year-end with. Left out, the link stays as it is; <see cref="ClearUserId"/> removes it.</summary>
     public int? UserId { get; init; }
     public bool? ClearUserId { get; init; }
+
+    /// <summary>Emirates ID or passport number. Left out, it stays as it is; an empty value clears it.</summary>
+    public string? IdNumber { get; init; }
 }
 
 /// <summary>A cheque with the account it is drawn on, what it is linked to and the statuses it may move to next.</summary>

@@ -24,6 +24,7 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
         b.Property(s => s.FinanceMobile).HasMaxLength(30).IsRequired();
         b.Property(s => s.FinanceEmail).HasMaxLength(120).IsRequired();
         b.Property(s => s.Trn).HasMaxLength(30).IsRequired();
+        b.Property(s => s.TradeLicense).HasMaxLength(40).IsRequired();
         b.Property(s => s.BankName).HasMaxLength(80).IsRequired();
         b.Property(s => s.AccountName).HasMaxLength(120).IsRequired();
         b.Property(s => s.AccountNumber).HasMaxLength(40).IsRequired();

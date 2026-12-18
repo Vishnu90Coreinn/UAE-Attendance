@@ -21,9 +21,10 @@ interface PartnerDialogProps {
 export function PartnerDialog({ partner, logins = [], variant, onClose, onSaved }: PartnerDialogProps) {
   const [login, setLogin] = useState(partner?.userId ? String(partner.userId) : "");
   const [name, setName] = useState(partner?.name ?? "");
+  const [idNumber, setIdNumber] = useState(partner?.idNumber ?? "");
   const [opening, setOpening] = useState(partner ? String(partner.openingCapital) : "0");
   const [active, setActive] = useState(partner?.isActive ?? true);
-  const [errors, setErrors] = useState<{ name?: string; openingCapital?: string; userId?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; openingCapital?: string; userId?: string; idNumber?: string }>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -33,6 +34,7 @@ export function PartnerDialog({ partner, logins = [], variant, onClose, onSaved 
     const value = parseMoneyInput(opening);
     const next: typeof errors = {};
     if (!name.trim()) next.name = "Enter the partner's name.";
+    if (idNumber.trim().length > 40) next.idNumber = "Use 40 characters or fewer.";
     if (value === null || value < 0) next.openingCapital = "Enter 0 or more, with at most 2 decimals.";
     setErrors(next);
     setGeneral(null);
@@ -40,13 +42,13 @@ export function PartnerDialog({ partner, logins = [], variant, onClose, onSaved 
 
     setPending(true);
     try {
-      const input = { name: name.trim(), openingCapital: value, isActive: active, ...(login ? { userId: Number(login) } : partner?.userId ? { clearUserId: true } : {}) };
+      const input = { name: name.trim(), openingCapital: value, isActive: active, idNumber: idNumber.trim(), ...(login ? { userId: Number(login) } : partner?.userId ? { clearUserId: true } : {}) };
       const saved = partner ? await updateFinPartner(partner.id, input) : await createFinPartner(input);
       onSaved(saved, partner ? `${saved.name} was updated.` : `${saved.name} was added as a partner.`);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors) {
-        setErrors({ name: error.fieldErrors.name?.join(" "), openingCapital: error.fieldErrors.openingCapital?.join(" "), userId: error.fieldErrors.userId?.join(" ") });
-        const rest = Object.entries(error.fieldErrors).filter(([key]) => key !== "name" && key !== "openingCapital" && key !== "userId").flatMap(([, messages]) => messages);
+        setErrors({ name: error.fieldErrors.name?.join(" "), openingCapital: error.fieldErrors.openingCapital?.join(" "), userId: error.fieldErrors.userId?.join(" "), idNumber: error.fieldErrors.idNumber?.join(" ") });
+        const rest = Object.entries(error.fieldErrors).filter(([key]) => key !== "name" && key !== "openingCapital" && key !== "userId" && key !== "idNumber").flatMap(([, messages]) => messages);
         setGeneral(rest.length ? rest.join(" ") : null);
       } else {
         setGeneral(error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
@@ -69,6 +71,8 @@ export function PartnerDialog({ partner, logins = [], variant, onClose, onSaved 
           autoComplete="off"
           hint="Capital this partner put in before this app was used. It is already inside the account opening balances, so it does not change them. Later capital is added with Add capital."
         />
+        <TextField label="Emirates ID / Passport no." value={idNumber} onChange={(e) => setIdNumber(e.target.value)} error={errors.idNumber} maxLength={40} autoComplete="off"
+          hint="Optional. Printed beside this partner's signature on the year-end agreement; left as a line to write in if empty." />
         <Select label="Login for year-end approval" value={login} onChange={(e) => setLogin(e.target.value)} error={errors.userId}
           hint="The partner signs in with this login to approve each year before it is closed. Leave empty if a Manager will record their signed paper instead.">
           <option value="">No login (signed paper)</option>

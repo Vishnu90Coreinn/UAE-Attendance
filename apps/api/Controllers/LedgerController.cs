@@ -148,7 +148,7 @@ public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerE
     [RequirePermission(Permissions.Finance.BooksApproveYear)]
     public async Task<IActionResult> ApproveYear(int year, [FromBody] FinYearApproveRequest? request, CancellationToken ct)
     {
-        var result = await approvals.ApproveAsync(year, request?.Password, ct);
+        var result = await approvals.ApproveAsync(year, request?.Password, request?.Signature, ct);
         await TellApproversIfCompleteAsync(year, result, ct);
         return Map(result);
     }

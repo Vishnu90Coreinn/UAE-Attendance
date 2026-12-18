@@ -264,6 +264,7 @@ public sealed class FinPartnerConfiguration : IEntityTypeConfiguration<FinPartne
         builder.ToTable(t => t.HasCheckConstraint("CK_FinPartners_OpeningCapital", "[OpeningCapital] >= 0"));
         builder.Property(p => p.Name).HasMaxLength(120).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
         builder.Property(p => p.OpeningCapital).HasPrecision(12, 2);
+        builder.Property(p => p.IdNumber).HasMaxLength(40);
         builder.HasOne<LedgerAccount>().WithMany().HasForeignKey(p => p.LedgerAccountId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(p => p.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
@@ -299,6 +300,7 @@ public sealed class FinYearApprovalConfiguration : IEntityTypeConfiguration<FinY
         builder.Property(a => a.FileName).HasMaxLength(120);
         builder.Property(a => a.ContentType).HasMaxLength(40);
         builder.Property(a => a.StoredName).HasMaxLength(80);
+        builder.Property(a => a.Signature).HasColumnType("varbinary(max)");
         builder.Property(a => a.ApprovedUtc).HasColumnType("datetime2");
         builder.HasOne(a => a.Request).WithMany(r => r.Approvals).HasForeignKey(a => a.RequestId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<FinPartner>().WithMany().HasForeignKey(a => a.PartnerId).OnDelete(DeleteBehavior.Restrict);

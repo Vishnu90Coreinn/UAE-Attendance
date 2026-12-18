@@ -602,6 +602,11 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("TradeLicense")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<string>("Trn")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -641,6 +646,7 @@ namespace HrPayroll.Api.Data.Migrations
                             NextInvoiceNumber = 185,
                             SignerName = "",
                             SignerTitle = "General Manager / Authorized Signatory",
+                            TradeLicense = "",
                             Trn = "",
                             UpdatedUtc = new DateTime(2026, 11, 9, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
@@ -1552,6 +1558,10 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("IdNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -1987,6 +1997,9 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.Property<int>("RequestId")
                         .HasColumnType("int");
+
+                    b.Property<byte[]>("Signature")
+                        .HasColumnType("varbinary(max)");
 
                     b.Property<string>("StoredName")
                         .HasMaxLength(80)
