@@ -278,6 +278,8 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     setSuccess(null);
   }
 
+  /** A project that tracks balustrade by apartment counts its glass there; the floor's Frames, Fixed glass and Shutters would only invite a second, wrong entry. */
+  const hideCounts = apartments.length > 0;
   const balustrade = (
     <BalustradePanel
       floors={floors.map((f) => f.floor)}
@@ -371,6 +373,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
         desktop={desktop}
         canEdit={canEdit}
         canLock={canLock}
+        hideCounts={hideCounts}
         onChange={changeFloor}
         onEdit={(index) => setEditing({ index })}
         onDelete={askDeleteFloor}
@@ -379,7 +382,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
   const dialogs = (
     <>
-      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} onSave={applyFloor} onClose={() => setEditing(null)} />
+      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} hideCounts={hideCounts} onSave={applyFloor} onClose={() => setEditing(null)} />
       <ProjectDialog
         open={projectDialog !== null}
         project={projectDialog?.project}
@@ -529,7 +532,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
             {view === "current" && report && (
               <>
-                <HandoverCard kpis={kpis} floorCount={floors.length} />
+                <HandoverCard kpis={kpis} floorCount={floors.length} hideCounts={hideCounts} />
 
                 {floors.length > 8 && (
                   <div className="relative">
@@ -577,6 +580,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
                     rows={rows}
                     canEdit={canEdit}
                     canLock={canLock}
+                    hideCounts={hideCounts}
                     onChange={changeFloor}
                     onEdit={(index) => setEditing({ index })}
                     onNoteFocus={setNoting}
@@ -708,7 +712,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
           {view === "current" && report && (
             <div className={cx("payroll-report", canEdit && dirty && "pb-24")}>
-              <SummaryBar kpis={kpis} floorCount={floors.length} />
+              <SummaryBar kpis={kpis} floorCount={floors.length} hideCounts={hideCounts} />
 
               {desktop ? (
                 <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">

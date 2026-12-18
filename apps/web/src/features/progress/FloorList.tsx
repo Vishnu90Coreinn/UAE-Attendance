@@ -23,6 +23,8 @@ interface FloorListProps {
   canEdit: boolean;
   /** Managers and the Administrator may lock and unlock floors. */
   canLock: boolean;
+  /** Balustrade projects count glass by apartment, so the floor's Frames, Fixed glass and Shutters are left out. */
+  hideCounts?: boolean;
   /** Changes one or more fields of a floor in the draft; nothing is stored until the report is saved. */
   onChange: (index: number, patch: Partial<SiteFloor>) => void;
   /** Opens the dialog for the floor name and remarks. */
@@ -141,7 +143,7 @@ const th = "px-3 py-3.5 text-xs font-bold uppercase tracking-wide text-slate-500
  * The floors. Editors change counts and statuses directly in the row; the pencil is for the name and remarks. Others
  * see read-only badges. A table on desktop and tablet, one card per floor on a phone.
  */
-export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, onDelete }: FloorListProps) {
+export function FloorList({ rows, desktop, canEdit, canLock, hideCounts = false, onChange, onEdit, onDelete }: FloorListProps) {
   if (!desktop) {
     return (
       <ul className="space-y-3">
@@ -156,20 +158,22 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
               </div>
               {editable ? (
                 <div className="mt-3 space-y-3">
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        ["frames", "Frames"],
-                        ["glass", "Fixed glass"],
-                        ["shutters", "Shutters"],
-                      ] as const
-                    ).map(([key, name]) => (
-                      <div key={key}>
-                        <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{name}</p>
-                        <CountInput label={`${f.floor} ${name.toLowerCase()}`} value={f[key]} onChange={(v) => onChange(row.index, { [key]: v })} />
-                      </div>
-                    ))}
-                  </div>
+                  {!hideCounts && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          ["frames", "Frames"],
+                          ["glass", "Fixed glass"],
+                          ["shutters", "Shutters"],
+                        ] as const
+                      ).map(([key, name]) => (
+                        <div key={key}>
+                          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{name}</p>
+                          <CountInput label={`${f.floor} ${name.toLowerCase()}`} value={f[key]} onChange={(v) => onChange(row.index, { [key]: v })} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div>
                     <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Alignment</p>
                     <StatusSelect label={`${f.floor} alignment`} value={f.alignment} options={ALIGNMENT_OPTIONS} tone={ALIGNMENT_TONE[f.alignment]} onChange={(v) => onChange(row.index, { alignment: v })} />
@@ -185,20 +189,22 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
                 </div>
               ) : (
                 <>
-                  <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-                    {(
-                      [
-                        ["Frames", f.frames],
-                        ["Fixed glass", f.glass],
-                        ["Shutters", f.shutters],
-                      ] as const
-                    ).map(([name, value]) => (
-                      <div key={name}>
-                        <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{name}</dt>
-                        <dd className="text-lg font-bold tabular-nums">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {!hideCounts && (
+                    <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                      {(
+                        [
+                          ["Frames", f.frames],
+                          ["Fixed glass", f.glass],
+                          ["Shutters", f.shutters],
+                        ] as const
+                      ).map(([name, value]) => (
+                        <div key={name}>
+                          <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{name}</dt>
+                          <dd className="text-lg font-bold tabular-nums">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <AlignmentBadge status={f.alignment} />
                     <CompletionBadge status={f.completion} />
@@ -220,9 +226,13 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
             <th scope="col" className={th}>Floor</th>
-            <th scope="col" className={cx(th, "text-center")}>Frames</th>
-            <th scope="col" className={cx(th, "text-center")}>Fixed glass</th>
-            <th scope="col" className={cx(th, "text-center")}>Shutters</th>
+            {!hideCounts && (
+              <>
+                <th scope="col" className={cx(th, "text-center")}>Frames</th>
+                <th scope="col" className={cx(th, "text-center")}>Fixed glass</th>
+                <th scope="col" className={cx(th, "text-center")}>Shutters</th>
+              </>
+            )}
             <th scope="col" className={th}>Alignment</th>
             <th scope="col" className={th}>Completion</th>
             <th scope="col" className={th}>WIR status</th>
@@ -243,18 +253,26 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
                 <th scope="row" className="px-3 py-3 text-left text-sm font-bold text-slate-900">{f.floor}<LockMark locked={f.isLocked} /></th>
                 {editable ? (
                   <>
-                    <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} frames`} value={f.frames} onChange={(v) => onChange(row.index, { frames: v })} /></td>
-                    <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} fixed glass`} value={f.glass} onChange={(v) => onChange(row.index, { glass: v })} /></td>
-                    <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} shutters`} value={f.shutters} onChange={(v) => onChange(row.index, { shutters: v })} /></td>
+                    {!hideCounts && (
+                      <>
+                        <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} frames`} value={f.frames} onChange={(v) => onChange(row.index, { frames: v })} /></td>
+                        <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} fixed glass`} value={f.glass} onChange={(v) => onChange(row.index, { glass: v })} /></td>
+                        <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} shutters`} value={f.shutters} onChange={(v) => onChange(row.index, { shutters: v })} /></td>
+                      </>
+                    )}
                     <td className="min-w-44 px-3 py-3"><StatusSelect label={`${f.floor} alignment`} value={f.alignment} options={ALIGNMENT_OPTIONS} tone={ALIGNMENT_TONE[f.alignment]} onChange={(v) => onChange(row.index, { alignment: v })} /></td>
                     <td className="min-w-36 px-3 py-3"><StatusSelect label={`${f.floor} completion`} value={f.completion} options={COMPLETION_OPTIONS} tone={COMPLETION_TONE[f.completion]} onChange={(v) => onChange(row.index, { completion: v })} /></td>
                     <td className="min-w-52 px-3 py-3"><StatusSelect label={`${f.floor} WIR status`} value={f.wirStatus} options={WIR_OPTIONS} tone={WIR_TONE[f.wirStatus]} onChange={(v) => onChange(row.index, { wirStatus: v })} /></td>
                   </>
                 ) : (
                   <>
-                    <td className="px-3 py-3 text-center font-bold tabular-nums">{f.frames}</td>
-                    <td className="px-3 py-3 text-center font-bold tabular-nums">{f.glass}</td>
-                    <td className="px-3 py-3 text-center font-bold tabular-nums">{f.shutters}</td>
+                    {!hideCounts && (
+                      <>
+                        <td className="px-3 py-3 text-center font-bold tabular-nums">{f.frames}</td>
+                        <td className="px-3 py-3 text-center font-bold tabular-nums">{f.glass}</td>
+                        <td className="px-3 py-3 text-center font-bold tabular-nums">{f.shutters}</td>
+                      </>
+                    )}
                     <td className="px-3 py-3"><AlignmentBadge status={f.alignment} /></td>
                     <td className="px-3 py-3"><CompletionBadge status={f.completion} /></td>
                     <td className="px-3 py-3"><WirBadge status={f.wirStatus} /></td>
