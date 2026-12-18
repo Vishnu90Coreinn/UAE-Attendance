@@ -43,6 +43,14 @@ describe("YearApprovalPanel", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("explains instead of offering Approve when the partner's role lacks the right", async () => {
+    vi.mocked(financeApi.getFinYearApproval).mockResolvedValue({ ...base, canApprove: true });
+    render(<YearApprovalPanel year={2026} canManage={false} mayApprove={false} onChanged={() => {}} />);
+
+    expect(await screen.findByText(/your role cannot approve the year-end yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review and approve 2026" })).not.toBeInTheDocument();
+  });
+
   it("lets a partner approve only after confirming and entering their password", async () => {
     vi.mocked(financeApi.getFinYearApproval).mockResolvedValue({ ...base, canApprove: true });
     vi.mocked(financeApi.approveFinYear).mockResolvedValue({ ...base, state: "Approved", canApprove: false });

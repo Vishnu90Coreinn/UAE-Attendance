@@ -31,6 +31,8 @@ interface PanelProps {
   year: number;
   /** A Manager who can send the year for approval and record paper approvals. */
   canManage: boolean;
+  /** Whether the signed-in role holds the "Approve the year-end as a partner" right. Being linked to a partner is not enough without it. */
+  mayApprove?: boolean;
   /** Called after anything changes, so the year's close button and blocker refresh. */
   onChanged: () => void;
 }
@@ -40,7 +42,7 @@ interface PanelProps {
  * (in the app, or on paper recorded by a Manager), and lets a partner approve with their own password. The agreement can be printed
  * at any point for signing on paper.
  */
-export function YearApprovalPanel({ year, canManage, onChanged }: PanelProps) {
+export function YearApprovalPanel({ year, canManage, mayApprove = true, onChanged }: PanelProps) {
   const [data, setData] = useState<FinYearApproval | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,8 +146,13 @@ export function YearApprovalPanel({ year, canManage, onChanged }: PanelProps) {
       )}
 
       {error && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {data.canApprove && !mayApprove && (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Your login is linked to a partner, but your role cannot approve the year-end yet. Ask an administrator to give your role “Approve the year-end as a partner”.
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
-        {data.canApprove && <Button icon={ShieldCheck} onClick={() => setApproving(true)}>Review and approve {year}</Button>}
+        {data.canApprove && mayApprove && <Button icon={ShieldCheck} onClick={() => setApproving(true)}>Review and approve {year}</Button>}
         {canSend && (
           <Button variant={data.state === "None" ? "primary" : "secondary"} icon={busy ? Loader2 : Send} disabled={busy} onClick={() => void send()}>
             {data.state === "None" ? "Send to partners for approval" : "Send again (starts approvals over)"}
