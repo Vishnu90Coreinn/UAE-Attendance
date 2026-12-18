@@ -302,3 +302,19 @@ html [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible
     break-inside: avoid;
   }
 }
+
+/* Slim scrollbars. The Windows default is wide, with arrow buttons, and two of them side by side (menu and page) read as a double scroll. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(100 116 139 / 0.45) transparent;
+}
+nav[aria-label="Main"],
+aside nav {
+  scrollbar-color: rgb(255 255 255 / 0.22) transparent;
+}
+
+/* A scrolling table wrapper is also the box that holds the table's screen-reader-only labels. Without this they sit against the page, escape the wrapper's clipping and make the whole screen scroll sideways. */
+@layer base {
+  .overflow-x-auto,
+  .payroll-table-scroll { position: relative; }
+}

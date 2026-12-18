@@ -225,7 +225,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, hideCounts = false,
       <table className="payroll-table w-full border-collapse text-left text-sm">
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
-            <th scope="col" className={th}>Floor</th>
+            <th scope="col" className={cx(th, "sticky left-0 z-10 min-w-24 bg-slate-50")}>Floor</th>
             {!hideCounts && (
               <>
                 <th scope="col" className={cx(th, "text-center")}>Frames</th>
@@ -236,7 +236,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, hideCounts = false,
             <th scope="col" className={th}>Alignment</th>
             <th scope="col" className={th}>Completion</th>
             <th scope="col" className={th}>WIR status</th>
-            <th scope="col" className={th}>Site remarks</th>
+            <th scope="col" className={cx(th, "min-w-52")}>Site remarks</th>
             {canEdit && (
               <th scope="col" className={cx(th, "text-right print:hidden")}>
                 <span className="sr-only">Actions</span>
@@ -250,7 +250,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, hideCounts = false,
             const editable = canEdit && !f.isLocked;
             return (
               <tr key={f.floor} className="transition-colors hover:bg-slate-50/70">
-                <th scope="row" className="px-3 py-3 text-left text-sm font-bold text-slate-900">{f.floor}<LockMark locked={f.isLocked} /></th>
+                <th scope="row" className="sticky left-0 z-10 min-w-24 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 shadow-[1px_0_0_#f1f5f9]">{f.floor}<LockMark locked={f.isLocked} /></th>
                 {editable ? (
                   <>
                     {!hideCounts && (
@@ -278,7 +278,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, hideCounts = false,
                     <td className="px-3 py-3"><WirBadge status={f.wirStatus} /></td>
                   </>
                 )}
-                <td className="max-w-64 break-words px-3 py-3 text-slate-600">{f.remarks || "-"}</td>
+                <td className="min-w-52 max-w-72 px-3 py-3 text-slate-600"><span className="line-clamp-3 break-words" title={f.remarks || undefined}>{f.remarks || "-"}</span></td>
                 {canEdit && (
                   <td className="px-3 py-3 print:hidden">
                     <Actions row={row} canLock={canLock} onChange={onChange} onEdit={onEdit} onDelete={onDelete} />

@@ -155,7 +155,7 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
         <div className="flex items-center gap-4">
           <div className="shrink-0">{photo}</div>
           <div className="min-w-0 flex-1">
-            <h2 className="break-words text-xl font-bold leading-tight tracking-tight text-ink-900">{worker.fullName}</h2>
+            <h1 className="break-words text-xl font-bold leading-tight tracking-tight text-ink-900">{worker.fullName}</h1>
             <p className="mt-1 text-sm text-ink-700">
               {worker.designation}
               <span className="text-ink-500"> · </span>

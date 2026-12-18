@@ -118,7 +118,7 @@ export function ChequesPage() {
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-display text-2xl font-bold tracking-tight text-ink-900">Cheques</h2><p className="mt-1 text-sm text-ink-600">Track issued and received cheques, due dates and clearing.</p></div>
+        <div><h1 className="font-display text-2xl font-bold tracking-tight text-ink-900">Cheques</h1><p className="mt-1 text-sm text-ink-600">Track issued and received cheques, due dates and clearing.</p></div>
         {canAdd && <Button icon={Plus} disabled={!ready || !hasBank} onClick={() => setEditing("new")}>Add cheque</Button>}
       </header>
       {canAdd && ready && !hasBank && <p className="rounded-lg bg-amber-50 px-3 py-3 text-sm text-amber-900">Add an active bank account before recording a cheque. <Link to="/finance/accounts" className="font-medium underline">Open Accounts</Link></p>}
@@ -135,7 +135,7 @@ export function ChequesPage() {
       <div className="space-y-3 rounded-xl border border-line bg-white p-3 sm:p-4">
         <div role="group" aria-label="Cheque views" className="flex gap-1 border-b border-line pb-3">{(["all", "open"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => { setView(v); setPage(1); }} className={cx("min-h-11 rounded-lg px-3 text-sm font-medium", view === v ? "bg-brand-700 text-white" : "text-ink-600 hover:bg-ink-50")}>{v === "all" ? "All" : "Open"}</button>)}</div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 xl:flex xl:flex-wrap xl:items-end">
-          <div className="relative min-w-0 flex-1 basis-64"><TextField label="Search" hideLabel value={search} onChange={e => setSearch(e.target.value)} placeholder="Search number, name or notes" autoComplete="off" /><Search aria-hidden="true" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-400" /></div>
+          <div className="relative [&_input]:pe-9 min-w-0 flex-1 basis-64"><TextField label="Search" hideLabel value={search} onChange={e => setSearch(e.target.value)} placeholder="Search number, name or notes" autoComplete="off" /><Search aria-hidden="true" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-400" /></div>
           <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={filtersOpen} aria-controls="cheque-filters" onClick={() => setFiltersOpen(v => !v)}>Filters{chips.length ? ` (${chips.length})` : ""}</Button>
           <div className="col-span-2 min-w-0 xl:w-52"><Select label="Type" hideLabel value={direction} onChange={e => setDirection(e.target.value as "" | FinChequeDirection)}><option value="">Issued and received</option><option value="Issued">Issued by us</option><option value="Received">Received by us</option></Select></div>
         </div>

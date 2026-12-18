@@ -44,7 +44,7 @@ export function EntryWorkspace(p: Props) {
     <>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-ink-900">{p.income ? "Income" : "Expenses"}</h2>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink-900">{p.income ? "Income" : "Expenses"}</h1>
           <p className="mt-1 text-sm text-ink-600">{p.income ? "Track received payments, invoice collections and supporting documents." : "Record payments, review submissions and keep supporting documents."}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -92,8 +92,8 @@ export function EntryWorkspace(p: Props) {
           ))}
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 xl:flex xl:flex-wrap">
-          <div className="relative min-w-0 flex-1 basis-64">
-            <TextField label="Search" hideLabel placeholder={p.income ? "Search payer, number or reference" : "Search payee, number or reference"} title="Also finds notes" value={p.search} onChange={e => p.onSearch(e.target.value)} />
+          <div className="relative [&_input]:pe-9 min-w-0 flex-1 basis-64">
+            <TextField label="Search" hideLabel placeholder={p.income ? "Payer, number or reference" : "Payee, number or reference"} title="Also finds notes" value={p.search} onChange={e => p.onSearch(e.target.value)} />
             <Search aria-hidden="true" size={16} className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-ink-400" />
           </div>
           <Button variant="secondary" icon={SlidersHorizontal} aria-expanded={p.filtersOpen} aria-controls="expense-filters" onClick={p.onFilters}>Filters{p.chips.length > 0 ? ` (${p.chips.length})` : ""}</Button>

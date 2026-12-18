@@ -273,7 +273,7 @@ export function WorkerProfilePage() {
           </div>
           <div className="min-w-0 flex-1 pt-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold tracking-tight text-ink-900">{worker.fullName}</h2>
+              <h1 className="text-xl font-semibold tracking-tight text-ink-900">{worker.fullName}</h1>
               <WorkerStatusBadge isActive={worker.isActive} />
             </div>
             <p className="mt-0.5 text-sm text-ink-600">
