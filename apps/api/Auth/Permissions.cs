@@ -184,6 +184,7 @@ public static class Permissions
         public const string BooksRecurring = "finance.books.recurring";
         public const string BooksChart = "finance.books.chart";
         public const string BooksCloseYear = "finance.books.closeYear";
+        public const string BooksApproveYear = "finance.books.approveYear";
         public const string BooksAdmin = "finance.books.admin";
         public const string ReportsView = "finance.reports.view";
         public const string ReportsExport = "finance.reports.export";
@@ -340,6 +341,7 @@ public static class Permissions
         new(Finance.BooksRecurring, "Finance: Books", "Manage recurring entries"),
         new(Finance.BooksChart, "Finance: Books", "Change the chart of accounts"),
         new(Finance.BooksCloseYear, "Finance: Books", "Close the financial year"),
+        new(Finance.BooksApproveYear, "Finance: Books", "Approve the year-end as a partner"),
         new(Finance.BooksAdmin, "Finance: Books", "Map accounts, reopen a year, rebuild"),
         new(Finance.ReportsView, "Finance: Reports", "See finance reports"),
         new(Finance.ReportsExport, "Finance: Reports", "Download finance reports"),

@@ -21,16 +21,18 @@ interface FloorDialogProps {
   floor?: SiteFloor;
   /** Names already used by the other floors, so a duplicate is caught before saving. */
   takenNames: string[];
+  /** Balustrade projects count glass by apartment: the counts are not asked for and a floor's saved ones stay as they are. */
+  hideCounts?: boolean;
   onSave: (floor: SiteFloor) => void;
   onClose: () => void;
 }
 
 /** Adds or edits one floor of the report. Nothing is stored until the whole report is saved. */
-export function FloorDialog({ open, floor, takenNames, onSave, onClose }: FloorDialogProps) {
+export function FloorDialog({ open, floor, takenNames, hideCounts, onSave, onClose }: FloorDialogProps) {
   const desktop = useIsDesktop();
   return (
     <Dialog open={open} onClose={onClose} title={floor ? "Edit floor" : "Add floor"} variant={desktop ? "center" : "sheet"}>
-      <FloorForm floor={floor} takenNames={takenNames} onSave={onSave} onClose={onClose} />
+      <FloorForm floor={floor} takenNames={takenNames} hideCounts={hideCounts} onSave={onSave} onClose={onClose} />
     </Dialog>
   );
 }
@@ -40,7 +42,7 @@ function wholeNumber(text: string): number | null {
   return Number(text);
 }
 
-function FloorForm({ floor, takenNames, onSave, onClose }: Omit<FloorDialogProps, "open">) {
+function FloorForm({ floor, takenNames, hideCounts = false, onSave, onClose }: Omit<FloorDialogProps, "open">) {
   const initial = floor ?? EMPTY;
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(initial.floor);
@@ -63,17 +65,17 @@ function FloorForm({ floor, takenNames, onSave, onClose }: Omit<FloorDialogProps
     const framesValue = wholeNumber(frames);
     const glassValue = wholeNumber(glass);
     const shuttersValue = wholeNumber(shutters);
-    if (framesValue === null) next.frames = "Enter a whole number of 0 or more.";
-    if (glassValue === null) next.glass = "Enter a whole number of 0 or more.";
-    if (shuttersValue === null) next.shutters = "Enter a whole number of 0 or more.";
+    if (!hideCounts && framesValue === null) next.frames = "Enter a whole number of 0 or more.";
+    if (!hideCounts && glassValue === null) next.glass = "Enter a whole number of 0 or more.";
+    if (!hideCounts && shuttersValue === null) next.shutters = "Enter a whole number of 0 or more.";
     if (remarks.trim().length > 500) next.remarks = "Remarks must be 500 characters or fewer.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     onSave({
       floor: trimmed,
-      frames: framesValue!,
-      glass: glassValue!,
-      shutters: shuttersValue!,
+      frames: framesValue ?? initial.frames,
+      glass: glassValue ?? initial.glass,
+      shutters: shuttersValue ?? initial.shutters,
       alignment,
       completion,
       wirStatus: wir,
@@ -93,11 +95,13 @@ function FloorForm({ floor, takenNames, onSave, onClose }: Omit<FloorDialogProps
         inputRef={nameRef}
         autoFocus
       />
-      <div className="grid grid-cols-3 gap-3">
-        <TextField label="Frames" inputMode="numeric" value={frames} onChange={(e) => setFrames(e.target.value)} error={errors.frames} />
-        <TextField label="Fixed glass" inputMode="numeric" value={glass} onChange={(e) => setGlass(e.target.value)} error={errors.glass} />
-        <TextField label="Shutters" inputMode="numeric" value={shutters} onChange={(e) => setShutters(e.target.value)} error={errors.shutters} />
-      </div>
+      {!hideCounts && (
+        <div className="grid grid-cols-3 gap-3">
+          <TextField label="Frames" inputMode="numeric" value={frames} onChange={(e) => setFrames(e.target.value)} error={errors.frames} />
+          <TextField label="Fixed glass" inputMode="numeric" value={glass} onChange={(e) => setGlass(e.target.value)} error={errors.glass} />
+          <TextField label="Shutters" inputMode="numeric" value={shutters} onChange={(e) => setShutters(e.target.value)} error={errors.shutters} />
+        </div>
+      )}
       <Select label="Alignment status" value={alignment} onChange={(e) => setAlignment(e.target.value as Alignment)}>
         {ALIGNMENT_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>

@@ -120,7 +120,7 @@ export function AddDeductionsDialog({ month, workers, types, needsApproval = fal
           <TextField label="Reason for everyone" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={MAX_REASON} autoComplete="off" onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="relative min-w-52 flex-1">
+          <div className="relative [&_input]:pe-9 min-w-52 flex-1">
             <TextField label="Search by name or ID" hideLabel placeholder="Search by name or ID" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} inputRef={searchRef} autoComplete="off" />
             <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" />
           </div>

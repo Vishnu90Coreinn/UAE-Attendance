@@ -119,6 +119,12 @@ POST /api/finance/ledger/recurring/{id}/stop                -           yes     
 POST /api/finance/ledger/sync                               -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/ledger/trial-balance                       -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/ledger/years                               -           yes         yes         -           yes         yes         -           -           yes         -
+GET /api/finance/ledger/years/approvals/{approvalId}/file   -           yes         yes         -           yes         yes         -           -           yes         -
+GET /api/finance/ledger/years/{year}/approval               -           yes         yes         -           yes         yes         -           -           yes         -
+GET /api/finance/ledger/years/{year}/approval/agreement     -           yes         yes         -           yes         yes         -           -           yes         -
+POST /api/finance/ledger/years/{year}/approval/approve      -           yes         -           -           -           -           -           -           -           -
+POST /api/finance/ledger/years/{year}/approval/paper        -           yes         yes         -           yes         -           -           -           yes         -
+POST /api/finance/ledger/years/{year}/approval/request      -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/ledger/years/{year}/close                 -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/ledger/years/{year}/reopen                -           yes         -           -           -           -           -           -           -           -
 GET /api/finance/month-locks                                -           yes         yes         -           yes         yes         -           -           yes         -

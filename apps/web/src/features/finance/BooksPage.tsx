@@ -316,7 +316,8 @@ export function BooksPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
-  const [tab, setTab] = useState<Tab>("trial");
+  // A notification opens the books on the tab it is about, for example ?tab=year.
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "year" ? "year" : "trial"));
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [accountId, setAccountId] = useState<number | null>(null);
   const [ledgerRange, setLedgerRange] = useState<{ from: string; to: string } | null>(null);

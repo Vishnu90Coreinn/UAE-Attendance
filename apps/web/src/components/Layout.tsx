@@ -131,9 +131,9 @@ export function Layout() {
       <header className="z-20 flex h-16 shrink-0 items-center gap-3 border-b border-line bg-white px-4">
         <BrandLogo fallback="/icons/favicon-48.png" alt="" width={36} height={36} className="size-9 shrink-0 rounded-lg border border-line" />
         <div className="min-w-0 max-w-[30rem] shrink">
-          <h1 className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
+          <p className="line-clamp-2 text-sm font-semibold leading-tight text-ink-900 lg:text-base">
             {companySettings?.companyName ?? COMPANY_NAME}
-          </h1>
+          </p>
           <p className="hidden truncate text-xs text-ink-500 sm:block">
             {companySettings?.tagline ?? "Official HR & Payroll System"}
           </p>
@@ -164,13 +164,13 @@ export function Layout() {
 
       <div className="flex min-h-0 flex-1">
         <div className="relative shrink-0">
-          <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} />
+          <Sidebar items={tabs} collapsed={sidebarCollapsed} badges={badges} expandAll={user?.role === "Manager"} />
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
             aria-expanded={!sidebarCollapsed}
-            className="absolute -right-3 top-5 z-10 inline-flex size-7 items-center justify-center rounded-full border border-line bg-white text-ink-500 shadow-sm transition-colors hover:text-ink-900 hover:shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300"
+            className="absolute -right-3 top-5 z-10 inline-flex size-8 items-center justify-center rounded-full border border-line bg-white text-ink-500 shadow-sm transition-colors hover:text-ink-900 hover:shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-300"
           >
             {sidebarCollapsed ? <ChevronRight aria-hidden="true" size={14} /> : <ChevronLeft aria-hidden="true" size={14} />}
           </button>

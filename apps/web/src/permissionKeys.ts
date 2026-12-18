@@ -23,7 +23,7 @@ export const PERMISSION_KEYS = [
   "finance.vouchers.edit", "finance.payees.view", "finance.payees.manage", "finance.partners.view",
   "finance.partners.manage", "finance.partners.capital", "finance.vat.view", "finance.vat.export",
   "finance.books.view", "finance.books.export", "finance.books.journals", "finance.books.recurring",
-  "finance.books.chart", "finance.books.closeYear", "finance.books.admin", "finance.reports.view",
+  "finance.books.chart", "finance.books.closeYear", "finance.books.approveYear", "finance.books.admin", "finance.reports.view",
   "finance.reports.export", "finance.setup.categories", "finance.setup.taxPeriod", "finance.setup.monthLock",
   "finance.setup.staff", "finance.setup.numbering", "users.view", "users.manage", "roles.manage", "audit.view", "audit.export", "settings.view",
   "settings.company", "settings.documents", "settings.staff",

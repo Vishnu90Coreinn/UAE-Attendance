@@ -264,11 +264,47 @@ public sealed class FinPartnerConfiguration : IEntityTypeConfiguration<FinPartne
         builder.ToTable(t => t.HasCheckConstraint("CK_FinPartners_OpeningCapital", "[OpeningCapital] >= 0"));
         builder.Property(p => p.Name).HasMaxLength(120).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
         builder.Property(p => p.OpeningCapital).HasPrecision(12, 2);
+        builder.Property(p => p.IdNumber).HasMaxLength(40);
         builder.HasOne<LedgerAccount>().WithMany().HasForeignKey(p => p.LedgerAccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(p => p.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
         builder.Property(p => p.IsActive).HasDefaultValue(true);
         builder.Property(p => p.CreatedUtc).HasColumnType("datetime2");
         builder.Property(p => p.UpdatedUtc).HasColumnType("datetime2");
         builder.HasIndex(p => p.Name).IsUnique();
+    }
+}
+
+public sealed class FinYearApprovalRequestConfiguration : IEntityTypeConfiguration<FinYearApprovalRequest>
+{
+    public void Configure(EntityTypeBuilder<FinYearApprovalRequest> builder)
+    {
+        builder.Property(r => r.Revenue).HasPrecision(14, 2);
+        builder.Property(r => r.Expenses).HasPrecision(14, 2);
+        builder.Property(r => r.Fingerprint).HasMaxLength(64).IsRequired();
+        builder.Property(r => r.Status).HasMaxLength(12).IsRequired();
+        builder.Property(r => r.RequestedBy).HasMaxLength(50).IsRequired();
+        builder.Property(r => r.RequestedUtc).HasColumnType("datetime2");
+        builder.HasIndex(r => new { r.Year, r.Status });
+    }
+}
+
+public sealed class FinYearApprovalConfiguration : IEntityTypeConfiguration<FinYearApproval>
+{
+    public void Configure(EntityTypeBuilder<FinYearApproval> builder)
+    {
+        builder.Property(a => a.PartnerName).HasMaxLength(120).IsRequired();
+        builder.Property(a => a.Method).HasMaxLength(8).IsRequired();
+        builder.Property(a => a.RecordedBy).HasMaxLength(50).IsRequired();
+        builder.Property(a => a.Note).HasMaxLength(200);
+        builder.Property(a => a.FileName).HasMaxLength(120);
+        builder.Property(a => a.ContentType).HasMaxLength(40);
+        builder.Property(a => a.StoredName).HasMaxLength(80);
+        builder.Property(a => a.Signature).HasColumnType("varbinary(max)");
+        builder.Property(a => a.ApprovedUtc).HasColumnType("datetime2");
+        builder.HasOne(a => a.Request).WithMany(r => r.Approvals).HasForeignKey(a => a.RequestId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<FinPartner>().WithMany().HasForeignKey(a => a.PartnerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.RequestId, a.PartnerId }).IsUnique();
     }
 }
 

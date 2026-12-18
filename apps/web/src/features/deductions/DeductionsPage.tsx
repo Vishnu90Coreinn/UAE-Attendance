@@ -270,7 +270,7 @@ export function DeductionsPage() {
 
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-              <div className="relative min-w-0 flex-1 basis-56">
+              <div className="relative [&_input]:pe-9 min-w-0 flex-1 basis-56">
                 <TextField label="Search by name or ID" hideLabel placeholder="Search by name or ID" value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />
                 <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" />
               </div>

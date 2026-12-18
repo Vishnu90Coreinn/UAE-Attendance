@@ -130,6 +130,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["finance.books.recurring"] = "POST /api/finance/ledger/recurring",
         ["finance.books.chart"] = "POST /api/finance/ledger/accounts",
         ["finance.books.closeYear"] = "POST /api/finance/ledger/years/{year}/close",
+        ["finance.books.approveYear"] = "POST /api/finance/ledger/years/{year}/approval/approve",
         ["finance.books.admin"] = "POST /api/finance/ledger/rebuild",
         ["finance.reports.view"] = "GET /api/finance/reports/summary",
         ["finance.reports.export"] = "GET /api/finance/reports/summary",

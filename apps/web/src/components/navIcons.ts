@@ -73,13 +73,27 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
 };
 
 /** Sidebar sections. Order within and across groups matches NAV_ITEMS, so the tab order never changes. */
-export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[] }> = [
+/** A labelled run of screens inside a group. `keys` of the group stays the full flat list; sections only say how the menu draws it. */
+export interface NavSection { label?: string; keys: readonly string[] }
+
+export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[]; sections?: readonly NavSection[] }> = [
   { label: "My work", keys: ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile"] },
   { label: "Overview", keys: ["dashboard"] },
   { label: "Workforce", keys: ["workers", "attendance"] },
   { label: "Office staff", keys: ["staff", "staff-leave"] },
   { label: "Pay & leave", keys: ["payroll", "staff-payroll", "deductions", "leave"] },
-  { label: "Finance", keys: ["finance-overview", "finance-accounts", "finance-expenses", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup"] },
+  {
+    label: "Finance",
+    // Grouped by the job in hand: money coming in, money going out, who and where it sits, then reporting and setup.
+    keys: ["finance-overview", "finance-income", "invoices", "progress-claims", "finance-expenses", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques", "finance-accounts", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup"],
+    sections: [
+      { keys: ["finance-overview"] },
+      { label: "Money in", keys: ["finance-income", "invoices", "progress-claims"] },
+      { label: "Money out", keys: ["finance-expenses", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques"] },
+      { label: "Accounts", keys: ["finance-accounts", "finance-payees", "finance-partners"] },
+      { label: "Reporting", keys: ["finance-vat", "finance-books", "finance-reports", "finance-setup"] },
+    ],
+  },
   { label: "Documents", keys: ["letters"] },
   { label: "Site", keys: ["progress"] },
   { label: "Administration", keys: ["users", "audit", "settings"] },

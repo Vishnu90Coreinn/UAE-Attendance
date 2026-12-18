@@ -7,6 +7,8 @@ interface SummaryBarProps {
   kpis: SiteKpis;
   /** Floors in the report, so the handover figure reads as "of N floors". */
   floorCount: number;
+  /** Balustrade projects count glass by apartment, so the Frames, Fixed glass and Shutters totals are left out. */
+  hideCounts?: boolean;
 }
 
 /** One headline figure: label and a big number, with a tinted icon chip. Colour carries meaning; the label always names it. */
@@ -53,7 +55,7 @@ const ROSE = "border-rose-200 bg-rose-50 text-rose-800";
  * The report's figures: a handover headline and five coloured figures, then alignment and WIR as pills. On a phone only
  * the handover headline shows until "Show details" is opened; printing always shows everything.
  */
-export function SummaryBar({ kpis, floorCount }: SummaryBarProps) {
+export function SummaryBar({ kpis, floorCount, hideCounts = false }: SummaryBarProps) {
   const [open, setOpen] = useState(false);
   const detail = cx(open ? "grid" : "hidden", "md:grid print:grid");
   return (
@@ -88,10 +90,14 @@ export function SummaryBar({ kpis, floorCount }: SummaryBarProps) {
           </button>
         </div>
 
-        <div role="group" aria-label="Installed" className={cx(detail, "col-span-2 grid-cols-2 gap-3 sm:grid-cols-3 xl:col-span-5 xl:grid-cols-5")}>
-          <Kpi label="Frames" value={kpis.totalFrames} icon={LayoutGrid} chip="bg-blue-50 text-blue-600" number="text-slate-900" />
-          <Kpi label="Fixed glass" value={kpis.totalGlass} icon={PanelTop} chip="bg-sky-50 text-sky-600" number="text-slate-900" />
-          <Kpi label="Shutters" value={kpis.totalShutters} icon={Layers} chip="bg-violet-50 text-violet-600" number="text-slate-900" />
+        <div role="group" aria-label="Installed" className={cx(detail, "col-span-2 grid-cols-2 gap-3 sm:grid-cols-3 xl:col-span-5", hideCounts ? "xl:grid-cols-2" : "xl:grid-cols-5")}>
+          {!hideCounts && (
+            <>
+              <Kpi label="Frames" value={kpis.totalFrames} icon={LayoutGrid} chip="bg-blue-50 text-blue-600" number="text-slate-900" />
+              <Kpi label="Fixed glass" value={kpis.totalGlass} icon={PanelTop} chip="bg-sky-50 text-sky-600" number="text-slate-900" />
+              <Kpi label="Shutters" value={kpis.totalShutters} icon={Layers} chip="bg-violet-50 text-violet-600" number="text-slate-900" />
+            </>
+          )}
           <Kpi label="Floors done" value={kpis.completedFloors} icon={CheckCircle2} chip="bg-emerald-50 text-emerald-600" number="text-emerald-600" />
           <Kpi label="Not started" value={kpis.noProgressFloors} icon={AlertTriangle} chip={kpis.noProgressFloors === 0 ? "bg-slate-100 text-slate-500" : "bg-rose-50 text-rose-600"} number={kpis.noProgressFloors === 0 ? "text-slate-500" : "text-rose-600"} />
         </div>

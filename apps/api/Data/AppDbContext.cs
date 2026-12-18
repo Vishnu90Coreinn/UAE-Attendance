@@ -60,6 +60,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<FinAttachment> FinAttachments => Set<FinAttachment>();
     public DbSet<FinMonthLock> FinMonthLocks => Set<FinMonthLock>();
     public DbSet<FinPartner> FinPartners => Set<FinPartner>();
+    public DbSet<FinYearApprovalRequest> FinYearApprovalRequests => Set<FinYearApprovalRequest>();
+    public DbSet<FinYearApproval> FinYearApprovals => Set<FinYearApproval>();
     public DbSet<FinPayee> FinPayees => Set<FinPayee>();
     public DbSet<FinCheque> FinCheques => Set<FinCheque>();
     public DbSet<StaffPayrollPeriod> StaffPayrollPeriods => Set<StaffPayrollPeriod>();

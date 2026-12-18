@@ -197,7 +197,7 @@ describe("App", () => {
     await user.type(screen.getByLabelText("Company name"), "New Company LLC");
     await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(
-      await screen.findByRole("heading", { name: "New Company LLC" }),
+      await screen.findByText("New Company LLC"),
     ).toBeInTheDocument();
   });
   it.each(["Administrator", "Manager", "Supervisor"] as const)(

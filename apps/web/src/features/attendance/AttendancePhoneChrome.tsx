@@ -41,7 +41,7 @@ export function PhoneHeader({
     <header className="space-y-3">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="text-2xl font-bold tracking-tight text-ink-900">Attendance</h2>
+          <h1 className="text-2xl font-bold tracking-tight text-ink-900">Attendance</h1>
           {subtitle && <p className="mt-0.5 text-sm text-ink-600">{subtitle}</p>}
         </div>
         <div className="relative size-11 shrink-0">

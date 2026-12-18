@@ -314,6 +314,7 @@ export function PartnersPage() {
       {editing && (
         <PartnerDialog
           partner={editing === "new" ? null : editing}
+          logins={ready?.partners.logins}
           variant={variant}
           onClose={() => setEditing(null)}
           onSaved={(_saved, text) => {

@@ -4,7 +4,7 @@ import { useCurrentInnerCrumb } from "./InnerCrumb";
 import { NAV_GROUPS } from "./navIcons";
 import { activeNavItem, type NavItem } from "./navItems";
 
-const linkClass = "rounded hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
+const linkClass = "-my-1.5 inline-flex min-h-8 items-center rounded px-0.5 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
 /**
  * "Home > Group > Screen > Inside" above the page, derived from the nav configuration. Every step but the last is a link:

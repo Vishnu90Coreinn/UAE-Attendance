@@ -24,15 +24,15 @@ const MODULES = [
   "Deductions",
   "Leave Management",
   "Finance Overview",
-  "Accounts",
-  "Expenses",
-  "Bills",
   "Income",
   "Tax Invoices",
   "Progress Claims",
+  "Expenses",
+  "Bills",
+  "Vouchers",
   "Petty Cash",
   "Cheques",
-  "Vouchers",
+  "Accounts",
   "Payees",
   "Partners",
   "VAT",
@@ -109,7 +109,7 @@ describe("Layout", () => {
     });
     await renderLayout();
     expect(
-      await screen.findByRole("heading", { name: "Configured Company" }),
+      await screen.findByText("Configured Company"),
     ).toBeInTheDocument();
     expect(screen.getByText("Configured Tagline")).toBeInTheDocument();
   });
@@ -117,6 +117,43 @@ describe("Layout", () => {
     await renderLayout("Administrator");
 
     expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Audit Log", "Settings"]);
+  });
+
+  it("opens only the area you are in, and lets you open another by hand", async () => {
+    const user = userEvent.setup();
+    await renderLayout("Administrator");
+    const expand = screen.queryByRole("button", { name: "Expand navigation" });
+    if (expand) await user.click(expand);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    expect(within(nav).getByRole("button", { name: "Workforce" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(nav).getByRole("button", { name: "Finance" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(nav).getByRole("button", { name: "Pay & leave" })).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(within(nav).getByRole("button", { name: "Finance" }));
+    expect(within(nav).getByRole("button", { name: "Finance" })).toHaveAttribute("aria-expanded", "true");
+    // Opening one does not fold the one you are working in.
+    expect(within(nav).getByRole("button", { name: "Workforce" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("starts with every area open for a Manager", async () => {
+    const user = userEvent.setup();
+    await renderLayout("Manager", "manager1");
+    const expand = screen.queryByRole("button", { name: "Expand navigation" });
+    if (expand) await user.click(expand);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+
+    for (const name of ["Workforce", "Office staff", "Pay & leave", "Finance"])
+      expect(within(nav).getByRole("button", { name })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("splits Finance into money in, money out, accounts and reporting", async () => {
+    const user = userEvent.setup();
+    await renderLayout("Administrator");
+    const expand = screen.queryByRole("button", { name: "Expand navigation" });
+    if (expand) await user.click(expand);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    for (const label of ["Money in", "Money out", "Accounts", "Reporting"]) expect(within(nav).getByText(label, { selector: "p" })).toBeInTheDocument();
   });
 
   it("renders every built screen as a link", async () => {
@@ -138,15 +175,15 @@ describe("Layout", () => {
       "Deductions",
       "Leave Management",
       "Finance Overview",
-  "Accounts",
-      "Expenses",
-      "Bills",
       "Income",
       "Tax Invoices",
       "Progress Claims",
+      "Expenses",
+      "Bills",
+      "Vouchers",
       "Petty Cash",
       "Cheques",
-      "Vouchers",
+      "Accounts",
       "Payees",
       "Partners",
       "VAT",
