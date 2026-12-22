@@ -80,6 +80,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<RecurringJournalRun> RecurringJournalRuns => Set<RecurringJournalRun>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<FinEntryLine> FinEntryLines => Set<FinEntryLine>();
+    public DbSet<MonthlyExpenseSheet> MonthlyExpenseSheets => Set<MonthlyExpenseSheet>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
         SaveChangesAsync(acceptAllChangesOnSuccess).GetAwaiter().GetResult();

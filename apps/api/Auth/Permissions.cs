@@ -173,6 +173,8 @@ public static class Permissions
         public const string VouchersEdit = "finance.vouchers.edit";
         public const string PayeesView = "finance.payees.view";
         public const string PayeesManage = "finance.payees.manage";
+        public const string MonthlyExpenseView = "finance.monthlyExpense.view";
+        public const string MonthlyExpenseEdit = "finance.monthlyExpense.edit";
         public const string PartnersView = "finance.partners.view";
         public const string PartnersManage = "finance.partners.manage";
         public const string PartnersCapital = "finance.partners.capital";
@@ -330,6 +332,8 @@ public static class Permissions
         new(Finance.VouchersEdit, "Finance: Vouchers", "Change vouchers"),
         new(Finance.PayeesView, "Finance: Payees", "See payees"),
         new(Finance.PayeesManage, "Finance: Payees", "Add or change payees"),
+        new(Finance.MonthlyExpenseView, "Finance: Monthly Expense", "See and download the monthly expense sheet"),
+        new(Finance.MonthlyExpenseEdit, "Finance: Monthly Expense", "Prepare the monthly expense sheet"),
         new(Finance.PartnersView, "Finance: Partners", "See partners and capital"),
         new(Finance.PartnersManage, "Finance: Partners", "Add or change partners"),
         new(Finance.PartnersCapital, "Finance: Partners", "Record capital in or out"),
