@@ -373,56 +373,72 @@ export function SpendingDonut({
   );
 }
 
-/** One row per day for the chart, plus the figures written above it. Head-counts, not percentages, so nothing is scaled twice. */
-export function attendanceSeries(days: TrendDay[]) {
-  const recorded = days.filter((d) => !siteClosed(d) && !nothingRecorded(d));
-  const heads = recorded.reduce((a, d) => a + d.total, 0);
-  return {
-    rows: days.map((d) => {
-      const counted = !siteClosed(d) && !nothingRecorded(d);
-      return { date: d.date, label: shortDay(d.date).slice(4), present: counted ? d.present : 0, onLeave: counted ? d.onLeave : 0, absent: counted ? d.absent : 0 };
-    }),
-    recordedDays: recorded.length,
-    rate: heads ? Math.round((recorded.reduce((a, d) => a + d.present, 0) / heads) * 100) : 0,
-    absences: recorded.reduce((a, d) => a + d.absent, 0),
-  };
-}
+const HATCH = `repeating-linear-gradient(135deg, ${STATUS.open}55 0 3px, transparent 3px 7px)`;
 
+/**
+ * The last seven days, one bar per day for people present, on a scale from 0 to the head-count. The count and anything
+ * out of the ordinary (absent, on leave) are written under each bar, so nothing depends on reading colours or hovering.
+ */
 export function AttendanceChart({ state, todayText }: { state: Load<TrendDay[]>; todayText: string }) {
-  const days = state.status === "ready" ? state.value : [];
-  const s = attendanceSeries(days);
-  const summary = s.recordedDays
-    ? `${s.rate}% present over ${plural(s.recordedDays, "recorded day", "recorded days")}, ${plural(s.absences, "absence", "absences")}`
-    : "No attendance recorded in the last 30 days";
+  const days = state.status === "ready" ? state.value.slice(-7) : [];
+  const max = Math.max(...days.map((d) => d.total), 1);
+  const empty = days.every((d) => d.present + d.absent + d.onLeave === 0);
   return (
-    <Panel title="Site attendance, 30 days" to="/attendance" note={state.status === "ready" ? `Today: ${todayText.toLowerCase()}` : undefined}>
-      {state.status === "loading" && <Skeleton height={220} />}
+    <Panel title="Site attendance, last 7 days" to="/attendance" note={state.status === "ready" ? `Today: ${todayText.toLowerCase()}` : undefined}>
+      {state.status === "loading" && <Skeleton height={200} />}
       {state.status === "error" && <Failed />}
-      {state.status === "ready" && (
+      {state.status === "ready" && empty && <p className="text-sm text-ink-600">No attendance recorded in the last 7 days.</p>}
+      {state.status === "ready" && !empty && (
         <>
-          <p className="mb-2 text-sm text-ink-700">{summary}</p>
-          {s.recordedDays > 0 && (
-            <>
-              <div role="img" aria-label={`Site attendance by day. ${summary}.`} className="h-44 min-w-0">
-                <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 176 }}>
-                  <BarChart accessibilityLayer={false} data={s.rows} margin={{ top: 4, right: 0, bottom: 0, left: -32 }} barCategoryGap="18%">
-                    <CartesianGrid vertical={false} stroke="var(--color-ink-200)" />
-                    <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" minTickGap={24} />
-                    <YAxis {...AXIS} allowDecimals={false} />
-                    <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} cursor={{ fill: "var(--color-ink-100)" }} />
-                    <Bar dataKey="present" name="Present" stackId="d" fill={STATUS.present} isAnimationActive={false} />
-                    <Bar dataKey="onLeave" name="On leave" stackId="d" fill={STATUS.leave} isAnimationActive={false} />
-                    <Bar dataKey="absent" name="Absent" stackId="d" fill={STATUS.absent} isAnimationActive={false} />
-                  </BarChart>
-                </ResponsiveContainer>
+          <p className="mb-3 text-right text-xs text-ink-600">Head-count {max}</p>
+          <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
+            <div aria-hidden="true" className="relative h-32 text-right text-xs tabular-nums text-ink-500">
+              <span className="absolute right-0 top-0 -translate-y-1/2">{max}</span>
+              <span className="absolute right-0 top-1/2 -translate-y-1/2">{Math.round(max / 2)}</span>
+              <span className="absolute bottom-0 right-0 translate-y-1/2">0</span>
+            </div>
+            <div className="relative">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-32">
+                <span className="absolute inset-x-0 top-0 border-t border-dashed border-ink-200" />
+                <span className="absolute inset-x-0 top-1/2 border-t border-dashed border-ink-200" />
+                <span className="absolute inset-x-0 bottom-0 border-t border-ink-300" />
               </div>
-              <p aria-hidden="true" className="mt-2 flex flex-wrap gap-4 text-sm text-ink-700">
-                <Key color={STATUS.present} label="Present" />
-                <Key color={STATUS.leave} label="On leave" />
-                <Key color={STATUS.absent} label="Absent" />
-              </p>
-            </>
-          )}
+              <ol className="relative grid grid-cols-7 gap-1.5 sm:gap-2">
+                {days.map((day, index) => {
+                  const today = index === days.length - 1;
+                  const closed = siteClosed(day);
+                  const unrecorded = !closed && nothingRecorded(day);
+                  const label = closed
+                    ? `${shortDay(day.date)}: ${day.holiday ?? "Sunday"}, site off`
+                    : unrecorded
+                      ? `${shortDay(day.date)}: not recorded`
+                      : `${shortDay(day.date)}: ${day.present} present, ${day.absent} absent, ${day.onLeave} on leave`;
+                  return (
+                    <li key={day.date} title={label} className={`min-w-0 rounded text-center ${today ? "bg-brand-50" : ""}`}>
+                      <span className="sr-only">{label}</span>
+                      <span aria-hidden="true">
+                        <span className="flex h-32 items-end justify-center px-1.5">
+                          {unrecorded ? (
+                            <span data-unrecorded className="block h-full w-full max-w-10 rounded-t-sm border border-dashed border-ink-300" style={{ backgroundImage: HATCH }} />
+                          ) : (
+                            <span data-bar={day.date} className="block w-full max-w-10 rounded-t-sm" style={{ height: `${(day.present / max) * 100}%`, background: STATUS.present }} />
+                          )}
+                        </span>
+                        <span className={`mt-1 block text-xs ${today ? "font-semibold text-ink-900" : "text-ink-600"}`}>{today ? "Today" : shortDay(day.date).slice(0, 3)}</span>
+                        <span className={`block text-sm font-semibold tabular-nums ${unrecorded ? "text-ink-500" : "text-ink-900"}`}>
+                          {closed ? <span className="rounded-[3px] bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{day.holiday ? "Holiday" : "Off"}</span> : unrecorded ? "–" : day.present}
+                        </span>
+                        <span className="block min-h-8 pb-1 text-xs font-medium leading-tight">
+                          {day.absent > 0 && <span className="block text-red-800">{day.absent} absent</span>}
+                          {day.onLeave > 0 && <span className="block text-ink-700">{day.onLeave} leave</span>}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
         </>
       )}
     </Panel>

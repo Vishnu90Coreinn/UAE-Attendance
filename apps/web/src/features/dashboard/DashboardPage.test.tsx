@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "../../api/auth";
 import { useAuth } from "../../contexts/AuthContext";
 import { DashboardPage } from "./DashboardPage";
-import { attendanceSeries, spendingSlices } from "./panels";
+import { spendingSlices } from "./panels";
 import * as data from "./useDashboardData";
 import * as financeApi from "../../api/finance";
 import { previousMonth } from "./useDashboardData";
@@ -95,7 +95,7 @@ describe("DashboardPage", () => {
     expect(within(row).getByRole("link", { name: /Owed to you/ })).toHaveTextContent("750.00");
     expect(within(row).getByRole("link", { name: /On the job today/ })).toHaveTextContent("5 / 5On site3 / 4In office");
     expect(within(row).getByRole("link", { name: /Net payroll/ })).toHaveTextContent("1,100.00");
-    for (const name of ["Money in and out", "Where money went", "Site attendance, 30 days", "To do"]) {
+    for (const name of ["Money in and out", "Where money went", "Site attendance, last 7 days", "To do"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
   });
@@ -165,12 +165,16 @@ describe("DashboardPage", () => {
 describe("DashboardPage, attendance", () => {
   const day = (date: string, over: object) => ({ date, label: "D", present: 0, absent: 0, onLeave: 0, notRecorded: 0, total: 16, ...over });
 
-  it("charts head-counts as recorded, and leaves days off empty", () => {
-    // 2026-11-22 is a Sunday.
-    const s = attendanceSeries([day("2026-11-22", { notRecorded: 16 }), day("2026-11-23", { present: 15, total: 15 }), day("2026-11-24", { present: 12, absent: 4 })]);
-    expect(s.rows.map((r) => [r.present, r.absent])).toEqual([[0, 0], [15, 0], [12, 4]]);
-    expect(s.recordedDays).toBe(2);
-    expect(s.rate).toBe(87);
+  it("shows only the last seven days, each scaled once against the head-count", () => {
+    // 2026-11-23 to 30; the 29th is a Sunday.
+    const week = Array.from({ length: 8 }, (_, i) => day(`2026-11-${23 + i}`, { present: i === 6 ? 0 : 12, notRecorded: i === 6 ? 16 : 0, absent: i === 7 ? 4 : 0 }));
+    setup({ trend: week });
+    const panel = screen.getByRole("heading", { name: "Site attendance, last 7 days" }).closest("section")!;
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(7);
+    expect(panel).not.toHaveTextContent("Mon 23 Nov");
+    expect(panel).toHaveTextContent("Sun 29 Nov: Sunday, site off");
+    expect(panel).toHaveTextContent("4 absent");
+    expect(document.querySelector<HTMLElement>('[data-bar="2026-11-24"]')!.style.height).toBe("75%");
   });
 
   it("folds the smaller spending categories into Other", () => {
@@ -183,7 +187,7 @@ describe("DashboardPage, attendance", () => {
   it("says attendance is not marked yet instead of showing 0%", () => {
     setup({ staff: { signedIn: 0 }, trend: empty });
     expect(screen.getByText(/Today: not marked yet/)).toBeInTheDocument();
-    expect(screen.queryByText(/^0% present/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/0%/)).not.toBeInTheDocument();
   });
 
   it("shows Sunday as the site's day off", () => {

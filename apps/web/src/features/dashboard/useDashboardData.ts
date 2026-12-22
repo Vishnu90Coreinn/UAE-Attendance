@@ -28,7 +28,7 @@ export interface TrendDay {
   holiday?: string | null;
 }
 
-const TREND_DAYS = 30;
+const TREND_DAYS = 7;
 
 /**
  * Loads one figure on its own, so a failure in one widget never blanks the others. A refresh keeps the figure on screen
@@ -91,7 +91,7 @@ function weekday(date: string): string {
 }
 
 export interface DashboardData {
-  /** The last thirty days, oldest first; the final entry is today. */
+  /** The last seven days, oldest first; the final entry is today. */
   trend: Load<TrendDay[]>;
   waiting: Load<AttendanceSummary>;
   leave: Load<LeaveRequest[]>;
