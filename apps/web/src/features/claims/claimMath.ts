@@ -53,7 +53,9 @@ export function claimTone(status: string): "neutral" | "info" | "success" {
 
 export type Stage = "aligned" | "installed";
 
-const key = (floor: string, code: string) => `${floor.toLowerCase()}|${code.toUpperCase()}`;
+/** "Floor P1" and "P1" are one floor: a floor claimed under one spelling must not look unclaimed under the other. */
+const floorKey = (floor: string) => floor.trim().replace(/^floor\s+/i, "").toLowerCase();
+const key = (floor: string, code: string) => `${floorKey(floor)}|${code.toUpperCase()}`;
 
 /** Shutters claimed before this claim, by floor and type. */
 export function earlierMap(earlier: readonly EarlierCount[]): Map<string, Cell> {
@@ -152,11 +154,14 @@ export function claimWhole(map: Map<string, Cell>, floor: string, marks: Record<
 
 /** The types with something claimed before on a floor. */
 function floorCodesOf(map: Map<string, Cell>, floor: string): string[] {
-  const prefix = `${floor.toLowerCase()}|`;
+  const prefix = `${floorKey(floor)}|`;
   return [...map.keys()].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length));
 }
 
-/** True when a floor still has shutters to claim in either stage, within what Site Progress counts on it. */
+/**
+ * True when a floor still has shutters to claim, within what Site Progress counts on it. A shutter is claimed whole (aligned and
+ * installed together), so only installed shutters count: frames aligned on a floor with no shutter fitted yet are not claimable.
+ */
 export function hasWorkLeft(lpo: Lpo, map: Map<string, Cell>, floor: string, site?: SiteCount): boolean {
-  return floorLeft(lpo, map, floor, "aligned", site) > 0 || floorLeft(lpo, map, floor, "installed", site) > 0;
+  return floorLeft(lpo, map, floor, "installed", site) > 0;
 }
