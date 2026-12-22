@@ -20,7 +20,7 @@ import { LoadingState, Button, Card, EmptyState, PageHeader, RowMenu, Select, cx
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ActionFailure, LoadError, SuccessRegion } from "../workers/WorkersFeedback";
-import { BalustradePanel } from "./BalustradePanel";
+import { BalustradeBoard } from "./BalustradeBoard";
 import { FloorDialog } from "./FloorDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FloorList, type FloorRow } from "./FloorList";
@@ -94,6 +94,8 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
   const [view, setView] = useState<ProgressView>("current");
 
   const project = projects?.find((p) => p.id === projectId) ?? null;
+  /** A balustrade project shows floors, statuses and apartments as one board; other projects count frames, glass and shutters. */
+  const isBalustrade = !!project?.isBalustrade;
   const dirty = useMemo(() => {
     if (!report) return false;
     if (!report.exists) return floors.length > 0 || apartments.length > 0;
@@ -278,25 +280,32 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
     setSuccess(null);
   }
 
-  /** A project that tracks balustrade by apartment counts its glass there; the floor's Frames, Fixed glass and Shutters would only invite a second, wrong entry. */
-  const hideCounts = apartments.length > 0;
-  const balustrade = (
-    <BalustradePanel
-      floors={floors.map((f) => f.floor)}
-      apartments={apartments}
-      canEdit={canEdit}
-      canSetup={canSetup}
-      lockedFloors={new Set(canLock ? [] : floors.filter((f) => f.isLocked).map((f) => f.floor.toLowerCase()))}
-      onChange={(next) => { setApartments(next); setSuccess(null); }}
-    />
-  );
-
   const takenNames = floors.filter((_, i) => i !== editing?.index).map((f) => f.floor);
 
   function changeFloor(index: number, patch: Partial<SiteFloor>) {
     setFloors((current) => current.map((f, i) => (i === index ? { ...f, ...patch } : f)));
     setSuccess(null);
   }
+
+  const board = (
+    <BalustradeBoard
+      key={projectId}
+      floors={floors}
+      apartments={apartments}
+      canEdit={canEdit}
+      canSetup={canSetup}
+      canLock={canLock}
+      onFloorChange={changeFloor}
+      onAddFloor={(floor) => {
+        setFloors((current) => [...current, { floor, frames: 0, glass: 0, shutters: 0, alignment: "NotComplete", completion: "NotStarted", wirStatus: "Pending", remarks: "" }]);
+        setSuccess(null);
+      }}
+      onRenameFloor={(index) => setEditing({ index })}
+      onDeleteFloor={askDeleteFloor}
+      onApartmentsChange={(next) => { setApartments(next); setSuccess(null); }}
+      onNoteFocus={setNoting}
+    />
+  );
 
   const toolbar = (
     <div className="payroll-controls flex flex-wrap items-center gap-2 p-3 sm:p-4">
@@ -373,7 +382,6 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
         desktop={desktop}
         canEdit={canEdit}
         canLock={canLock}
-        hideCounts={hideCounts}
         onChange={changeFloor}
         onEdit={(index) => setEditing({ index })}
         onDelete={askDeleteFloor}
@@ -382,7 +390,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
   const dialogs = (
     <>
-      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} hideCounts={hideCounts} onSave={applyFloor} onClose={() => setEditing(null)} />
+      <FloorDialog open={editing !== null} floor={editing?.index != null ? floors[editing.index] : undefined} takenNames={takenNames} hideCounts={isBalustrade} onSave={applyFloor} onClose={() => setEditing(null)} />
       <ProjectDialog
         open={projectDialog !== null}
         project={projectDialog?.project}
@@ -527,79 +535,81 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
             {failure && <ActionFailure message={failure} />}
             <ViewSwitch view={view} onChange={setView} />
-            {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} />}
+            {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} balustrade={isBalustrade} />}
             {view === "current" && loading && !report && <LoadingState label="Loading report..." rows={5} />}
 
             {view === "current" && report && (
               <>
-                <HandoverCard kpis={kpis} floorCount={floors.length} hideCounts={hideCounts} />
+                {isBalustrade ? board : (
+                  <>
+                    <HandoverCard kpis={kpis} floorCount={floors.length} />
 
-                {floors.length > 8 && (
-                  <div className="relative">
-                    <label htmlFor="floor-search" className="sr-only">
-                      Search floors
-                    </label>
-                    <Search aria-hidden="true" size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-500" />
-                    <input
-                      id="floor-search"
-                      type="search"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search floors"
-                      className="block min-h-12 w-full rounded-2xl border border-line bg-white pl-11 pr-4 text-base text-ink-900 shadow-card placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-brand-500/30"
-                    />
-                  </div>
-                )}
-                {floors.length > 0 && (
-                  <ChipRow label="Filter floors">
-                    {chips.map((item) => (
-                      <Chip key={item.label} on={item.on} count={item.n} onClick={item.toggle}>
-                        {item.label}
-                      </Chip>
-                    ))}
-                  </ChipRow>
-                )}
+                    {floors.length > 8 && (
+                      <div className="relative">
+                        <label htmlFor="floor-search" className="sr-only">
+                          Search floors
+                        </label>
+                        <Search aria-hidden="true" size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink-500" />
+                        <input
+                          id="floor-search"
+                          type="search"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder="Search floors"
+                          className="block min-h-12 w-full rounded-2xl border border-line bg-white pl-11 pr-4 text-base text-ink-900 shadow-card placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-brand-500/30"
+                        />
+                      </div>
+                    )}
+                    {floors.length > 0 && (
+                      <ChipRow label="Filter floors">
+                        {chips.map((item) => (
+                          <Chip key={item.label} on={item.on} count={item.n} onClick={item.toggle}>
+                            {item.label}
+                          </Chip>
+                        ))}
+                      </ChipRow>
+                    )}
 
-                {rows.length === 0 ? (
-                  <div className="rounded-3xl border border-line bg-white shadow-card">
-                    <EmptyState
-                      icon={HardHat}
-                      title={floors.length === 0 ? "No floors in this report" : "No matching floors"}
-                      description={floors.length === 0 ? (canEdit ? "Add a floor to start the report." : "Nothing has been recorded yet.") : "Change the search or the filters."}
-                      action={
-                        canEdit && floors.length === 0 ? (
-                          <Button icon={Plus} onClick={() => setEditing({ index: null })}>
-                            Add floor
-                          </Button>
-                        ) : undefined
-                      }
-                    />
-                  </div>
-                ) : (
-                  <FloorAccordion
-                    rows={rows}
-                    canEdit={canEdit}
-                    canLock={canLock}
-                    hideCounts={hideCounts}
-                    onChange={changeFloor}
-                    onEdit={(index) => setEditing({ index })}
-                    onNoteFocus={setNoting}
-                    onDelete={askDeleteFloor}
-                  />
-                )}
+                    {rows.length === 0 ? (
+                      <div className="rounded-3xl border border-line bg-white shadow-card">
+                        <EmptyState
+                          icon={HardHat}
+                          title={floors.length === 0 ? "No floors in this report" : "No matching floors"}
+                          description={floors.length === 0 ? (canEdit ? "Add a floor to start the report." : "Nothing has been recorded yet.") : "Change the search or the filters."}
+                          action={
+                            canEdit && floors.length === 0 ? (
+                              <Button icon={Plus} onClick={() => setEditing({ index: null })}>
+                                Add floor
+                              </Button>
+                            ) : undefined
+                          }
+                        />
+                      </div>
+                    ) : (
+                      <FloorAccordion
+                        rows={rows}
+                        canEdit={canEdit}
+                        canLock={canLock}
+                   
+                        onChange={changeFloor}
+                        onEdit={(index) => setEditing({ index })}
+                        onNoteFocus={setNoting}
+                        onDelete={askDeleteFloor}
+                      />
+                    )}
 
-                {canEdit && floors.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setEditing({ index: null })}
-                    className={phoneButton("secondary", "md", "w-full")}
-                  >
-                    <Plus aria-hidden="true" size={18} />
-                    Add floor
-                  </button>
+                    {canEdit && floors.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ index: null })}
+                        className={phoneButton("secondary", "md", "w-full")}
+                      >
+                        <Plus aria-hidden="true" size={18} />
+                        Add floor
+                      </button>
+                    )}
+                  </>
                 )}
-
-                {balustrade}
 
                 {canEdit && dirty && !noting && (
                   <ProgressSaveBar
@@ -628,7 +638,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
       <div className="payroll-controls">
         <PageHeader
           title="Site Progress"
-          description={view === "history" ? "What was recorded on each day, and the total for the month." : "Current installation, alignment and inspection (WIR) status for each floor."}
+          description={view === "history" ? "What was recorded on each day, and the total for the month." : isBalustrade ? "Balustrade: each floor's statuses and apartments in one place." : "Current installation, alignment and inspection (WIR) status for each floor."}
           actions={
             canExport && view === "current" && report?.exists ? (
               <>
@@ -704,7 +714,7 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
           <div className="payroll-controls mb-4">
             <ViewSwitch view={view} onChange={setView} />
           </div>
-          {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} />}
+          {view === "history" && projectId !== null && <ProgressHistory key={projectId} projectId={projectId} projectName={project?.name ?? ""} balustrade={isBalustrade} />}
 
           {view === "current" && loading && !report && (
             <LoadingState label="Loading report..." rows={5} />
@@ -712,21 +722,23 @@ export function SiteProgressPage({ guardNavigation = false }: { guardNavigation?
 
           {view === "current" && report && (
             <div className={cx("payroll-report", canEdit && dirty && "pb-24")}>
-              <SummaryBar kpis={kpis} floorCount={floors.length} hideCounts={hideCounts} />
-
-              {desktop ? (
-                <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-                  <div className="border-b border-slate-100">{toolbar}</div>
-                  {listContent}
-                </section>
-              ) : (
+              {isBalustrade ? board : (
                 <>
-                  <div className="payroll-controls mb-3 rounded-2xl border border-slate-200/80 bg-white shadow-sm">{toolbar}</div>
-                  {listContent}
+                  <SummaryBar kpis={kpis} floorCount={floors.length} />
+
+                  {desktop ? (
+                    <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+                      <div className="border-b border-slate-100">{toolbar}</div>
+                      {listContent}
+                    </section>
+                  ) : (
+                    <>
+                      <div className="payroll-controls mb-3 rounded-2xl border border-slate-200/80 bg-white shadow-sm">{toolbar}</div>
+                      {listContent}
+                    </>
+                  )}
                 </>
               )}
-
-              <div className="payroll-controls mt-4">{balustrade}</div>
 
               {canEdit &&
                 (dirty ? (

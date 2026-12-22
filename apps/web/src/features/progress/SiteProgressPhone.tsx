@@ -67,7 +67,7 @@ function FloorChips({ floor }: { floor: SiteFloor }) {
 }
 
 /** The headline: how much of the building is ready to hand over, with what has been installed so far. */
-export function HandoverCard({ kpis, floorCount, hideCounts = false }: { kpis: SiteKpis; floorCount: number; hideCounts?: boolean }) {
+export function HandoverCard({ kpis, floorCount }: { kpis: SiteKpis; floorCount: number }) {
   return (
     <section aria-label="Handover" className="rounded-3xl border border-line bg-white p-4 shadow-card">
       <div className="flex items-end justify-between gap-4">
@@ -89,22 +89,20 @@ export function HandoverCard({ kpis, floorCount, hideCounts = false }: { kpis: S
       >
         <div className="h-full origin-left rounded-full bg-brand-600 transition-transform duration-300 ease-out" style={{ width: "100%", transform: `scaleX(${kpis.handoverReadyPercent / 100})` }} />
       </div>
-      {!hideCounts && (
-        <dl role="group" aria-label="Installed" className="mt-4 grid grid-cols-3 gap-2">
-          {(
-            [
-              ["Frames", kpis.totalFrames],
-              ["Fixed glass", kpis.totalGlass],
-              ["Shutters", kpis.totalShutters],
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col-reverse items-center rounded-2xl bg-ink-50 px-1 py-2.5 text-center">
-              <dt className="text-xs font-medium text-ink-700">{label}</dt>
-              <dd className="text-xl font-bold leading-tight tabular-nums text-ink-900">{value.toLocaleString("en-US")}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      <dl role="group" aria-label="Installed" className="mt-4 grid grid-cols-3 gap-2">
+        {(
+          [
+            ["Frames", kpis.totalFrames],
+            ["Fixed glass", kpis.totalGlass],
+            ["Shutters", kpis.totalShutters],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="flex min-w-0 flex-col-reverse items-center rounded-2xl bg-ink-50 px-1 py-2.5 text-center">
+            <dt className="text-xs font-medium text-ink-700">{label}</dt>
+            <dd className="text-xl font-bold leading-tight tabular-nums text-ink-900">{value.toLocaleString("en-US")}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -175,8 +173,6 @@ interface FloorAccordionProps {
   canEdit: boolean;
   /** Managers and the Administrator may lock and unlock floors. */
   canLock: boolean;
-  /** Balustrade projects count glass by apartment, so the floor's Frames, Fixed glass and Shutters are left out. */
-  hideCounts?: boolean;
   onChange: (index: number, patch: Partial<SiteFloor>) => void;
   /** Opens the dialog to rename the floor (everything else is edited in place). */
   onEdit: (index: number) => void;
@@ -190,7 +186,7 @@ interface FloorAccordionProps {
  * changed) opens everything in place: counts with plus and minus, a tap each for alignment and completion, the inspection,
  * and the site note. Updating a floor and saying why is one visit, with no second form. One floor is open at a time.
  */
-export function FloorAccordion({ rows, canEdit, canLock, hideCounts = false, onChange, onEdit, onDelete, onNoteFocus }: FloorAccordionProps) {
+export function FloorAccordion({ rows, canEdit, canLock, onChange, onEdit, onDelete, onNoteFocus }: FloorAccordionProps) {
   const [openName, setOpenName] = useState<string | null>(null);
   return (
     <ul aria-label="Floors" className="divide-y divide-ink-100 overflow-hidden rounded-3xl border border-line bg-white shadow-card">
@@ -273,23 +269,21 @@ export function FloorAccordion({ rows, canEdit, canLock, hideCounts = false, onC
 
                 {editable ? (
                   <>
-                    {!hideCounts && (
-                      <div className="space-y-2">
-                        <span className={fieldLabel}>Installed so far</span>
-                        {(
-                          [
-                            ["frames", "Frames"],
-                            ["glass", "Fixed glass"],
-                            ["shutters", "Shutters"],
-                          ] as const
-                        ).map(([key, name]) => (
-                          <div key={key} className="flex items-center justify-between gap-3">
-                            <span className="text-sm font-semibold text-ink-800">{name}</span>
-                            <CountStepper label={`${f.floor} ${name.toLowerCase()}`} value={f[key]} onChange={(value) => onChange(row.index, { [key]: value })} />
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <div className="space-y-2">
+                      <span className={fieldLabel}>Installed so far</span>
+                      {(
+                        [
+                          ["frames", "Frames"],
+                          ["glass", "Fixed glass"],
+                          ["shutters", "Shutters"],
+                        ] as const
+                      ).map(([key, name]) => (
+                        <div key={key} className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-semibold text-ink-800">{name}</span>
+                          <CountStepper label={`${f.floor} ${name.toLowerCase()}`} value={f[key]} onChange={(value) => onChange(row.index, { [key]: value })} />
+                        </div>
+                      ))}
+                    </div>
                     <div>
                       <span className={fieldLabel}>Alignment</span>
                       <Segmented label={`${f.floor} alignment`} value={f.alignment} options={ALIGNMENT_OPTIONS} short={ALIGNMENT_SHORT} onChange={(value) => onChange(row.index, { alignment: value })} />
@@ -325,22 +319,20 @@ export function FloorAccordion({ rows, canEdit, canLock, hideCounts = false, onC
                   </>
                 ) : (
                   <>
-                    {!hideCounts && (
-                      <dl className="grid grid-cols-3 gap-2">
-                        {(
-                          [
-                            ["Frames", f.frames],
-                            ["Fixed glass", f.glass],
-                            ["Shutters", f.shutters],
-                          ] as const
-                        ).map(([name, value]) => (
-                          <div key={name} className="flex flex-col-reverse items-center rounded-2xl bg-white px-1 py-2.5 text-center">
-                            <dt className="text-xs font-medium text-ink-700">{name}</dt>
-                            <dd className="text-xl font-bold tabular-nums text-ink-900">{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
+                    <dl className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          ["Frames", f.frames],
+                          ["Fixed glass", f.glass],
+                          ["Shutters", f.shutters],
+                        ] as const
+                      ).map(([name, value]) => (
+                        <div key={name} className="flex flex-col-reverse items-center rounded-2xl bg-white px-1 py-2.5 text-center">
+                          <dt className="text-xs font-medium text-ink-700">{name}</dt>
+                          <dd className="text-xl font-bold tabular-nums text-ink-900">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                     {f.remarks && <p className="break-words rounded-2xl bg-white px-3 py-2.5 text-sm text-ink-800">{f.remarks}</p>}
                   </>
                 )}

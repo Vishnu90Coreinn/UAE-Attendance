@@ -58,8 +58,27 @@ const MEASURES: { key: Measure; label: string; unit: string; standing: (kpis: Si
   { key: "approvedWir", label: "WIR approved", unit: "WIR approved", standing: (k) => `${k.approvedWir} approved` },
 ];
 
+type Measures = typeof MEASURES;
+
+/** A balustrade project records glass by apartment; it has no frames or shutters to total. */
+const BALUSTRADE_MEASURES: Measures = [
+  { key: "glass", label: "Glass installed", unit: "glass", standing: () => "on apartments" },
+  ...MEASURES.filter((m) => m.key === "completedFloors" || m.key === "approvedWir"),
+];
+
+/** A balustrade history counts the apartments' glass where other projects count the floors' fixed glass. */
+function balustradeHistory(history: SiteHistory): SiteHistory {
+  const days = history.days.map((d) => ({
+    ...d,
+    change: { ...d.change, glass: d.apartmentGlass ?? 0 },
+    floors: d.floors.map((f) => ({ ...f, frames: 0, glass: 0, shutters: 0 })),
+  }));
+  return { ...history, totals: { ...history.totals, glass: days.reduce((sum, d) => sum + d.change.glass, 0) }, days };
+}
+
 /** Date, the five measures and the open/close arrow: one set of columns shared by the heading, the days and their floors. */
-const COLUMNS = "md:grid md:grid-cols-[minmax(8rem,1fr)_repeat(5,minmax(0,6.5rem))_1.25rem] md:items-center md:gap-x-3";
+const columns = (measures: Measures) =>
+  cx("md:grid md:items-center md:gap-x-3", measures.length === 3 ? "md:grid-cols-[minmax(8rem,1fr)_repeat(3,minmax(0,6.5rem))_1.25rem]" : "md:grid-cols-[minmax(8rem,1fr)_repeat(5,minmax(0,6.5rem))_1.25rem]");
 
 const isSunday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
 const daysIn = (month: string) => {
@@ -68,11 +87,11 @@ const daysIn = (month: string) => {
 };
 
 /** The month's totals. Each one is also the switch for what the chart below plots. */
-function Totals({ history, measure, onChange }: { history: SiteHistory; measure: Measure; onChange: (measure: Measure) => void }) {
+function Totals({ history, measures, measure, onChange }: { history: SiteHistory; measures: Measures; measure: Measure; onChange: (measure: Measure) => void }) {
   const standing = history.days[0].kpis;
   return (
-    <section aria-label="Month total" className="grid grid-cols-2 gap-px border-b border-ink-200 bg-ink-200 sm:grid-cols-3 lg:grid-cols-5">
-      {MEASURES.map((m) => {
+    <section aria-label="Month total" className={cx("grid grid-cols-2 gap-px border-b border-ink-200 bg-ink-200 sm:grid-cols-3", measures.length === 5 && "lg:grid-cols-5")}>
+      {measures.map((m) => {
         const on = m.key === measure;
         return (
           <button
@@ -99,8 +118,8 @@ const PLOT = 112;
  * One column for every day of the month, so quiet days and gaps show as plainly as busy ones. Corrections hang below
  * the line in red, with the minus sign written.
  */
-function MonthChart({ month, days, measure, selected, onSelect }: { month: string; days: SiteDay[]; measure: Measure; selected: string | null; onSelect: (date: string) => void }) {
-  const { label, unit } = MEASURES.find((m) => m.key === measure)!;
+function MonthChart({ month, days, measures, measure, selected, onSelect }: { month: string; days: SiteDay[]; measures: Measures; measure: Measure; selected: string | null; onSelect: (date: string) => void }) {
+  const { label, unit } = measures.find((m) => m.key === measure)!;
   const byDate = new Map(days.map((d) => [d.date, d]));
   const up = Math.max(0, ...days.map((d) => d.change[measure]));
   const down = Math.max(0, ...days.map((d) => -d.change[measure]));
@@ -204,8 +223,8 @@ const statuses = (f: SiteFloorChange) =>
     f.remarksChanged ? "Site note updated" : null,
   ].filter(Boolean) as string[];
 
-const counts = (change: Partial<Record<Measure, number>>) =>
-  MEASURES.filter((m) => change[m.key]).map((m) => `${m.label} ${signed(change[m.key]!)}`);
+const counts = (change: Partial<Record<Measure, number>>, measures: Measures) =>
+  measures.filter((m) => change[m.key]).map((m) => `${m.label} ${signed(change[m.key]!)}`);
 
 /** One figure under its column heading. A dash keeps the unchanged ones quiet so the changes stand out. */
 function Cell({ label, value, strong }: { label: string; value: number | null; strong: boolean }) {
@@ -217,11 +236,11 @@ function Cell({ label, value, strong }: { label: string; value: number | null; s
   );
 }
 
-function Floor({ floor }: { floor: SiteFloorChange }) {
+function Floor({ floor, measures }: { floor: SiteFloorChange; measures: Measures }) {
   const notes = statuses(floor);
-  const figures = counts({ frames: floor.frames, glass: floor.glass, shutters: floor.shutters });
+  const figures = counts({ frames: floor.frames, glass: floor.glass, shutters: floor.shutters }, measures);
   return (
-    <li className={cx("px-4 py-2 text-sm", COLUMNS)}>
+    <li className={cx("px-4 py-2 text-sm", columns(measures))}>
       <div className="min-w-0 md:pl-4">
         <p className="font-medium text-ink-900">
           {floor.floor}
@@ -230,18 +249,24 @@ function Floor({ floor }: { floor: SiteFloorChange }) {
         {figures.length > 0 && <p className="tabular-nums text-ink-800 md:hidden">{figures.join(" · ")}</p>}
         {notes.length > 0 && <p className="text-xs text-ink-600">{notes.join(" · ")}</p>}
       </div>
-      <Cell label="Frames" value={floor.frames} strong={false} />
-      <Cell label="Fixed glass" value={floor.glass} strong={false} />
-      <Cell label="Shutters" value={floor.shutters} strong={false} />
+      {measures.length === 5 && (
+        <>
+          <Cell label="Frames" value={floor.frames} strong={false} />
+          <Cell label="Fixed glass" value={floor.glass} strong={false} />
+          <Cell label="Shutters" value={floor.shutters} strong={false} />
+        </>
+      )}
     </li>
   );
 }
 
-function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: () => void }) {
+function Day({ day, measures, open, onToggle }: { day: SiteDay; measures: Measures; open: boolean; onToggle: () => void }) {
   const expandable = day.floors.length > 0;
-  const figures = counts(day.change);
+  const figures = counts(day.change, measures);
   const note = day.isOpening
-    ? `First report, the starting figures: Frames ${day.kpis.totalFrames} · Fixed glass ${day.kpis.totalGlass} · Shutters ${day.kpis.totalShutters}`
+    ? measures.length < 5
+      ? "First report: where tracking started"
+      : `First report, the starting figures: Frames ${day.kpis.totalFrames} · Fixed glass ${day.kpis.totalGlass} · Shutters ${day.kpis.totalShutters}`
     : !expandable
       ? "Saved with no change"
       : `${day.floors.length} ${day.floors.length === 1 ? "floor" : "floors"} updated`;
@@ -253,7 +278,7 @@ function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: (
       </span>
     </span>
   );
-  const row = cx("flex w-full items-start gap-3 px-4 py-2.5 text-left text-sm", COLUMNS);
+  const row = cx("flex w-full items-start gap-3 px-4 py-2.5 text-left text-sm", columns(measures));
   return (
     <li id={`progress-day-${day.date}`} className="scroll-mt-24">
       {expandable ? (
@@ -262,7 +287,7 @@ function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: (
             {name}
             {figures.length > 0 && <span className="mt-0.5 block font-medium tabular-nums text-ink-900 md:hidden">{figures.join(" · ")}</span>}
           </span>
-          {MEASURES.map((m) => (
+          {measures.map((m) => (
             <Cell key={m.key} label={m.label} value={day.change[m.key]} strong />
           ))}
           <ChevronDown aria-hidden="true" size={16} className={cx("mt-1 shrink-0 text-ink-500 md:mt-0", open && "rotate-180")} />
@@ -270,13 +295,13 @@ function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: (
       ) : (
         <div className={cx(row, "flex-col !items-start gap-0.5 md:!items-center")}>
           {name}
-          {day.isOpening && <p className="text-xs text-ink-600 md:col-span-6">{note}</p>}
+          {day.isOpening && <p className={cx("text-xs text-ink-600", measures.length === 5 ? "md:col-span-6" : "md:col-span-4")}>{note}</p>}
         </div>
       )}
       {open && expandable && (
         <ul className="divide-y divide-ink-200 border-t border-ink-200 bg-ink-50">
           {day.floors.map((f) => (
-            <Floor key={f.floor} floor={f} />
+            <Floor key={f.floor} floor={f} measures={measures} />
           ))}
         </ul>
       )}
@@ -285,14 +310,15 @@ function Day({ day, open, onToggle }: { day: SiteDay; open: boolean; onToggle: (
 }
 
 /** What was recorded in a month: in total, across its days, and floor by floor. */
-export function ProgressHistory({ projectId, projectName }: { projectId: number; projectName: string }) {
+export function ProgressHistory({ projectId, projectName, balustrade = false }: { projectId: number; projectName: string; balustrade?: boolean }) {
   const { user: viewer } = useAuth();
   const current = thisMonth();
   const [month, setMonth] = useState(current);
   const [history, setHistory] = useState<SiteHistory | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [measure, setMeasure] = useState<Measure>("frames");
+  const [measure, setMeasure] = useState<Measure>(balustrade ? "glass" : "frames");
+  const measures = balustrade ? BALUSTRADE_MEASURES : MEASURES;
   const [open, setOpen] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -304,13 +330,13 @@ export function ProgressHistory({ projectId, projectName }: { projectId: number;
     setFailure(null);
     setOpen(null);
     getHistory(projectId, month).then(
-      (value) => !cancelled && setHistory(value),
+      (value) => !cancelled && setHistory(balustrade ? balustradeHistory(value) : value),
       () => !cancelled && setError(true),
     );
     return () => {
       cancelled = true;
     };
-  }, [projectId, month, attempt]);
+  }, [projectId, month, attempt, balustrade]);
 
   const select = (date: string) => {
     setOpen(date);
@@ -384,12 +410,12 @@ export function ProgressHistory({ projectId, projectName }: { projectId: number;
         {history && saved === 0 && <EmptyState icon={History} title="Nothing recorded this month" description="No report was saved for this project in this month. Use the arrows to look at another month." />}
         {history && saved > 0 && (
           <>
-            <Totals history={history} measure={measure} onChange={setMeasure} />
-            <MonthChart month={history.month} days={history.days} measure={measure} selected={open} onSelect={select} />
+            <Totals history={history} measures={measures} measure={measure} onChange={setMeasure} />
+            <MonthChart month={history.month} days={history.days} measures={measures} measure={measure} selected={open} onSelect={select} />
             <section aria-label="Day by day">
-              <div aria-hidden="true" className={cx("hidden border-b border-ink-200 bg-ink-50 px-4 py-2 text-xs font-semibold text-ink-700", COLUMNS)}>
+              <div aria-hidden="true" className={cx("hidden border-b border-ink-200 bg-ink-50 px-4 py-2 text-xs font-semibold text-ink-700", columns(measures))}>
                 <span>Date</span>
-                {MEASURES.map((m) => (
+                {measures.map((m) => (
                   <span key={m.key} className="text-right">
                     {m.label}
                   </span>
@@ -397,7 +423,7 @@ export function ProgressHistory({ projectId, projectName }: { projectId: number;
               </div>
               <ul className="divide-y divide-ink-200">
                 {history.days.map((day) => (
-                  <Day key={day.date} day={day} open={open === day.date} onToggle={() => setOpen(open === day.date ? null : day.date)} />
+                  <Day key={day.date} day={day} measures={measures} open={open === day.date} onToggle={() => setOpen(open === day.date ? null : day.date)} />
                 ))}
               </ul>
             </section>

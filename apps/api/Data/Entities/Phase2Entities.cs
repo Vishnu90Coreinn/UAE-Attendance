@@ -253,6 +253,11 @@ public sealed class SiteProject
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// A balustrade project tracks glass apartment by apartment and is claimed in running metres. Any other project counts
+    /// frames, fixed glass and shutters per floor and is claimed in square metres.
+    /// </summary>
+    public bool IsBalustrade { get; set; }
 }
 
 /// <summary>The progress of one project on one date. A project has at most one report per date.</summary>

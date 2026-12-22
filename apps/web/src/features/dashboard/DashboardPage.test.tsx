@@ -11,7 +11,9 @@ import * as financeApi from "../../api/finance";
 import { previousMonth } from "./useDashboardData";
 
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
-vi.mock("../../api/finance", async (importOriginal) => ({ ...(await importOriginal<typeof financeApi>()), getFinReport: vi.fn() }));
+vi.mock("../../api/finance", async (importOriginal) => ({ ...(await importOriginal<typeof financeApi>()), getFinReport: vi.fn(), getFinChequeSummary: vi.fn() }));
+vi.mock("../../api/payroll", async (importOriginal) => ({ ...(await importOriginal<object>()), getPayroll: vi.fn() }));
+vi.mock("../../api/staff", async (importOriginal) => ({ ...(await importOriginal<object>()), getStaffPayroll: vi.fn() }));
 vi.mock("./useDashboardData", async (importOriginal) => ({ ...(await importOriginal<typeof data>()), useDashboardData: vi.fn() }));
 
 const empty = Array.from({ length: 7 }, (_, i) => ({ date: `2026-11-0${i + 1}`, label: `D${i}`, present: 0, absent: 0, onLeave: 0, notRecorded: 5, total: 5 }));
@@ -78,8 +80,10 @@ describe("DashboardPage", () => {
     setup({ staff: { signedIn: 1, total: 1 }, trend: empty });
     expect(within(todoList()).getByRole("link", { name: /Attendance not marked today/ })).toBeInTheDocument();
     const card = screen.getByRole("link", { name: /On the job today/ });
-    expect(card).toHaveTextContent("– / 5Site not marked");
-    expect(card).toHaveTextContent("1 / 1In office");
+    expect(card).toHaveTextContent("Not marked");
+    expect(card).toHaveTextContent("1of 6 recorded");
+    expect(card).toHaveTextContent("Site– / 5");
+    expect(card).toHaveTextContent("Office1 / 1");
     expect(card).not.toHaveTextContent("%");
   });
 
@@ -93,25 +97,18 @@ describe("DashboardPage", () => {
     const row = screen.getByRole("list", { name: "Headline figures" });
     expect(within(row).getByRole("link", { name: /Cash and bank/ })).toHaveTextContent("5,000.00");
     expect(within(row).getByRole("link", { name: /Owed to you/ })).toHaveTextContent("750.00");
-    expect(within(row).getByRole("link", { name: /On the job today/ })).toHaveTextContent("5 / 5On site3 / 4In office");
+    expect(within(row).getByRole("link", { name: /On the job today/ })).toHaveTextContent("8of 9 present");
     expect(within(row).getByRole("link", { name: /Net payroll/ })).toHaveTextContent("1,100.00");
     for (const name of ["Money in and out", "Where money went", "Site attendance, last 7 days", "To do"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
   });
 
-  it("gives no percentage while a payroll is still a draft", () => {
+  it("says how net payroll moved against last month, and that a draft can still change", () => {
     setup({ prev: payrollOf(1000, "2026-10") });
-    const tile = screen.getByRole("link", { name: /Net payroll/ });
-    expect(tile).toHaveTextContent("Draft · October: 1,000.00");
-    expect(tile).not.toHaveTextContent("%");
-  });
-
-  it("compares two finished payrolls", () => {
-    const prev = payrollOf(1000, "2026-10");
-    prev.value.status = "Locked";
-    setup({ current: "Locked", prev });
-    expect(screen.getByRole("link", { name: /Net payroll/ })).toHaveTextContent("up 10.0% on October");
+    const card = screen.getByRole("link", { name: /Net payroll/ });
+    expect(card).toHaveTextContent("Up 100.00 on October");
+    expect(card).toHaveTextContent("Draft");
   });
 
   it("shows this month's spending first and lets another period be chosen", async () => {
@@ -125,6 +122,20 @@ describe("DashboardPage", () => {
     expect(await screen.findByText("Everything")).toBeInTheDocument();
     await user.selectOptions(picker, "12m");
     expect(screen.getByText("Rent")).toBeInTheDocument();
+  });
+
+  it("explains each money card with the figures behind it", async () => {
+    vi.mocked(financeApi.getFinReport).mockResolvedValue({ totals: { opening: 8000, closing: 5000 }, expenseCategories: [] } as never);
+    vi.mocked(financeApi.getFinChequeSummary).mockResolvedValue({ next: [{ direction: "Received", amount: 750, dueDate: "2027-01-04" }] } as never);
+    setup({ role: "Administrator", trend: present, invoices: [invoice({ balanceDue: 750, isOverdue: true, dueDate: "2020-02-01" })] });
+    const cash = screen.getByRole("link", { name: /Cash and bank/ });
+    expect(await within(cash).findByText(/Down 3,000.00 since/)).toBeInTheDocument();
+    expect(cash).toHaveTextContent("Bank4,000.00");
+    expect(cash).toHaveTextContent("Cash and petty cash1,000.00");
+    const owed = screen.getByRole("link", { name: /Owed to you/ });
+    expect(await within(owed).findByText("Cheque due 4 Jan")).toBeInTheDocument();
+    expect(owed).toHaveTextContent(/\d+ days late/);
+    expect(owed).toHaveTextContent("Overdue750.00");
   });
 
   it("warns of the VAT deadline once it is near", () => {
