@@ -109,24 +109,25 @@ describe("KPIs", () => {
 });
 
 describe("Balustrade projects", () => {
-  it("leave out the Frames, Fixed glass and Shutters entry once apartments are tracked", async () => {
-    vi.mocked(api.getReport).mockResolvedValue({ ...report(PROTOTYPE), apartments: [{ floor: "1st Floor (L01)", apartment: "101", glassTotal: 10, glassInstalled: 4, metres: 12 }] });
-    render(<SiteProgressPage />);
-    await screen.findByRole("group", { name: "Site handover ready" });
+  const APARTMENT = { floor: "1st Floor (L01)", apartment: "101", glassTotal: 10, glassInstalled: 4, metres: 12 };
 
-    expect(screen.queryByRole("group", { name: "Installed" })?.textContent ?? "").not.toMatch(/Frames|Fixed glass|Shutters/);
-    expect(screen.queryByRole("columnheader", { name: "Frames" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Fixed glass" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Shutters" })).not.toBeInTheDocument();
+  it("show one board of floors, with no Frames, Fixed glass or Shutters anywhere", async () => {
+    vi.mocked(api.listProjects).mockResolvedValue([{ id: 1, name: "Twilight", isActive: true, isBalustrade: true }]);
+    vi.mocked(api.getReport).mockResolvedValue({ ...report(PROTOTYPE), apartments: [APARTMENT] });
+    render(<SiteProgressPage />);
+    await screen.findByRole("region", { name: "1st Floor (L01)" });
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /frames|fixed glass|shutters/i })).not.toBeInTheDocument();
-    // The floor-level statuses are still there.
     expect(screen.getByRole("combobox", { name: "1st Floor (L01) WIR status" })).toBeInTheDocument();
+    expect(screen.getByLabelText("New floor name")).toBeInTheDocument();
   });
 
-  it("keep them for a project with no apartments", async () => {
+  it("are the only ones that offer balustrade: another project keeps its counts", async () => {
     await open();
     expect(screen.getByRole("columnheader", { name: "Frames" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "1st Floor (L01) frames" })).toBeInTheDocument();
+    expect(screen.queryByText(/balustrade|apartment/i)).not.toBeInTheDocument();
   });
 });
 

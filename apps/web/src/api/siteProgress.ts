@@ -16,6 +16,8 @@ export interface SiteProject {
   id: number;
   name: string;
   isActive: boolean;
+  /** Tracks glass by apartment and is claimed in running metres; other projects count frames, glass and shutters. */
+  isBalustrade?: boolean;
 }
 
 export interface SiteFloor {
@@ -136,11 +138,11 @@ export function computeKpis(floors: readonly SiteFloor[]): SiteKpis {
 export function listProjects(includeInactive = false): Promise<SiteProject[]> {
   return apiGet(`/api/site-projects${includeInactive ? "?includeInactive=true" : ""}`);
 }
-export function createProject(name: string): Promise<SiteProject> {
-  return apiPost<SiteProject>("/api/site-projects", { name });
+export function createProject(name: string, isBalustrade: boolean): Promise<SiteProject> {
+  return apiPost<SiteProject>("/api/site-projects", { name, isBalustrade });
 }
-export function updateProject(id: number, name: string, isActive: boolean): Promise<SiteProject> {
-  return apiPut<SiteProject>(`/api/site-projects/${id}`, { name, isActive });
+export function updateProject(id: number, name: string, isActive: boolean, isBalustrade: boolean): Promise<SiteProject> {
+  return apiPut<SiteProject>(`/api/site-projects/${id}`, { name, isActive, isBalustrade });
 }
 /** Removes the project and every daily report saved for it. Refused when the project has progress claim LPOs. */
 export function deleteProject(id: number): Promise<void> {

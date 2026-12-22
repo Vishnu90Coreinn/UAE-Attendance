@@ -100,12 +100,15 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
 
   const set = <K extends keyof LpoInput>(key: K, value: LpoInput[K]) => setForm((f) => ({ ...f, [key]: value }));
   const lm = form.unit === "LM";
-  /** Switching the measure swaps the wording that is still the other kind's default; anything typed stays. */
-  const setUnit = (unit: LpoInput["unit"]) =>
+  /** The project's type decides the measure. Changing it swaps the wording that is still the other kind's default; anything typed stays. */
+  const setProject = (projectId: number | null) =>
     setForm((f) => {
+      const project = projects.find((p) => p.id === projectId);
+      const unit: LpoInput["unit"] = project ? (project.isBalustrade ? "LM" : "SQM") : f.unit;
+      if (unit === f.unit || numbered) return { ...f, projectId };
       const from = unit === "LM" ? SHUTTER_TEXT : BALUSTRADE_TEXT;
       const to = unit === "LM" ? BALUSTRADE_TEXT : SHUTTER_TEXT;
-      const next = { ...f, unit };
+      const next = { ...f, projectId, unit };
       for (const key of Object.keys(to) as (keyof typeof to)[]) if (f[key] === from[key]) next[key] = to[key];
       return next;
     });
@@ -188,21 +191,6 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
 
   return (
     <form onSubmit={save} noValidate className="space-y-5">
-      <fieldset disabled={numbered}>
-        <legend className="font-display text-sm font-semibold text-ink-900">Measured in</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {([["SQM", "Square metres (m²)", "Shutters by size, paid in two stages"], ["LM", "Running metres (LM)", "Balustrade, paid part by part"]] as const).map(([value, title, hint]) => (
-            <label key={value} className={cx("flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm",
-              form.unit === value ? "border-brand-600 bg-brand-50" : "border-line hover:bg-ink-50", numbered && "cursor-not-allowed opacity-70")}>
-              <input type="radio" name="unit" value={value} checked={form.unit === value} onChange={() => setUnit(value)} className="mt-0.5 size-4 accent-brand-600" />
-              <span><span className="block font-medium text-ink-900">{title}</span><span className="text-ink-600">{hint}</span></span>
-            </label>
-          ))}
-        </div>
-        {numbered && <p className="mt-1 text-xs text-ink-600">Fixed: claims already use this measure.</p>}
-        {errors.unit && <p className="mt-1 text-sm text-danger">{errors.unit}</p>}
-      </fieldset>
-
       <Section title="Contract">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <TextField label="LPO number" value={form.lpoNumber} onChange={(e) => set("lpoNumber", e.target.value)} error={errors.lpoNumber} placeholder="AII-PO-000019513-1" />
@@ -211,7 +199,7 @@ function LpoForm({ lpo, onClose, onSaved }: Omit<LpoDialogProps, "open">) {
             <option value="">Choose a client</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Select label="Site Progress project" value={form.projectId ?? ""} onChange={(e) => set("projectId", num(e.target.value))} error={errors.projectId} hint={lm ? "The apartments of this project's floors in Site Progress are what you claim." : "Floors are claimed once their WIR is approved here."}>
+          <Select label="Site Progress project" value={form.projectId ?? ""} onChange={(e) => setProject(num(e.target.value))} error={errors.projectId ?? errors.unit} hint={!form.projectId ? "Its type decides how this LPO is measured." : lm ? "Balustrade project: claimed in running metres (LM), from its apartments." : "Claimed in square metres (m²), once a floor's WIR is approved."}>
             <option value="">Choose a project</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
