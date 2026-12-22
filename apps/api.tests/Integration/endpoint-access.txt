@@ -130,6 +130,9 @@ POST /api/finance/ledger/years/{year}/reopen                -           yes     
 GET /api/finance/month-locks                                -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/finance/month-locks/{month}/lock                  -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/month-locks/{month}/unlock                -           yes         yes         -           yes         -           -           -           yes         -
+GET /api/finance/monthly-expense/{month}                    -           yes         yes         -           yes         yes         -           -           yes         -
+PUT /api/finance/monthly-expense/{month}                    -           yes         yes         -           yes         -           -           -           yes         -
+GET /api/finance/monthly-expense/{month}/pdf                -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/my/attachments/{id}                        -           yes         yes         -           -           -           -           yes         yes         yes
 GET /api/finance/my/expenses                                -           yes         yes         -           -           -           -           yes         yes         yes
 POST /api/finance/my/expenses                               -           yes         yes         -           -           -           -           yes         yes         yes

@@ -1,4 +1,5 @@
 import {
+  CalendarRange,
   Percent,
   BookOpen,
   Receipt,
@@ -54,6 +55,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   "finance-income": HandCoins,
   "my-expenses": Receipt,
   "finance-vat": Percent,
+  "finance-monthly-expense": CalendarRange,
   "finance-bills": FileText,
   "finance-books": BookOpen,
   "finance-petty-cash": Wallet,
@@ -85,11 +87,11 @@ export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[];
   {
     label: "Finance",
     // Grouped by the job in hand: money coming in, money going out, who and where it sits, then reporting and setup.
-    keys: ["finance-overview", "finance-income", "invoices", "progress-claims", "finance-expenses", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques", "finance-accounts", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup"],
+    keys: ["finance-overview", "finance-income", "invoices", "progress-claims", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques", "finance-accounts", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup"],
     sections: [
       { keys: ["finance-overview"] },
       { label: "Money in", keys: ["finance-income", "invoices", "progress-claims"] },
-      { label: "Money out", keys: ["finance-expenses", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques"] },
+      { label: "Money out", keys: ["finance-expenses", "finance-monthly-expense", "finance-bills", "finance-vouchers", "finance-petty-cash", "finance-cheques"] },
       { label: "Accounts", keys: ["finance-accounts", "finance-payees", "finance-partners"] },
       { label: "Reporting", keys: ["finance-vat", "finance-books", "finance-reports", "finance-setup"] },
     ],

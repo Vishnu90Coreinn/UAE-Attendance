@@ -119,6 +119,8 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["finance.vouchers.edit"] = "PUT /api/finance/vouchers/{id}",
         ["finance.payees.view"] = "GET /api/finance/payees",
         ["finance.payees.manage"] = "POST /api/finance/payees",
+        ["finance.monthlyExpense.view"] = "GET /api/finance/monthly-expense/{month}",
+        ["finance.monthlyExpense.edit"] = "PUT /api/finance/monthly-expense/{month}",
         ["finance.partners.view"] = "GET /api/finance/partners",
         ["finance.partners.manage"] = "POST /api/finance/partners",
         ["finance.partners.capital"] = "POST /api/finance/capital/contributions",

@@ -21,6 +21,7 @@ export const PERMISSION_KEYS = [
   "finance.bills.pay", "finance.bills.void", "finance.pettyCash.view", "finance.pettyCash.manage",
   "finance.cheques.view", "finance.cheques.add", "finance.cheques.edit", "finance.cheques.status", "finance.vouchers.view",
   "finance.vouchers.edit", "finance.payees.view", "finance.payees.manage", "finance.partners.view",
+  "finance.monthlyExpense.view", "finance.monthlyExpense.edit",
   "finance.partners.manage", "finance.partners.capital", "finance.vat.view", "finance.vat.export",
   "finance.books.view", "finance.books.export", "finance.books.journals", "finance.books.recurring",
   "finance.books.chart", "finance.books.closeYear", "finance.books.approveYear", "finance.books.admin", "finance.reports.view",
