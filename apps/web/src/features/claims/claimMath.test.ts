@@ -72,6 +72,11 @@ describe("shutters per floor", () => {
     expect(hasWorkLeft(lpo, done, "P1")).toBe(false);
     expect(hasWorkLeft(lpo, done, "14")).toBe(true);
   });
+
+  it("does not offer a floor with frames aligned but no shutters fitted yet", () => {
+    expect(hasWorkLeft(lpo, earlierMap([]), "2", { frames: 5, shutters: 0 })).toBe(false);
+    expect(hasWorkLeft(lpo, earlierMap([]), "2", { frames: 5, shutters: 3 })).toBe(true);
+  });
 });
 
 describe("site progress counts", () => {
