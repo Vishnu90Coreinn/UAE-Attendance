@@ -232,7 +232,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         {
             var site = floors.Approved.FirstOrDefault(f => string.Equals(f.Floor, group.Key, StringComparison.OrdinalIgnoreCase));
             if (site is null) continue;
-            var before = earlier.Where(e => string.Equals(e.Floor, group.Key, StringComparison.OrdinalIgnoreCase)).ToList();
+            var before = earlier.Where(e => FloorKey(e.Floor) == FloorKey(group.Key)).ToList();
             var aligned = group.Sum(l => l.AlignedQty);
             var installed = group.Sum(l => l.InstalledQty);
             var alignedTotal = before.Sum(e => e.Aligned) + aligned;
@@ -243,6 +243,17 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
                 result.Add((site.Floor, $"{FloorName(site.Floor)}: Site Progress counts {site.Shutters} shutters, but {installedTotal} would be installed. Lower the marks or update Site Progress first."));
         }
         return result;
+    }
+
+    /// <summary>
+    /// A floor's name for matching: "Floor P1" and "P1" are the same floor (claims keep the name they were made under, and Site
+    /// Progress has spelled some floors both ways), so a floor claimed under one spelling is not offered again under the other.
+    /// </summary>
+    private static string FloorKey(string floor)
+    {
+        var name = floor.Trim();
+        if (name.StartsWith("Floor ", StringComparison.OrdinalIgnoreCase)) name = name[6..].Trim();
+        return name.ToUpperInvariant();
     }
 
     /// <summary>"Floor 27" as Site Progress names it, or "Floor 14" for a floor named just "14".</summary>
@@ -260,14 +271,14 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         var totals = new Dictionary<(string Floor, string Code), (int Aligned, int Installed)>();
         void Add(string floor, string code, int aligned, int installed)
         {
-            var key = (floor.ToUpperInvariant(), code.ToUpperInvariant());
+            var key = (FloorKey(floor), code.ToUpperInvariant());
             var (a, n) = totals.GetValueOrDefault(key);
             totals[key] = (a + aligned, n + installed);
         }
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in FloorSetup(lpo).Where(f => f.AlignedBefore || f.InstalledBefore))
         {
-            names.TryAdd(f.Floor!.ToUpperInvariant(), f.Floor!);
+            names.TryAdd(FloorKey(f.Floor!), f.Floor!);
             if (f.Shutters is { } total && types.Count > 0)
             {
                 // A floor with its own shutter total: spread it over the types, as no per-type split is kept for it.
@@ -281,7 +292,7 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
         }
         foreach (var line in others.Where(c => c.Sequence < claim.Sequence).SelectMany(c => c.Lines))
         {
-            names[line.Floor.ToUpperInvariant()] = line.Floor;
+            names[FloorKey(line.Floor)] = line.Floor;
             Add(line.Floor, line.ItemCode, line.AlignedQty, line.InstalledQty);
         }
         return totals.Where(t => t.Value.Aligned > 0 || t.Value.Installed > 0)
