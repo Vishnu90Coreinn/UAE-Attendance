@@ -7,9 +7,11 @@ import { useAuth } from "../../contexts/AuthContext";
 import { DashboardPage } from "./DashboardPage";
 import { attendanceSeries, spendingSlices } from "./panels";
 import * as data from "./useDashboardData";
+import * as financeApi from "../../api/finance";
 import { previousMonth } from "./useDashboardData";
 
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
+vi.mock("../../api/finance", async (importOriginal) => ({ ...(await importOriginal<typeof financeApi>()), getFinReport: vi.fn() }));
 vi.mock("./useDashboardData", async (importOriginal) => ({ ...(await importOriginal<typeof data>()), useDashboardData: vi.fn() }));
 
 const empty = Array.from({ length: 7 }, (_, i) => ({ date: `2026-11-0${i + 1}`, label: `D${i}`, present: 0, absent: 0, onLeave: 0, notRecorded: 5, total: 5 }));
@@ -72,6 +74,15 @@ describe("DashboardPage", () => {
     expect(links[1]).toHaveTextContent("Attendance not marked today");
   });
 
+  it("still asks for site attendance when office staff have signed in", () => {
+    setup({ staff: { signedIn: 1, total: 1 }, trend: empty });
+    expect(within(todoList()).getByRole("link", { name: /Attendance not marked today/ })).toBeInTheDocument();
+    const card = screen.getByRole("link", { name: /On the job today/ });
+    expect(card).toHaveTextContent("– / 5Site not marked");
+    expect(card).toHaveTextContent("1 / 1In office");
+    expect(card).not.toHaveTextContent("%");
+  });
+
   it("says all clear when nothing needs the manager", () => {
     setup({ trend: present });
     expect(screen.getByText(/All clear/)).toBeInTheDocument();
@@ -82,7 +93,7 @@ describe("DashboardPage", () => {
     const row = screen.getByRole("list", { name: "Headline figures" });
     expect(within(row).getByRole("link", { name: /Cash and bank/ })).toHaveTextContent("5,000.00");
     expect(within(row).getByRole("link", { name: /Owed to you/ })).toHaveTextContent("750.00");
-    expect(within(row).getByRole("link", { name: /Spent in/ })).toHaveTextContent("100.00");
+    expect(within(row).getByRole("link", { name: /On the job today/ })).toHaveTextContent("5 / 5On site3 / 4In office");
     expect(within(row).getByRole("link", { name: /Net payroll/ })).toHaveTextContent("1,100.00");
     for (const name of ["Money in and out", "Where money went", "Site attendance, 30 days", "To do"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
@@ -101,6 +112,19 @@ describe("DashboardPage", () => {
     prev.value.status = "Locked";
     setup({ current: "Locked", prev });
     expect(screen.getByRole("link", { name: /Net payroll/ })).toHaveTextContent("up 10.0% on October");
+  });
+
+  it("shows this month's spending first and lets another period be chosen", async () => {
+    const user = userEvent.setup();
+    const category = (name: string) => ({ expenseCategories: [{ categoryId: 1, name, amount: 90, count: 1, share: 100 }] }) as never;
+    vi.mocked(financeApi.getFinReport).mockImplementation(async (from) => category(from.endsWith("-01-01") && from < "2025" ? "Everything" : "Fuel"));
+    setup({ role: "Administrator", trend: present });
+    expect(await screen.findByText("Fuel")).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Spending period" });
+    await user.selectOptions(picker, "5y");
+    expect(await screen.findByText("Everything")).toBeInTheDocument();
+    await user.selectOptions(picker, "12m");
+    expect(screen.getByText("Rent")).toBeInTheDocument();
   });
 
   it("warns of the VAT deadline once it is near", () => {

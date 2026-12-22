@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, CircleAlert, CircleCheck, Clock3, Plus, RefreshCw, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { FinDashboard } from "../../api/finance";
+import { getFinReport, type FinDashboard } from "../../api/finance";
 import type { Load, TrendDay } from "./useDashboardData";
 import { Arrive } from "../../ui";
 import { clock, compact, focusClass, money, nothingRecorded, plural, shortDay, siteClosed, STATUS, type QuickAction } from "./helpers";
@@ -23,7 +23,7 @@ export function Panel({ title, to, note, children }: { title: string; to?: strin
     <section className="flex min-w-0 flex-col rounded-xl border border-ink-200 bg-white p-4">
       <header className="mb-3 flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-ink-900">{title}</h2>
-        {note && <p className="ml-auto text-right text-sm text-ink-600">{note}</p>}
+        {note && <div className="ml-auto text-right text-sm text-ink-600">{note}</div>}
         {to && (
           <Link to={to} className={viewAll} aria-label={`View all: ${title}`}>
             View all
@@ -145,7 +145,7 @@ export interface Figure {
   /** Tints the icon; the note beside the figure always says why in words. */
   tone?: "bad" | "warn" | "plain";
   state: "loading" | "error" | "ready";
-  value: string;
+  value: ReactNode;
   unit?: string;
   note?: ReactNode;
 }
@@ -168,10 +168,10 @@ export function KpiRow({ figures }: { figures: Figure[] }) {
             {state === "error" && <p className="mt-2 text-sm text-red-800">Could not load.</p>}
             {state === "ready" && (
               <>
-                <p className={`mt-1 break-words font-display text-2xl font-semibold tabular-nums ${tone === "bad" && value.startsWith("−") ? "text-red-800" : "text-ink-900"}`}>
+                <div className={`mt-1 break-words font-display text-2xl font-semibold tabular-nums ${tone === "bad" && typeof value === "string" && value.startsWith("−") ? "text-red-800" : "text-ink-900"}`}>
                   {unit && <span className="mr-1 text-sm font-medium text-ink-500">{unit}</span>}
                   {value}
-                </p>
+                </div>
                 {note && <p className="mt-0.5 text-sm text-ink-600">{note}</p>}
               </>
             )}
@@ -198,7 +198,7 @@ function Key({ color, label }: { color: string; label: string }) {
 const MONEY_IN = "var(--color-brand-600)";
 const MONEY_OUT = "var(--color-ink-300)";
 
-export function MoneyChart({ state }: { state: Load<FinDashboard | null> }) {
+export function MoneyChart({ state, onPick }: { state: Load<FinDashboard | null>; onPick?: (month: string) => void }) {
   const months = state.status === "ready" && state.value ? state.value.buckets.slice(-6) : [];
   const empty = months.every((m) => m.income === 0 && m.expense === 0);
   return (
@@ -211,14 +211,24 @@ export function MoneyChart({ state }: { state: Load<FinDashboard | null> }) {
           <p aria-hidden="true" className="mb-2 flex gap-4 text-sm text-ink-700">
             <Key color={MONEY_IN} label="Money in" />
             <Key color={MONEY_OUT} label="Money out" />
+            {onPick && <span className="ml-auto text-ink-500">Click a month to see its spending</span>}
           </p>
           <div aria-hidden="true" className="h-56 min-w-0">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
-              <BarChart data={months} margin={{ top: 4, right: 0, bottom: 0, left: -12 }} barGap={4}>
+              <BarChart accessibilityLayer={false}
+                data={months}
+                margin={{ top: 4, right: 0, bottom: 0, left: -12 }}
+                barGap={4}
+                className={onPick ? "cursor-pointer" : undefined}
+                onClick={(e) => {
+                  const month = e?.activeTooltipIndex == null ? undefined : months[Number(e.activeTooltipIndex)];
+                  if (month) onPick?.(month.start.slice(0, 7));
+                }}
+              >
                 <CartesianGrid vertical={false} stroke="var(--color-ink-200)" />
                 <XAxis dataKey="label" {...AXIS} />
                 <YAxis {...AXIS} tickFormatter={(v: number) => compact.format(v)} />
-                <Tooltip cursor={{ fill: "var(--color-ink-100)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />
+                <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} cursor={{ fill: "var(--color-ink-100)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />
                 <Bar dataKey="income" name="Money in" fill={MONEY_IN} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
                 <Bar dataKey="expense" name="Money out" fill={MONEY_OUT} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
               </BarChart>
@@ -239,6 +249,9 @@ export function MoneyChart({ state }: { state: Load<FinDashboard | null> }) {
   );
 }
 
+const monthYearFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" });
+const monthYear = (month: string) => monthYearFmt.format(new Date(`${month}-01T00:00:00Z`));
+
 const SLICES = ["#257de0", "#f47230", "#00a884", "#d99a1e"];
 
 /** The four largest categories, and everything else as one slice. */
@@ -252,23 +265,90 @@ export function spendingSlices(spending: FinDashboard["spending"]) {
   return top;
 }
 
-export function SpendingDonut({ state }: { state: Load<FinDashboard | null> }) {
-  const slices = state.status === "ready" && state.value ? spendingSlices(state.value.spending) : [];
+/** "12m", "5y", or a month as yyyy-MM. */
+export type SpendingPeriod = string;
+
+function rangeOf(period: SpendingPeriod, today: string) {
+  // The report covers at most five years, so that is the longest choice offered.
+  if (period === "5y") return { from: `${Number(today.slice(0, 4)) - 4}-01-01`, to: today };
+  const [y, m] = period.split("-").map(Number);
+  const end = `${period}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+  return { from: `${period}-01`, to: end < today ? end : today };
+}
+
+/**
+ * Spending by category for the chosen period. The last 12 months come with the dashboard figures; a single month and
+ * five years come from the finance report, so they are only offered to people who may see reports.
+ */
+export function SpendingDonut({
+  state,
+  period,
+  onPeriod,
+  months,
+  today,
+  canPick,
+}: {
+  state: Load<FinDashboard | null>;
+  period: SpendingPeriod;
+  onPeriod: (period: SpendingPeriod) => void;
+  /** yyyy-MM, newest first. */
+  months: string[];
+  today: string;
+  canPick: boolean;
+}) {
+  const chosen = canPick ? period : "12m";
+  const [report, setReport] = useState<{ period: string; spending: FinDashboard["spending"] | null }>();
+  useEffect(() => {
+    if (chosen === "12m") return;
+    let cancelled = false;
+    const { from, to } = rangeOf(chosen, today);
+    Promise.resolve(getFinReport(from, to)).then(
+      (r) => !cancelled && setReport({ period: chosen, spending: r.expenseCategories }),
+      () => !cancelled && setReport({ period: chosen, spending: null }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [chosen, today, state]);
+
+  const own = chosen === "12m";
+  const loading = own ? state.status === "loading" : report?.period !== chosen;
+  const failed = own ? state.status === "error" : !loading && report?.spending === null;
+  const spending = own ? (state.status === "ready" ? state.value?.spending : undefined) : loading ? undefined : report?.spending;
+  const slices = spending ? spendingSlices(spending) : [];
   const total = slices.reduce((a, s) => a + s.amount, 0);
   return (
-    <Panel title="Where money went" note="Last 12 months">
-      {state.status === "loading" && <Skeleton height={240} />}
-      {state.status === "error" && <Failed />}
-      {state.status === "ready" && slices.length === 0 && <p className="text-sm text-ink-600">No expenses recorded yet.</p>}
+    <Panel
+      title="Where money went"
+      note={
+        canPick ? (
+          <select
+            aria-label="Spending period"
+            value={period}
+            onChange={(e) => onPeriod(e.target.value)}
+            className={`min-h-11 rounded-md border border-ink-300 bg-white px-2 text-sm font-medium text-ink-800 ${focusClass}`}
+          >
+            {months.map((m) => <option key={m} value={m}>{monthYear(m)}</option>)}
+            <option value="12m">Last 12 months</option>
+            <option value="5y">Last 5 years</option>
+          </select>
+        ) : (
+          "Last 12 months"
+        )
+      }
+    >
+      {loading && <Skeleton height={240} />}
+      {failed && <Failed />}
+      {!loading && !failed && slices.length === 0 && <p className="text-sm text-ink-600">No expenses recorded in this period.</p>}
       {slices.length > 0 && (
         <>
           <div aria-hidden="true" className="relative h-36">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 144 }}>
-              <PieChart>
+              <PieChart accessibilityLayer={false}>
                 <Pie data={slices} dataKey="amount" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} isAnimationActive={false}>
                   {slices.map((s) => <Cell key={s.name} fill={s.color} />)}
                 </Pie>
-                <Tooltip formatter={(v) => `AED ${money.format(Number(v))}`} />
+                <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />
               </PieChart>
             </ResponsiveContainer>
             <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -325,11 +405,11 @@ export function AttendanceChart({ state, todayText }: { state: Load<TrendDay[]>;
             <>
               <div role="img" aria-label={`Site attendance by day. ${summary}.`} className="h-44 min-w-0">
                 <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 176 }}>
-                  <BarChart data={s.rows} margin={{ top: 4, right: 0, bottom: 0, left: -32 }} barCategoryGap="18%">
+                  <BarChart accessibilityLayer={false} data={s.rows} margin={{ top: 4, right: 0, bottom: 0, left: -32 }} barCategoryGap="18%">
                     <CartesianGrid vertical={false} stroke="var(--color-ink-200)" />
                     <XAxis dataKey="label" {...AXIS} interval="preserveStartEnd" minTickGap={24} />
                     <YAxis {...AXIS} allowDecimals={false} />
-                    <Tooltip cursor={{ fill: "var(--color-ink-100)" }} />
+                    <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} cursor={{ fill: "var(--color-ink-100)" }} />
                     <Bar dataKey="present" name="Present" stackId="d" fill={STATUS.present} isAnimationActive={false} />
                     <Bar dataKey="onLeave" name="On leave" stackId="d" fill={STATUS.leave} isAnimationActive={false} />
                     <Bar dataKey="absent" name="Absent" stackId="d" fill={STATUS.absent} isAnimationActive={false} />
