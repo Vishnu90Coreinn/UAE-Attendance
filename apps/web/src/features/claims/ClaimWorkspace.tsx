@@ -129,8 +129,9 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const siteOf = (floor: string) => sites.get(floor.toLowerCase());
   const marked = gridAreas(grid, types);
   const earlier = useMemo(() => earlierMap(claim?.earlier ?? []), [claim]);
-  const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()));
-  const withWork = addable.filter((f) => hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor))).map((f) => f.floor);
+  // Floors already claimed in full are not offered again.
+  const addable = (floorsInfo?.approved ?? []).filter((f) => !floors.some((x) => x.toLowerCase() === f.floor.toLowerCase()) && hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor)));
+  const withWork = addable.map((f) => f.floor);
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
   if (!claim || !figures) return <LoadingState label="Loading the claim" rows={8} />;
@@ -276,7 +277,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
                 <Select label="Add a floor" value="" onChange={(e) => addFloors(e.target.value ? [e.target.value] : [])} disabled={addable.length === 0}
                   hint={floorsInfo?.reportDate ? `WIR approved, Site Progress of ${formatDate(floorsInfo.reportDate)}` : "No Site Progress report for this project yet"}>
                   <option value="">{addable.length ? `${addable.length} approved floor${addable.length === 1 ? "" : "s"}` : "No more approved floors"}</option>
-                  {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}{hasWorkLeft(lpo, earlier, f.floor, siteOf(f.floor)) ? "" : " (all claimed)"}</option>)}
+                  {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}</option>)}
                 </Select>
               )}
             </div>
