@@ -9,7 +9,7 @@ let nextKey = 0;
 export const newItem = (): DraftItem => ({ key: ++nextKey, name: "", reference: "", amount: "" });
 export const newLine = (): DraftLine => ({ key: ++nextKey, name: "", note: "", amount: "", items: [] });
 
-const text = (amount: number) => (amount === 0 ? "" : amount.toFixed(2));
+const text = (amount: number) => (amount === 0 ? "" : formatMoney(amount));
 
 export function toDraft(sheet: MonthlyExpense): DraftLine[] {
   return sheet.lines.map((line) => ({
@@ -26,6 +26,17 @@ export function amountOf(value: string): number | null {
   if (value.trim() === "") return 0;
   const parsed = parseMoneyInput(value);
   return parsed === null || parsed < 0 ? null : parsed;
+}
+
+/** Writes a readable amount the usual way once the box is left: 12000 becomes 12,000.00. Anything else stays for the person to fix. */
+export function tidyAmount(value: string): string {
+  const amount = amountOf(value);
+  return amount === null || value.trim() === "" ? value : formatMoney(amount);
+}
+
+export function shiftMonth(month: string, by: number): string {
+  const [year, number] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, number - 1 + by, 1)).toISOString().slice(0, 7);
 }
 
 export function lineTotal(line: DraftLine): number {

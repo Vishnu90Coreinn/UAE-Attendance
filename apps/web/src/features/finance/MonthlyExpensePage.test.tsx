@@ -5,7 +5,7 @@ import * as api from "../../api/monthlyExpense";
 import type { MonthlyExpense } from "../../api/monthlyExpense";
 import { useAuth } from "../../contexts/AuthContext";
 import { MonthlyExpensePage } from "./MonthlyExpensePage";
-import { changeNote, monthlyExpenseCsv } from "./monthlyExpenseSheet";
+import { changeNote, monthlyExpenseCsv, shiftMonth, tidyAmount } from "./monthlyExpenseSheet";
 
 vi.mock("../../api/monthlyExpense");
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
@@ -36,17 +36,20 @@ it("totals what is typed, takes the payroll figure, and saves the breakdown as i
   vi.mocked(api.saveMonthlyExpense).mockResolvedValue({ ...sheet, saved: true, updatedBy: "u" });
   render(<MonthlyExpensePage />);
 
-  await user.click(await screen.findByRole("button", { name: /use payroll: aed 500\.00/i }));
+  await user.click(await screen.findByRole("button", { name: /use payroll figure/i }));
   const card = screen.getByRole("textbox", { name: "Amount, entry 2 of SIM" });
   await user.clear(card);
   await user.type(card, "75");
-  expect(screen.getByRole("status")).toHaveTextContent("AED 725.00");
-  expect(screen.getByRole("button", { name: "PDF" })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent(/AED\s*725\.00/);
+  await user.click(screen.getByRole("button", { name: /export/i }));
+  expect(screen.getByRole("menuitem", { name: "PDF" })).toBeDisabled();
+  await user.keyboard("{Escape}");
 
   await user.click(screen.getByRole("button", { name: "Save" }));
   const [, lines] = vi.mocked(api.saveMonthlyExpense).mock.calls[0];
   expect(lines.map((l) => l.amount)).toEqual([500, 225]);
-  expect(await screen.findByRole("button", { name: "PDF" })).toBeEnabled();
+  expect(await screen.findByText("Saved by u")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Unsaved changes" })).not.toBeInTheDocument();
 });
 
 it("says what is wrong instead of saving an amount it cannot read", async () => {
@@ -65,6 +68,12 @@ it("shows the partner the saved sheet with nothing to change", async () => {
   expect(await screen.findByText("Site phone")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Amount for Salary" })).not.toBeInTheDocument();
+});
+
+it("writes amounts the usual way and steps across a year end", () => {
+  expect(tidyAmount("12000")).toBe("12,000.00");
+  expect(tidyAmount("abc")).toBe("abc");
+  expect(shiftMonth("2026-12", 1)).toBe("2027-01");
 });
 
 it("compares with the last month and keeps a formula from running in the CSV", () => {

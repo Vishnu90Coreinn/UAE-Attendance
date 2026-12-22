@@ -71,7 +71,7 @@ public sealed class MonthlyExpensePdf(IConfiguration? configuration = null, Comp
             var height = name.Count * 13 + note.Count * 11 + 11;
             Room(height, MainHeading);
             var baseline = y - 15;
-            cv.RightText(PdfText.Number(line.Amount), Right - 8, baseline, 10);
+            cv.RightText(line.Amount == 0 ? "-" : PdfText.Number(line.Amount), Right - 8, baseline, 10);
             foreach (var part in name) { cv.Text(part, Left + 8, baseline, 10, true); baseline -= 13; }
             foreach (var part in note) { cv.Text(part, Left + 8, baseline + 1, 8, false, PdfStyle.Muted); baseline -= 11; }
             y -= height;
