@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, CircleAlert, CircleCheck, Clock3, Plus, RefreshCw, type LucideIcon } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, Clock3, Plus, RefreshCw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getFinReport, type FinDashboard } from "../../api/finance";
 import type { Load, TrendDay } from "./useDashboardData";
@@ -135,53 +135,6 @@ export function PageHeader({
   );
 }
 
-/* ------------------------------------------------------------ KPI cards */
-
-export interface Figure {
-  key: string;
-  label: string;
-  to: string;
-  icon: LucideIcon;
-  /** Tints the icon; the note beside the figure always says why in words. */
-  tone?: "bad" | "warn" | "plain";
-  state: "loading" | "error" | "ready";
-  value: ReactNode;
-  unit?: string;
-  note?: ReactNode;
-}
-
-const ICON_TONE = { bad: "bg-red-50 text-red-700", warn: "bg-amber-50 text-amber-800", plain: "bg-brand-50 text-brand-700" } as const;
-
-export function KpiRow({ figures }: { figures: Figure[] }) {
-  return (
-    <ul aria-label="Headline figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {figures.map(({ key, label, to, icon: Icon, tone = "plain", state, value, unit, note }) => (
-        <li key={key} className="min-w-0">
-          <Link to={to} className={`block h-full rounded-xl border border-ink-200 bg-white p-4 transition-colors hover:border-brand-400 ${focusClass}`}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium text-ink-600">{label}</p>
-              <span className={`inline-flex size-9 shrink-0 items-center justify-center rounded-lg ${ICON_TONE[tone]}`}>
-                <Icon aria-hidden="true" size={18} />
-              </span>
-            </div>
-            {state === "loading" && <div className="mt-2"><Skeleton height={56} /></div>}
-            {state === "error" && <p className="mt-2 text-sm text-red-800">Could not load.</p>}
-            {state === "ready" && (
-              <>
-                <div className={`mt-1 break-words font-display text-2xl font-semibold tabular-nums ${tone === "bad" && typeof value === "string" && value.startsWith("−") ? "text-red-800" : "text-ink-900"}`}>
-                  {unit && <span className="mr-1 text-sm font-medium text-ink-500">{unit}</span>}
-                  {value}
-                </div>
-                {note && <p className="mt-0.5 text-sm text-ink-600">{note}</p>}
-              </>
-            )}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /* ---------------------------------------------------------------- charts */
 
 const AXIS = { tickLine: false, axisLine: false, tick: { fontSize: 12, fill: "var(--color-ink-500)" } } as const;
@@ -303,7 +256,7 @@ export function SpendingDonut({
     let cancelled = false;
     const { from, to } = rangeOf(chosen, today);
     Promise.resolve(getFinReport(from, to)).then(
-      (r) => !cancelled && setReport({ period: chosen, spending: r.expenseCategories }),
+      (r) => !cancelled && setReport({ period: chosen, spending: r?.expenseCategories ?? null }),
       () => !cancelled && setReport({ period: chosen, spending: null }),
     );
     return () => {
