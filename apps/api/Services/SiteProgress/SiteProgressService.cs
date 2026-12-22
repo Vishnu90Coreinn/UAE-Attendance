@@ -27,7 +27,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
 
     public async Task<IReadOnlyList<SiteProjectResponse>> ListProjectsAsync(bool includeInactive, CancellationToken ct) =>
         await db.SiteProjects.AsNoTracking().Where(p => includeInactive || p.IsActive).OrderBy(p => p.Name)
-            .Select(p => new SiteProjectResponse(p.Id, p.Name, p.IsActive)).ToListAsync(ct);
+            .Select(p => new SiteProjectResponse(p.Id, p.Name, p.IsActive, p.IsBalustrade)).ToListAsync(ct);
 
     public async Task<SiteProgressResult> CreateProjectAsync(SiteProjectRequest request, CancellationToken ct)
     {
@@ -35,12 +35,12 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         var errors = ValidateName(name);
         if (errors.Count > 0) return new(400, Errors: errors);
         if (await db.SiteProjects.AnyAsync(p => p.Name == name, ct)) return DuplicateName();
-        var project = new SiteProject { Name = name, IsActive = true };
+        var project = new SiteProject { Name = name, IsActive = true, IsBalustrade = request.IsBalustrade ?? false };
         db.SiteProjects.Add(project);
-        audit.Write("SiteProjectCreated", entityType: nameof(SiteProject), entityId: "new", details: new { name });
+        audit.Write("SiteProjectCreated", entityType: nameof(SiteProject), entityId: "new", details: new { name, balustrade = project.IsBalustrade });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) { return DuplicateName(); }
-        return new(201, new SiteProjectResponse(project.Id, project.Name, project.IsActive));
+        return new(201, new SiteProjectResponse(project.Id, project.Name, project.IsActive, project.IsBalustrade));
     }
 
     public async Task<SiteProgressResult> UpdateProjectAsync(int id, SiteProjectRequest request, CancellationToken ct)
@@ -52,7 +52,11 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         if (request.IsActive is null) errors["isActive"] = ["Say whether the project is active."];
         if (errors.Count > 0) return new(400, Errors: errors);
         if (await db.SiteProjects.AnyAsync(p => p.Id != id && p.Name == name, ct)) return DuplicateName();
+        var balustrade = request.IsBalustrade ?? project.IsBalustrade;
+        if (balustrade != project.IsBalustrade && await TypeInUseAsync(id, project.IsBalustrade, ct) is { } inUse)
+            return new(400, Errors: new() { ["isBalustrade"] = [inUse] });
         var changes = new Dictionary<string, FieldChange>();
+        if (balustrade != project.IsBalustrade) { changes["isBalustrade"] = new FieldChange(project.IsBalustrade, balustrade); project.IsBalustrade = balustrade; }
         if (project.Name != name) { changes["name"] = new FieldChange(project.Name, name); project.Name = name; }
         if (project.IsActive != request.IsActive!.Value) { changes["isActive"] = new FieldChange(project.IsActive, request.IsActive.Value); project.IsActive = request.IsActive.Value; }
         if (changes.Count > 0)
@@ -61,7 +65,18 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { return DuplicateName(); }
         }
-        return new(200, new SiteProjectResponse(project.Id, project.Name, project.IsActive));
+        return new(200, new SiteProjectResponse(project.Id, project.Name, project.IsActive, project.IsBalustrade));
+    }
+
+    /// <summary>Why a project can no longer change type, or null when nothing recorded depends on the type it has.</summary>
+    private async Task<string?> TypeInUseAsync(int id, bool isBalustrade, CancellationToken ct)
+    {
+        var unit = isBalustrade ? ProgressUnits.LinearMetre : ProgressUnits.SquareMetre;
+        if (await db.ProgressLpos.AnyAsync(l => l.ProjectId == id && l.Unit == unit, ct))
+            return "This project has progress claim LPOs, so its type can no longer change.";
+        if (isBalustrade && await db.SiteProgressReports.AnyAsync(r => r.ProjectId == id && r.Apartments.Any(), ct))
+            return "Apartments are already recorded on this project, so it stays a balustrade project.";
+        return null;
     }
 
     /// <summary>
@@ -192,6 +207,8 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         if (errors.Count > 0) return new(400, Errors: errors);
         var project = await db.SiteProjects.SingleOrDefaultAsync(p => p.Id == projectId, ct);
         if (project is null) return new(404);
+        if (!project.IsBalustrade && request.Apartments is { Count: > 0 })
+            return new(400, Errors: new() { ["apartments"] = ["Apartments are only recorded on a balustrade project."] });
         var now = time.GetUtcNow().UtcDateTime;
         var actorUser = httpContext.HttpContext?.User;
         var actor = actorUser?.Identity?.Name ?? "";

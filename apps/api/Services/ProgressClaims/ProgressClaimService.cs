@@ -99,13 +99,20 @@ public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, Ti
     private async Task<Dictionary<string, string[]>> ApplyLpoAsync(ProgressLpo lpo, ProgressLpoRequest r, bool creating, bool locked, bool hasClaims, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
-        if (r.ProjectId is not { } projectId || !await db.SiteProjects.AnyAsync(p => p.Id == projectId, ct))
+        var projectId = r.ProjectId ?? 0;
+        var balustradeProject = await db.SiteProjects.Where(p => p.Id == projectId).Select(p => (bool?)p.IsBalustrade).SingleOrDefaultAsync(ct);
+        if (balustradeProject is null)
             errors["projectId"] = ["Choose the Site Progress project."];
         if (r.ClientId is not { } clientId || !await db.InvoiceClients.AnyAsync(c => c.Id == clientId, ct))
             errors["clientId"] = ["Choose the client."];
-        var unit = string.IsNullOrWhiteSpace(r.Unit) ? ProgressUnits.SquareMetre : r.Unit.Trim().ToUpperInvariant();
+        // The project's type decides the measure: a balustrade project in running metres, any other in square metres.
+        var projectUnit = balustradeProject == true ? ProgressUnits.LinearMetre : ProgressUnits.SquareMetre;
+        var unit = string.IsNullOrWhiteSpace(r.Unit) ? projectUnit : r.Unit.Trim().ToUpperInvariant();
         if (!ProgressUnits.All.Contains(unit)) errors["unit"] = ["Choose square metres or running metres."];
         else if (hasClaims && unit != lpo.Unit) errors["unit"] = ["Claims are already measured on this LPO, so its unit can no longer change."];
+        // An LPO saved before projects had a type keeps what it has until its project or unit is changed.
+        else if (balustradeProject is not null && unit != projectUnit && (creating || lpo.ProjectId != projectId || lpo.Unit != unit))
+            errors["unit"] = [balustradeProject == true ? "A balustrade project's LPO is measured in running metres." : "Only a balustrade project's LPO is measured in running metres."];
         var metres = unit == ProgressUnits.LinearMetre;
         var unitName = UnitName(unit);
         var number = Text(r.LpoNumber, 80, "lpoNumber", "Enter the LPO number.", errors);

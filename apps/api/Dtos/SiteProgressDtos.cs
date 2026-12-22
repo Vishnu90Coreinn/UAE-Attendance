@@ -1,9 +1,10 @@
 namespace HrPayroll.Api.Dtos;
 
-public sealed record SiteProjectResponse(int Id, string Name, bool IsActive);
+public sealed record SiteProjectResponse(int Id, string Name, bool IsActive, bool IsBalustrade);
 
 /// <summary>Members are nullable so a missing field reaches the validator and gets a field message.</summary>
-public sealed record SiteProjectRequest(string? Name, bool? IsActive = null);
+/// <summary>Left out, <c>IsBalustrade</c> is false on a new project and unchanged on an existing one.</summary>
+public sealed record SiteProjectRequest(string? Name, bool? IsActive = null, bool? IsBalustrade = null);
 
 /// <summary>One floor of a report. Counts are nullable so a missing value is reported as a field error.</summary>
 public sealed record SiteProgressFloorRequest(string? Floor, int? Frames, int? Glass, int? Shutters, string? Alignment, string? Completion, string? WirStatus, string? Remarks, bool? IsLocked = null);

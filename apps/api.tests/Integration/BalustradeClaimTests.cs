@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using HrPayroll.Api.Auth;
 using HrPayroll.Api.Tests.Helpers;
@@ -35,7 +35,7 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var (_, manager) = await TestWorkers.SignInAsync(api, Roles.Manager);
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var project = (await Json(await api.PostAsync("/api/site-projects", new { name = "Balustrade Tower " + suffix }, manager))).GetProperty("id").GetInt32();
+        var project = (await Json(await api.PostAsync("/api/site-projects", new { name = "Balustrade Tower " + suffix, isBalustrade = true }, manager))).GetProperty("id").GetInt32();
         var client = (await Json(await api.PostAsync("/api/invoice-clients", new { name = "AII " + suffix, trn = "100220994600003", address = "Dubai" }, manager))).GetProperty("id").GetInt32();
         var number = "AII-PO-" + suffix;
         var created = await api.PostAsync("/api/progress-lpos", Lpo(project, client, number), manager);
@@ -63,6 +63,28 @@ public class BalustradeClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private Task<HttpResponseMessage> CertifyAsync(Setup s, int claim, decimal metres) => api.PostAsync($"/api/progress-claims/{claim}/certify",
         new { pcRef = "PC-01", certifiedDate = "2026-12-07", certifiedQty1 = metres }, s.Manager);
+
+    [Fact]
+    public async Task ProjectType_DecidesApartmentsAndTheClaimMeasure()
+    {
+        var s = await SetupAsync();
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var created = await Json(await api.PostAsync("/api/site-projects", new { name = "Glass Tower " + suffix }, s.Manager));
+        Assert.False(created.GetProperty("isBalustrade").GetBoolean());
+        var glass = s with { Project = created.GetProperty("id").GetInt32() };
+
+        // No apartments and no running-metre LPO on an ordinary project, and no square-metre LPO on a balustrade one.
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveSiteAsync(glass, [Flr("1")], [Apt("1", "1", 0, 1m)])).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SaveSiteAsync(glass, [Flr("1")], [])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.PostAsync("/api/progress-lpos", Lpo(glass.Project, s.Client, s.Number + "-G"), s.Manager)).StatusCode);
+
+        // A project whose apartments and LPOs depend on its type keeps it; an unused one can be switched.
+        async Task<HttpStatusCode> SetType(int id, string name, bool balustrade) =>
+            (await api.SendAsync(HttpMethod.Put, $"/api/site-projects/{id}", new { name, isActive = true, isBalustrade = balustrade }, s.Manager)).StatusCode;
+        Assert.Equal(HttpStatusCode.BadRequest, await SetType(s.Project, "Balustrade renamed " + suffix, false));
+        Assert.Equal(HttpStatusCode.OK, await SetType(glass.Project, "Glass Tower " + suffix, true));
+        Assert.Equal(HttpStatusCode.Created, (await api.PostAsync("/api/progress-lpos", Lpo(glass.Project, s.Client, s.Number + "-H"), s.Manager)).StatusCode);
+    }
 
     [Fact]
     public async Task SiteProgress_KeepsApartmentsEachDay_AndChecksThem()
