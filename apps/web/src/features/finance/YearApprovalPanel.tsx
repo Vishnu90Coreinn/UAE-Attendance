@@ -26,7 +26,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 
 /** The wording a partner confirms when approving. The printed agreement carries the full clauses. */
 export const CONFIRMATION =
-  "By approving, I confirm that I have reviewed these accounts and accept them. I agree to the full financial clearance and discharge of all other partners for this year, with no further claims, objections or demands against them for it, subject to the exceptions and laws stated in the agreement.";
+  "By approving, I confirm that I have reviewed these accounts and accept them. I agree to the full financial clearance and discharge of all other partners for this year, with no further claims, objections or demands against them for it, subject to the applicable laws.";
 
 interface PanelProps {
   year: number;

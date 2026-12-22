@@ -23,12 +23,11 @@ public sealed class YearEndAgreementPdf
         ("Acknowledgment and Acceptance", "Each partner acknowledges and accepts the financial records and accounts of the said period and confirms that, to the best of their knowledge, there are no outstanding objections or disputes concerning the reviewed accounts."),
         ("Mutual Release and Discharge", "Each partner hereby irrevocably releases and discharges the other partner(s) from any and all financial claims, demands, liabilities, obligations, or disputes arising from or relating to the management and financial affairs of the company during the above-mentioned financial period, to the extent disclosed in and covered by the reviewed and approved accounts."),
         ("No Future Financial Claims", "Subject to the terms of this Agreement, no partner shall have the right to raise any future financial claims or demands against another partner in respect of the approved financial period."),
-        ("Undisclosed Liabilities and Legal Exceptions", "This Agreement shall not waive or release any liability arising from fraud, deliberate concealment, misrepresentation, undisclosed debts, or obligations that were not reasonably identifiable during the review process, nor shall it affect the rights of third parties or the rights of competent authorities."),
         ("Final and Binding Agreement", "The partners confirm that this Agreement has been entered into voluntarily, with full understanding of its contents and legal implications, and shall constitute their mutual acknowledgment and settlement of the financial affairs relating to the specified period, subject to applicable laws and regulations of the United Arab Emirates."),
     ];
 
     public const string ConfirmationText =
-        "By signing this Agreement and approving the reviewed financial statements and accounting records, each partner expressly confirms their acceptance and consent to the full financial clearance and discharge of all other partners in respect of the company's financial and administrative affairs during the specified financial period. Such approval shall constitute a clear and binding acknowledgment that the signing partner has no further claims, objections, or demands against the other partners concerning the approved period, subject to the exceptions and applicable laws stated in this Agreement.";
+        "By signing this Agreement and approving the reviewed financial statements and accounting records, each partner expressly confirms their acceptance and consent to the full financial clearance and discharge of all other partners in respect of the company's financial and administrative affairs during the specified financial period. Such approval shall constitute a clear and binding acknowledgment that the signing partner has no further claims, objections, or demands against the other partners concerning the approved period, subject to the applicable laws and regulations of the United Arab Emirates.";
 
     private static string Money(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
     private static string Day(DateOnly d) => d.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
@@ -152,15 +151,18 @@ public sealed class YearEndAgreementPdf
             var n = 1;
             foreach (var p in a.Partners)
             {
-                Need(104);
+                Need(130);
                 Para($"Partner {n++}: {p.Name}", 10, true, 6);
                 foreach (var label in new[] { "Emirates ID / Passport No.:", "Signature:", "Date:" })
                 {
-                    Need(20);
+                    var signing = label == "Signature:";
+                    Need(signing ? 46 : 20);
+                    // The signature row is taller, so a drawn signature has room above its line without touching the row above.
+                    if (signing) y -= 22;
                     cv.Text(label, Left, y, 9.5);
                     // The date is the day the partner approved (Dubai time); the signature itself stays for the pen.
                     if (label == "Signature:" && a.PartnerSignatures?.GetValueOrDefault(p.PartnerId) is { Length: > 0 } drawn)
-                        Place(cv, drawn, Left + 154, y + 1, 150, 24);
+                        Place(cv, drawn, Left + 154, y + 1, 170, 40);
                     if (label == "Date:" && p.ApprovedUtc is { } approved)
                         cv.Text(Day(DateOnly.FromDateTime(StaffTime.ToLocal(approved))), Left + 154, y, 9.5);
                     // The number is printed when it is on file; the line stays for a partner to write it in otherwise.
