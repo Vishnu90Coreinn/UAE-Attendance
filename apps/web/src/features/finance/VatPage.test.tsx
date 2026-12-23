@@ -28,7 +28,7 @@ it("preserves dates selected while assigned-period settings are loading", async 
   fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-02-01" } });
   await waitFor(() => expect(financeApi.getFinVatReport).toHaveBeenLastCalledWith("2026-02-01", expect.any(String)));
   await act(async () => finish({ months: 3, startMonth: 2, confirmed: true }));
-  expect(screen.getByLabelText("From")).toHaveValue("2026-02-01");
+  expect(screen.getByLabelText("From")).toHaveValue("1 Feb 2026");
 });
 
 it("shows what is owed, the sales and purchases behind it, and warns about entries with no VAT type", async () => {

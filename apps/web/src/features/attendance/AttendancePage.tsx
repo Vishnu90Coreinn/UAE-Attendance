@@ -39,6 +39,7 @@ import {
   useAttendanceSummary,
 } from "./useAttendanceSummary";
 import { UnsavedChangesGuard } from "../../components/UnsavedChangesGuard";
+import { DateInput } from "../../ui/DateInput";
 import {
   changed,
   formFromRow,
@@ -357,9 +358,8 @@ export function AttendancePage({
     </button>
   );
   const dateInput = (
-    <input
+    <DateInput
       id="work-date"
-      type="date"
       value={date}
       max={today()}
       disabled={pending}

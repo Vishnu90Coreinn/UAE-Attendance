@@ -1,3 +1,4 @@
+import { DateInput, type DateInputProps } from "../ui/DateInput";
 import { type InputHTMLAttributes, type Ref } from "react";
 import { Field } from "../ui";
 
@@ -17,7 +18,7 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id
 export function TextField({ label, error, hint, hideLabel, inputRef, ...input }: TextFieldProps) {
   return (
     <Field label={label} error={error} hint={hint} hideLabel={hideLabel}>
-      {(p) => <input {...input} {...p} ref={inputRef} />}
+      {(p) => (input.type === "date" ? <DateInput {...(input as DateInputProps)} {...p} ref={inputRef} /> : <input {...input} {...p} ref={inputRef} />)}
     </Field>
   );
 }

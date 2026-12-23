@@ -384,7 +384,7 @@ it("uses the UAE business date before UTC midnight", async () => {
   vi.setSystemTime(new Date("2026-10-19T20:30:00Z"));
   try {
     render(<AttendancePage />);
-    expect(screen.getByLabelText("Work date")).toHaveValue("2026-10-20");
+    expect(screen.getByLabelText("Work date")).toHaveValue("20 Oct 2026");
     expect(api.getAttendance).toHaveBeenCalledWith("2026-10-20");
     await act(async () => {});
   } finally {

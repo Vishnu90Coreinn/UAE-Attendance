@@ -8,6 +8,7 @@ import { formatRange } from "../leave/LeavePhone";
 import { DocumentButton, DocumentPicker, type PickedDocument } from "./LeaveDocument";
 import { BalanceBar } from "./staffKit";
 import { calendarDays, todayInUae } from "./staffUi";
+import { DateInput } from "../../ui/DateInput";
 
 const STATUS: Record<StaffLeave["status"], { tone: string; icon: LucideIcon }> = {
   Pending: { tone: "bg-amber-100 text-amber-900", icon: Hourglass },
@@ -225,9 +226,8 @@ function RequestForm({ data, onClose, onSend }: { data: StaffMyLeave; onClose: (
             <label htmlFor="my-leave-from" className="text-sm font-bold text-ink-800">
               From
             </label>
-            <input
+            <DateInput
               id="my-leave-from"
-              type="date"
               value={start}
               onChange={(e) => {
                 setStart(e.target.value);
@@ -240,7 +240,7 @@ function RequestForm({ data, onClose, onSend }: { data: StaffMyLeave; onClose: (
             <label htmlFor="my-leave-to" className="text-sm font-bold text-ink-800">
               To
             </label>
-            <input id="my-leave-to" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} className={fieldClass} />
+            <DateInput id="my-leave-to" value={end} min={start} onChange={(e) => setEnd(e.target.value)} className={fieldClass} />
           </div>
         </div>
         <p role="status" className="mt-2 text-sm text-ink-700">
