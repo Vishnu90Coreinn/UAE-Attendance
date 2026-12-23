@@ -123,7 +123,18 @@ it("adds a partner with an opening capital", async () => {
   await userEvent.clear(screen.getByLabelText("Opening capital (AED)"));
   await userEvent.type(screen.getByLabelText("Opening capital (AED)"), "12000");
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add partner" }));
-  await waitFor(() => expect(financeApi.createFinPartner).toHaveBeenCalledWith({ name: "New Partner", openingCapital: 12000, isActive: true }));
+  await waitFor(() => expect(financeApi.createFinPartner).toHaveBeenCalledWith({ name: "New Partner", openingCapital: 12000, isActive: true, idNumber: "" }));
+});
+
+it("saves the partner's Emirates ID / passport number for the year-end agreement", async () => {
+  vi.mocked(financeApi.createFinPartner).mockResolvedValue({ ...partners.partners[0], id: 9, name: "New Partner", idNumber: "784-1990-1234567-1" });
+  render(<PartnersPage />, { wrapper: MemoryRouter });
+  await screen.findByText("CAP-000001");
+  await userEvent.click(screen.getByRole("button", { name: "Add partner" }));
+  await userEvent.type(screen.getByLabelText("Partner name"), "New Partner");
+  await userEvent.type(screen.getByLabelText("Emirates ID / Passport no."), "  784-1990-1234567-1 ");
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add partner" }));
+  await waitFor(() => expect(financeApi.createFinPartner).toHaveBeenCalledWith(expect.objectContaining({ name: "New Partner", idNumber: "784-1990-1234567-1" })));
 });
 
 it("is read-only for a Partner (Viewer): every figure, no buttons that change anything", async () => {

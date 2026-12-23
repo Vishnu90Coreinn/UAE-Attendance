@@ -23,6 +23,9 @@ public sealed class DocumentSettings
     public string FinanceMobile { get; set; } = "";
     public string FinanceEmail { get; set; } = "";
     public string Trn { get; set; } = "";
+
+    /// <summary>The trade licence number, printed on the partners' year-end agreement.</summary>
+    public string TradeLicense { get; set; } = "";
     public string BankName { get; set; } = "";
     public string AccountName { get; set; } = "";
     public string AccountNumber { get; set; } = "";
@@ -250,6 +253,11 @@ public sealed class SiteProject
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// A balustrade project tracks glass apartment by apartment and is claimed in running metres. Any other project counts
+    /// frames, fixed glass and shutters per floor and is claimed in square metres.
+    /// </summary>
+    public bool IsBalustrade { get; set; }
 }
 
 /// <summary>The progress of one project on one date. A project has at most one report per date.</summary>
@@ -262,6 +270,24 @@ public sealed class SiteProgressReport
     public string UpdatedBy { get; set; } = "";
     public DateTime UpdatedUtc { get; set; }
     public List<SiteProgressFloor> Floors { get; set; } = [];
+    public List<SiteProgressApartment> Apartments { get; set; } = [];
+}
+
+/// <summary>
+/// An apartment on a floor, with its balustrade glass (Nos) and the running metres of balustrade it is priced on. Created in
+/// Site Progress the way floors are; each daily report keeps its own copy, so earlier days stay readable.
+/// </summary>
+public sealed class SiteProgressApartment
+{
+    public int Id { get; set; }
+    public int ReportId { get; set; }
+    public SiteProgressReport Report { get; set; } = null!;
+    public int SortOrder { get; set; }
+    public string Floor { get; set; } = "";
+    public string Apartment { get; set; } = "";
+    public int GlassTotal { get; set; }
+    public int GlassInstalled { get; set; }
+    public decimal Metres { get; set; }
 }
 
 public sealed class SiteProgressFloor

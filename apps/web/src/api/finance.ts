@@ -466,15 +466,32 @@ export interface FinPartner {
   share: number;
   movementCount: number;
   lastMovementDate: string | null;
+  /** The login this partner approves the year-end with. */
+  userId?: number | null;
+  userName?: string | null;
+  /** Emirates ID or passport number, printed beside the partner's signature on the year-end agreement. */
+  idNumber?: string | null;
+}
+/** A user a partner can be linked to. */
+export interface FinPartnerLogin {
+  id: number;
+  username: string;
+  role: string;
 }
 export interface FinPartners {
   partners: FinPartner[];
   totalCapital: number;
+  logins?: FinPartnerLogin[];
 }
 export interface FinPartnerInput {
   name: string;
   openingCapital: number;
   isActive?: boolean;
+  /** Link a login; `clearUserId` removes the link. Left out, the link stays. */
+  userId?: number;
+  clearUserId?: boolean;
+  /** Emirates ID or passport number. Empty clears it. */
+  idNumber?: string;
 }
 export type FinCapitalKind = "Capital" | "CapitalOut";
 export type FinCapitalEntry = Omit<FinEntry, "kind"> & { kind: FinCapitalKind };
@@ -617,6 +634,8 @@ export interface FinCheque {
   createdUtc: string;
   /** Received cheques: the bank the cheque is drawn on. */
   drawerBank?: string | null;
+  /** A photo or PDF of the cheque, kept with it. */
+  files?: FinAttachment[];
 }
 
 export interface FinChequeList {
@@ -1090,6 +1109,62 @@ export function reopenFinYear(year: number, reason: string): Promise<FinYear> {
   return apiPost<FinYear>(`/api/finance/ledger/years/${year}/reopen`, { reason });
 }
 
+// ---- Partners approve the year before it is closed ----
+export interface FinYearApprovalPartner {
+  partnerId: number;
+  name: string;
+  userId: number | null;
+  hasLogin: boolean;
+  status: "Approved" | "Waiting";
+  method: "App" | "Paper" | null;
+  approvedUtc: string | null;
+  recordedBy: string | null;
+  note: string | null;
+  approvalId: number | null;
+  hasFile: boolean;
+}
+/** None: nobody asked yet. Changed: the books moved after the request, so it has to be sent again. NotRequired: no active partners. */
+export type FinYearApprovalState = "NotRequired" | "None" | "Waiting" | "Changed" | "Approved";
+export interface FinYearApproval {
+  year: number;
+  state: FinYearApprovalState;
+  required: boolean;
+  yearOver: boolean;
+  closed: boolean;
+  requestedUtc: string | null;
+  requestedBy: string | null;
+  revenue: number | null;
+  expenses: number | null;
+  net: number | null;
+  partners: FinYearApprovalPartner[];
+  /** The signed-in user is a partner who has not approved yet. */
+  canApprove: boolean;
+  message: string | null;
+}
+export function getFinYearApproval(year: number): Promise<FinYearApproval> {
+  return apiGet<FinYearApproval>(`/api/finance/ledger/years/${year}/approval`);
+}
+export function requestFinYearApproval(year: number): Promise<FinYearApproval> {
+  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/request`, {});
+}
+/** `signature` is the partner's drawn signature as a PNG data URL. */
+export function approveFinYear(year: number, password: string, signature: string): Promise<FinYearApproval> {
+  return apiPost<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/approve`, { password, signature });
+}
+export function recordFinYearPaperApproval(year: number, input: { partnerId: number; note: string; file: File | null }): Promise<FinYearApproval> {
+  const form = new FormData();
+  form.append("partnerId", String(input.partnerId));
+  form.append("note", input.note);
+  if (input.file) form.append("file", input.file);
+  return apiPostForm<FinYearApproval>(`/api/finance/ledger/years/${year}/approval/paper`, form);
+}
+export function getFinYearAgreement(year: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/ledger/years/${year}/approval/agreement`);
+}
+export function getFinYearApprovalFile(approvalId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/ledger/years/approvals/${approvalId}/file`);
+}
+
 // ---- Receivables (unpaid tax invoices) ----
 export interface ReceivableRow {
   invoiceId: number;
@@ -1257,6 +1332,18 @@ export function postDueRecurringJournals(): Promise<RecurringRunResult> {
   return apiPost<RecurringRunResult>("/api/finance/ledger/recurring/post-due", {});
 }
 
+export function uploadFinChequeFiles(id: number, files: File[]): Promise<FinCheque> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file, file.name);
+  return apiPostForm<FinCheque>(`/api/finance/cheques/${id}/files`, form);
+}
+export function removeFinChequeFile(id: number, fileId: number): Promise<FinCheque> {
+  return apiDeleteJson<FinCheque>(`/api/finance/cheques/${id}/files/${fileId}`, {});
+}
+export function getFinChequeFile(fileId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/cheques/files/${fileId}`);
+}
+
 export function uploadFinBillFiles(id: number, files: File[]): Promise<FinBill> {
   const form = new FormData();
   for (const file of files) form.append("files", file);
@@ -1288,6 +1375,11 @@ export interface FinAttention {
   vatDaysLeft: number;
   vatPeriodConfirmed?: boolean;
 }
+/** How many staff expenses wait for a decision. Only people who approve them may ask. */
+export function getPendingExpenseCount(): Promise<{ count: number }> {
+  return apiGet<{ count: number }>("/api/finance/expenses/pending-count");
+}
+
 export function getFinAttention(): Promise<FinAttention> {
   return apiGet<FinAttention>("/api/finance/attention");
 }

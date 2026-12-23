@@ -117,6 +117,9 @@ const AccountsPage = lazy(() =>
 const ExpensesPage = lazy(() =>
   import("./features/finance/ExpensesPage").then((m) => ({ default: m.ExpensesPage })),
 );
+const MonthlyExpensePage = lazy(() =>
+  import("./features/finance/MonthlyExpensePage").then((m) => ({ default: m.MonthlyExpensePage })),
+);
 const IncomePage = lazy(() =>
   import("./features/finance/IncomePage").then((m) => ({ default: m.IncomePage })),
 );
@@ -350,6 +353,14 @@ function AppRoutes() {
               element={
                 <RequirePermission anyOf={["finance.accounts.view"]}>
                   <AccountsPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="finance/monthly-expense"
+              element={
+                <RequirePermission anyOf={["finance.monthlyExpense.view"]}>
+                  <MonthlyExpensePage />
                 </RequirePermission>
               }
             />

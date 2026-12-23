@@ -378,6 +378,7 @@ function NoteField({ floor, id, onChange, onFocusChange }: { floor: SiteFloor; i
 /** Floats above the tab bar only while the report has unsaved edits. */
 export function ProgressSaveBar({
   changed,
+  apartmentsChanged = 0,
   saving,
   canSave,
   onDiscard,
@@ -385,6 +386,8 @@ export function ProgressSaveBar({
 }: {
   /** How many floors differ from the saved report. */
   changed: number;
+  /** Balustrade apartments added, removed or edited; counted apart from floors. */
+  apartmentsChanged?: number;
   saving: boolean;
   canSave: boolean;
   onDiscard: () => void;
@@ -393,7 +396,10 @@ export function ProgressSaveBar({
   return (
     <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-2 rounded-2xl border border-line bg-white p-2 pl-4 shadow-pop">
       <p role="status" className="min-w-0 flex-1 text-sm font-semibold text-ink-900">
-        {changed} {changed === 1 ? "floor" : "floors"} changed
+        {[
+          changed > 0 || apartmentsChanged === 0 ? `${changed} ${changed === 1 ? "floor" : "floors"}` : "",
+          apartmentsChanged > 0 ? `${apartmentsChanged} ${apartmentsChanged === 1 ? "apartment" : "apartments"}` : "",
+        ].filter(Boolean).join(" and ")} changed
       </p>
       <button
         type="button"

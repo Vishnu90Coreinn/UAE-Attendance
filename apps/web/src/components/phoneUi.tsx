@@ -101,7 +101,7 @@ export function PhoneTitle({ title, subtitle, actions }: { title: string; subtit
   return (
     <header className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="text-2xl font-bold leading-tight tracking-tight text-ink-900">{title}</h2>
+        <h1 className="text-2xl font-bold leading-tight tracking-tight text-ink-900">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-ink-600">{subtitle}</div>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

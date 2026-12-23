@@ -44,12 +44,15 @@ function mapUrl(p: Punch): string | null {
 interface Props {
   workerId: number;
   date: string;
+  /** May add a missed sign-in or sign-out. */
   canEdit: boolean;
+  /** May void a sign-in. */
+  canRemove: boolean;
   onClose: () => void;
   onChanged: () => void;
 }
 
-export function StaffDayDialog({ workerId, date, canEdit, onClose, onChanged }: Props) {
+export function StaffDayDialog({ workerId, date, canEdit, canRemove, onClose, onChanged }: Props) {
   const [detail, setDetail] = useState<StaffDayDetail | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [kind, setKind] = useState<"In" | "Out">("In");
@@ -119,7 +122,7 @@ export function StaffDayDialog({ workerId, date, canEdit, onClose, onChanged }: 
                         <MapPin aria-hidden="true" size={14} /> View on map
                       </a>
                     )}
-                    {canEdit && !p.isVoided && (
+                    {canRemove && !p.isVoided && (
                       <button type="button" onClick={() => setVoiding(p)} className="mt-1 ml-3 inline-flex items-center gap-1 text-red-800 underline">
                         <Ban aria-hidden="true" size={14} /> Void
                       </button>

@@ -133,6 +133,7 @@ async function send<T>(
   /** true expects a PDF; a string expects a download of that content type. */
   pdf: boolean | string = false,
 ): Promise<T> {
+  if (init.method !== "GET") inFlightGets.clear();
   const sentToken = authToken;
   const headers: Record<string, string> = {
     Accept: pdf ? (typeof pdf === "string" ? pdf : "application/pdf") : "application/json",
@@ -189,8 +190,35 @@ async function send<T>(
   return body as T;
 }
 
+/** JSON GETs now on their way, by user and address: a second ask for the same thing joins the first instead of repeating it. */
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+/**
+ * The header badges and the dashboard cards ask for the same summaries at the same moment; they share one request.
+ * The request is dropped from the list once answered, and any write clears the list, so a refetch after a save never
+ * gets an answer that was already on its way before the save. Each caller can still cancel its own wait with its signal.
+ */
 export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return send<T>(path, { method: "GET", signal });
+  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException("The request was aborted.", "AbortError"));
+  const key = `${authToken ?? ""}\u0001${path}`;
+  let shared = inFlightGets.get(key) as Promise<T> | undefined;
+  if (!shared) {
+    const started: Promise<T> = send<T>(path, { method: "GET" });
+    shared = started;
+    inFlightGets.set(key, started);
+    const forget = () => { if (inFlightGets.get(key) === started) inFlightGets.delete(key); };
+    started.then(forget, forget);
+  }
+  if (!signal) return shared;
+  const waiting = shared;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException("The request was aborted.", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    waiting.then(
+      (value) => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
+  });
 }
 
 /** Authenticated file download of a given content type, for example an Excel workbook. */

@@ -602,6 +602,11 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("TradeLicense")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<string>("Trn")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -641,6 +646,7 @@ namespace HrPayroll.Api.Data.Migrations
                             NextInvoiceNumber = 185,
                             SignerName = "",
                             SignerTitle = "General Manager / Authorized Signatory",
+                            TradeLicense = "",
                             Trn = "",
                             UpdatedUtc = new DateTime(2026, 11, 9, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
@@ -1235,6 +1241,55 @@ namespace HrPayroll.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinChequeAttachment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChequeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChequeId");
+
+                    b.ToTable("FinChequeAttachments");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinEntry", b =>
                 {
                     b.Property<int>("Id")
@@ -1503,6 +1558,10 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("IdNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -1527,12 +1586,19 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<DateTime>("UpdatedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LedgerAccountId");
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
 
                     b.ToTable("FinPartners", t =>
                         {
@@ -1888,6 +1954,111 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("FinVoucherSettings");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinYearApproval", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ApprovedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FileName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("PartnerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PartnerName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("RequestId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Signature")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("StoredName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PartnerId");
+
+                    b.HasIndex("RequestId", "PartnerId")
+                        .IsUnique();
+
+                    b.ToTable("FinYearApprovals");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinYearApprovalRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Expenses")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("RequestedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Revenue")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Status");
+
+                    b.ToTable("FinYearApprovalRequests");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.Invoice", b =>
                 {
                     b.Property<int>("Id")
@@ -2089,8 +2260,8 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal>("Rate")
                         .HasPrecision(14, 2)
@@ -2467,6 +2638,106 @@ namespace HrPayroll.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LineId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LineId");
+
+                    b.ToTable("MonthlyExpenseItem");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SheetId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SheetId");
+
+                    b.ToTable("MonthlyExpenseLine");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseSheet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year", "Month")
+                        .IsUnique();
+
+                    b.ToTable("MonthlyExpenseSheets");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.PayrollDeductionLine", b =>
                 {
                     b.Property<int>("Id")
@@ -2738,12 +3009,12 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("date");
 
                     b.Property<decimal?>("CertifiedQty1")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<decimal?>("CertifiedQty2")
-                        .HasPrecision(14, 2)
-                        .HasColumnType("decimal(14,2)");
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
 
                     b.Property<DateTime?>("CertifiedUtc")
                         .HasColumnType("datetime2");
@@ -2841,6 +3112,10 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("Metres")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
@@ -2854,7 +3129,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressClaimLines", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressClaimLines_Figures", "[AlignedQty] >= 0 AND [InstalledQty] >= 0 AND [Width] > 0 AND [Height] > 0");
+                            t.HasCheckConstraint("CK_ProgressClaimLines_Figures", "[AlignedQty] >= 0 AND [InstalledQty] >= 0 AND (([Width] > 0 AND [Height] > 0) OR ([Width] = 0 AND [Height] = 0)) AND [Metres] >= 0");
                         });
                 });
 
@@ -2951,10 +3226,26 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("decimal(14,2)");
 
                     b.Property<decimal>("OpeningQty1")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
+                    b.Property<decimal>("OpeningQty2")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
+                    b.Property<decimal>("PartRate1")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
-                    b.Property<decimal>("OpeningQty2")
+                    b.Property<decimal>("PartRate2")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("PartRate3")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("decimal(14,2)");
+
+                    b.Property<decimal>("PartRate4")
                         .HasPrecision(14, 2)
                         .HasColumnType("decimal(14,2)");
 
@@ -2994,6 +3285,27 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
 
+                    b.Property<string>("Stage3Label")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Stage4Label")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)")
+                        .HasDefaultValue("SQM");
+
                     b.Property<DateTime>("UpdatedUtc")
                         .HasColumnType("datetime2");
 
@@ -3008,7 +3320,7 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.ToTable("ProgressLpos", t =>
                         {
-                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1");
+                            t.HasCheckConstraint("CK_ProgressLpos_Figures", "[LpoQty] > 0 AND [Rate] > 0 AND [Stage1Percent] > 0 AND [Stage1Percent] < 100 AND [DefaultWidth] > 0 AND [DefaultHeight] > 0 AND [OpeningQty1] >= 0 AND [OpeningQty2] >= 0 AND [FirstSequence] >= 1 AND [PartRate1] >= 0 AND [PartRate2] >= 0 AND [PartRate3] >= 0 AND [PartRate4] >= 0 AND [Unit] IN ('SQM', 'LM')");
                         });
                 });
 
@@ -3262,6 +3574,53 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("SalaryPayments");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressApartment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Apartment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+                    b.Property<string>("Floor")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .UseCollation("SQL_Latin1_General_CP1_CI_AS");
+
+                    b.Property<int>("GlassInstalled")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GlassTotal")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Metres")
+                        .HasPrecision(14, 3)
+                        .HasColumnType("decimal(14,3)");
+
+                    b.Property<int>("ReportId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "Floor", "Apartment")
+                        .IsUnique();
+
+                    b.ToTable("SiteProgressApartments", t =>
+                        {
+                            t.HasCheckConstraint("CK_SiteProgressApartments_Figures", "[GlassTotal] >= 1 AND [GlassInstalled] >= 0 AND [GlassInstalled] <= [GlassTotal] AND [Metres] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>
                 {
                     b.Property<int>("Id")
@@ -3376,6 +3735,9 @@ namespace HrPayroll.Api.Data.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsBalustrade")
                         .HasColumnType("bit");
 
                     b.Property<string>("Name")
@@ -4199,6 +4561,17 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Navigation("Account");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinChequeAttachment", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.FinCheque", "Cheque")
+                        .WithMany()
+                        .HasForeignKey("ChequeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cheque");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinEntry", b =>
                 {
                     b.HasOne("HrPayroll.Api.Data.Entities.FinAccount", "Account")
@@ -4273,6 +4646,11 @@ namespace HrPayroll.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("LedgerAccountId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HrPayroll.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinPayee", b =>
@@ -4318,6 +4696,23 @@ namespace HrPayroll.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("EntryId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinYearApproval", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.FinPartner", null)
+                        .WithMany()
+                        .HasForeignKey("PartnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HrPayroll.Api.Data.Entities.FinYearApprovalRequest", "Request")
+                        .WithMany("Approvals")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Request");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.Invoice", b =>
@@ -4410,6 +4805,24 @@ namespace HrPayroll.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Worker");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseItem", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.MonthlyExpenseLine", null)
+                        .WithMany("Items")
+                        .HasForeignKey("LineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseLine", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.MonthlyExpenseSheet", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("SheetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.PayrollDeductionLine", b =>
@@ -4554,6 +4967,17 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Navigation("Worker");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressApartment", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.SiteProgressReport", "Report")
+                        .WithMany("Apartments")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressFloor", b =>
                 {
                     b.HasOne("HrPayroll.Api.Data.Entities.SiteProgressReport", "Report")
@@ -4683,6 +5107,11 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Navigation("Lines");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinYearApprovalRequest", b =>
+                {
+                    b.Navigation("Approvals");
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.Invoice", b =>
                 {
                     b.Navigation("Lines");
@@ -4691,6 +5120,16 @@ namespace HrPayroll.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.Journal", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseLine", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.MonthlyExpenseSheet", b =>
                 {
                     b.Navigation("Lines");
                 });
@@ -4724,6 +5163,8 @@ namespace HrPayroll.Api.Data.Migrations
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.SiteProgressReport", b =>
                 {
+                    b.Navigation("Apartments");
+
                     b.Navigation("Floors");
                 });
 #pragma warning restore 612, 618

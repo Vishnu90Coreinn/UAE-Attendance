@@ -7,6 +7,7 @@ import {
 import { listLeave, type LeaveRequest } from "../../api/leave";
 import { listInvoices, type InvoiceSummary } from "../../api/invoices";
 import { getPayroll, type PayrollReport } from "../../api/payroll";
+import { getFinAttention, getFinDashboard, type FinAttention, type FinDashboard } from "../../api/finance";
 import { getStaffDashboard, getStaffPayroll, listStaffLeave, type StaffDashboard, type StaffLeave, type StaffPayrollSummary } from "../../api/staff";
 
 export type Load<T> =
@@ -75,6 +76,13 @@ export function dubaiToday(): { date: string; month: string } {
   };
 }
 
+/** The month before "2026-01" is "2025-12". */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
 function weekday(date: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
@@ -90,20 +98,26 @@ export interface DashboardData {
   payroll: Load<PayrollReport>;
   /** Office employees' payroll for the same month; added to the site payroll on the dashboard. */
   staffPayroll: Load<StaffPayrollSummary>;
+  /** The month before, for the month-on-month change in net payroll. */
+  prevPayroll: Load<PayrollReport>;
+  prevStaffPayroll: Load<StaffPayrollSummary>;
   /** Office employees today: signed in, late, absent, on leave. */
   staff: Load<StaffDashboard>;
   staffLeave: Load<StaffLeave[]>;
   /** Every tax invoice; the dashboard totals what is billed, outstanding and overdue. */
   invoices: Load<InvoiceSummary[]>;
+  /** Cash on hand and money in and out by month; null when the user may not see finance. */
+  finance: Load<FinDashboard | null>;
+  attention: Load<FinAttention | null>;
   /** When every figure last finished loading; null until the first load completes. */
   updatedAt: Date | null;
   refreshing: boolean;
   refresh: () => void;
 }
 
-const LOADS = 8;
+const LOADS = 12;
 
-export function useDashboardData(): DashboardData {
+export function useDashboardData(may: { finance: boolean } = { finance: false }): DashboardData {
   const { date, month } = dubaiToday();
   const [version, setVersion] = useState(0);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -124,14 +138,18 @@ export function useDashboardData(): DashboardData {
   const leave = useLoad(() => listLeave({ status: "Pending" }), version, settled);
   const payroll = useLoad(() => getPayroll(month), version, settled);
   const staffPayroll = useLoad(() => getStaffPayroll(month), version, settled);
+  const prevPayroll = useLoad(() => getPayroll(previousMonth(month)), version, settled);
+  const prevStaffPayroll = useLoad(() => getStaffPayroll(previousMonth(month)), version, settled);
   const staff = useLoad(() => getStaffDashboard(), version, settled);
   const staffLeave = useLoad(() => listStaffLeave({ status: "Pending" }), version, settled);
   const invoices = useLoad(() => listInvoices(), version, settled);
+  const finance = useLoad(() => (may.finance ? getFinDashboard(365) : Promise.resolve(null)), version, settled);
+  const attention = useLoad(() => (may.finance ? getFinAttention() : Promise.resolve(null)), version, settled);
   const refresh = () => {
     if (refreshing) return;
     pending.current = LOADS;
     setRefreshing(true);
     setVersion((v) => v + 1);
   };
-  return { trend, waiting, leave, payroll, staffPayroll, staff, staffLeave, invoices, updatedAt, refreshing, refresh };
+  return { trend, waiting, leave, payroll, staffPayroll, prevPayroll, prevStaffPayroll, staff, staffLeave, invoices, finance, attention, updatedAt, refreshing, refresh };
 }

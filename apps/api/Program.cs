@@ -104,6 +104,8 @@ builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceChequeService>(
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceSubmitterService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceImportService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceYearApprovalService>();
+builder.Services.AddSingleton<HrPayroll.Api.Services.Finance.YearEndAgreementPdf>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVatService>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceInvoiceBridge>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceBillService>();
@@ -113,6 +115,8 @@ builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceVoucherService>
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceLedgerExportService>();
 builder.Services.AddScoped<HrPayroll.Api.Controllers.LedgerSyncFilter>();
 builder.Services.AddScoped<HrPayroll.Api.Services.Finance.FinanceReportExportService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.MonthlyExpenseService>();
+builder.Services.AddSingleton<HrPayroll.Api.Services.Finance.MonthlyExpensePdf>();
 builder.Services.AddSingleton<HrPayroll.Api.Services.Finance.IReceiptStore, HrPayroll.Api.Services.Finance.FolderReceiptStore>();
 
 // Phase 3: office employees (QTN-HR-2026-005), stages 1 and 2.

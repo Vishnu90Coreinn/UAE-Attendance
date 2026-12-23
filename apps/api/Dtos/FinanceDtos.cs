@@ -195,9 +195,12 @@ public sealed record FinReport(
 /// </summary>
 public sealed record FinPartnerResponse(
     int Id, string Name, decimal OpeningCapital, bool IsActive, int SortOrder, decimal Added, decimal Returned, decimal NetCapital, decimal Share,
-    int MovementCount, string? LastMovementDate);
+    int MovementCount, string? LastMovementDate, int? UserId = null, string? UserName = null, string? IdNumber = null);
 
-public sealed record FinPartnersResponse(IReadOnlyList<FinPartnerResponse> Partners, decimal TotalCapital);
+/// <summary>A user a partner can be linked to, so they approve the year-end with their own login.</summary>
+public sealed record FinPartnerLogin(int Id, string Username, string Role);
+
+public sealed record FinPartnersResponse(IReadOnlyList<FinPartnerResponse> Partners, decimal TotalCapital, IReadOnlyList<FinPartnerLogin>? Logins = null);
 
 /// <summary>Missing fields are answered with field messages, so every property is nullable.</summary>
 public sealed class FinPartnerRequest
@@ -206,13 +209,20 @@ public sealed class FinPartnerRequest
     public decimal? OpeningCapital { get; init; }
     public bool? IsActive { get; init; }
     public int? SortOrder { get; init; }
+
+    /// <summary>The login this partner approves the year-end with. Left out, the link stays as it is; <see cref="ClearUserId"/> removes it.</summary>
+    public int? UserId { get; init; }
+    public bool? ClearUserId { get; init; }
+
+    /// <summary>Emirates ID or passport number. Left out, it stays as it is; an empty value clears it.</summary>
+    public string? IdNumber { get; init; }
 }
 
 /// <summary>A cheque with the account it is drawn on, what it is linked to and the statuses it may move to next.</summary>
 public sealed record FinChequeResponse(
     int Id, string Direction, string Serial, decimal Amount, string PartyName, string IssueDate, string DueDate, int AccountId, string AccountName,
     string Status, string? StatusDate, string? StatusNote, int? EntryId, string? EntryNo, string? Notes, bool IsOpen, bool IsPostDated, bool IsOverdue,
-    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null);
+    IReadOnlyList<string> NextStatuses, string CreatedBy, DateTime CreatedUtc, string? DrawerBank = null, IReadOnlyList<FinAttachmentResponse>? Files = null);
 
 /// <summary>Open cheques are money already committed (issued) or expected (received). Totals cover every match, not just the rows shown.</summary>
 public sealed record FinChequeList(IReadOnlyList<FinChequeResponse> Items, int Count, decimal OpenIssued, decimal OpenReceived, bool Truncated, int OverdueCount = 0);

@@ -1,5 +1,5 @@
 import type { Invoice, InvoiceCompany, InvoiceLine } from "../../api/invoices";
-import { formatMoney, VAT_TYPES } from "./invoiceMath";
+import { formatMoney, formatQuantity, VAT_TYPES } from "./invoiceMath";
 import { formatDate, useDocumentImage, useLogoUrl } from "./invoiceUi";
 
 interface Props {
@@ -96,7 +96,7 @@ export function InvoiceDocument({ invoice }: Props) {
               <tr key={l.lineNo} className="border-b border-line align-top">
                 <td className="px-2 py-2 text-center text-ink-500">{l.lineNo}</td>
                 <td className="whitespace-pre-wrap break-words px-3 py-2 font-medium">{l.description}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.quantity)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{formatQuantity(l.quantity)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.rate)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.taxable)}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatMoney(l.vat)}</td>

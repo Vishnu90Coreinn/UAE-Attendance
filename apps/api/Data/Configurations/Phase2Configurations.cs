@@ -24,6 +24,7 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
         b.Property(s => s.FinanceMobile).HasMaxLength(30).IsRequired();
         b.Property(s => s.FinanceEmail).HasMaxLength(120).IsRequired();
         b.Property(s => s.Trn).HasMaxLength(30).IsRequired();
+        b.Property(s => s.TradeLicense).HasMaxLength(40).IsRequired();
         b.Property(s => s.BankName).HasMaxLength(80).IsRequired();
         b.Property(s => s.AccountName).HasMaxLength(120).IsRequired();
         b.Property(s => s.AccountNumber).HasMaxLength(40).IsRequired();
@@ -130,7 +131,7 @@ public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceL
         b.HasOne(l => l.Invoice).WithMany(i => i.Lines).HasForeignKey(l => l.InvoiceId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(l => new { l.InvoiceId, l.LineNo }).IsUnique();
         b.Property(l => l.Description).HasMaxLength(500).IsRequired();
-        b.Property(l => l.Quantity).HasPrecision(14, 2);
+        b.Property(l => l.Quantity).HasPrecision(14, 3);
         b.Property(l => l.Rate).HasPrecision(14, 2);
         b.Property(l => l.Taxable).HasPrecision(14, 2);
         b.Property(l => l.Vat).HasPrecision(14, 2);
@@ -221,6 +222,19 @@ public sealed class SiteProgressReportConfiguration : IEntityTypeConfiguration<S
         b.HasIndex(r => new { r.ProjectId, r.ReportDate }).IsUnique();
         b.Property(r => r.UpdatedBy).HasMaxLength(50).IsRequired();
         b.Property(r => r.UpdatedUtc).HasColumnType("datetime2");
+    }
+}
+
+public sealed class SiteProgressApartmentConfiguration : IEntityTypeConfiguration<SiteProgressApartment>
+{
+    public void Configure(EntityTypeBuilder<SiteProgressApartment> b)
+    {
+        b.ToTable(t => t.HasCheckConstraint("CK_SiteProgressApartments_Figures", "[GlassTotal] >= 1 AND [GlassInstalled] >= 0 AND [GlassInstalled] <= [GlassTotal] AND [Metres] >= 0"));
+        b.HasOne(a => a.Report).WithMany(r => r.Apartments).HasForeignKey(a => a.ReportId).OnDelete(DeleteBehavior.Cascade);
+        b.Property(a => a.Floor).HasMaxLength(60).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
+        b.Property(a => a.Apartment).HasMaxLength(20).UseCollation(UserConfiguration.CaseInsensitiveCollation).IsRequired();
+        b.Property(a => a.Metres).HasPrecision(14, 3);
+        b.HasIndex(a => new { a.ReportId, a.Floor, a.Apartment }).IsUnique();
     }
 }
 

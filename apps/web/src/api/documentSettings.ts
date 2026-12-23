@@ -11,6 +11,8 @@ export interface DocumentSettings {
   financeMobile: string;
   financeEmail: string;
   trn: string;
+  /** Printed on the partners' year-end agreement. */
+  tradeLicense: string;
   bankName: string;
   accountName: string;
   accountNumber: string;

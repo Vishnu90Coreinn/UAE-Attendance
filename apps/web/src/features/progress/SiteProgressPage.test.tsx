@@ -108,6 +108,29 @@ describe("KPIs", () => {
   });
 });
 
+describe("Balustrade projects", () => {
+  const APARTMENT = { floor: "1st Floor (L01)", apartment: "101", glassTotal: 10, glassInstalled: 4, metres: 12 };
+
+  it("show one board of floors, with no Frames, Fixed glass or Shutters anywhere", async () => {
+    vi.mocked(api.listProjects).mockResolvedValue([{ id: 1, name: "Twilight", isActive: true, isBalustrade: true }]);
+    vi.mocked(api.getReport).mockResolvedValue({ ...report(PROTOTYPE), apartments: [APARTMENT] });
+    render(<SiteProgressPage />);
+    await screen.findByRole("region", { name: "1st Floor (L01)" });
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /frames|fixed glass|shutters/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "1st Floor (L01) WIR status" })).toBeInTheDocument();
+    expect(screen.getByLabelText("New floor name")).toBeInTheDocument();
+  });
+
+  it("are the only ones that offer balustrade: another project keeps its counts", async () => {
+    await open();
+    expect(screen.getByRole("columnheader", { name: "Frames" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "1st Floor (L01) frames" })).toBeInTheDocument();
+    expect(screen.queryByText(/balustrade|apartment/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("Locking floors", () => {
   const withLock = (floors: SiteFloor[], name: string) => floors.map((f) => (f.floor === name ? { ...f, isLocked: true } : f));
 
@@ -294,7 +317,7 @@ describe("Site Progress page", () => {
     expect(api.saveReport).not.toHaveBeenCalled();
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5), []);
     expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
     expect(screen.queryByRole("rowheader", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
     expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
@@ -317,7 +340,7 @@ describe("Site Progress page", () => {
     await user.click(screen.getByRole("button", { name: "Delete Ground Floor (L00)" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, []);
+    expect(api.saveReport).toHaveBeenCalledWith(1, [], []);
     expect(await screen.findByText("No floors in this report")).toBeInTheDocument();
   });
 
@@ -529,7 +552,7 @@ describe("on a phone", () => {
     await user.click(screen.getByRole("menuitem", { name: "Delete floor" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Delete floor?" })).getByRole("button", { name: "Delete floor" }));
 
-    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5));
+    expect(api.saveReport).toHaveBeenCalledWith(1, PROTOTYPE.slice(0, 5), []);
     expect(await screen.findByText("Deleted 5th Floor (L05).")).toBeInTheDocument();
     expect(screen.queryByRole("listitem", { name: "5th Floor (L05)" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save report" })).not.toBeInTheDocument();

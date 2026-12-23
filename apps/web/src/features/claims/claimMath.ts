@@ -31,7 +31,8 @@ export function gridAreas(grid: Grid, types: readonly ItemType[]): { aligned: nu
   return { aligned: round2(aligned), installed: round2(installed), alignedUnits, installedUnits };
 }
 
-function stage(s: StageFigures, currentQty: number): StageFigures {
+/** A stage row with this much claimed now. */
+export function stageNow(s: StageFigures, currentQty: number): StageFigures {
   const currentAmount = round2(currentQty * s.rate);
   return { ...s, currentQty, currentAmount, overallQty: round2(s.previousQty + currentQty), pendingQty: round2(s.lpoQty - s.previousQty - currentQty) };
 }
@@ -39,8 +40,8 @@ function stage(s: StageFigures, currentQty: number): StageFigures {
 /** The progress invoice figures for the marks on screen, from the server's previous and paid figures. */
 export function liveFigures(base: ClaimFigures, grid: Grid, types: readonly ItemType[]): ClaimFigures {
   const areas = gridAreas(grid, types);
-  const stage1 = stage(base.stage1, areas.aligned);
-  const stage2 = stage(base.stage2, areas.installed);
+  const stage1 = stageNow(base.stage1, areas.aligned);
+  const stage2 = stageNow(base.stage2, areas.installed);
   const subTotal = round2(stage1.currentAmount + stage2.currentAmount);
   const vat = round2(subTotal * VAT);
   return { ...base, stage1, stage2, subTotal, vat, total: round2(subTotal + vat), alignedUnits: areas.alignedUnits, installedUnits: areas.installedUnits };

@@ -70,6 +70,7 @@ public static class Permissions
     {
         public const string View = "staffAttendance.view";
         public const string Edit = "staffAttendance.edit";
+        public const string Remove = "staffAttendance.remove";
         public const string Export = "staffAttendance.export";
     }
 
@@ -119,6 +120,8 @@ public static class Permissions
         public const string View = "progress.view";
         public const string Export = "progress.export";
         public const string Edit = "progress.edit";
+        /// <summary>Balustrade apartments: adding or removing them, and changing their glass count and metres (the metres set the invoice).</summary>
+        public const string Apartments = "progress.apartments";
         public const string Lock = "progress.lock";
         public const string Projects = "progress.projects";
         public const string Delete = "progress.delete";
@@ -129,9 +132,14 @@ public static class Permissions
         public const string View = "claims.view";
         public const string Export = "claims.export";
         public const string Edit = "claims.edit";
+        public const string Submit = "claims.submit";
+        public const string Reopen = "claims.reopen";
+        public const string Delete = "claims.delete";
         public const string Certify = "claims.certify";
         public const string Invoice = "claims.invoice";
+        public const string LposAdd = "claims.lpos.add";
         public const string Lpos = "claims.lpos";
+        public const string LposDelete = "claims.lpos.delete";
     }
 
     public static class Finance
@@ -158,12 +166,15 @@ public static class Permissions
         public const string PettyCashView = "finance.pettyCash.view";
         public const string PettyCashManage = "finance.pettyCash.manage";
         public const string ChequesView = "finance.cheques.view";
+        public const string ChequesAdd = "finance.cheques.add";
         public const string ChequesEdit = "finance.cheques.edit";
         public const string ChequesStatus = "finance.cheques.status";
         public const string VouchersView = "finance.vouchers.view";
         public const string VouchersEdit = "finance.vouchers.edit";
         public const string PayeesView = "finance.payees.view";
         public const string PayeesManage = "finance.payees.manage";
+        public const string MonthlyExpenseView = "finance.monthlyExpense.view";
+        public const string MonthlyExpenseEdit = "finance.monthlyExpense.edit";
         public const string PartnersView = "finance.partners.view";
         public const string PartnersManage = "finance.partners.manage";
         public const string PartnersCapital = "finance.partners.capital";
@@ -175,6 +186,7 @@ public static class Permissions
         public const string BooksRecurring = "finance.books.recurring";
         public const string BooksChart = "finance.books.chart";
         public const string BooksCloseYear = "finance.books.closeYear";
+        public const string BooksApproveYear = "finance.books.approveYear";
         public const string BooksAdmin = "finance.books.admin";
         public const string ReportsView = "finance.reports.view";
         public const string ReportsExport = "finance.reports.export";
@@ -245,7 +257,8 @@ public static class Permissions
         new(Deductions.Approve, "Deductions", "Approve deductions and advances others add"),
         new(Deductions.Own, "Deductions", "Change their own deductions and advances"),
         new(StaffAttendance.View, "Staff Attendance", "See staff attendance"),
-        new(StaffAttendance.Edit, "Staff Attendance", "Add or remove sign-ins"),
+        new(StaffAttendance.Edit, "Staff Attendance", "Add a missed sign-in or sign-out"),
+        new(StaffAttendance.Remove, "Staff Attendance", "Remove a sign-in"),
         new(StaffAttendance.Export, "Staff Attendance", "Download staff attendance"),
         new(StaffLeave.View, "Staff Leave", "See staff leave and documents"),
         new(StaffLeave.Approve, "Staff Leave", "Approve or reject staff leave"),
@@ -274,16 +287,22 @@ public static class Permissions
         new(Letters.Download, "HR Letters", "Open and download approved letters"),
         new(SiteProgress.View, "Site Progress", "See site progress"),
         new(SiteProgress.Export, "Site Progress", "Download progress reports"),
-        new(SiteProgress.Edit, "Site Progress", "Update floors and notes"),
+        new(SiteProgress.Edit, "Site Progress", "Update floors, notes and the glass installed on apartments"),
+        new(SiteProgress.Apartments, "Site Progress", "Set up apartments: add or remove them, change glass count and metres"),
         new(SiteProgress.Lock, "Site Progress", "Lock or unlock floors"),
         new(SiteProgress.Projects, "Site Progress", "Add or change projects"),
         new(SiteProgress.Delete, "Site Progress", "Delete reports and projects"),
         new(ProgressClaims.View, "Progress Claims", "See LPOs and progress claims"),
         new(ProgressClaims.Export, "Progress Claims", "Download progress invoices and BOQ annexes"),
-        new(ProgressClaims.Edit, "Progress Claims", "Mark shutters, submit, reopen or delete a claim"),
+        new(ProgressClaims.Edit, "Progress Claims", "Start a claim and mark its floors or shutters"),
+        new(ProgressClaims.Submit, "Progress Claims", "Submit a claim to the client"),
+        new(ProgressClaims.Reopen, "Progress Claims", "Reopen a submitted claim"),
+        new(ProgressClaims.Delete, "Progress Claims", "Delete a draft claim"),
         new(ProgressClaims.Certify, "Progress Claims", "Record the client's certificate"),
         new(ProgressClaims.Invoice, "Progress Claims", "Create or link the tax invoice for a certified claim"),
-        new(ProgressClaims.Lpos, "Progress Claims", "Add or change LPOs and shutter types"),
+        new(ProgressClaims.LposAdd, "Progress Claims", "Add LPOs"),
+        new(ProgressClaims.Lpos, "Progress Claims", "Change LPOs, their parts, rates and shutter types"),
+        new(ProgressClaims.LposDelete, "Progress Claims", "Delete an LPO that has no claims"),
         new(Finance.OverviewView, "Finance: Overview", "See the finance overview"),
         new(Finance.AccountsView, "Finance: Accounts", "See accounts and balances"),
         new(Finance.AccountsManage, "Finance: Accounts", "Add or change accounts"),
@@ -306,12 +325,15 @@ public static class Permissions
         new(Finance.PettyCashView, "Finance: Petty Cash", "See petty cash"),
         new(Finance.PettyCashManage, "Finance: Petty Cash", "Give or take back petty cash"),
         new(Finance.ChequesView, "Finance: Cheques", "See cheques"),
-        new(Finance.ChequesEdit, "Finance: Cheques", "Add or change cheques"),
+        new(Finance.ChequesAdd, "Finance: Cheques", "Add cheques"),
+        new(Finance.ChequesEdit, "Finance: Cheques", "Change cheques and their files"),
         new(Finance.ChequesStatus, "Finance: Cheques", "Mark cheques cleared, bounced or cancelled"),
         new(Finance.VouchersView, "Finance: Vouchers", "See and download vouchers"),
         new(Finance.VouchersEdit, "Finance: Vouchers", "Change vouchers"),
         new(Finance.PayeesView, "Finance: Payees", "See payees"),
         new(Finance.PayeesManage, "Finance: Payees", "Add or change payees"),
+        new(Finance.MonthlyExpenseView, "Finance: Monthly Expense", "See and download the monthly expense sheet"),
+        new(Finance.MonthlyExpenseEdit, "Finance: Monthly Expense", "Prepare the monthly expense sheet"),
         new(Finance.PartnersView, "Finance: Partners", "See partners and capital"),
         new(Finance.PartnersManage, "Finance: Partners", "Add or change partners"),
         new(Finance.PartnersCapital, "Finance: Partners", "Record capital in or out"),
@@ -323,6 +345,7 @@ public static class Permissions
         new(Finance.BooksRecurring, "Finance: Books", "Manage recurring entries"),
         new(Finance.BooksChart, "Finance: Books", "Change the chart of accounts"),
         new(Finance.BooksCloseYear, "Finance: Books", "Close the financial year"),
+        new(Finance.BooksApproveYear, "Finance: Books", "Approve the year-end as a partner"),
         new(Finance.BooksAdmin, "Finance: Books", "Map accounts, reopen a year, rebuild"),
         new(Finance.ReportsView, "Finance: Reports", "See finance reports"),
         new(Finance.ReportsExport, "Finance: Reports", "Download finance reports"),

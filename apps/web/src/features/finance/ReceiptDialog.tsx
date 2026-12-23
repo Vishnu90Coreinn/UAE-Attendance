@@ -7,7 +7,7 @@ import { Button, cx } from "../../ui";
 import { formatBytes } from "./receiptFile";
 
 /** Shows a receipt (an image, or a PDF in a frame). Several receipts get a tab each. */
-export function ReceiptDialog({ title, files, variant, onClose, mine = false, fetchFile, startIndex = 0 }: { title: string; files: FinAttachment[]; variant: "center" | "sheet"; onClose: () => void; mine?: boolean; fetchFile?: (id: number) => Promise<Blob>; startIndex?: number }) {
+export function ReceiptDialog({ title, files, variant, onClose, mine = false, fetchFile, startIndex = 0, noun = "Receipt" }: { title: string; files: FinAttachment[]; variant: "center" | "sheet"; onClose: () => void; mine?: boolean; fetchFile?: (id: number) => Promise<Blob>; startIndex?: number; /** What the files are called on the tabs: Receipt, File. */ noun?: string }) {
   const [index, setIndex] = useState(startIndex);
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function ReceiptDialog({ title, files, variant, onClose, mine = false, fe
     <Dialog open title={title} onClose={onClose} variant={variant} size="wide">
       <div className="mt-3">
         {files.length > 1 && (
-          <div role="tablist" aria-label="Receipts" className="mb-3 flex flex-wrap gap-2">
+          <div role="tablist" aria-label={`${noun}s`} className="mb-3 flex flex-wrap gap-2">
             {files.map((f, i) => (
               <button
                 key={f.id}
@@ -45,7 +45,7 @@ export function ReceiptDialog({ title, files, variant, onClose, mine = false, fe
                 onClick={() => setIndex(i)}
                 className={cx("min-h-11 rounded-full border px-3 text-sm font-medium md:min-h-9", i === index ? "border-brand-600 bg-brand-600 text-white" : "border-line bg-white text-ink-700 hover:border-brand-300")}
               >
-                Receipt {i + 1}
+                {noun} {i + 1}
               </button>
             ))}
           </div>
@@ -57,8 +57,8 @@ export function ReceiptDialog({ title, files, variant, onClose, mine = false, fe
               <Loader2 aria-hidden="true" size={16} className="animate-spin" /> Opening receipt...
             </p>
           )}
-          {url && file.contentType === "application/pdf" && <iframe title={`Receipt ${index + 1}, ${file.fileName}`} src={url} className="h-[60dvh] w-full bg-white" />}
-          {url && file.contentType !== "application/pdf" && <img src={url} alt={`Receipt ${index + 1}: ${file.fileName}`} className="max-h-[60dvh] w-auto max-w-full object-contain" />}
+          {url && file.contentType === "application/pdf" && <iframe title={`${noun} ${index + 1}, ${file.fileName}`} src={url} className="h-[60dvh] w-full bg-white" />}
+          {url && file.contentType !== "application/pdf" && <img src={url} alt={`${noun} ${index + 1}: ${file.fileName}`} className="max-h-[60dvh] w-auto max-w-full object-contain" />}
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-ink-600">

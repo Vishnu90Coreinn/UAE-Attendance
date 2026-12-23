@@ -3,6 +3,7 @@ using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using HrPayroll.Api.Services.Finance;
+using HrPayroll.Api.Services.Push;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +13,7 @@ namespace HrPayroll.Api.Controllers;
 [ApiController]
 [ServiceFilter(typeof(LedgerSyncFilter))]
 [Route("api/finance")]
-public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat) : ControllerBase
+public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat, IPushNotifier push) : ControllerBase
 {
     private IActionResult Map<T>(FinResult<T> result) => result.Status switch
     {
@@ -62,13 +63,30 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.SetupStaff)]
     public async Task<IActionResult> SetSubmitter(int userId, [FromBody] FinSubmitterRequest? request, CancellationToken ct) => Map(await submitters.SetAsync(userId, request ?? new(), ct));
 
+    /// <summary>How many staff expenses wait for a decision, for the approver's bell and menu badge.</summary>
+    [HttpGet("expenses/pending-count")]
+    [RequirePermission(Permissions.Finance.ExpensesApprove)]
+    public async Task<IActionResult> PendingExpenseCount(CancellationToken ct) => Ok(new { count = await entries.PendingExpenseCountAsync(ct) });
+
     [HttpPost("expenses/{id:int}/approve")]
     [RequirePermission(Permissions.Finance.ExpensesApprove)]
-    public async Task<IActionResult> ApproveExpense(int id, CancellationToken ct) => Map(await entries.ApproveAsync(id, ct));
+    public async Task<IActionResult> ApproveExpense(int id, CancellationToken ct)
+    {
+        var result = await entries.ApproveAsync(id, ct);
+        if (result is { Status: 200, Value: FinEntryResponse e })
+            await push.NotifyUsernameAsync(e.CreatedBy, new("Expense approved", $"{e.Party}, AED {e.Amount:N2} ({e.EntryNo})", "/my-expenses"), ct);
+        return Map(result);
+    }
 
     [HttpPost("expenses/{id:int}/reject")]
     [RequirePermission(Permissions.Finance.ExpensesApprove)]
-    public async Task<IActionResult> RejectExpense(int id, [FromBody] FinVoidRequest? request, CancellationToken ct) => Map(await entries.RejectAsync(id, request?.Reason, ct));
+    public async Task<IActionResult> RejectExpense(int id, [FromBody] FinVoidRequest? request, CancellationToken ct)
+    {
+        var result = await entries.RejectAsync(id, request?.Reason, ct);
+        if (result is { Status: 200, Value: FinEntryResponse e })
+            await push.NotifyUsernameAsync(e.CreatedBy, new("Expense rejected", $"{e.Party}, AED {e.Amount:N2} ({e.EntryNo}): {e.VoidReason?.Replace("Rejected: ", "")}", "/my-expenses"), ct);
+        return Map(result);
+    }
 
     // --- VAT ---------------------------------------------------------------------------------------------------
 
@@ -117,12 +135,33 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     public async Task<IActionResult> Cheque(int id, CancellationToken ct) => Map(await cheques.GetAsync(id, ct));
 
     [HttpPost("cheques")]
-    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    [RequirePermission(Permissions.Finance.ChequesAdd)]
     public async Task<IActionResult> CreateCheque([FromBody] FinChequeRequest? request, CancellationToken ct) => Map(await cheques.CreateAsync(request ?? new(), ct));
 
     [HttpPut("cheques/{id:int}")]
     [RequirePermission(Permissions.Finance.ChequesEdit)]
     public async Task<IActionResult> UpdateCheque(int id, [FromBody] FinChequeRequest? request, CancellationToken ct) => Map(await cheques.UpdateAsync(id, request ?? new(), ct));
+
+    // Adding a cheque attaches its photo straight after saving it, so whoever may add a cheque may add files; taking a file off is a change.
+    [HttpPost("cheques/{id:int}/files")]
+    [RequirePermission(Permissions.Finance.ChequesAdd, Permissions.Finance.ChequesEdit)]
+    [RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> AddChequeFiles(int id, [FromForm] List<IFormFile>? files, CancellationToken ct) => Map(await cheques.AddFilesAsync(id, files ?? [], ct));
+
+    [HttpDelete("cheques/{id:int}/files/{fileId:int}")]
+    [RequirePermission(Permissions.Finance.ChequesEdit)]
+    public async Task<IActionResult> RemoveChequeFile(int id, int fileId, CancellationToken ct) => Map(await cheques.RemoveFileAsync(id, fileId, ct));
+
+    [HttpGet("cheques/files/{fileId:int}")]
+    [RequirePermission(Permissions.Finance.ChequesView)]
+    public async Task<IActionResult> ChequeFile(int fileId, CancellationToken ct)
+    {
+        var found = await cheques.OpenFileAsync(fileId, ct);
+        if (found is null) return Problem(statusCode: 404, title: "The file was not found.");
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentDisposition = $"inline; filename=\"cheque{System.IO.Path.GetExtension(found.Value.File.StoredName)}\"";
+        return File(found.Value.Content, found.Value.File.ContentType);
+    }
 
     [HttpPost("cheques/{id:int}/status")]
     [RequirePermission(Permissions.Finance.ChequesStatus)]

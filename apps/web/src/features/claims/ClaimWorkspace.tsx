@@ -14,6 +14,8 @@ import { errorMessage, fieldErrors, formatDate } from "../invoices/invoiceUi";
 import { LoadError } from "../workers/WorkersFeedback";
 import { CertifyDialog } from "./CertifyDialog";
 import { LinkInvoiceDialog } from "./LinkInvoiceDialog";
+import { FloorPicker } from "./FloorPicker";
+import { isMetres, liveBalustradeFigures, selectedMetres, stagesOf, unitLabel } from "./metreMath";
 import {
   areaOf, claimTone, claimWhole, claimedBefore, earlierMap, earlierOf, floorCodes, floorLeft, gridAreas, hasWorkLeft, liveFigures, restOfFloor, siteCap,
   type SiteCount,
@@ -22,6 +24,9 @@ import {
 
 interface Rights {
   edit: boolean;
+  submit: boolean;
+  reopen: boolean;
+  delete: boolean;
   certify: boolean;
   /** Create or link the tax invoice of a certified claim. */
   invoice: boolean;
@@ -42,7 +47,7 @@ interface ClaimWorkspaceProps {
 }
 
 
-const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const qty = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 function toGrid(claim: Claim): { floors: string[]; grid: Grid } {
   const floors: string[] = [];
@@ -54,7 +59,7 @@ function toGrid(claim: Claim): { floors: string[]; grid: Grid } {
   return { floors, grid };
 }
 
-/** One claim: the BOQ marks by floor and shutter type, the progress invoice they make, and its next step. */
+/** One claim: the BOQ marks (shutters by floor and type, or running metres by floor), the progress invoice they make, and its next step. */
 export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onChanged, onOtherLpo }: ClaimWorkspaceProps) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [floorsInfo, setFloorsInfo] = useState<FloorsInfo | null>(null);
@@ -102,9 +107,22 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
 
   const editable = claim?.status === "Draft" && rights.edit;
   const types = lpo.itemTypes;
+  const lm = isMetres(lpo);
+  // The floors on a running-metre claim, with the apartments the saved claim holds for them.
+  const claimedApartments = useMemo(() => {
+    const byFloor: Record<string, { apartment: string; glassTotal: number; glassInstalled: number; metres: number }[]> = {};
+    for (const l of claim?.lines ?? []) (byFloor[l.floor] ??= []).push({ apartment: l.itemCode, glassTotal: 0, glassInstalled: 0, metres: l.metres });
+    return byFloor;
+  }, [claim]);
+  const chosenMetres = useMemo(() => {
+    const listed = floorsInfo?.balustrade ?? [];
+    const known = selectedMetres(floors, listed);
+    const unlisted = floors.filter((f) => !listed.some((l) => l.floor.toLowerCase() === f.toLowerCase()));
+    return Math.round((known + unlisted.reduce((s, f) => s + (claimedApartments[f] ?? []).reduce((m, a) => m + a.metres, 0), 0)) * 1000) / 1000;
+  }, [floors, floorsInfo, claimedApartments]);
   const figures: ClaimFigures | null = useMemo(
-    () => (claim ? (editable ? liveFigures(claim.figures, grid, types) : claim.figures) : null),
-    [claim, editable, grid, types],
+    () => (claim ? (editable ? (lm ? liveBalustradeFigures(claim.figures, chosenMetres) : liveFigures(claim.figures, grid, types)) : claim.figures) : null),
+    [claim, editable, lm, chosenMetres, grid, types],
   );
   const approved = useMemo(() => new Set(floorsInfo?.approved.map((f) => f.floor.toLowerCase()) ?? []), [floorsInfo]);
   const sites = useMemo(() => new Map<string, SiteCount>((floorsInfo?.approved ?? []).map((f) => [f.floor.toLowerCase(), { frames: f.frames, shutters: f.shutters }])), [floorsInfo]);
@@ -121,6 +139,14 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const setCell = (floor: string, code: string, value: number) => {
     setGrid((g) => ({ ...g, [floor]: claimWhole(earlier, floor, { ...g[floor], [code]: { aligned: 0, installed: value } }) }));
     setDirty(true);
+  };
+  const toggleFloor = (floor: string) => {
+    if (floors.some((f) => f.toLowerCase() === floor.toLowerCase())) removeFloor(floor);
+    else addFloors([floor]);
+  };
+  const chooseReady = () => {
+    const ready = (floorsInfo?.balustrade ?? []).filter((f) => !f.claimed && f.metres > 0).map((f) => f.floor);
+    addFloors(ready.filter((f) => !floors.some((x) => x.toLowerCase() === f.toLowerCase())));
   };
   const addFloors = (names: string[]) => {
     if (names.length === 0) return;
@@ -163,7 +189,9 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
   const save = () =>
     run("save", () => updateClaim(claim.id, {
       claimDate, claimMonth,
-      lines: floors.flatMap((floor) => floorCodes(lpo).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
+      lines: lm
+        ? floors.map((floor) => ({ floor }))
+        : floors.flatMap((floor) => floorCodes(lpo).map((code) => ({ floor, itemCode: code, alignedQty: grid[floor]?.[code]?.aligned ?? 0, installedQty: grid[floor]?.[code]?.installed ?? 0 }))),
     }), (c) => { adopt(c); notify.success(`${c.number} saved.`); });
 
   // The progress invoice and its BOQ annex come as one PDF.
@@ -195,16 +223,18 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
             )}
             {editable && (
               <>
-                <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>
+                {rights.delete && <Button variant="ghost" size="sm" icon={Trash2} disabled={!!busy} onClick={() => setConfirm("delete")}>Delete</Button>}
                 {/* Below xl the sticky total bar carries Save. */}
                 <span className="hidden xl:contents">
                   <Button variant="secondary" size="sm" icon={Save} disabled={!dirty || !!busy} onClick={save}>{isPending("save") ? "Saving…" : "Save"}</Button>
                 </span>
-                <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
-                  title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
+                {rights.submit && (
+                  <Button size="sm" icon={Send} disabled={dirty || !!busy || figures.subTotal <= 0} onClick={() => setConfirm("submit")}
+                    title={dirty ? "Save the marks first" : undefined}>Submit to client</Button>
+                )}
               </>
             )}
-            {status === "Submitted" && rights.edit && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
+            {status === "Submitted" && rights.reopen && <Button variant="secondary" size="sm" icon={RotateCcw} disabled={!!busy} onClick={() => setConfirm("reopen")}>Reopen</Button>}
             {status === "Submitted" && rights.certify && <Button size="sm" icon={BadgeCheck} disabled={!!busy} onClick={() => setCertifying(true)}>Record certification</Button>}
             {status === "Certified" && (claim.invoiceId ? (
               <Link to="/invoices" className="inline-flex items-center gap-1.5 rounded-lg bg-mint-100 px-3 py-1.5 text-sm font-medium text-success hover:underline">
@@ -230,9 +260,11 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
         <Card className="min-w-0 p-0">
           <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
             <div className="min-w-0">
-              <h3 className="font-display text-base font-semibold text-ink-900">BOQ marks</h3>
+              <h3 className="font-display text-base font-semibold text-ink-900">{lm ? "Floors to claim" : "BOQ marks"}</h3>
               <p className="text-sm text-ink-600">
-                {editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
+                {lm
+                  ? editable ? "Tick the floors to claim. A floor that is not finished bills only the glass installed so far. All four parts are claimed together." : "The floors claimed, with their apartments and metres."
+                  : editable ? "Count the shutters done this month on each floor." : "The counts claimed, by floor and shutter type."}
               </p>
             </div>
           </div>
@@ -241,15 +273,22 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
             <div className="grid gap-3 border-b border-line bg-ink-50/60 p-4 sm:grid-cols-3">
               <Input label="Claim date" type="date" value={claimDate} onChange={(e) => { setClaimDate(e.target.value); setDirty(true); }} error={errors.claimDate} />
               <Input label="Work done in" type="month" value={claimMonth} onChange={(e) => { setClaimMonth(e.target.value); setDirty(true); }} error={errors.claimMonth} />
-              <Select label="Add a floor" value="" onChange={(e) => addFloors(e.target.value ? [e.target.value] : [])} disabled={addable.length === 0}
-                hint={floorsInfo?.reportDate ? `WIR approved, Site Progress of ${formatDate(floorsInfo.reportDate)}` : "No Site Progress report for this project yet"}>
-                <option value="">{addable.length ? `${addable.length} approved floor${addable.length === 1 ? "" : "s"}` : "No more approved floors"}</option>
-                {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}</option>)}
-              </Select>
+              {!lm && (
+                <Select label="Add a floor" value="" onChange={(e) => addFloors(e.target.value ? [e.target.value] : [])} disabled={addable.length === 0}
+                  hint={floorsInfo?.reportDate ? `WIR approved, Site Progress of ${formatDate(floorsInfo.reportDate)}` : "No Site Progress report for this project yet"}>
+                  <option value="">{addable.length ? `${addable.length} approved floor${addable.length === 1 ? "" : "s"}` : "No more approved floors"}</option>
+                  {addable.map((f) => <option key={f.floor} value={f.floor}>{f.floor}</option>)}
+                </Select>
+              )}
             </div>
           )}
 
-          {editable && (
+          {lm && (
+            <FloorPicker projectName={lpo.projectName} floors={floorsInfo?.balustrade ?? []} chosen={floors} editable={editable} claimedApartments={claimedApartments}
+              onToggle={toggleFloor} onChooseReady={chooseReady} />
+          )}
+
+          {!lm && editable && (
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3" role="group" aria-label="Mark several floors">
               <span className="mr-1 hidden text-xs font-semibold uppercase tracking-wide text-ink-500 sm:inline">All floors</span>
               <Button variant="secondary" size="sm" icon={Layers} disabled={withWork.length === 0} onClick={() => addFloors(withWork)}
@@ -263,7 +302,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
             </div>
           )}
 
-          {floors.length > 0 && (
+          {!lm && floors.length > 0 && (
             <div className="flex items-center justify-between gap-2 border-b border-line bg-ink-50/60 px-4 py-2 text-xs text-ink-600">
               <span>{floors.length} floor{floors.length === 1 ? "" : "s"}<span className="hidden sm:inline"> · open a floor to count each shutter type</span></span>
               <Button variant="ghost" size="sm" icon={allOpen ? ChevronsDownUp : ChevronsUpDown}
@@ -271,7 +310,7 @@ export function ClaimWorkspace({ claimId, lpo, rights, onClose, onDeleted, onCha
             </div>
           )}
 
-          {floors.length === 0 ? (
+          {lm ? null : floors.length === 0 ? (
             <div className="px-4 py-12 text-center text-sm text-ink-600">
               <Plus aria-hidden="true" className="mx-auto mb-2 text-ink-400" size={24} />
               {editable ? "Add a floor whose WIR is approved, then mark its shutters." : "Nothing was marked on this claim."}
@@ -512,7 +551,8 @@ function ClaimSteps({ claim }: { claim: Claim }) {
 }
 
 function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures; lpo: Lpo; live: boolean; certified: number | null }) {
-  const rows = [figures.stage1, figures.stage2];
+  const rows = stagesOf(figures);
+  const unit = unitLabel(lpo.unit);
   return (
     <Card id="claim-figures" className="h-fit scroll-mt-4 p-0 xl:sticky xl:top-4">
       <div className="border-b border-line p-4">
@@ -532,17 +572,65 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
         {live && <p className="mt-2 text-xs text-warning">Worked out from the marks on screen. Save to keep them.</p>}
       </div>
 
-      {rows.map((s, i) => {
+      {isMetres(lpo) && rows.length > 0 && (() => {
+        // Every part follows the same metres, so the quantity is shown once and the parts only add their rate and amount.
+        const s = rows[0];
+        const done = s.lpoQty > 0 ? Math.min(100, (s.previousQty / s.lpoQty) * 100) : 0;
+        const now = s.lpoQty > 0 ? Math.min(100 - done, (s.currentQty / s.lpoQty) * 100) : 0;
+        return (
+          <>
+            <div className="border-b border-line p-4">
+              <p className="text-sm font-semibold text-ink-900">Running metres</p>
+              <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink-100" role="img"
+                aria-label={`${qty(s.previousQty)} LM claimed before, ${qty(s.currentQty)} LM now, of ${qty(s.lpoQty)} LM`}>
+                <div className="bg-ink-400" style={{ width: `${done}%` }} />
+                <div className="bg-brand-500" style={{ width: `${now}%` }} />
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                <div><dt className="text-ink-500">Before</dt><dd className="tabular-nums text-ink-800">{qty(s.previousQty)}</dd></div>
+                <div><dt className="text-brand-700">This claim</dt><dd className="font-semibold tabular-nums text-ink-900">{qty(s.currentQty)}</dd></div>
+                <div><dt className="text-ink-500">Pending</dt><dd className={cx("tabular-nums", s.pendingQty < 0 ? "font-semibold text-danger" : "text-ink-800")}>{qty(s.pendingQty)}</dd></div>
+              </dl>
+              {s.pendingQty < 0 && (
+                <p className="mt-2 text-xs text-danger">
+                  {qty(-s.pendingQty)} LM over the LPO quantity of {qty(s.lpoQty)} LM. You can still submit, but the client can certify only up to the LPO quantity.
+                </p>
+              )}
+            </div>
+            <table className="w-full border-b border-line text-sm tabular-nums">
+              <caption className="sr-only">Amount of each part on this claim</caption>
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-ink-500">
+                  <th scope="col" className="px-4 pb-1 pt-3 font-semibold">Part</th>
+                  <th scope="col" className="px-2 pb-1 pt-3 text-right font-semibold">AED / LM</th>
+                  <th scope="col" className="px-4 pb-1 pt-3 text-right font-semibold">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((p) => (
+                  <tr key={p.label} className="border-t border-line">
+                    <th scope="row" className="px-4 py-2 text-left font-medium text-ink-800">{p.label}</th>
+                    <td className="px-2 py-2 text-right text-ink-600">{formatMoney(p.rate)}</td>
+                    <td className="px-4 py-2 text-right font-semibold text-ink-900">{formatMoney(p.currentAmount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        );
+      })()}
+
+      {!isMetres(lpo) && rows.map((s, i) => {
         const done = s.lpoQty > 0 ? Math.min(100, ((s.previousQty) / s.lpoQty) * 100) : 0;
         const now = s.lpoQty > 0 ? Math.min(100 - done, (s.currentQty / s.lpoQty) * 100) : 0;
         return (
           <div key={i} className="border-b border-line p-4">
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-sm font-semibold text-ink-900">{s.label}</p>
-              <p className="text-xs tabular-nums text-ink-500">{formatMoney(s.rate)} / m²</p>
+              <p className="shrink-0 text-xs tabular-nums text-ink-500">{formatMoney(s.rate)} / {unit}</p>
             </div>
             <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-ink-100" role="img"
-              aria-label={`${qty(s.previousQty)} m² claimed before, ${qty(s.currentQty)} m² now, of ${qty(s.lpoQty)} m²`}>
+              aria-label={`${qty(s.previousQty)} ${unit} claimed before, ${qty(s.currentQty)} ${unit} now, of ${qty(s.lpoQty)} ${unit}`}>
               <div className="bg-ink-400" style={{ width: `${done}%` }} />
               <div className="bg-brand-500" style={{ width: `${now}%` }} />
             </div>
@@ -554,7 +642,7 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
             <p className="mt-2 flex justify-between text-sm tabular-nums"><span className="text-ink-600">Amount</span><span className="font-semibold text-ink-900">{formatMoney(s.currentAmount)}</span></p>
             {s.pendingQty < 0 && (
               <p className="mt-1 text-xs text-danger">
-                {qty(-s.pendingQty)} m² over the LPO quantity of {qty(s.lpoQty)} m². You can still submit, but the client can certify only up to the LPO quantity.
+                {qty(-s.pendingQty)} {unit} over the LPO quantity of {qty(s.lpoQty)} {unit}. You can still submit, but the client can certify only up to the LPO quantity.
               </p>
             )}
           </div>
@@ -564,8 +652,8 @@ function FiguresPanel({ figures, lpo, live, certified }: { figures: ClaimFigures
       <dl className="space-y-1.5 p-4 text-sm tabular-nums">
         <div className="flex justify-between"><dt className="text-ink-600">LPO value</dt><dd className="text-ink-900">{formatMoney(figures.lpoAmount)}</dd></div>
         <div className="flex justify-between"><dt className="text-ink-600">Certified before</dt><dd className="text-ink-900">{formatMoney(figures.paidAmount)}</dd></div>
-        <div className="flex justify-between"><dt className="text-ink-600">Units this claim</dt><dd className="text-ink-900">{figures.installedUnits} shutters</dd></div>
-        <div className="flex justify-between"><dt className="text-ink-600">LPO quantity</dt><dd className="text-ink-900">{qty(lpo.lpoQty)} m²</dd></div>
+        {!isMetres(lpo) && <div className="flex justify-between"><dt className="text-ink-600">Units this claim</dt><dd className="text-ink-900">{figures.installedUnits} shutters</dd></div>}
+        <div className="flex justify-between"><dt className="text-ink-600">LPO quantity</dt><dd className="text-ink-900">{qty(lpo.lpoQty)} {unit}</dd></div>
       </dl>
     </Card>
   );

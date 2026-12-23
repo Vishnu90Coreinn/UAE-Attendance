@@ -208,7 +208,7 @@ export function VouchersPage() {
               <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => setPeriod(p.key)} className={segmentClass(period === p.key)}>{p.label}</button>
             ))}
           </div>
-          <div className="relative min-w-60 flex-1">
+          <div className="relative [&_input]:pe-9 min-w-60 flex-1">
             <TextField label="Search vouchers" hideLabel value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Number, name, purpose or cheque number" autoComplete="off" />
             <Search aria-hidden="true" size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-400" />
           </div>

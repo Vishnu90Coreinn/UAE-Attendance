@@ -37,9 +37,9 @@ const SLATE = "border-slate-200 bg-slate-50 text-slate-700";
 const AMBER = "border-amber-200 bg-amber-50 text-amber-800";
 const ROSE = "border-rose-200 bg-rose-50 text-rose-800";
 
-const ALIGNMENT_TONE: Record<Alignment, string> = { Complete: GREEN, UnderProcess: SKY, NotComplete: SLATE };
-const COMPLETION_TONE: Record<Completion, string> = { Completed: GREEN, InProgress: SKY, NotStarted: SLATE };
-const WIR_TONE: Record<WirStatus, string> = {
+export const ALIGNMENT_TONE: Record<Alignment, string> = { Complete: GREEN, UnderProcess: SKY, NotComplete: SLATE };
+export const COMPLETION_TONE: Record<Completion, string> = { Completed: GREEN, InProgress: SKY, NotStarted: SLATE };
+export const WIR_TONE: Record<WirStatus, string> = {
   Approved: GREEN,
   ApprovedWithComments: TEAL,
   Submitted: SKY,
@@ -51,7 +51,7 @@ const WIR_TONE: Record<WirStatus, string> = {
 };
 
 /** A status chosen right in the row. The words are always shown, and the tint only reinforces them. */
-function StatusSelect<T extends string>({
+export function StatusSelect<T extends string>({
   label,
   value,
   options,
@@ -219,14 +219,14 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
       <table className="payroll-table w-full border-collapse text-left text-sm">
         <thead className="border-b border-slate-200 bg-slate-50">
           <tr>
-            <th scope="col" className={th}>Floor</th>
+            <th scope="col" className={cx(th, "sticky left-0 z-10 min-w-24 bg-slate-50")}>Floor</th>
             <th scope="col" className={cx(th, "text-center")}>Frames</th>
             <th scope="col" className={cx(th, "text-center")}>Fixed glass</th>
             <th scope="col" className={cx(th, "text-center")}>Shutters</th>
             <th scope="col" className={th}>Alignment</th>
             <th scope="col" className={th}>Completion</th>
             <th scope="col" className={th}>WIR status</th>
-            <th scope="col" className={th}>Site remarks</th>
+            <th scope="col" className={cx(th, "min-w-52")}>Site remarks</th>
             {canEdit && (
               <th scope="col" className={cx(th, "text-right print:hidden")}>
                 <span className="sr-only">Actions</span>
@@ -240,7 +240,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
             const editable = canEdit && !f.isLocked;
             return (
               <tr key={f.floor} className="transition-colors hover:bg-slate-50/70">
-                <th scope="row" className="px-3 py-3 text-left text-sm font-bold text-slate-900">{f.floor}<LockMark locked={f.isLocked} /></th>
+                <th scope="row" className="sticky left-0 z-10 min-w-24 bg-white px-3 py-3 text-left text-sm font-bold text-slate-900 shadow-[1px_0_0_#f1f5f9]">{f.floor}<LockMark locked={f.isLocked} /></th>
                 {editable ? (
                   <>
                     <td className="px-3 py-3 text-center"><CountInput label={`${f.floor} frames`} value={f.frames} onChange={(v) => onChange(row.index, { frames: v })} /></td>
@@ -260,7 +260,7 @@ export function FloorList({ rows, desktop, canEdit, canLock, onChange, onEdit, o
                     <td className="px-3 py-3"><WirBadge status={f.wirStatus} /></td>
                   </>
                 )}
-                <td className="max-w-64 break-words px-3 py-3 text-slate-600">{f.remarks || "-"}</td>
+                <td className="min-w-52 max-w-72 px-3 py-3 text-slate-600"><span className="line-clamp-3 break-words" title={f.remarks || undefined}>{f.remarks || "-"}</span></td>
                 {canEdit && (
                   <td className="px-3 py-3 print:hidden">
                     <Actions row={row} canLock={canLock} onChange={onChange} onEdit={onEdit} onDelete={onDelete} />

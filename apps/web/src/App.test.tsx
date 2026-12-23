@@ -197,7 +197,7 @@ describe("App", () => {
     await user.type(screen.getByLabelText("Company name"), "New Company LLC");
     await user.click(screen.getByRole("button", { name: "Save settings" }));
     expect(
-      await screen.findByRole("heading", { name: "New Company LLC" }),
+      await screen.findByText("New Company LLC"),
     ).toBeInTheDocument();
   });
   it.each(["Administrator", "Manager", "Supervisor"] as const)(
@@ -290,7 +290,7 @@ describe("App", () => {
       await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), / }, { timeout: 10000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
-    expect(await screen.findByText("1 attendance approval")).toBeInTheDocument();
+    expect(await screen.findByText(/Attendance for Mon 19 Oct to approve/)).toBeInTheDocument();
   }, 20000);
 
   it("opens the Worker Directory at the root for a Supervisor, who has no dashboard", async () => {

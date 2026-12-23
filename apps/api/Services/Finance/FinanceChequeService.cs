@@ -11,7 +11,7 @@ public sealed record FinChequeFilter(string? Direction, string? Status, bool Ope
 /// The cheque register: cheques written and received, their dates and where each one stands. Tracking only. A cheque changes no balance;
 /// the expense or income it paid does. Open cheques are shown as money already committed or expected.
 /// </summary>
-public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IHttpContextAccessor http, TimeProvider time, FinancePeriodService periods)
+public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IHttpContextAccessor http, TimeProvider time, FinancePeriodService periods, IReceiptStore store)
 {
     private const int ListCap = 500;
 
@@ -39,10 +39,18 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         return entryDate > issued ? entryDate.Value : issued;
     }
 
-    private FinChequeResponse ToResponse(FinCheque c, string? entryNo, DateOnly today) => new(
+    private FinChequeResponse ToResponse(FinCheque c, string? entryNo, DateOnly today, IReadOnlyList<FinAttachmentResponse>? files = null) => new(
         c.Id, c.Direction, c.Serial, c.Amount, c.PartyName, FinanceRules.Format(c.IssueDate), FinanceRules.Format(c.DueDate), c.AccountId, c.Account.Name,
         c.Status, c.StatusDate is { } d ? FinanceRules.Format(d) : null, c.StatusNote, c.EntryId, entryNo, c.Notes, FinChequeStatuses.IsOpen(c.Status),
-        c.DueDate > c.IssueDate, FinChequeStatuses.IsOpen(c.Status) && c.DueDate < today, FinChequeStatuses.Next(c.Direction, c.Status), c.CreatedBy, c.CreatedUtc, c.DrawerBank);
+        c.DueDate > c.IssueDate, FinChequeStatuses.IsOpen(c.Status) && c.DueDate < today, FinChequeStatuses.Next(c.Direction, c.Status), c.CreatedBy, c.CreatedUtc, c.DrawerBank, files ?? []);
+
+    /// <summary>The files kept with each of these cheques, by cheque.</summary>
+    private async Task<ILookup<int, FinAttachmentResponse>> FilesAsync(IEnumerable<int> chequeIds, CancellationToken ct)
+    {
+        var ids = chequeIds.ToList();
+        var rows = await db.FinChequeAttachments.AsNoTracking().Where(f => ids.Contains(f.ChequeId)).OrderBy(f => f.Id).ToListAsync(ct);
+        return rows.ToLookup(f => f.ChequeId, f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes));
+    }
 
     private async Task<Dictionary<int, string>> EntryNumbersAsync(IEnumerable<FinCheque> cheques, CancellationToken ct)
     {
@@ -72,7 +80,8 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         var rows = await query.OrderBy(c => c.DueDate).ThenBy(c => c.Id).Skip((page - 1) * size).Take(size).ToListAsync(ct);
         var truncated = f.Page is null && count > size;
         var numbers = await EntryNumbersAsync(rows, ct);
-        return new(rows.Select(c => ToResponse(c, c.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, today)).ToList(), count, openIssued, openReceived, truncated, overdueCount);
+        var files = await FilesAsync(rows.Select(c => c.Id), ct);
+        return new(rows.Select(c => ToResponse(c, c.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, today, files[c.Id].ToList())).ToList(), count, openIssued, openReceived, truncated, overdueCount);
     }
 
     public async Task<FinResult<FinChequeResponse>> GetAsync(int id, CancellationToken ct)
@@ -80,7 +89,78 @@ public sealed class FinanceChequeService(AppDbContext db, IAuditLogger audit, IH
         var cheque = await db.FinCheques.AsNoTracking().Include(c => c.Account).SingleOrDefaultAsync(c => c.Id == id, ct);
         if (cheque is null) return FinResult<FinChequeResponse>.NotFound("The cheque was not found.");
         var numbers = await EntryNumbersAsync([cheque], ct);
-        return FinResult<FinChequeResponse>.Ok(ToResponse(cheque, cheque.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, FinanceRules.Today(time)));
+        var files = await FilesAsync([cheque.Id], ct);
+        return FinResult<FinChequeResponse>.Ok(ToResponse(cheque, cheque.EntryId is { } e ? numbers.GetValueOrDefault(e) : null, FinanceRules.Today(time), files[cheque.Id].ToList()));
+    }
+
+    // ---- the photo or PDF of the cheque ----------------------------------------------------------------------------
+
+    /// <summary>Keeps a photo or PDF of the cheque with it (PDF, JPEG or PNG, up to 5 MB each, at most 5 per cheque). Judged by the file's own bytes, like every receipt.</summary>
+    public async Task<FinResult<FinChequeResponse>> AddFilesAsync(int id, IReadOnlyList<IFormFile> files, CancellationToken ct)
+    {
+        var cheque = await db.FinCheques.SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (cheque is null) return FinResult<FinChequeResponse>.NotFound("The cheque was not found.");
+        if (cheque.Status == FinChequeStatuses.Cancelled) return FinResult<FinChequeResponse>.Conflict($"Cheque {cheque.Serial} is cancelled, so files cannot be added.");
+        if (files.Count == 0) return FinResult<FinChequeResponse>.Invalid("files", "Choose a file to attach.");
+        var existing = await db.FinChequeAttachments.CountAsync(f => f.ChequeId == id, ct);
+        if (existing + files.Count > ReceiptFile.MaxFiles) return FinResult<FinChequeResponse>.Invalid("files", $"Attach at most {ReceiptFile.MaxFiles} files to a cheque.");
+
+        var incoming = new List<(string Name, byte[] Bytes, string ContentType, string Extension)>();
+        foreach (var file in files)
+        {
+            if (file.Length == 0 || file.Length > ReceiptFile.MaxBytes) return FinResult<FinChequeResponse>.Invalid("files", $"{file.FileName}: each file must be larger than 0 and at most 5 MB.");
+            await using var stream = file.OpenReadStream();
+            var bytes = new byte[file.Length];
+            await stream.ReadExactlyAsync(bytes, ct);
+            if (ReceiptFile.Detect(bytes) is not { } kind) return FinResult<FinChequeResponse>.Invalid("files", $"{file.FileName}: attach a PDF, JPEG or PNG file.");
+            incoming.Add((ReceiptFile.CleanName(file.FileName, kind.Extension), bytes, kind.ContentType, kind.Extension));
+        }
+
+        var stored = new List<string>();
+        try
+        {
+            var actor = FinanceRules.Actor(http);
+            foreach (var (name, bytes, contentType, extension) in incoming)
+            {
+                var storedName = await store.SaveAsync(bytes, extension, ct);
+                stored.Add(storedName);
+                db.FinChequeAttachments.Add(new FinChequeAttachment
+                {
+                    ChequeId = id, FileName = name, ContentType = contentType, SizeBytes = bytes.Length, StoredName = storedName,
+                    Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant(), UploadedBy = actor, UploadedUtc = DateTime.UtcNow,
+                });
+            }
+
+            audit.Write("FinChequeFilesAdded", entityType: nameof(FinCheque), entityId: id.ToString(), details: new { cheque.Serial, files = incoming.Select(i => i.Name).ToArray() });
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            foreach (var name in stored) store.Delete(name);   // no orphan files when the database refuses
+            throw;
+        }
+
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<FinResult<FinChequeResponse>> RemoveFileAsync(int id, int fileId, CancellationToken ct)
+    {
+        var file = await db.FinChequeAttachments.SingleOrDefaultAsync(f => f.Id == fileId && f.ChequeId == id, ct);
+        if (file is null) return FinResult<FinChequeResponse>.NotFound("The file was not found.");
+        var serial = await db.FinCheques.AsNoTracking().Where(c => c.Id == id).Select(c => c.Serial).SingleAsync(ct);
+        db.FinChequeAttachments.Remove(file);
+        audit.Write("FinChequeFileRemoved", entityType: nameof(FinCheque), entityId: id.ToString(), details: new { serial, file = file.FileName });
+        await db.SaveChangesAsync(ct);
+        store.Delete(file.StoredName);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<(FinChequeAttachment File, Stream Content)?> OpenFileAsync(int fileId, CancellationToken ct)
+    {
+        var file = await db.FinChequeAttachments.AsNoTracking().SingleOrDefaultAsync(f => f.Id == fileId, ct);
+        if (file is null) return null;
+        var stream = store.Open(file.StoredName);
+        return stream is null ? null : (file, stream);
     }
 
     public async Task<FinChequeSummary> SummaryAsync(CancellationToken ct)

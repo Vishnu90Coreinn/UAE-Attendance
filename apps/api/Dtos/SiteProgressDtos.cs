@@ -1,14 +1,21 @@
 namespace HrPayroll.Api.Dtos;
 
-public sealed record SiteProjectResponse(int Id, string Name, bool IsActive);
+public sealed record SiteProjectResponse(int Id, string Name, bool IsActive, bool IsBalustrade);
 
 /// <summary>Members are nullable so a missing field reaches the validator and gets a field message.</summary>
-public sealed record SiteProjectRequest(string? Name, bool? IsActive = null);
+/// <summary>Left out, <c>IsBalustrade</c> is false on a new project and unchanged on an existing one.</summary>
+public sealed record SiteProjectRequest(string? Name, bool? IsActive = null, bool? IsBalustrade = null);
 
 /// <summary>One floor of a report. Counts are nullable so a missing value is reported as a field error.</summary>
 public sealed record SiteProgressFloorRequest(string? Floor, int? Frames, int? Glass, int? Shutters, string? Alignment, string? Completion, string? WirStatus, string? Remarks, bool? IsLocked = null);
 
-public sealed record SiteProgressSaveRequest(List<SiteProgressFloorRequest?>? Floors);
+/// <summary>An apartment of a floor: its glass Nos and the running metres its balustrade is priced on (up to 3 decimals).</summary>
+public sealed record SiteProgressApartmentRequest(string? Floor, string? Apartment, int? GlassTotal, int? GlassInstalled, decimal? Metres);
+
+/// <summary>When <c>Apartments</c> is left out the report keeps the apartments it already has.</summary>
+public sealed record SiteProgressSaveRequest(List<SiteProgressFloorRequest?>? Floors, List<SiteProgressApartmentRequest?>? Apartments = null);
+
+public sealed record SiteProgressApartmentResponse(string Floor, string Apartment, int GlassTotal, int GlassInstalled, decimal Metres);
 
 public sealed record SiteProgressFloorResponse(string Floor, int Frames, int Glass, int Shutters, string Alignment, string Completion, string WirStatus, string Remarks, bool IsLocked = false);
 
@@ -38,7 +45,7 @@ public sealed record SiteProgressDelta(int Frames, int Glass, int Shutters, int 
 /// </summary>
 public sealed record SiteProgressDay(
     string Date, string UpdatedBy, bool IsOpening, SiteProgressDelta Change, SiteProgressKpis Kpis,
-    IReadOnlyList<SiteProgressFloorChange> Floors);
+    IReadOnlyList<SiteProgressFloorChange> Floors, int ApartmentGlass = 0);
 
 /// <summary>A month of a project's saved reports, newest day first.</summary>
 public sealed record SiteProgressHistoryResponse(int ProjectId, string Month, SiteProgressDelta Totals, IReadOnlyList<SiteProgressDay> Days);
@@ -49,4 +56,5 @@ public sealed record SiteProgressHistoryResponse(int ProjectId, string Month, Si
 /// </summary>
 public sealed record SiteProgressResponse(
     int ProjectId, string ProjectName, string Date, bool Exists, string? CopiedFromDate,
-    string? UpdatedBy, DateTime? UpdatedUtc, IReadOnlyList<SiteProgressFloorResponse> Floors, SiteProgressKpis Kpis);
+    string? UpdatedBy, DateTime? UpdatedUtc, IReadOnlyList<SiteProgressFloorResponse> Floors, SiteProgressKpis Kpis,
+    IReadOnlyList<SiteProgressApartmentResponse>? Apartments = null);

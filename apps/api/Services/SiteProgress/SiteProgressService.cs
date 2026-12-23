@@ -27,7 +27,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
 
     public async Task<IReadOnlyList<SiteProjectResponse>> ListProjectsAsync(bool includeInactive, CancellationToken ct) =>
         await db.SiteProjects.AsNoTracking().Where(p => includeInactive || p.IsActive).OrderBy(p => p.Name)
-            .Select(p => new SiteProjectResponse(p.Id, p.Name, p.IsActive)).ToListAsync(ct);
+            .Select(p => new SiteProjectResponse(p.Id, p.Name, p.IsActive, p.IsBalustrade)).ToListAsync(ct);
 
     public async Task<SiteProgressResult> CreateProjectAsync(SiteProjectRequest request, CancellationToken ct)
     {
@@ -35,12 +35,12 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         var errors = ValidateName(name);
         if (errors.Count > 0) return new(400, Errors: errors);
         if (await db.SiteProjects.AnyAsync(p => p.Name == name, ct)) return DuplicateName();
-        var project = new SiteProject { Name = name, IsActive = true };
+        var project = new SiteProject { Name = name, IsActive = true, IsBalustrade = request.IsBalustrade ?? false };
         db.SiteProjects.Add(project);
-        audit.Write("SiteProjectCreated", entityType: nameof(SiteProject), entityId: "new", details: new { name });
+        audit.Write("SiteProjectCreated", entityType: nameof(SiteProject), entityId: "new", details: new { name, balustrade = project.IsBalustrade });
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateException) { return DuplicateName(); }
-        return new(201, new SiteProjectResponse(project.Id, project.Name, project.IsActive));
+        return new(201, new SiteProjectResponse(project.Id, project.Name, project.IsActive, project.IsBalustrade));
     }
 
     public async Task<SiteProgressResult> UpdateProjectAsync(int id, SiteProjectRequest request, CancellationToken ct)
@@ -52,7 +52,11 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         if (request.IsActive is null) errors["isActive"] = ["Say whether the project is active."];
         if (errors.Count > 0) return new(400, Errors: errors);
         if (await db.SiteProjects.AnyAsync(p => p.Id != id && p.Name == name, ct)) return DuplicateName();
+        var balustrade = request.IsBalustrade ?? project.IsBalustrade;
+        if (balustrade != project.IsBalustrade && await TypeInUseAsync(id, project.IsBalustrade, ct) is { } inUse)
+            return new(400, Errors: new() { ["isBalustrade"] = [inUse] });
         var changes = new Dictionary<string, FieldChange>();
+        if (balustrade != project.IsBalustrade) { changes["isBalustrade"] = new FieldChange(project.IsBalustrade, balustrade); project.IsBalustrade = balustrade; }
         if (project.Name != name) { changes["name"] = new FieldChange(project.Name, name); project.Name = name; }
         if (project.IsActive != request.IsActive!.Value) { changes["isActive"] = new FieldChange(project.IsActive, request.IsActive.Value); project.IsActive = request.IsActive.Value; }
         if (changes.Count > 0)
@@ -61,7 +65,18 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException) { return DuplicateName(); }
         }
-        return new(200, new SiteProjectResponse(project.Id, project.Name, project.IsActive));
+        return new(200, new SiteProjectResponse(project.Id, project.Name, project.IsActive, project.IsBalustrade));
+    }
+
+    /// <summary>Why a project can no longer change type, or null when nothing recorded depends on the type it has.</summary>
+    private async Task<string?> TypeInUseAsync(int id, bool isBalustrade, CancellationToken ct)
+    {
+        var unit = isBalustrade ? ProgressUnits.LinearMetre : ProgressUnits.SquareMetre;
+        if (await db.ProgressLpos.AnyAsync(l => l.ProjectId == id && l.Unit == unit, ct))
+            return "This project has progress claim LPOs, so its type can no longer change.";
+        if (isBalustrade && await db.SiteProgressReports.AnyAsync(r => r.ProjectId == id && r.Apartments.Any(), ct))
+            return "Apartments are already recorded on this project, so it stays a balustrade project.";
+        return null;
     }
 
     /// <summary>
@@ -108,7 +123,7 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             return new(400, Errors: new() { ["month"] = ["Choose a month in YYYY-MM format."] });
         if (!await db.SiteProjects.AnyAsync(p => p.Id == projectId, ct)) return new(404);
 
-        var reports = db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Where(r => r.ProjectId == projectId);
+        var reports = db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Include(r => r.Apartments).Where(r => r.ProjectId == projectId);
         var previous = await reports.Where(r => r.ReportDate < first).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct);
         var next = first.AddMonths(1);
         var inMonth = await reports.Where(r => r.ReportDate >= first && r.ReportDate < next).OrderBy(r => r.ReportDate).ToListAsync(ct);
@@ -128,7 +143,8 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
                     kpis.CompletedFloors - was.CompletedFloors, kpis.ApprovedWir - was.ApprovedWir);
                 changed = Changes(before, floors);
             }
-            days.Add(new(Label(report.ReportDate), report.UpdatedBy, previous is null, change, kpis, changed));
+            days.Add(new(Label(report.ReportDate), report.UpdatedBy, previous is null, change, kpis, changed,
+                previous is null ? 0 : report.Apartments.Sum(a => a.GlassInstalled) - previous.Apartments.Sum(a => a.GlassInstalled)));
             previous = report;
         }
 
@@ -187,9 +203,12 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         if (!TryDate(dateText, out var date, out var errors)) return new(400, Errors: errors);
         var floors = request.Floors ?? [];
         errors = ValidateFloors(floors);
+        if (request.Apartments is not null) foreach (var (k, v) in ValidateApartments(request.Apartments, floors)) errors[k] = v;
         if (errors.Count > 0) return new(400, Errors: errors);
         var project = await db.SiteProjects.SingleOrDefaultAsync(p => p.Id == projectId, ct);
         if (project is null) return new(404);
+        if (!project.IsBalustrade && request.Apartments is { Count: > 0 })
+            return new(400, Errors: new() { ["apartments"] = ["Apartments are only recorded on a balustrade project."] });
         var now = time.GetUtcNow().UtcDateTime;
         var actorUser = httpContext.HttpContext?.User;
         var actor = actorUser?.Identity?.Name ?? "";
@@ -197,8 +216,12 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            var report = await db.SiteProgressReports.Include(r => r.Floors)
+            var report = await db.SiteProgressReports.Include(r => r.Floors).Include(r => r.Apartments)
                 .SingleOrDefaultAsync(r => r.ProjectId == projectId && r.ReportDate == date, ct);
+            // Apartments as they stand before this save, for the locked floors and for carrying over when none are sent.
+            var apartmentsBefore = (report?.Apartments ?? (await db.SiteProgressReports.AsNoTracking().Include(r => r.Apartments)
+                    .Where(r => r.ProjectId == projectId && r.ReportDate < date).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct))?.Apartments ?? [])
+                .OrderBy(a => a.SortOrder).Select(a => new SiteProgressApartmentResponse(a.Floor, a.Apartment, a.GlassTotal, a.GlassInstalled, a.Metres)).ToList();
             // Floors as they stand before this save (for a new day, the report they are carried over from): the rows that are locked.
             var before = (report?.Floors ?? (await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors)
                     .Where(r => r.ProjectId == projectId && r.ReportDate < date).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct))?.Floors ?? [])
@@ -210,6 +233,10 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             // An empty report is only for removing the last floor; with nothing to remove, or no list sent, it is a mistake.
             if (floors.Count == 0 && (request.Floors is null || before.Count == 0))
                 return new(400, Errors: new() { ["floors"] = ["Add at least one floor."] });
+            // Updating the glass installed is editing the report; setting apartments up (adding, removing, glass count, metres) is its own right,
+            // because the metres decide what is invoiced.
+            if (request.Apartments is not null && !actorUser.Can(Permissions.SiteProgress.Apartments) && ApartmentSetupChanged(apartmentsBefore, request.Apartments))
+                return new(403, Message: "Updating the glass installed is allowed, but adding or removing apartments and changing their glass count or metres needs the \"Set up apartments\" right.");
             var canLock = actorUser.Can(Permissions.SiteProgress.Lock);
             if (!canLock)
             {
@@ -219,6 +246,9 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
                     if (sent is null || Clean(sent.Floor) != locked.Floor || sent.Frames != locked.Frames || sent.Glass != locked.Glass || sent.Shutters != locked.Shutters
                         || sent.Alignment != locked.Alignment || sent.Completion != locked.Completion || sent.WirStatus != locked.WirStatus || Clean(sent.Remarks) != locked.Remarks)
                         return new(409, Message: $"The floor \"{locked.Floor}\" is locked. Ask a manager to unlock it before changing it.");
+                    if (request.Apartments is not null && ApartmentsOf(locked.Floor, apartmentsBefore) != ApartmentsOf(locked.Floor, request.Apartments.Where(a => a is not null)
+                            .Select(a => new SiteProgressApartmentResponse(Clean(a!.Floor), Clean(a.Apartment), a.GlassTotal ?? 0, a.GlassInstalled ?? 0, a.Metres ?? 0))))
+                        return new(409, Message: $"The floor \"{locked.Floor}\" is locked. Ask a manager to unlock it before changing its apartments.");
                 }
             }
             bool LockFor(SiteProgressFloorRequest f)
@@ -237,8 +267,10 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             {
                 // Replace the floors in two steps so a renamed floor never collides with the unique (report, floor) index.
                 db.SiteProgressFloors.RemoveRange(report.Floors);
+                db.SiteProgressApartments.RemoveRange(report.Apartments);
                 await db.SaveChangesAsync(ct);
                 report.Floors.Clear();
+                report.Apartments.Clear();
             }
 
             report.UpdatedBy = actor;
@@ -252,8 +284,20 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
                     Shutters = f.Shutters!.Value, Alignment = f.Alignment!, Completion = f.Completion!, WirStatus = f.WirStatus!, Remarks = Clean(f.Remarks), IsLocked = LockFor(f),
                 });
             }
+            // Apartments sent are saved as sent; with none sent, the ones already there stay, except on floors that are gone.
+            var floorNames = floors.Cast<SiteProgressFloorRequest>().Select(f => Clean(f.Floor)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var apartments = request.Apartments is not null
+                ? request.Apartments.Cast<SiteProgressApartmentRequest>()
+                    .Select(a => new SiteProgressApartmentResponse(Clean(a.Floor), Clean(a.Apartment), a.GlassTotal!.Value, a.GlassInstalled!.Value, decimal.Round(a.Metres ?? 0, 3))).ToList()
+                : apartmentsBefore.Where(a => floorNames.Contains(a.Floor)).ToList();
+            var apartmentOrder = 0;
+            foreach (var a in apartments)
+                report.Apartments.Add(new SiteProgressApartment
+                {
+                    SortOrder = apartmentOrder++, Floor = a.Floor, Apartment = a.Apartment, GlassTotal = a.GlassTotal, GlassInstalled = a.GlassInstalled, Metres = a.Metres,
+                });
             audit.Write("SiteProgressSaved", entityType: nameof(SiteProgressReport), entityId: $"{projectId}/{Label(date)}",
-                details: new { project = project.Name, date = Label(date), floors = floors.Count, locked = floors.Cast<SiteProgressFloorRequest>().Count(LockFor) });
+                details: new { project = project.Name, date = Label(date), floors = floors.Count, apartments = apartments.Count, locked = floors.Cast<SiteProgressFloorRequest>().Count(LockFor) });
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -377,19 +421,39 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
 
     private async Task<SiteProgressResponse> BuildAsync(SiteProject project, DateOnly date, CancellationToken ct)
     {
-        var report = await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors)
+        var report = await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Include(r => r.Apartments)
             .SingleOrDefaultAsync(r => r.ProjectId == project.Id && r.ReportDate == date, ct);
         string? copiedFrom = null;
         if (report is null)
         {
-            report = await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors)
+            report = await db.SiteProgressReports.AsNoTracking().Include(r => r.Floors).Include(r => r.Apartments)
                 .Where(r => r.ProjectId == project.Id && r.ReportDate < date).OrderByDescending(r => r.ReportDate).FirstOrDefaultAsync(ct);
             if (report is not null) copiedFrom = Label(report.ReportDate);
             var starting = (report?.Floors ?? []).OrderBy(f => f.SortOrder).Select(ToResponse).ToList();
-            return new(project.Id, project.Name, Label(date), false, copiedFrom, null, null, starting, Compute(starting));
+            return new(project.Id, project.Name, Label(date), false, copiedFrom, null, null, starting, Compute(starting), ApartmentsOf(report));
         }
         var floors = report.Floors.OrderBy(f => f.SortOrder).Select(ToResponse).ToList();
-        return new(project.Id, project.Name, Label(date), true, null, report.UpdatedBy, DateTime.SpecifyKind(report.UpdatedUtc, DateTimeKind.Utc), floors, Compute(floors));
+        return new(project.Id, project.Name, Label(date), true, null, report.UpdatedBy, DateTime.SpecifyKind(report.UpdatedUtc, DateTimeKind.Utc), floors, Compute(floors), ApartmentsOf(report));
+    }
+
+    private static List<SiteProgressApartmentResponse> ApartmentsOf(SiteProgressReport? report) =>
+        (report?.Apartments ?? []).OrderBy(a => a.SortOrder).Select(a => new SiteProgressApartmentResponse(a.Floor, a.Apartment, a.GlassTotal, a.GlassInstalled, a.Metres)).ToList();
+
+    /// <summary>A floor's apartments as one comparable text, to tell whether a locked floor's apartments were touched.</summary>
+    private static string ApartmentsOf(string floor, IEnumerable<SiteProgressApartmentResponse> apartments) =>
+        string.Join("|", apartments.Where(a => string.Equals(a.Floor, floor, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(a => a.Apartment, StringComparer.OrdinalIgnoreCase)
+            .Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Apartment}/{a.GlassTotal}/{a.GlassInstalled}/{a.Metres:0.###}")));
+
+    /// <summary>True when the apartments sent differ from those saved in anything but the glass installed.</summary>
+    private static bool ApartmentSetupChanged(IReadOnlyList<SiteProgressApartmentResponse> saved, List<SiteProgressApartmentRequest?> sent)
+    {
+        static string Key(string? floor, string? apartment) => $"{Clean(floor).ToLowerInvariant()}|{Clean(apartment).ToLowerInvariant()}";
+        var before = saved.ToDictionary(a => Key(a.Floor, a.Apartment), a => (a.GlassTotal, Metres: decimal.Round(a.Metres, 3)));
+        var after = new Dictionary<string, (int GlassTotal, decimal Metres)>();
+        foreach (var a in sent.Where(a => a is not null))
+            after[Key(a!.Floor, a.Apartment)] = (a.GlassTotal ?? 0, decimal.Round(a.Metres ?? 0, 3));
+        return before.Count != after.Count || before.Any(b => !after.TryGetValue(b.Key, out var now) || now != b.Value);
     }
 
     private static SiteProgressFloorResponse ToResponse(SiteProgressFloor f) => new(f.Floor, f.Frames, f.Glass, f.Shutters, f.Alignment, f.Completion, f.WirStatus, f.Remarks, f.IsLocked);
@@ -446,6 +510,36 @@ public sealed class SiteProgressService(AppDbContext db, IAuditLogger audit, Tim
             if (f.Completion is null || !CompletionValues.All.Contains(f.Completion)) errors[$"{p}.completion"] = ["Choose a completion status."];
             if (f.WirStatus is null || !WirStatuses.All.Contains(f.WirStatus)) errors[$"{p}.wirStatus"] = ["Choose a WIR status."];
             if (Clean(f.Remarks).Length > MaxRemarksLength) errors[$"{p}.remarks"] = [$"Remarks must be {MaxRemarksLength} characters or fewer."];
+        }
+        return errors;
+    }
+
+    public const int MaxApartmentLength = 20;
+    public const int MaxApartments = 2000;
+    public const decimal MaxMetres = 99_999.999m;
+
+    private static Dictionary<string, string[]> ValidateApartments(List<SiteProgressApartmentRequest?> apartments, List<SiteProgressFloorRequest?> floors)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (apartments.Count > MaxApartments) { errors["apartments"] = [$"A report can list at most {MaxApartments} apartments."]; return errors; }
+        var floorNames = floors.Where(f => f is not null).Select(f => Clean(f!.Floor)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < apartments.Count; i++)
+        {
+            var a = apartments[i];
+            var p = $"apartments[{i}]";
+            if (a is null) { errors[p] = ["Apartment details are missing."]; continue; }
+            var floor = Clean(a.Floor);
+            var name = Clean(a.Apartment);
+            if (!floorNames.Contains(floor)) errors[$"{p}.floor"] = [$"Add the floor \"{floor}\" to the report before adding apartments to it."];
+            if (name.Length == 0) errors[$"{p}.apartment"] = ["Enter the apartment number."];
+            else if (name.Length > MaxApartmentLength) errors[$"{p}.apartment"] = [$"The apartment number must be {MaxApartmentLength} characters or fewer."];
+            else if (!seen.Add(floor + "\u0001" + name)) errors[$"{p}.apartment"] = [$"Apartment \"{name}\" is listed twice on floor {floor}."];
+            if (a.GlassTotal is null or < 1 or > 99_999) errors[$"{p}.glassTotal"] = ["Enter how many glass panels the apartment has, 1 or more."];
+            if (a.GlassInstalled is null or < 0 || (a.GlassTotal is { } total && a.GlassInstalled > total))
+                errors[$"{p}.glassInstalled"] = ["Installed glass can't be negative or more than the apartment's glass."];
+            if (a.Metres is null or < 0 or > MaxMetres || decimal.Round(a.Metres.Value, 3) != a.Metres)
+                errors[$"{p}.metres"] = ["Enter the running metres, with at most 3 decimal places."];
         }
         return errors;
     }

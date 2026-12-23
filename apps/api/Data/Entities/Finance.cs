@@ -40,12 +40,75 @@ public sealed class FinPartner
 
     /// <summary>The partner's capital account in the ledger.</summary>
     public int? LedgerAccountId { get; set; }
+
+    /// <summary>The login this partner approves the year-end with. Without one, a Manager records the partner's approval from the signed paper.</summary>
+    public int? UserId { get; set; }
+
+    /// <summary>Emirates ID or passport number, printed beside the partner's signature on the year-end agreement.</summary>
+    public string? IdNumber { get; set; }
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
     public DateTime CreatedUtc { get; set; }
     public DateTime UpdatedUtc { get; set; }
 }
 
+
+/// <summary>
+/// A request for the partners to approve a financial year before it is closed. It keeps the figures the partners were shown (as a
+/// fingerprint of the year's books); if the books change afterwards the request no longer counts and has to be sent again.
+/// </summary>
+public sealed class FinYearApprovalRequest
+{
+    public int Id { get; set; }
+    public int Year { get; set; }
+    public decimal Revenue { get; set; }
+    public decimal Expenses { get; set; }
+
+    /// <summary>A hash of the year's income, expenses and journal lines when the request was made.</summary>
+    public string Fingerprint { get; set; } = "";
+
+    /// <summary>Open while it can still collect approvals; Superseded once a newer request replaced it or the year was reopened.</summary>
+    public string Status { get; set; } = FinYearApprovalStatuses.Open;
+    public string RequestedBy { get; set; } = "";
+    public DateTime RequestedUtc { get; set; }
+    public List<FinYearApproval> Approvals { get; set; } = [];
+}
+
+public static class FinYearApprovalStatuses
+{
+    public const string Open = "Open";
+    public const string Superseded = "Superseded";
+}
+
+public static class FinYearApprovalMethods
+{
+    public const string App = "App";
+    public const string Paper = "Paper";
+}
+
+/// <summary>One partner's approval of a year: given in the app with their own password, or recorded by a Manager from the signed paper.</summary>
+public sealed class FinYearApproval
+{
+    public int Id { get; set; }
+    public int RequestId { get; set; }
+    public FinYearApprovalRequest Request { get; set; } = null!;
+    public int PartnerId { get; set; }
+
+    /// <summary>The partner's name as it was when they approved, so the agreement reads the same later.</summary>
+    public string PartnerName { get; set; } = "";
+    public string Method { get; set; } = FinYearApprovalMethods.App;
+    public DateTime ApprovedUtc { get; set; }
+
+    /// <summary>Who gave it (the partner) or who recorded it (the Manager).</summary>
+    public string RecordedBy { get; set; } = "";
+    public string? Note { get; set; }
+    public string? FileName { get; set; }
+    public string? ContentType { get; set; }
+    public string? StoredName { get; set; }
+
+    /// <summary>The partner's drawn signature (PNG), given when they approved in the app. Paper approvals have none: it is signed in ink.</summary>
+    public byte[]? Signature { get; set; }
+}
 
 public static class FinStatuses
 {
@@ -416,6 +479,21 @@ public sealed class FinBillAttachment
     public int Id { get; set; }
     public int BillId { get; set; }
     public FinBill Bill { get; set; } = null!;
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public long SizeBytes { get; set; }
+    public string StoredName { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string UploadedBy { get; set; } = "";
+    public DateTime UploadedUtc { get; set; }
+}
+
+/// <summary>A photo or PDF of a cheque, kept with it. The file lives in the receipts folder; only its details are here.</summary>
+public sealed class FinChequeAttachment
+{
+    public int Id { get; set; }
+    public int ChequeId { get; set; }
+    public FinCheque Cheque { get; set; } = null!;
     public string FileName { get; set; } = "";
     public string ContentType { get; set; } = "";
     public long SizeBytes { get; set; }

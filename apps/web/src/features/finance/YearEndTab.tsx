@@ -3,8 +3,11 @@ import { Lock, LockOpen } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { closeFinYear, listFinYears, reopenFinYear, type FinYear } from "../../api/finance";
 import { TextField } from "../../components/TextField";
+import { useAuth } from "../../contexts/AuthContext";
+import { can } from "../../permissions";
 import { Button, Card, CardHeader, notify } from "../../ui";
 import { formatDay, formatMoney } from "./financeFormat";
+import { YearApprovalPanel } from "./YearApprovalPanel";
 
 function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
@@ -15,6 +18,9 @@ function failure(error: unknown): string {
  * retained earnings, so the next year starts from zero. An Administrator can reopen the latest closed year, with a reason.
  */
 export function YearEndTab({ canClose, canReopen, onChanged }: { canClose: boolean; canReopen: boolean; onChanged: () => void }) {
+  const { user } = useAuth();
+  const mayApprove = can(user, "finance.books.approveYear");
+  // Partners approve a year before it is closed; the panel shows where that stands and the close button below follows it.
   const [years, setYears] = useState<FinYear[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
@@ -73,6 +79,7 @@ export function YearEndTab({ canClose, canReopen, onChanged }: { canClose: boole
             <div><dt className="text-ink-500">Expenses</dt><dd className="tabular-nums text-ink-900">AED {formatMoney(y.expenses)}</dd></div>
             <div><dt className="text-ink-500">{y.netResult >= 0 ? "Profit" : "Loss"}</dt><dd className="font-display tabular-nums text-ink-900">AED {formatMoney(Math.abs(y.netResult))}</dd></div>
           </dl>
+          <YearApprovalPanel year={y.year} canManage={canClose} mayApprove={mayApprove} onChanged={() => { void load(); onChanged(); }} />
           {y.status === "Open" && y.blocker && <p className="border-t border-line px-5 py-3 text-sm text-ink-600">{y.blocker}</p>}
           {y.canClose && canClose && (
             <div className="border-t border-line px-5 py-3">

@@ -27,6 +27,11 @@ function validMoney(text: string): boolean {
   return /^\d+(\.\d{1,2})?$/.test(text.trim());
 }
 
+/** Quantities take up to 3 decimals: a running-metre claim is measured to the millimetre. */
+function validQuantity(text: string): boolean {
+  return /^\d+(\.\d{1,3})?$/.test(text.trim());
+}
+
 export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
   const [clients, setClients] = useState<InvoiceClient[]>([]);
   const [clientChoice, setClientChoice] = useState<string>(invoice?.clientId ? String(invoice.clientId) : MANUAL);
@@ -108,7 +113,7 @@ export function InvoiceEditor({ invoice, onSaved, onCancel }: Props) {
     if (lines.length === 0) found.lines = "Add at least one line.";
     lines.forEach((l, i) => {
       if (l.description.trim() === "") found[`lines[${i}].description`] = "Enter a description.";
-      if (!validMoney(l.quantity)) found[`lines[${i}].quantity`] = "Enter 0 or more, up to 2 decimals.";
+      if (!validQuantity(l.quantity)) found[`lines[${i}].quantity`] = "Enter 0 or more, up to 3 decimals.";
       if (!validMoney(l.rate)) found[`lines[${i}].rate`] = "Enter 0 or more, up to 2 decimals.";
     });
     return found;

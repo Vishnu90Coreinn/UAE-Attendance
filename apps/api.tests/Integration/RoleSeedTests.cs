@@ -49,6 +49,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["deductions.approve"] = "POST /api/deduction-requests/{id}/approve",
         ["staffAttendance.view"] = "GET /api/staff/attendance",
         ["staffAttendance.edit"] = "POST /api/staff/punches",
+        ["staffAttendance.remove"] = "POST /api/staff/punches/{id}/void",
         ["staffAttendance.export"] = "GET /api/staff/report/export/{format}",
         ["staffLeave.view"] = "GET /api/staff/leave",
         ["staffLeave.approve"] = "POST /api/staff/leave/{id}/approve",
@@ -80,9 +81,14 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["claims.view"] = "GET /api/progress-lpos",
         ["claims.export"] = "GET /api/progress-claims/{id}/pdf",
         ["claims.edit"] = "POST /api/progress-claims",
+        ["claims.submit"] = "POST /api/progress-claims/{id}/submit",
+        ["claims.reopen"] = "POST /api/progress-claims/{id}/reopen",
+        ["claims.delete"] = "DELETE /api/progress-claims/{id}",
         ["claims.certify"] = "POST /api/progress-claims/{id}/certify",
         ["claims.invoice"] = "POST /api/progress-claims/{id}/tax-invoice",
-        ["claims.lpos"] = "POST /api/progress-lpos",
+        ["claims.lpos.add"] = "POST /api/progress-lpos",
+        ["claims.lpos"] = "PUT /api/progress-lpos/{id}",
+        ["claims.lpos.delete"] = "DELETE /api/progress-lpos/{id}",
         ["finance.overview.view"] = "GET /api/finance/dashboard",
         ["finance.accounts.view"] = "GET /api/finance/accounts",
         ["finance.accounts.manage"] = "POST /api/finance/accounts",
@@ -106,12 +112,15 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["finance.pettyCash.view"] = "GET /api/finance/accounts",
         ["finance.pettyCash.manage"] = "POST /api/finance/transfers",
         ["finance.cheques.view"] = "GET /api/finance/cheques",
-        ["finance.cheques.edit"] = "POST /api/finance/cheques",
+        ["finance.cheques.add"] = "POST /api/finance/cheques",
+        ["finance.cheques.edit"] = "PUT /api/finance/cheques/{id}",
         ["finance.cheques.status"] = "POST /api/finance/cheques/{id}/status",
         ["finance.vouchers.view"] = "GET /api/finance/vouchers",
         ["finance.vouchers.edit"] = "PUT /api/finance/vouchers/{id}",
         ["finance.payees.view"] = "GET /api/finance/payees",
         ["finance.payees.manage"] = "POST /api/finance/payees",
+        ["finance.monthlyExpense.view"] = "GET /api/finance/monthly-expense/{month}",
+        ["finance.monthlyExpense.edit"] = "PUT /api/finance/monthly-expense/{month}",
         ["finance.partners.view"] = "GET /api/finance/partners",
         ["finance.partners.manage"] = "POST /api/finance/partners",
         ["finance.partners.capital"] = "POST /api/finance/capital/contributions",
@@ -123,6 +132,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
         ["finance.books.recurring"] = "POST /api/finance/ledger/recurring",
         ["finance.books.chart"] = "POST /api/finance/ledger/accounts",
         ["finance.books.closeYear"] = "POST /api/finance/ledger/years/{year}/close",
+        ["finance.books.approveYear"] = "POST /api/finance/ledger/years/{year}/approval/approve",
         ["finance.books.admin"] = "POST /api/finance/ledger/rebuild",
         ["finance.reports.view"] = "GET /api/finance/reports/summary",
         ["finance.reports.export"] = "GET /api/finance/reports/summary",
@@ -144,6 +154,7 @@ public class RoleSeedTests(TestDatabase database) : IClassFixture<TestDatabase>
     [
         "workers.pay.view", "workers.pay.edit",                                   // fields hidden or locked
         "leave.delete", "deductions.own", "progress.lock",                        // depend on the record
+        "progress.apartments",                                                    // checked when the report is saved, by what changed
         "letters.prepareOwn", "letters.prepareAll", "letters.prepareEmployee",    // depend on whose request it is
         "settings.view",                                                          // settings reads are open to other screens
     ];

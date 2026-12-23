@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Loader2, Save } from "lucide-react";
-import { createFinCheque, listFinEntries, updateFinCheque, type FinAccount, type FinCheque, type FinChequeDirection, type FinEntry } from "../../api/finance";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Camera, FileText, Loader2, Save, X } from "lucide-react";
+import {
+  createFinCheque, listFinEntries, removeFinChequeFile, updateFinCheque, uploadFinChequeFiles,
+  type FinAccount, type FinAttachment, type FinCheque, type FinChequeDirection, type FinEntry,
+} from "../../api/finance";
 import { ApiError } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { Button, Select, Textarea } from "../../ui";
 import { formatDay, formatMoney, parseMoneyInput, todayInUae } from "./financeFormat";
+import { formatBytes, receiptProblem, RECEIPT_MAX_FILES, shrinkPhoto } from "./receiptFile";
 
 type FieldName = "direction" | "serial" | "amount" | "partyName" | "issueDate" | "dueDate" | "accountId" | "entryId" | "notes" | "drawerBank";
 const FIELDS: FieldName[] = ["direction", "serial", "amount", "partyName", "issueDate", "dueDate", "accountId", "entryId", "notes", "drawerBank"];
@@ -35,6 +39,11 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
   const [notes, setNotes] = useState(cheque?.notes ?? "");
   const [drawerBank, setDrawerBank] = useState(cheque?.drawerBank ?? "");
   const [entries, setEntries] = useState<FinEntry[]>([]);
+  // The photo or PDF of the cheque: the files it already has (any can be dropped) and the ones chosen now. Nothing is sent until Save.
+  const [kept, setKept] = useState<FinAttachment[]>(cheque?.files ?? []);
+  const [dropped, setDropped] = useState<FinAttachment[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [general, setGeneral] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -49,6 +58,20 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
       cancelled = true;
     };
   }, [issued]);
+
+  async function addFiles(event: ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    for (const file of picked) {
+      const problem = receiptProblem(file);
+      if (problem) return setFileError(problem);
+    }
+    if (kept.length + files.length + picked.length > RECEIPT_MAX_FILES) return setFileError(`Attach at most ${RECEIPT_MAX_FILES} files.`);
+    setFileError(null);
+    // A phone photo is several MB; shrink it so it uploads quickly and fits the limit.
+    const ready = await Promise.all(picked.map(shrinkPhoto));
+    setFiles((cur) => [...cur, ...ready]);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -68,8 +91,17 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
     setPending(true);
     try {
       const input = { direction: kind, serial: serial.trim(), amount: value, partyName: party.trim(), issueDate, dueDate, accountId: Number(accountId), entryId: entryId ? Number(entryId) : null, notes: notes.trim(), drawerBank: issued ? undefined : drawerBank.trim() };
-      const saved = cheque ? await updateFinCheque(cheque.id, input) : await createFinCheque(input);
-      onSaved(saved, cheque ? `Cheque ${saved.serial} was updated.` : `Cheque ${saved.serial} was added.`);
+      let saved = cheque ? await updateFinCheque(cheque.id, input) : await createFinCheque(input);
+      const done = cheque ? `Cheque ${saved.serial} was updated.` : `Cheque ${saved.serial} was added.`;
+      try {
+        for (const file of dropped) saved = await removeFinChequeFile(saved.id, file.id);
+        if (files.length > 0) saved = await uploadFinChequeFiles(saved.id, files);
+      } catch (fileFailure) {
+        // The cheque itself is saved; only the file failed, so say so instead of losing the cheque.
+        onSaved(saved, `${done} The file could not be attached: ${fileFailure instanceof ApiError ? fileFailure.message : "please try again from Edit cheque."}`);
+        return;
+      }
+      onSaved(saved, done);
     } catch (error) {
       if (error instanceof ApiError && error.fieldErrors) {
         const mapped: Partial<Record<FieldName, string>> = {};
@@ -127,6 +159,35 @@ export function ChequeDialog({ cheque, direction, accounts, variant, onClose, on
           ))}
         </Select>
         <Textarea label="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} error={errors.notes} rows={2} maxLength={2000} />
+        <fieldset className="rounded-lg border border-dashed border-ink-300 p-4">
+          <legend className="px-1 text-sm font-medium text-ink-800">Photo or PDF of the cheque (optional)</legend>
+          <p className="text-sm text-ink-600">Take a photo or choose a PDF. JPEG, PNG or PDF, up to 5 MB each, at most {RECEIPT_MAX_FILES} files.</p>
+          <label className="mt-3 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-ink-300 bg-white px-4 text-sm font-medium text-ink-800 hover:bg-ink-50 focus-within:outline-2 focus-within:outline-brand-500">
+            <Camera aria-hidden="true" size={16} /> Take photo or choose file
+            <input type="file" accept="application/pdf,image/jpeg,image/png" multiple className="sr-only" onChange={(e) => void addFiles(e)} />
+          </label>
+          {(kept.length > 0 || files.length > 0) && (
+            <ul className="mt-3 space-y-2">
+              {kept.map((f) => (
+                <li key={`kept-${f.id}`} className="flex items-center gap-2 rounded-lg bg-ink-50 px-3 py-2 text-sm">
+                  <FileText aria-hidden="true" size={16} className="shrink-0 text-ink-500" />
+                  <span className="min-w-0 flex-1 truncate text-ink-900">{f.fileName}</span>
+                  <span className="shrink-0 text-ink-500">{formatBytes(f.sizeBytes)}</span>
+                  <button type="button" onClick={() => { setKept((cur) => cur.filter((k) => k.id !== f.id)); setDropped((cur) => [...cur, f]); setFileError(null); }} aria-label={`Remove ${f.fileName}`} className="inline-flex size-11 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-200"><X aria-hidden="true" size={16} /></button>
+                </li>
+              ))}
+              {files.map((f, i) => (
+                <li key={`new-${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm">
+                  <FileText aria-hidden="true" size={16} className="shrink-0 text-brand-700" />
+                  <span className="min-w-0 flex-1 truncate text-ink-900">{f.name}</span>
+                  <span className="shrink-0 text-ink-500">{formatBytes(f.size)}</span>
+                  <button type="button" onClick={() => { setFiles((cur) => cur.filter((_, n) => n !== i)); setFileError(null); }} aria-label={`Remove ${f.name}`} className="inline-flex size-11 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-200"><X aria-hidden="true" size={16} /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {fileError && <p role="alert" className="mt-2 text-sm text-danger">{fileError}</p>}
+        </fieldset>
         {general && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{general}</p>}
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={pending}>Cancel</Button>

@@ -220,7 +220,7 @@ it("searches after the person stops typing", async () => {
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
   await screen.findByText("515.65");
 
-  await user.type(screen.getByPlaceholderText(/search payee/i), "palm");
+  await user.type(screen.getByPlaceholderText(/payee, number/i), "palm");
 
   await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ q: "palm" })));
 });

@@ -101,7 +101,7 @@ describe("Layout on a phone", () => {
     await renderPhone("Manager");
 
     const banner = screen.getByRole("banner");
-    expect(await within(banner).findByRole("heading", { name: "Gulf Glass LLC" })).toBeInTheDocument();
+    expect(await within(banner).findByText("Gulf Glass LLC")).toBeInTheDocument();
     expect(within(banner).getByRole("button", { name: "Account menu" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Logged in as/)).not.toBeInTheDocument();
@@ -111,7 +111,7 @@ describe("Layout on a phone", () => {
     vi.mocked(settingsApi.getPayrollSettings).mockReturnValue(new Promise(() => {}));
     await renderPhone("Manager");
 
-    expect(within(screen.getByRole("banner")).getByRole("heading", { name: COMPANY_NAME })).toBeInTheDocument();
+    expect(within(screen.getByRole("banner")).getByText(COMPANY_NAME)).toBeInTheDocument();
   });
 
   it("opens the other screens from the More sheet and closes it after choosing one", async () => {
@@ -125,6 +125,7 @@ describe("Layout on a phone", () => {
       ["Finance Overview", "/finance"],
       ["Accounts", "/finance/accounts"],
       ["Expenses", "/finance/expenses"],
+      ["Monthly Expense", "/finance/monthly-expense"],
       ["Bills", "/finance/bills"],
       ["Income", "/finance/income"],
       ["Tax Invoices", "/invoices"],

@@ -16,6 +16,8 @@ export interface SiteProject {
   id: number;
   name: string;
   isActive: boolean;
+  /** Tracks glass by apartment and is claimed in running metres; other projects count frames, glass and shutters. */
+  isBalustrade?: boolean;
 }
 
 export interface SiteFloor {
@@ -29,6 +31,15 @@ export interface SiteFloor {
   remarks: string;
   /** A manager locked this floor: it cannot be changed or removed until it is unlocked. */
   isLocked?: boolean;
+}
+
+/** An apartment on a floor, with its balustrade glass (Nos) and the running metres it is priced on. */
+export interface SiteApartment {
+  floor: string;
+  apartment: string;
+  glassTotal: number;
+  glassInstalled: number;
+  metres: number;
 }
 
 export interface SiteKpis {
@@ -58,6 +69,7 @@ export interface SiteReport {
   updatedUtc: string | null;
   floors: SiteFloor[];
   kpis: SiteKpis;
+  apartments?: SiteApartment[] | null;
 }
 
 export const COMPLETION_OPTIONS: { value: Completion; label: string }[] = [
@@ -126,11 +138,11 @@ export function computeKpis(floors: readonly SiteFloor[]): SiteKpis {
 export function listProjects(includeInactive = false): Promise<SiteProject[]> {
   return apiGet(`/api/site-projects${includeInactive ? "?includeInactive=true" : ""}`);
 }
-export function createProject(name: string): Promise<SiteProject> {
-  return apiPost<SiteProject>("/api/site-projects", { name });
+export function createProject(name: string, isBalustrade: boolean): Promise<SiteProject> {
+  return apiPost<SiteProject>("/api/site-projects", { name, isBalustrade });
 }
-export function updateProject(id: number, name: string, isActive: boolean): Promise<SiteProject> {
-  return apiPut<SiteProject>(`/api/site-projects/${id}`, { name, isActive });
+export function updateProject(id: number, name: string, isActive: boolean, isBalustrade: boolean): Promise<SiteProject> {
+  return apiPut<SiteProject>(`/api/site-projects/${id}`, { name, isActive, isBalustrade });
 }
 /** Removes the project and every daily report saved for it. Refused when the project has progress claim LPOs. */
 export function deleteProject(id: number): Promise<void> {
@@ -164,6 +176,8 @@ export interface SiteFloorChange {
 }
 
 export interface SiteDay {
+  /** Glass installed on apartments that day, from the day before (balustrade). */
+  apartmentGlass?: number;
   date: string;
   updatedBy: string;
   /** The project's first report: where tracking started, not work done that day. */
@@ -190,8 +204,9 @@ export function downloadHistoryPdf(projectId: number, month: string): Promise<Bl
 export function downloadHistoryCsv(projectId: number, month: string): Promise<Blob> {
   return apiGetFile(`/api/site-progress/${projectId}/history/csv?month=${month}`, "text/csv");
 }
-export function saveReport(projectId: number, floors: SiteFloor[]): Promise<SiteReport> {
-  return apiPut<SiteReport>(`/api/site-progress/${projectId}`, { floors });
+/** Saves the day's floors, and its apartments when they are sent (left out, the report keeps the ones it has). */
+export function saveReport(projectId: number, floors: SiteFloor[], apartments?: SiteApartment[]): Promise<SiteReport> {
+  return apiPut<SiteReport>(`/api/site-progress/${projectId}`, apartments ? { floors, apartments } : { floors });
 }
 export function downloadReportPdf(projectId: number): Promise<Blob> {
   return apiGetBlob(`/api/site-progress/${projectId}/pdf`);

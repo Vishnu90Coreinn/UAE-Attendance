@@ -134,6 +134,7 @@ public sealed class SiteProgressController(SiteProgressService progress, SitePro
         201 => c.StatusCode(201, r.Body),
         204 => c.NoContent(),
         400 => c.ValidationProblem(new ValidationProblemDetails(r.Errors!)),
+        403 => c.Problem(statusCode: 403, title: r.Message ?? "You do not have permission to do this."),
         404 => c.Problem(statusCode: 404, title: r.Message ?? "Not found."),
         _ => c.Problem(statusCode: 409, title: r.Message ?? "The change conflicts with the current data. Reload and try again."),
     };
