@@ -69,6 +69,40 @@
         "API_PROXY": "http://localhost:5212"
       },
       "port": 5275
+    },
+    {
+      "name": "api-prod-copy",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "apps/api",
+        "--launch-profile",
+        "HrPayroll.Api",
+        "--urls",
+        "http://localhost:5212"
+      ],
+      "env": {
+        "ConnectionStrings__Default": "Server=.\\SQL2025;Database=HRPayroll-prod;Integrated Security=true;TrustServerCertificate=True"
+      },
+      "port": 5212
+    },
+    {
+      "name": "api-yeartest",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "apps/api",
+        "--launch-profile",
+        "HrPayroll.Api",
+        "--urls",
+        "http://localhost:5212"
+      ],
+      "env": {
+        "ConnectionStrings__Default": "Server=.\\SQL22;Database=HrPayroll_YearTest;Integrated Security=true;TrustServerCertificate=True"
+      },
+      "port": 5212
     }
   ]
 }
