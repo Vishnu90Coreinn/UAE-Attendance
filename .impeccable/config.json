@@ -41,6 +41,15 @@
         ],
         "createdAt": "2026-12-02T13:26:44.113Z",
         "reason": "user's pasted revamp plan asks for a 3px severity left border on audit rows"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design-specimen/invoice-editor/index.html"
+        ],
+        "createdAt": "2026-12-23T08:52:32.979Z",
+        "reason": "agent: false positive, tightest computed line-height in browser at 375px is 1.45 (unitless, scales with font size)"
       }
     ]
   }
