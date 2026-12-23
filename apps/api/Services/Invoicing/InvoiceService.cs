@@ -17,12 +17,12 @@ public sealed record InvoiceFile(byte[] Content, string FileName, string Content
 /// Tax invoices: draft, issue (assigns the next gap-free number and locks), cancel, payments, duplicate, list and CSV.
 /// All amounts are computed here by <see cref="InvoiceCalculator"/>; whatever the browser previewed is never trusted.
 /// </summary>
-public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProvider time, IHttpContextAccessor httpContext, Finance.FinanceInvoiceBridge bridge, Finance.FinancePeriodService periods, Finance.FinanceEntryService entries)
+public sealed partial class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProvider time, IHttpContextAccessor httpContext, Finance.FinanceInvoiceBridge bridge, Finance.FinancePeriodService periods, Finance.FinanceEntryService entries)
 {
     public const decimal MaxAmount = 999_999_999.99m;
     public const decimal MaxTotal = 9_999_999_999.99m;
     public const int MaxLines = 100;
-    public static readonly string[] StatusFilters = ["Draft", "Issued", "PartPaid", "Paid", "Overdue", "Cancelled"];
+    public static readonly string[] StatusFilters = ["Draft", "Issued", "PartPaid", "Paid", "Credited", "Overdue", "Cancelled"];
     private static readonly TimeZoneInfo CompanyTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dubai");
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -49,14 +49,14 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         if (problem is not null) return problem;
         var rows = (await Filtered(filter).ToListAsync(ct)).Select(r => (Row: r, Summary: ToSummary(r))).Where(x => MatchesStatus(x.Summary, filter.Status)).ToList();
         var csv = new StringBuilder();
-        csv.AppendLine("Invoice No,Status,Client,Project,LPO Ref,Invoice Date,Due Date,Sub Total,VAT,Total,Paid,Balance Due");
+        csv.AppendLine("Invoice No,Status,Client,Project,LPO Ref,Invoice Date,Due Date,Sub Total,VAT,Total,Paid,Credited,Balance Due");
         foreach (var (row, s) in rows)
         {
             csv.AppendLine(string.Join(',', new[]
             {
                 Cell(s.Number ?? "(draft)"), Cell(s.IsOverdue ? "Overdue" : s.DisplayStatus), Cell(s.ClientName), Cell(s.Project), Cell(s.LpoRef),
                 s.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), s.DueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                Money(row.SubTotal), Money(row.VatTotal), Money(s.Total), Money(s.AmountPaid), Money(s.BalanceDue),
+                Money(row.SubTotal), Money(row.VatTotal), Money(s.Total), Money(s.AmountPaid), Money(s.Credited), Money(s.BalanceDue),
             }));
         }
         return new(200, new InvoiceFile(new UTF8Encoding(true).GetBytes(csv.ToString()), "Invoices.csv", "text/csv"));
@@ -228,6 +228,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         if (invoice is null) return new(404);
         if (invoice.Status != InvoiceStatuses.Issued) return new(409, Message: "Only an issued invoice can be cancelled.");
         if (invoice.Payments.Count > 0) return new(409, Message: "This invoice has payments. Remove them before cancelling.");
+        if (Credited(invoice) > 0m) return new(409, Message: "This invoice has a credit note. Cancel the credit note before cancelling the invoice.");
         if (await periods.LockedMessageAsync(Today, ct) is { } lockedMonth) return new(409, Message: lockedMonth);   // the cancellation is booked today
         invoice.Status = InvoiceStatuses.Cancelled;
         invoice.CancelledUtc = Now;
@@ -286,7 +287,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
             if (invoice is null) return new(404);
             if (invoice.Status != InvoiceStatuses.Issued) return new(409, Message: "Payments can only be recorded against an issued invoice.");
             if (request.AccountId is null) return new(400, Errors: new() { ["accountId"] = ["Choose the account the money went into."] });
-            var balance = invoice.Total - invoice.Payments.Sum(p => p.Amount);
+            var balance = invoice.Total - invoice.Payments.Sum(p => p.Amount) - Credited(invoice);
             if (request.Amount > balance) return new(400, Errors: new() { ["amount"] = [$"The payment is more than the balance due ({balance.ToString("N2", CultureInfo.InvariantCulture)})."] });
             int? entryId = null;
             if (request.AccountId is { } accountId)
@@ -446,7 +447,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
 
     private Task<Invoice?> LoadAsync(int id, bool tracked, CancellationToken ct)
     {
-        var query = db.Invoices.Include(i => i.Lines).Include(i => i.Payments).AsSplitQuery();
+        var query = db.Invoices.Include(i => i.Lines).Include(i => i.Payments).Include(i => i.CreditNotes).ThenInclude(c => c.Lines).AsSplitQuery();
         return (tracked ? query : query.AsNoTracking()).SingleOrDefaultAsync(i => i.Id == id, ct);
     }
 
@@ -464,18 +465,19 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         if (f.To is { } to) query = query.Where(i => i.InvoiceDate <= to);
         return query.OrderByDescending(i => i.InvoiceDate).ThenByDescending(i => i.Id).Select(i => new InvoiceRow(
             i.Id, i.Number, i.Status, i.ClientName, i.Project, i.LpoRef, i.InvoiceDate, i.DueDate, i.SubTotal, i.VatTotal, i.Total,
-            i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m));
+            i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m,
+            i.CreditNotes.Where(c => c.Status == InvoiceStatuses.Issued).Sum(c => (decimal?)c.Total) ?? 0m));
     }
 
     private sealed record InvoiceRow(
         int Id, string? Number, string Status, string ClientName, string Project, string LpoRef, DateOnly InvoiceDate, DateOnly DueDate,
-        decimal SubTotal, decimal VatTotal, decimal Total, decimal Paid);
+        decimal SubTotal, decimal VatTotal, decimal Total, decimal Paid, decimal Credited);
 
     private InvoiceSummary ToSummary(InvoiceRow r)
     {
-        var display = DisplayStatus(r.Status, r.Total, r.Paid);
-        return new(r.Id, r.Number, r.Status, display, IsOverdue(r.Status, r.Total, r.Paid, r.DueDate), r.ClientName, r.Project, r.LpoRef,
-            r.InvoiceDate, r.DueDate, r.Total, r.Paid, r.Status == InvoiceStatuses.Issued ? r.Total - r.Paid : 0m);
+        var display = DisplayStatus(r.Status, r.Total, r.Paid, r.Credited);
+        return new(r.Id, r.Number, r.Status, display, IsOverdue(r.Status, r.Total - r.Paid - r.Credited, r.DueDate), r.ClientName, r.Project, r.LpoRef,
+            r.InvoiceDate, r.DueDate, r.Total, r.Paid, r.Status == InvoiceStatuses.Issued ? r.Total - r.Paid - r.Credited : 0m, r.Credited);
     }
 
     private static bool MatchesStatus(InvoiceSummary s, string? status) => string.IsNullOrWhiteSpace(status) || status switch
@@ -492,15 +494,15 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         return errors.Count > 0 ? new(400, Errors: errors) : null;
     }
 
-    public static string DisplayStatus(string status, decimal total, decimal paid) => status switch
+    public static string DisplayStatus(string status, decimal total, decimal paid, decimal credited = 0m) => status switch
     {
         InvoiceStatuses.Draft => "Draft",
         InvoiceStatuses.Cancelled => "Cancelled",
-        _ => paid >= total && total > 0 ? "Paid" : paid > 0 ? "PartPaid" : "Issued",
+        _ => total <= 0 ? "Issued" : credited >= total ? "Credited" : paid + credited >= total ? "Paid" : paid > 0 ? "PartPaid" : "Issued",
     };
 
-    private bool IsOverdue(string status, decimal total, decimal paid, DateOnly dueDate) =>
-        status == InvoiceStatuses.Issued && total - paid > 0 && dueDate < Today;
+    private bool IsOverdue(string status, decimal owed, DateOnly dueDate) =>
+        status == InvoiceStatuses.Issued && owed > 0 && dueDate < Today;
 
     private async Task<InvoiceResponse> ToResponseAsync(Invoice i, CancellationToken ct)
     {
@@ -513,6 +515,7 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
         }
         else company = CompanyOf(await db.DocumentSettings.AsNoTracking().SingleAsync(s => s.Id == DocumentSettings.SingletonId, ct));
         var paid = i.Payments.Sum(p => p.Amount);
+        var credited = Credited(i);
         var entryIds = i.Payments.Where(p => p.FinEntryId != null).Select(p => p.FinEntryId!.Value).ToList();
         var files = entryIds.Count == 0 ? Enumerable.Empty<FinAttachment>().ToLookup(f => f.EntryId)
             : (await db.FinAttachments.AsNoTracking().Where(f => entryIds.Contains(f.EntryId)).OrderBy(f => f.Id).ToListAsync(ct)).ToLookup(f => f.EntryId);
@@ -520,13 +523,13 @@ public sealed class InvoiceService(AppDbContext db, IAuditLogger audit, TimeProv
             .Select(s => new { HasLogo = s.Logo != null, HasSeal = s.Seal != null }).SingleAsync(ct);
         var live = company with { HasLogo = images.HasLogo, HasSeal = images.HasSeal };
         return new InvoiceResponse(
-            i.Id, i.Number, i.Status, DisplayStatus(i.Status, i.Total, paid), IsOverdue(i.Status, i.Total, paid, i.DueDate),
+            i.Id, i.Number, i.Status, DisplayStatus(i.Status, i.Total, paid, credited), IsOverdue(i.Status, i.Total - paid - credited, i.DueDate),
             i.ClientId, i.ClientName, i.ClientTrn, i.ClientAddress, i.InvoiceDate, i.DueDate, i.PaymentTerms, i.LpoRef, i.Project, i.Scope, i.Notes,
             i.Lines.OrderBy(l => l.LineNo).Select(l => new InvoiceLineResponse(l.LineNo, l.Description, l.Quantity, l.Rate, l.Taxable, l.Vat, l.Amount)).ToList(),
             i.Payments.OrderBy(p => p.PaidDate).ThenBy(p => p.Id).Select(p => new InvoicePaymentResponse(p.Id, p.PaidDate, p.Amount, p.Method, p.Reference, p.RecordedBy, p.FinEntryId != null,
                 p.FinEntryId is { } entryId ? files[entryId].Select(f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes)).ToList() : [])).ToList(),
-            i.SubTotal, i.VatTotal, i.Total, paid, i.Status == InvoiceStatuses.Issued ? i.Total - paid : 0m, AmountInWords.Aed(i.Total),
-            live, i.CreatedBy, i.IssuedUtc, i.IssuedBy, i.CancelledUtc, i.CancelReason, i.PcRef, i.VatTreatment);
+            i.SubTotal, i.VatTotal, i.Total, paid, i.Status == InvoiceStatuses.Issued ? i.Total - paid - credited : 0m, AmountInWords.Aed(i.Total),
+            live, i.CreatedBy, i.IssuedUtc, i.IssuedBy, i.CancelledUtc, i.CancelReason, i.PcRef, i.VatTreatment, credited, i.CreditNotes.OrderBy(c => c.Id).Select(ToCreditResponse).ToList());
     }
 
     private static InvoiceCompany CompanyOf(DocumentSettings s) => new(

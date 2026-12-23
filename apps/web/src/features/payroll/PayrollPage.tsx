@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { formatMoney } from "../finance/financeFormat";
 import { Arrive, LoadingState, PageHeader, Toolbar, cx, inputClass, notify } from "../../ui";
 import {
   Download,
@@ -94,6 +96,8 @@ export function PayrollPage() {
   const ready = !!report && !loading && !loadError;
   const busy = exporting || mutating;
   const future = !!report && report.period > currentMonth();
+  // The server refuses to finalise these; say so before the button is pressed.
+  const overdrawn = report?.status === "Draft" ? report.lines.filter((line) => line.netPay < 0) : [];
   function openDialog(mode: "finalise" | "reopen") {
     setMutationError(null);
     setDialog(mode);
@@ -235,8 +239,10 @@ export function PayrollPage() {
                   stale ||
                   busy ||
                   !!dialog ||
-                  (report?.status !== "Finalised" && future)
+                  (report?.status !== "Finalised" && future) ||
+                  overdrawn.length > 0
                 }
+                aria-describedby={overdrawn.length > 0 ? "payroll-overdrawn" : undefined}
                 className={cx(
                   secondaryButtonClass,
                   "sm:ml-3 sm:border-l-ink-300",
@@ -256,6 +262,19 @@ export function PayrollPage() {
           </div>
         </Toolbar>
         {error && <ActionFailure message={error} />}
+        {overdrawn.length > 0 && (
+          <div id="payroll-overdrawn" role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <p className="font-semibold">Deductions are more than the pay. Reduce them before finalising.</p>
+            <ul className="list-disc pl-5">
+              {overdrawn.map((line) => (
+                <li key={line.workerId}>{line.workerName}: {formatMoney(-line.netPay)} AED more than earned</li>
+              ))}
+            </ul>
+            {can(user, "deductions.view") && (
+              <Link to="/deductions" className="mt-1 inline-block font-semibold underline underline-offset-2">Review deductions</Link>
+            )}
+          </div>
+        )}
         {report?.status === "Draft" && (
           <p className="text-sm text-ink-600">
             Draft payroll uses current worker and overtime rates. Amounts are in

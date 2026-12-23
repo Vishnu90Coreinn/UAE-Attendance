@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Ban, Copy, Download, Loader2, Paperclip, Pencil, Send, Trash2, Wallet } from "lucide-react";
+import { Ban, Copy, Download, FileMinus, Loader2, Paperclip, Pencil, Send, Trash2, Wallet } from "lucide-react";
 import {
   addPayment, addPaymentFiles, cancelInvoice, deleteInvoice, duplicateInvoice, getInvoicePdf, getPaymentFile, issueInvoice, removePayment, type Invoice, type InvoicePayment,
 } from "../../api/invoices";
@@ -10,6 +10,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/TextField";
 import { Button, Card, CardHeader, IconButton, Mark, notify, Select, Textarea, Table, TableScroll, THead, Th, TRow, Td } from "../../ui";
+import { CreditNoteDialog, CreditNotesCard } from "./CreditNotes";
 import { downloadFile } from "./download";
 import { InvoiceDocument } from "./InvoiceDocument";
 import { formatMoney } from "./invoiceMath";
@@ -29,10 +30,11 @@ interface Props {
   onOpen: (invoice: Invoice) => void;
 }
 
-type Dialogs = null | "issue" | "delete" | "cancel" | "payment";
+type Dialogs = null | "issue" | "delete" | "cancel" | "payment" | "credit";
 
 /** The server refuses to cancel an invoice that has payments; said up front instead of after the reason is typed. */
 export const CANCEL_BLOCKED = "This invoice has payments. Remove them before cancelling.";
+const CREDIT_BLOCKED = "This invoice has a credit note. Cancel the credit note before cancelling the invoice.";
 
 export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onChanged, onEdit, onDeleted, onOpen }: Props) {
   const may = rights ?? rightsFor(canWrite);
@@ -55,6 +57,7 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
 
   const draft = invoice.status === "Draft";
   const issued = invoice.status === "Issued";
+  const blocked = invoice.payments.length > 0 ? CANCEL_BLOCKED : invoice.credited ? CREDIT_BLOCKED : null;
 
   return (
     <div className="space-y-5">
@@ -73,12 +76,13 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
         {/* A paid invoice owes nothing, and the server refuses a payment above the balance. */}
         {canPay && issued && invoice.balanceDue > 0 && <Button size="sm" icon={Wallet} onClick={() => setDialog("payment")}>Record payment</Button>}
         {may.create && <Button variant="secondary" size="sm" icon={Copy} disabled={busy} onClick={() => run(async () => { onOpen(await duplicateInvoice(invoice.id)); notify.success("Copied to a new draft."); })}>Duplicate</Button>}
+        {may.cancel && issued && invoice.balanceDue > 0 && <Button variant="secondary" size="sm" icon={FileMinus} onClick={() => setDialog("credit")}>Credit note</Button>}
         {may.cancel && issued && (
-          <Button variant="danger" size="sm" icon={Ban} disabled={invoice.payments.length > 0} aria-describedby={invoice.payments.length > 0 ? "cancel-blocked" : undefined} onClick={() => setDialog("cancel")}>Cancel invoice</Button>
+          <Button variant="danger" size="sm" icon={Ban} disabled={!!blocked} aria-describedby={blocked ? "cancel-blocked" : undefined} onClick={() => setDialog("cancel")}>Cancel invoice</Button>
         )}
       </div>
 
-      {may.cancel && issued && invoice.payments.length > 0 && <p id="cancel-blocked" className="invoice-controls text-right text-[13px] text-ink-600">{CANCEL_BLOCKED}</p>}
+      {may.cancel && issued && blocked && <p id="cancel-blocked" className="invoice-controls text-right text-[13px] text-ink-600">{blocked}</p>}
 
       {failure && (
         <p role="alert" className="invoice-controls rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -138,6 +142,11 @@ export function InvoiceView({ invoice, canWrite, canPay = canWrite, rights, onCh
           )}
         </Card>
       )}
+
+      <CreditNotesCard invoice={invoice} canCancel={may.cancel} canDownload={may.download !== false} onChanged={onChanged} />
+
+      <CreditNoteDialog open={dialog === "credit"} invoice={invoice} onClose={() => setDialog(null)}
+        onDone={(updated) => { onChanged(updated); setDialog(null); notify.success("Credit note raised."); }} />
 
       <IssueDialog
         open={dialog === "issue"} invoiceId={invoice.id} onClose={() => setDialog(null)}

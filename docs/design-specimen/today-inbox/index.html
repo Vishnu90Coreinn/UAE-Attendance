@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today inbox · design mockup</title>
+<style>
+:root{--brand:#0f5f63;--brand-d:#0b4a4d;--brand-50:#e9f4ef;--side:#0c2a2d;--ink:#13262a;--ink-7:#364b50;--ink-6:#51666b;--ink-3:#cdd6d9;--ink-1:#edf1f2;--line:#e0e8e3;--bg:#f4f7f6;--red:#991b1b;--red-bg:#fef2f2;--amber:#854d0e;--amber-bg:#fffbeb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px/1.45 "Inter Variable",Inter,system-ui,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:2px solid #167479;outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 24px;background:var(--side);color:#cce5e5;font-size:12px}
+.bar button{background:none;border:1px solid #ffffff33;border-radius:999px;color:#fff;padding:4px 12px}
+.bar button[aria-pressed=true]{background:#fff;color:var(--side);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:20px 24px 48px}
+h1{font:700 26px/1.2 "Plus Jakarta Sans Variable","Plus Jakarta Sans",system-ui,sans-serif}
+.date{color:var(--ink-6);font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border:1px solid var(--line);border-radius:14px;margin:14px 0 18px}
+.strip div{padding:10px 16px;border-left:1px solid var(--line)}.strip div:first-child{border:0}
+.strip span{display:block;font-size:12px;color:var(--ink-6)}
+.strip b{font-size:19px;font-variant-numeric:tabular-nums}
+.strip em{font-style:normal;font-size:12px;color:var(--ink-6);margin-left:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{border:1px solid var(--ink-3);background:#fff;border-radius:999px;padding:0 14px;min-height:36px;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-6);margin:14px 4px 6px}
+.list{background:#fff;border:1px solid var(--line);border-radius:14px;list-style:none;overflow:hidden}
+.row{display:grid;grid-template-columns:4px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 12px 10px 0;border-top:1px solid var(--line)}
+.row:first-child{border:0}.row.sel{background:var(--brand-50)}
+.mark{align-self:stretch;border-radius:0 4px 4px 0}
+.late .mark{background:var(--red)}.due .mark{background:#d97706}.soon .mark{background:var(--ink-3)}
+.open{background:none;border:0;text-align:left;min-height:40px;min-width:0}
+.open strong{display:block}.open small{color:var(--ink-6);font-size:12.5px}
+.late .open small b{color:var(--red)}
+.amt{font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.acts{display:flex;gap:6px;justify-content:flex-end;min-width:190px}
+.btn{min-height:36px;border-radius:8px;border:1px solid var(--ink-3);background:#fff;padding:0 14px;font-weight:600;white-space:nowrap}
+.btn.p{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.p:hover{background:var(--brand-d)}
+.btn.d{color:var(--red)}
+.side{position:sticky;top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+.side h3{font-size:16px;margin-bottom:2px}
+.side dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:14px 0}
+.side dt{color:var(--ink-6)}.side dd{text-align:right;font-weight:600}
+.note{border-radius:10px;padding:10px 12px;font-size:13px;background:var(--amber-bg);color:var(--amber);margin-bottom:12px}
+.stack{display:grid;gap:8px}
+.link{background:none;border:0;color:var(--brand);font-weight:600;text-decoration:underline;min-height:36px}
+.done{margin-top:16px;color:var(--ink-6);font-size:13px}
+.done li{list-style:none;padding:5px 4px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:8px 10px 8px 16px;display:flex;gap:14px;align-items:center;white-space:nowrap}
+.toast button{background:none;border:1px solid #ffffff55;color:#fff;border-radius:6px;padding:4px 12px}
+.empty{background:#fff;border:1px dashed var(--ink-3);border-radius:14px;padding:36px;text-align:center}
+.keys{margin-top:10px;font-size:12px;color:var(--ink-6)}
+kbd{border:1px solid var(--ink-3);border-radius:4px;background:#fff;padding:0 5px;font:11px ui-monospace,monospace}
+[hidden]{display:none!important}
+@media(max-width:860px){
+ main{padding:14px 12px 80px}.strip{grid-template-columns:1fr 1fr}.strip div:nth-child(3){border-left:0}.strip div:nth-child(n+3){border-top:1px solid var(--line)}
+ .grid{grid-template-columns:1fr}.keys{display:none}
+ .row{grid-template-columns:4px minmax(0,1fr) auto;row-gap:8px}.mark{grid-row:1/3}
+ .acts{grid-column:2/4;min-width:0}.acts .btn{flex:1;min-height:44px}
+ .side{position:fixed;inset:auto 0 0 0;top:auto;max-height:75vh;overflow:auto;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px #0003}
+ .side.closed{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.row{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="bar" role="group" aria-label="Mockup controls">
+  <span>Mockup with sample data · view as</span>
+  <button data-role="manager" aria-pressed="true">Manager</button>
+  <button data-role="hr" aria-pressed="false">HR</button>
+  <button data-role="supervisor" aria-pressed="false">Supervisor</button>
+  <button id="reset">Reset</button>
+</div>
+<main>
+  <p class="date">Wednesday, 23 December 2026</p>
+  <h1 id="title"></h1>
+  <div class="strip" id="strip"></div>
+  <div class="grid">
+    <section aria-label="Today inbox">
+      <div class="tabs" id="tabs" role="group" aria-label="Filter"></div>
+      <div id="groups"></div>
+      <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> move · <kbd>Enter</kbd> main action · <kbd>X</kbd> reject · <kbd>S</kbd> snooze</p>
+      <div class="done" id="done"></div>
+    </section>
+    <aside class="side closed" id="side" aria-live="polite"></aside>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script>
+const M="manager",H="hr",S="supervisor";
+/* who: roles that see it · g: late | due | soon · act: main button · no: second button */
+const ITEMS=[
+ {id:1,g:"late",k:"Money",who:[M],t:"Invoice INV-0189 overdue",s:"Al Noor Contracting · <b>11 days late</b>",a:"181,921.00",act:"Record payment",d:[["Client","Al Noor Contracting"],["Project","Marina Heights, podium glazing"],["Due","12 Dec 2026"],["Paid so far","5,000.00"]]},
+ {id:2,g:"late",k:"Money",who:[M],t:"Cheque past its date",s:"Gulf Hardware · <b>dated 18 Dec</b>",a:"2,100.00",act:"Cleared",no:"Bounced",d:[["Cheque","CHQ-000014"],["Bank","Current account"],["Dated","18 Dec 2026"]]},
+ {id:3,g:"late",k:"Approvals",who:[M,H],t:"Sick leave · Suresh Kumar",s:"24 Nov, 1 day · <b>dates have passed</b>",act:"Approve",no:"Reject",d:[["Requested by","Site supervisor"],["Balance left","12 days"],["Photo","Medical note attached"]]},
+ {id:4,g:"due",k:"Payroll",who:[M,H],t:"Payroll is blocked for December",s:"Employee 2: deductions are 440.00 more than pay",act:"Fix deductions",go:1,warn:"December cannot be finalised until this is fixed.",d:[["Earned","560.00"],["Deductions","1,000.00"],["Short by","440.00"]]},
+ {id:5,g:"due",k:"Approvals",who:[M],t:"Attendance for Tue 22 Dec",s:"12 entries from the site supervisor",act:"Approve all",no:"Review",d:[["Present","10"],["Absent","1"],["Leave","1"],["Overtime","6.5 hrs"]]},
+ {id:6,g:"due",k:"Approvals",who:[M],t:"Staff expense · Fatima",s:"Site transport · receipt attached",a:"185.00",act:"Approve",no:"Reject",d:[["Category","Transport"],["Paid from","Fatima petty cash"],["Receipt","taxi-22dec.jpg"]]},
+ {id:7,g:"due",k:"People",who:[M,S],t:"Attendance not marked today",s:"12 site workers",act:"Mark attendance",go:1,d:[["Shift","06:00 to 17:30"],["Last marked","Tue 22 Dec"]]},
+ {id:8,g:"due",k:"People",who:[H],t:"10 workers have onboarding open",s:"Oldest: 3 documents missing",act:"Open list",go:1,d:[["Missing Emirates ID","4"],["Missing contract","6"]]},
+ {id:9,g:"soon",k:"Money",who:[M],t:"VAT return Oct to Dec",s:"Estimated deadline 28 Jan · 36 days",act:"Open VAT",go:1,d:[["Period","1 Oct to 31 Dec 2026"],["Deadline","28 Jan 2027"]]},
+ {id:10,g:"soon",k:"Money",who:[M],t:"Lock November",s:"The month is over",act:"Lock month",warn:"Locked entries can only be changed after reopening.",d:[["Month","November 2026"],["Books check","2 differences open"]]},
+ {id:11,g:"soon",k:"People",who:[S],t:"Your leave request for Ahmed",s:"Waiting for a manager since yesterday",act:"View",go:1,d:[["Dates","28 to 29 Dec"],["Type","Emergency"]]}
+];
+const STRIP={
+ manager:[["Cash and bank","697,856","AED"],["Owed to you","182,147","AED overdue"],["On the job today","0 of 15","not marked"],["Net payroll, December","25,697","draft"]],
+ hr:[["Workers","15","active"],["On the job today","0 of 15","not marked"],["Leave waiting","1",""],["Net payroll, December","25,697","draft"]],
+ supervisor:[["Site workers","12",""],["Marked today","0",""],["On leave today","1",""],["Your requests waiting","1",""]]
+};
+const NAMES={late:"Late",due:"Needs you today",soon:"Coming up"};
+let role=M,tab="All",sel=null,gone={},timer;
+const $=q=>document.querySelector(q);
+const visible=()=>ITEMS.filter(i=>i.who.includes(role)&&!gone[i.id]&&(tab==="All"||i.k===tab));
+function render(){
+ const mine=ITEMS.filter(i=>i.who.includes(role)&&!gone[i.id]),list=visible();
+ if(!list.some(i=>i.id===sel))sel=list[0]?.id??null;
+ $("#title").textContent=mine.length?`${mine.length} thing${mine.length>1?"s":""} need${mine.length>1?"":"s"} you`:"You're all caught up";
+ $("#strip").innerHTML=STRIP[role].map(([l,v,n])=>`<div><span>${l}</span><b>${v}</b><em>${n}</em></div>`).join("");
+ const kinds=["All",...new Set(ITEMS.filter(i=>i.who.includes(role)).map(i=>i.k))];
+ $("#tabs").innerHTML=kinds.map(k=>`<button data-tab="${k}" aria-pressed="${k===tab}">${k} ${mine.filter(i=>k==="All"||i.k===k).length}</button>`).join("");
+ $("#groups").innerHTML=list.length?["late","due","soon"].map(g=>{const rows=list.filter(i=>i.g===g);return rows.length?`<h2>${NAMES[g]} · ${rows.length}</h2><ul class="list">${rows.map(i=>`
+  <li class="row ${g} ${i.id===sel?"sel":""}"><span class="mark"></span>
+  <button class="open" data-open="${i.id}"><strong>${i.t}</strong><small>${i.s}</small></button>
+  <span class="amt">${i.a??""}</span>
+  <span class="acts">${i.no?`<button class="btn ${i.no==="Review"?"":"d"}" data-no="${i.id}">${i.no}</button>`:""}<button class="btn p" data-act="${i.id}">${i.act}</button></span></li>`).join("")}</ul>`:""}).join("")
+  :`<div class="empty"><strong>Nothing waiting here.</strong><p>New requests and due dates appear here by themselves.</p></div>`;
+ const d=Object.values(gone);
+ $("#done").innerHTML=d.length?`<h2>Done today · ${d.length}</h2><ul>${d.map(x=>`<li>✓ ${x}</li>`).join("")}</ul>`:"";
+ const i=list.find(x=>x.id===sel),side=$("#side");
+ side.hidden=!i;
+ if(i)side.innerHTML=`<h3>${i.t}</h3><p>${i.s}</p><dl>${i.d.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>${i.warn?`<p class="note">${i.warn}</p>`:""}
+  <div class="stack"><button class="btn p" data-act="${i.id}">${i.act}</button>${i.no?`<button class="btn" data-no="${i.id}">${i.no}</button>`:""}<button class="btn" data-snooze="${i.id}">Snooze to tomorrow</button><button class="link" data-close>Close</button></div>`;
+}
+function toast(text,undo){const t=$("#toast");t.hidden=false;t.firstElementChild.textContent=text;t.lastElementChild.hidden=!undo;t.lastElementChild.onclick=()=>{undo();t.hidden=true;render()};clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,6000)}
+function finish(id,verb){const i=ITEMS.find(x=>x.id===id);gone[id]=`${verb}: ${i.t}`;$("#side").classList.add("closed");render();toast(`${verb}: ${i.t}`,()=>delete gone[id])}
+function act(id,second){const i=ITEMS.find(x=>x.id===id),label=second?i.no:i.act;
+ if(i.go&&!second||label==="Review"){toast(`Opens the ${i.k.toLowerCase()} screen, filtered to this item`);return}
+ if(label==="Record payment"){toast("Opens the payment dialog over the inbox");return}
+ finish(id,{Approve:"Approved","Approve all":"Approved",Reject:"Rejected",Cleared:"Marked cleared",Bounced:"Marked bounced","Lock month":"Locked"}[label]??label)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.closest("#toast"))return;const d=b.dataset;
+ if(d.role){role=d.role;tab="All";sel=null;document.querySelectorAll("[data-role]").forEach(x=>x.setAttribute("aria-pressed",x===b))}
+ else if(b.id==="reset")gone={};
+ else if(d.tab)tab=d.tab;
+ else if(d.open){sel=+d.open;$("#side").classList.remove("closed")}
+ else if(d.act)return act(+d.act);
+ else if(d.no)return act(+d.no,true);
+ else if(d.snooze)return finish(+d.snooze,"Snoozed");
+ else if("close" in d)$("#side").classList.add("closed");
+ render()});
+document.addEventListener("keydown",e=>{const list=visible(),order=["late","due","soon"].flatMap(g=>list.filter(i=>i.g===g)),n=order.findIndex(i=>i.id===sel);
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();sel=order[Math.max(0,Math.min(order.length-1,n+(e.key==="ArrowDown"?1:-1)))]?.id;render()}
+ else if(n<0||e.ctrlKey||e.metaKey)return;
+ else if(e.key==="Enter"&&e.target===document.body)act(sel);
+ else if(e.key==="x"&&order[n].no)act(sel,true);
+ else if(e.key==="s")finish(sel,"Snoozed")});
+render();
+</script>
+</body>
+</html>

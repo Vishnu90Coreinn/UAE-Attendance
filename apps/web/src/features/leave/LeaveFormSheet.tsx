@@ -7,6 +7,7 @@ import type { Worker } from "../../api/workers";
 import { ActionFailure } from "../workers/WorkersFeedback";
 import { phoneButton } from "../../components/phoneUi";
 import { preparePhoto } from "./photo";
+import { DateInput } from "../../ui/DateInput";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
@@ -155,14 +156,14 @@ export function LeaveFormSheet({ workers, pending, error, fieldErrors, onSubmit,
               <label htmlFor="leave-start" className="text-sm font-bold text-ink-800">
                 Start date
               </label>
-              <input id="leave-start" type="date" required value={startDate} onChange={(event) => changeStart(event.target.value)} aria-invalid={!!message("startDate")} className={dateClass} />
+              <DateInput id="leave-start" required value={startDate} onChange={(event) => changeStart(event.target.value)} aria-invalid={!!message("startDate")} className={dateClass} />
               {message("startDate") && <p className="mt-1 text-sm text-red-700">{message("startDate")}</p>}
             </div>
             <div>
               <label htmlFor="leave-end" className="text-sm font-bold text-ink-800">
                 End date
               </label>
-              <input id="leave-end" type="date" required value={endDate} min={startDate || undefined} onChange={(event) => setEndDate(event.target.value)} aria-invalid={!!message("endDate")} className={dateClass} />
+              <DateInput id="leave-end" required value={endDate} min={startDate || undefined} onChange={(event) => setEndDate(event.target.value)} aria-invalid={!!message("endDate")} className={dateClass} />
               {message("endDate") && <p className="mt-1 text-sm text-red-700">{message("endDate")}</p>}
             </div>
           </div>

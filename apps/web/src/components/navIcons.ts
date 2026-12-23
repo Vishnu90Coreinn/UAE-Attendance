@@ -23,6 +23,7 @@ import {
   HandCoins,
   HardHat,
   Landmark,
+  Inbox,
   LayoutDashboard,
   ReceiptText,
   Ticket,
@@ -44,6 +45,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   "staff-leave": CalendarCheck,
   "staff-payroll": Wallet,
   dashboard: LayoutDashboard,
+  today: Inbox,
   attendance: ClipboardCheck,
   workers: UsersRound,
   payroll: Banknote,
@@ -80,7 +82,7 @@ export interface NavSection { label?: string; keys: readonly string[] }
 
 export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[]; sections?: readonly NavSection[] }> = [
   { label: "My work", keys: ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile"] },
-  { label: "Overview", keys: ["dashboard"] },
+  { label: "Overview", keys: ["dashboard", "today"] },
   { label: "Workforce", keys: ["workers", "attendance"] },
   { label: "Office staff", keys: ["staff", "staff-leave"] },
   { label: "Pay & leave", keys: ["payroll", "staff-payroll", "deductions", "leave"] },

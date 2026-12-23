@@ -28,6 +28,7 @@ const STATUS_LABEL: Record<InvoiceDisplayStatus, string> = {
   Issued: "Issued",
   PartPaid: "Part-paid",
   Paid: "Paid",
+  Credited: "Credited",
   Cancelled: "Cancelled",
 };
 const STATUS_TONE: Record<InvoiceDisplayStatus, StatusTone> = {
@@ -35,6 +36,7 @@ const STATUS_TONE: Record<InvoiceDisplayStatus, StatusTone> = {
   Issued: "info",
   PartPaid: "warning",
   Paid: "success",
+  Credited: "neutral",
   Cancelled: "danger",
 };
 

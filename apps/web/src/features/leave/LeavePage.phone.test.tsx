@@ -196,7 +196,7 @@ describe("Leave on a phone", () => {
 
       await user.clear(start);
       await user.type(start, "2026-12-01");
-      expect(end).toHaveValue("2026-12-01");
+      expect(end).toHaveValue("1 Dec 2026");
       expect(within(sheet).getByText("1 day")).toBeInTheDocument();
     });
 

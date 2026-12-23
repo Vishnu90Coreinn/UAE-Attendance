@@ -64,32 +64,16 @@ function setup({ role = "Manager", trend = empty, staff = {}, leave = [], invoic
 beforeEach(() => vi.resetAllMocks());
 
 const present = empty.map((d) => ({ ...d, present: 5, notRecorded: 0 }));
-const todoList = () => screen.getByRole("heading", { name: "To do" }).closest("section")!;
 
 describe("DashboardPage", () => {
-  it("lists what needs doing, late things first", () => {
-    setup({ staff: { signedIn: 0 }, invoices: [invoice({ isOverdue: true, dueDate: "2020-02-01" })] });
-    const links = within(todoList()).getAllByRole("link");
-    expect(links[0]).toHaveTextContent("1 invoice overdue");
-    expect(links[0]).toHaveTextContent("AED 1,000.00");
-    expect(links[0]).toHaveAttribute("href", "/invoices");
-    expect(links[1]).toHaveTextContent("Attendance not marked today");
-  });
-
-  it("still asks for site attendance when office staff have signed in", () => {
+  it("does not count office sign-ins as site attendance", () => {
     setup({ staff: { signedIn: 1, total: 1 }, trend: empty });
-    expect(within(todoList()).getByRole("link", { name: /Attendance not marked today/ })).toBeInTheDocument();
     const card = screen.getByRole("link", { name: /On the job today/ });
     expect(card).toHaveTextContent("Not marked");
     expect(card).toHaveTextContent("1of 6 recorded");
     expect(card).toHaveTextContent("Site– / 5");
     expect(card).toHaveTextContent("Office1 / 1");
     expect(card).not.toHaveTextContent("%");
-  });
-
-  it("says all clear when nothing needs the manager", () => {
-    setup({ trend: present });
-    expect(screen.getByText(/All clear/)).toBeInTheDocument();
   });
 
   it("shows the headline figures and the charts", () => {
@@ -99,9 +83,11 @@ describe("DashboardPage", () => {
     expect(within(row).getByRole("link", { name: /Owed to you/ })).toHaveTextContent("750.00");
     expect(within(row).getByRole("link", { name: /On the job today/ })).toHaveTextContent("8of 9 present");
     expect(within(row).getByRole("link", { name: /Net payroll/ })).toHaveTextContent("1,100.00");
-    for (const name of ["Money in and out", "Where money went", "Site attendance, last 7 days", "To do"]) {
+    for (const name of ["Money in and out", "Where money went", "Site attendance, last 7 days"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
+    // What needs doing has its own page.
+    expect(screen.queryByRole("heading", { name: "To do" })).not.toBeInTheDocument();
   });
 
   it("says how net payroll moved against last month, and that a draft can still change", () => {
@@ -138,11 +124,6 @@ describe("DashboardPage", () => {
     expect(owed).toHaveTextContent("Overdue750.00");
   });
 
-  it("warns of the VAT deadline once it is near", () => {
-    setup({ role: "Administrator", trend: present, attention: { vatDaysLeft: 10 } });
-    expect(within(todoList()).getByRole("link", { name: /VAT return for Oct–Dec/ })).toHaveAttribute("href", "/finance/vat");
-  });
-
   it("offers one primary action and puts the rest under New", async () => {
     const user = userEvent.setup();
     setup();
@@ -163,14 +144,6 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("button", { name: "Attendance marked" })).toBeDisabled();
   });
 
-  it("lists leave requests oldest first and flags dates that have passed", () => {
-    const request = (id: number, name: string, createdUtc: string, startDate: string, endDate: string) => ({ id, workerName: name, leaveType: "Sick Leave", startDate, endDate, days: 2, createdUtc });
-    setup({ trend: present, leave: [request(1, "Newer", "2999-01-01T00:00:00Z", "2999-12-14", "2999-12-15"), request(2, "Older", "2020-01-01T00:00:00Z", "2020-01-14", "2020-01-15")] });
-    const rows = within(todoList()).getAllByRole("link");
-    expect(rows[0]).toHaveTextContent("Older");
-    expect(rows[0]).toHaveTextContent("dates have passed");
-    expect(rows[1]).toHaveTextContent("Newer");
-  });
 });
 
 describe("DashboardPage, attendance", () => {

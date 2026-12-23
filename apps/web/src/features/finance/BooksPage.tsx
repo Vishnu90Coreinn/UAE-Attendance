@@ -82,7 +82,7 @@ type Notice = "check" | "warnings";
  * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
  * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
  */
-function BooksNotices({ check }: { check: LedgerCheckResult }) {
+function BooksNotices({ check, accounts, onOpen }: { check: LedgerCheckResult; accounts: LedgerAccount[]; onOpen: (a: LedgerAccount) => void }) {
   const [open, setOpen] = useState<Notice | null>(null);
   const off = check.checks.filter((c) => !c.agrees);
   const warnings = check.warnings ?? [];
@@ -111,11 +111,26 @@ function BooksNotices({ check }: { check: LedgerCheckResult }) {
       </div>
       {open === "check" && (
         <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
-          <p>
-            {check.allAgree
-              ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
-              : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
-          </p>
+          {check.allAgree ? (
+            <p>{check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.</p>
+          ) : (
+            <ul className="space-y-1">
+              {off.map((c) => {
+                const account = accounts.find((a) => a.name === c.subject);
+                return (
+                  <li key={`${c.name}-${c.subject}`} className="flex flex-wrap items-center gap-x-3">
+                    <span>{c.name} ({c.subject}): books {formatMoney(c.ledger)}, screens {formatMoney(c.screens)}</span>
+                    <span className="font-semibold tabular-nums">Difference {formatMoney(Math.abs(c.ledger - c.screens))}</span>
+                    {account && (
+                      <button type="button" onClick={() => onOpen(account)} className="min-h-9 rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-red-600">
+                        Open {c.subject} ledger
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
         </div>
       )}
@@ -404,7 +419,7 @@ export function BooksPage() {
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
       {ready && (
         <>
-          <BooksNotices check={ready.check} />
+          <BooksNotices check={ready.check} accounts={ready.chart} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />
           <BooksNav tab={tab} onTab={setTab} />
           <Arrive key={tab} className="space-y-5">
             {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}

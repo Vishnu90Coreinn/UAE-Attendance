@@ -32,20 +32,21 @@ public sealed class InvoicePdf
     /// The uploaded company stamp (seal) is printed above the authorised signature when one is set. Letters and payslips
     /// do not print it.
     /// </summary>
-    public byte[] Generate(InvoiceResponse invoice, byte[]? logo, byte[]? seal = null)
+    public byte[] Generate(InvoiceResponse invoice, byte[]? logo, byte[]? seal = null, CreditNotePrint? credit = null)
     {
         var c = invoice.Company;
         foreach (var text in new[]
         {
             c.CompanyName, c.CompanySubtitle, c.Mobile, c.Address1, c.Address2, c.Email, c.Trn, c.BankName, c.AccountName, c.AccountNumber, c.Iban,
             invoice.ClientName, invoice.ClientTrn, invoice.ClientAddress, invoice.PaymentTerms, invoice.LpoRef, invoice.PcRef, invoice.Project, invoice.Scope, invoice.Notes,
+            credit?.Reason ?? "",
         }.Concat(invoice.Lines.Select(l => l.Description)))
             PdfText.EnsurePrintable(text);
         try
         {
             foreach (var step in Steps)
-                if (Build(invoice, logo, seal, step, paged: false) is { } onePage) return onePage;
-            return Build(invoice, logo, seal, 1, paged: true)!;
+                if (Build(invoice, logo, seal, credit, step, paged: false) is { } onePage) return onePage;
+            return Build(invoice, logo, seal, credit, 1, paged: true)!;
         }
         catch (InvalidOperationException ex) when (ex.Message.StartsWith("The font does not contain a character:", StringComparison.Ordinal))
         {
@@ -54,7 +55,7 @@ public sealed class InvoicePdf
     }
 
     /// <summary>Lays the invoice out at one spacing step. Returns null when it needs a second page and <paramref name="paged"/> is false.</summary>
-    private static byte[]? Build(InvoiceResponse invoice, byte[]? logo, byte[]? seal, double step, bool paged)
+    private static byte[]? Build(InvoiceResponse invoice, byte[]? logo, byte[]? seal, CreditNotePrint? credit, double step, bool paged)
     {
         // A measurement at this step, between its roomiest and tightest values.
         double M(double roomy, double tight) => roomy + (tight - roomy) * step;
@@ -73,16 +74,17 @@ public sealed class InvoicePdf
 
         var cv = NewPage();
         var vat = InvoiceVatLabels.For(invoice.VatTreatment);
-        var y = Header(cv, invoice, logo);
-        y = Parties(cv, invoice, y - M(18, 14), M(140, 122)) - M(18, 12);
+        var y = Header(cv, invoice, logo, credit);
+        y = Parties(cv, invoice, credit, y - M(18, 14), M(140, 122)) - M(18, 12);
 
-        var bank = BankLines(cv, invoice.Company);
+        // A credit note asks for no money, so it prints no bank details.
+        var bank = credit is null ? BankLines(cv, invoice.Company) : [];
         // The footer rule rises when long bank details need more room.
         var footer = Math.Max(M(190, 160), 40 + M(37, 32) + bank.Sum(b => b.Value.Count) * 13.5);
 
         var words = cv.Wrap(invoice.TotalInWords, 250, 10, true);
         var notes = invoice.Notes.Length > 0 ? cv.Wrap(invoice.Notes, Right - Left, 10) : [];
-        var amountRows = invoice.Status == "Issued" ? 5 : 3;
+        var amountRows = invoice.Status == "Issued" && credit is null ? invoice.Credited > 0 ? 6 : 5 : 3;
         var totalsHeight = M(24, 16) + Math.Max(amountRows * M(25, 17), 15 + words.Count * 14) + M(10, 4) + 56
             + (notes.Count > 0 ? M(22, 14) + 14 + (notes.Count - 1) * 13 : 0) + 8;
 
@@ -160,10 +162,11 @@ public sealed class InvoicePdf
         }
         Amount("Sub total", Num(invoice.SubTotal));
         Amount(vat.Total, Num(invoice.VatTotal));
-        Amount("Total", "AED " + Num(invoice.Total), true);
-        if (invoice.Status == "Issued")
+        Amount(credit is null ? "Total" : "Total credit", "AED " + Num(invoice.Total), true);
+        if (invoice.Status == "Issued" && credit is null)
         {
             Amount("Paid", Num(invoice.AmountPaid));
+            if (invoice.Credited > 0) Amount("Credit notes", Num(invoice.Credited));
             Amount("Balance due", "AED " + Num(invoice.BalanceDue), true);
         }
         y = Math.Min(y, wordsY) - M(10, 4);
@@ -196,7 +199,7 @@ public sealed class InvoicePdf
     }
 
     /// <summary>Logo and company details on the left, title, number and status on the right. Returns the y of the rule underneath.</summary>
-    private static double Header(PdfCanvas cv, InvoiceResponse invoice, byte[]? logo)
+    private static double Header(PdfCanvas cv, InvoiceResponse invoice, byte[]? logo, CreditNotePrint? credit)
     {
         var c = invoice.Company;
         var textLeft = Left;
@@ -206,6 +209,8 @@ public sealed class InvoicePdf
             textLeft = Left + 104;
         }
         var title = InvoiceVatLabels.For(invoice.VatTreatment).Title.ToUpperInvariant();
+        // "TAX INVOICE" becomes "TAX CREDIT NOTE"; an exempt "INVOICE" becomes "CREDIT NOTE".
+        if (credit is not null) title = title.Replace("INVOICE", "CREDIT NOTE");
         var y = 797.0;
         var nameWidth = Right - cv.Width(title, 20, true) - 12 - textLeft;
         foreach (var line in cv.Wrap(c.CompanyName, nameWidth, 13, true)) { cv.Text(line, textLeft, y, 13, true, PdfStyle.Teal); y -= 16; }
@@ -218,7 +223,7 @@ public sealed class InvoicePdf
         cv.RightText(title, Right, 795, 20, true, PdfStyle.Teal);
         cv.RightText(invoice.Number ?? "DRAFT", Right, 776, 12.5, true);
         // Overdue is deliberately not printed: the copy goes to the customer. It still shows inside the app.
-        var badge = invoice.Status == "Draft" ? "DRAFT" : invoice.Status == "Cancelled" ? "CANCELLED" : invoice.DisplayStatus switch { "Paid" => "PAID", "PartPaid" => "PART PAID", _ => "" };
+        var badge = invoice.Status == "Draft" ? "DRAFT" : invoice.Status == "Cancelled" ? "CANCELLED" : invoice.DisplayStatus switch { "Paid" => "PAID", "PartPaid" => "PART PAID", "Credited" => "CREDITED", _ => "" };
         if (badge.Length > 0)
         {
             var width = cv.Width(badge, 8.5, true) + 20;
@@ -231,11 +236,19 @@ public sealed class InvoicePdf
     }
 
     /// <summary>The client panel and the reference panel, as tall as the longer of the two needs. Returns their bottom edge.</summary>
-    private static double Parties(PdfCanvas cv, InvoiceResponse invoice, double top, double minHeight)
+    private static double Parties(PdfCanvas cv, InvoiceResponse invoice, CreditNotePrint? credit, double top, double minHeight)
     {
         var name = cv.Wrap(invoice.ClientName, 226, 11, true);
         var address = invoice.ClientAddress.Length > 0 ? cv.Wrap(invoice.ClientAddress, 226, 9.5) : [];
-        var references = new[]
+        var references = (credit is not null ? new[]
+        {
+            ("Date", credit.NoteDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)),
+            ("Invoice", credit.InvoiceNumber),
+            ("Invoice date", invoice.InvoiceDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)),
+            ("LPO ref", invoice.LpoRef),
+            ("Project", invoice.Project),
+            ("Reason", credit.Reason),
+        } : new[]
         {
             ("Invoice date", invoice.InvoiceDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)),
             ("Terms", invoice.PaymentTerms),
@@ -244,7 +257,7 @@ public sealed class InvoicePdf
             ("PC ref", invoice.PcRef),
             ("Project", invoice.Project),
             ("Scope", invoice.Scope),
-        }.Select(r => (Label: r.Item1, Value: cv.Wrap(r.Item2.Length == 0 ? "-" : r.Item2, 178, 9.5, true))).ToList();
+        }).Select(r => (Label: r.Item1, Value: cv.Wrap(r.Item2.Length == 0 ? "-" : r.Item2, 178, 9.5, true))).ToList();
 
         var leftNeeds = 37 + name.Count * 14 + (invoice.ClientTrn.Length > 0 ? 14 : 0) + address.Count * 13 + 4;
         var rightNeeds = 19 + references.Sum(r => 17 + (r.Value.Count - 1) * 12) - 5;
@@ -280,7 +293,7 @@ public sealed class InvoicePdf
     {
         PdfLetterhead.Accent(cv, top);
         var y = top - headingGap;
-        cv.Text("Bank details for payment", Left, y, 10.5, true, PdfStyle.Teal);
+        if (bank.Count > 0) cv.Text("Bank details for payment", Left, y, 10.5, true, PdfStyle.Teal);
         y -= rowGap;
         foreach (var (label, value) in bank)
         {

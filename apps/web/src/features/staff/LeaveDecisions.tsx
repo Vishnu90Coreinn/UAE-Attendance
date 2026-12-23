@@ -11,7 +11,7 @@ import { errorText } from "./staffUi";
 
 const MIN_REASON = 3;
 
-function DecisionDialog({ request, approve, onClose, onDone }: { request: StaffLeave; approve: boolean; onClose: () => void; onDone: (message: string) => void }) {
+export function DecisionDialog({ request, approve, onClose, onDone }: { request: StaffLeave; approve: boolean; onClose: () => void; onDone: (message: string) => void }) {
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);

@@ -7,17 +7,19 @@ interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
-  /** Text of the destructive button, for example "Delete". */
+  /** Text of the confirming button, for example "Delete". */
   confirmLabel: string;
   cancelLabel?: string;
   confirmIcon?: LucideIcon;
+  /** "primary" for a yes that destroys nothing, such as approving. */
+  tone?: "danger" | "primary";
   /** True while the confirmed action runs: both buttons are disabled and the dialog cannot be dismissed. */
   pending?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-/** A question with a safe default: Cancel has focus when it opens, the red button does the work. */
+/** A question with a safe default: Cancel has focus when it opens, the other button does the work. */
 export function ConfirmDialog({
   open,
   title,
@@ -25,6 +27,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   confirmIcon: ConfirmIcon = Trash2,
+  tone = "danger",
   pending = false,
   onConfirm,
   onCancel,
@@ -47,7 +50,7 @@ export function ConfirmDialog({
         <button ref={cancelRef} type="button" onClick={onCancel} disabled={pending} className={buttonClass("secondary")}>
           {cancelLabel}
         </button>
-        <button type="button" onClick={onConfirm} disabled={pending} aria-busy={pending} className={buttonClass("danger")}>
+        <button type="button" onClick={onConfirm} disabled={pending} aria-busy={pending} className={buttonClass(tone)}>
           {pending ? (
             <>
               <Loader2 aria-hidden="true" size={16} className="animate-spin" />

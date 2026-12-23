@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cx } from "./cx";
+import { DateInput, type DateInputProps } from "./DateInput";
 
 export const controlClass = (invalid?: boolean) =>
   cx(
@@ -54,7 +55,7 @@ type WithField<T> = Omit<T, "id" | "className"> & { label: string; error?: strin
 export function Input({ label, error, hint, hideLabel, ...rest }: WithField<InputHTMLAttributes<HTMLInputElement>>) {
   return (
     <Field label={label} error={error} hint={hint} hideLabel={hideLabel}>
-      {(p) => <input {...rest} {...p} />}
+      {(p) => (rest.type === "date" ? <DateInput {...(rest as DateInputProps)} {...p} /> : <input {...rest} {...p} />)}
     </Field>
   );
 }

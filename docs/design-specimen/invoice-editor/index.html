@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New tax invoice (mockup)</title>
+<style>
+:root{--canvas:#f3f6f5;--line:#dfe6e5;--ink:#12292b;--mute:#566b6d;--brand:#115e61;--brand-soft:#e6f1f1;--bad:#b91c1c;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 20px 40px}
+.crumb{color:var(--mute);font-size:13px}
+h1{margin:6px 0 16px;font-size:26px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:18px;align-items:start}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:14px}
+.block{padding:18px 22px;border-bottom:1px solid var(--line)}
+.block:last-child{border-bottom:0}
+.label{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-bottom:4px}
+h2{margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+input,select,textarea{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #c9d4d3;border-radius:8px;padding:8px 10px;min-height:40px}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #115e6144;border-color:var(--brand)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.card{margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#f8fbfa}
+.card b{display:block}
+.card small{display:block;color:var(--mute);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #c9d4d3;background:#fff;color:var(--ink);min-height:36px;padding:6px 12px;font-weight:600}
+button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+button.link{border:0;background:none;color:var(--brand);padding:6px 4px}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;min-height:44px;width:100%}
+button.icon{min-width:36px;padding:6px;color:var(--mute)}
+button:disabled{opacity:.4;cursor:default}
+.lines .head,.row{display:grid;grid-template-columns:24px minmax(0,1fr) 90px 110px 120px 76px;gap:8px;align-items:start}
+.lines .head{font-size:12px;font-weight:600;color:var(--mute);padding:0 0 6px;border-bottom:1px solid var(--line)}
+.row{padding:8px 0;border-bottom:1px solid var(--line)}
+.row .n{padding-top:10px;color:var(--mute)}
+.row .amt{padding-top:9px;font-weight:700}
+.row .amt small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.row textarea{min-height:40px;height:40px;overflow:hidden;resize:none}
+.row .acts{display:flex;gap:4px;justify-content:flex-end}
+.m{display:none}
+.lines{container-type:inline-size}
+@container (max-width:640px){
+ .lines .head,.lines .hint{display:none}
+ .lines .row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto}
+ .lines .row .n{display:none}
+ .lines .row .desc{grid-column:1/-1}
+ .lines .row .m{display:block;font-size:12px;color:var(--mute)}
+ .lines .row .amt,.lines .row .acts{padding-top:19px}
+}
+@container (max-width:420px){
+ .lines .row{grid-template-columns:1fr 1fr}
+ .lines .row .amt,.lines .row .acts{padding-top:4px}
+}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.hint{color:var(--mute);font-size:12px;margin-left:auto}
+.rail{position:sticky;top:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}
+.total{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+dl{margin:12px 0;font-size:13px}
+dl div{display:flex;justify-content:space-between;padding:3px 0}
+dd{margin:0;font-variant-numeric:tabular-nums}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1;font-size:13px;padding:6px}
+.todo{list-style:none;margin:14px 0;padding:10px 12px;border-radius:10px;background:#fff7e6;color:var(--warn);font-size:13px}
+.todo button{border:0;background:none;color:inherit;text-decoration:underline;padding:2px 0;min-height:0;text-align:left}
+.ready{margin:14px 0;padding:10px 12px;border-radius:10px;background:var(--brand-soft);color:var(--brand);font-size:13px;font-weight:600}
+details summary{cursor:pointer;font-weight:600;color:var(--brand)}
+details textarea{margin-top:8px}
+.toast{position:fixed;z-index:3;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;display:none}
+.mock{font-size:12px;color:var(--mute);margin-top:14px}
+[hidden]{display:none!important}
+@media (max-width:900px){
+ .layout{grid-template-columns:minmax(0,1fr)}
+ .two,.four{grid-template-columns:1fr 1fr}
+ .two{grid-template-columns:1fr;gap:18px}
+ .rail{position:static}
+ .wrap{padding-bottom:90px}
+ .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:12px;align-items:center;z-index:2}
+ .bar .m{display:block;white-space:nowrap}
+}
+@media (max-width:640px){
+ .wrap{padding:14px 12px 90px}
+ .block{padding:16px 14px}
+ input,select,textarea,button{min-height:44px;font-size:16px}
+ .lines .head{display:none}
+ .row{grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+ .row .n{display:none}
+ .row .desc{grid-column:1/-1}
+ .row .m{display:block;font-size:12px;color:var(--mute)}
+ .hint{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="crumb">Finance › Tax Invoices › New</div>
+  <h1>New tax invoice</h1>
+  <div class="layout">
+    <div class="sheet">
+      <section class="block two">
+        <div>
+          <h2>Bill to</h2>
+          <label class="label" for="client">Client</label>
+          <select id="client"></select>
+          <div class="card" id="clientCard" hidden></div>
+          <div id="newClient" hidden style="margin-top:8px">
+            <label class="label" for="cname">Client name</label><input id="cname">
+            <div class="pair" style="margin-top:8px">
+              <div><label class="label" for="ctrn">TRN</label><input id="ctrn" inputmode="numeric"></div>
+              <div><label class="label" for="caddr">Address</label><input id="caddr"></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <h2>Dates</h2>
+          <div class="pair">
+            <div><label class="label" for="idate">Invoice date</label><input id="idate" value="23 Dec 2026"></div>
+            <div><label class="label" for="due">Due date</label><input id="due" readonly></div>
+          </div>
+          <div class="chips" id="terms" role="group" aria-label="Payment terms"></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Job references <span style="text-transform:none;letter-spacing:0;font-weight:400">optional</span></h2>
+        <div class="four">
+          <div><label class="label" for="project">Project</label><input id="project" list="projects"></div>
+          <div><label class="label" for="lpo">LPO</label><input id="lpo"></div>
+          <div><label class="label" for="pc">PC</label><input id="pc"></div>
+          <div><label class="label" for="scope">Scope</label><input id="scope"></div>
+        </div>
+        <datalist id="projects"><option value="Marina Tower shopfront"><option value="Al Qusais warehouse partitions"></datalist>
+      </section>
+
+      <section class="block lines">
+        <h2>Work billed</h2>
+        <div class="head" aria-hidden="true"><span>#</span><span>Description</span><span class="num">Area</span><span class="num">Rate (AED)</span><span class="num">Amount</span><span></span></div>
+        <div id="rows"></div>
+        <div class="tools">
+          <button type="button" id="add">+ Add line</button>
+          <button type="button" class="link" id="copy" hidden>Copy lines from last invoice</button>
+          <span class="hint">Enter in the rate box adds the next line</span>
+        </div>
+      </section>
+
+      <section class="block">
+        <details>
+          <summary>Notes printed on the invoice</summary>
+          <label class="label" for="notes" style="margin-top:8px">Filled from your document settings</label>
+          <textarea id="notes" rows="2">Please make payment by bank transfer and quote the invoice number.</textarea>
+        </details>
+      </section>
+    </div>
+
+    <aside class="rail" aria-label="Summary">
+      <span class="label">Total (AED)</span>
+      <div class="total" id="total">0.00</div>
+      <dl>
+        <div><dt>Sub total</dt><dd id="sub">0.00</dd></div>
+        <div><dt id="vatName">VAT 5%</dt><dd id="vat">0.00</dd></div>
+      </dl>
+      <span class="label">VAT on every line</span>
+      <div class="seg" id="vatSeg" role="group" aria-label="VAT"></div>
+      <div id="state" aria-live="polite"></div>
+      <div class="bar">
+        <strong class="m" id="barTotal"></strong>
+        <button type="button" class="primary" id="save">Save draft</button>
+      </div>
+      <button type="button" class="link" style="width:100%">Cancel</button>
+    </aside>
+  </div>
+  <p class="mock">Mockup with sample data. Nothing is saved.</p>
+</div>
+<div class="toast" id="toast" role="status">Draft saved (mockup)</div>
+<script>
+const $=id=>document.getElementById(id);
+const clients=[
+ {name:"Sample Contracting L.L.C",trn:"100000000000003",addr:"Deira, Dubai",days:30,project:"Marina Tower shopfront",last:[["Supply and install 12 mm tempered glass",42.5,385],["Aluminium framing, powder coated",38,120]]},
+ {name:"Example Developments",trn:"100000000000004",addr:"Al Qusais, Dubai",days:60,project:"Al Qusais warehouse partitions",last:[["Office partitions, 10 mm glass",96,240]]}
+];
+const terms=[["On receipt",0],["15 days",15],["30 days",30],["60 days",60],["Custom",null]];
+const vats=[["Standard 5%",.05],["Zero rated",0],["Reverse charge",0]];
+let days=0,vat=0,lines=[["",1,0]];
+const fmt=n=>n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=d=>d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+
+$("client").innerHTML='<option value="">Choose a client…</option>'+clients.map((c,i)=>`<option value="${i}">${c.name}</option>`).join("")+'<option value="new">+ New client</option>';
+
+function chips(box,items,on,pick){
+ box.innerHTML="";
+ items.forEach((it,i)=>{const b=document.createElement("button");b.type="button";b.textContent=it[0];b.setAttribute("aria-pressed",on(it,i));b.onclick=()=>pick(it,i);box.append(b)});
+}
+function drawTerms(){
+ chips($("terms"),terms,t=>t[1]===days,t=>{days=t[1];drawTerms();if(days===null)$("due").focus()});
+ $("due").readOnly=days!==null;
+ if(days!==null){const d=new Date("2026-12-23T00:00:00Z");d.setUTCDate(d.getUTCDate()+days);$("due").value=day(d)}
+}
+function drawVat(){chips($("vatSeg"),vats,(t,i)=>i===vat,(t,i)=>{vat=i;drawVat();totals()})}
+
+function drawRows(focus){
+ $("rows").innerHTML="";
+ lines.forEach((l,i)=>{
+  const r=document.createElement("div");r.className="row";
+  r.innerHTML=`<span class="n">${i+1}</span>
+  <label class="desc"><span class="m">Description</span><textarea aria-label="Description, line ${i+1}" placeholder="e.g. Supply and install 12 mm tempered glass"></textarea></label>
+  <label><span class="m">Area</span><input class="num" inputmode="decimal" aria-label="Area, line ${i+1}"></label>
+  <label><span class="m">Rate (AED)</span><input class="num" inputmode="decimal" aria-label="Rate, line ${i+1}"></label>
+  <div class="amt num"></div>
+  <div class="acts"><button type="button" class="icon" title="Duplicate line" aria-label="Duplicate line ${i+1}">⧉</button><button type="button" class="icon" title="Remove line" aria-label="Remove line ${i+1}" ${lines.length===1?"disabled":""}>✕</button></div>`;
+  const [desc,qty,rate]=r.querySelectorAll("textarea,input");
+  desc.value=l[0];qty.value=l[1];rate.value=l[2]||"";
+  const grow=()=>{desc.style.height="40px";desc.style.height=Math.max(40,desc.scrollHeight+2)+"px"};
+  desc.oninput=()=>{l[0]=desc.value;grow();totals()};
+  qty.oninput=()=>{l[1]=qty.value;totals()};
+  rate.oninput=()=>{l[2]=rate.value;totals()};
+  rate.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();lines.splice(i+1,0,["",1,0]);drawRows(i+1)}};
+  const [dup,del]=r.querySelectorAll(".acts button");
+  dup.onclick=()=>{lines.splice(i+1,0,[...l]);drawRows(i+1)};
+  del.onclick=()=>{lines.splice(i,1);drawRows()};
+  $("rows").append(r);grow();
+  if(focus===i)desc.focus();
+ });
+ totals();
+}
+function totals(){
+ let sub=0,tax=0;
+ [...$("rows").children].forEach((r,i)=>{
+  const a=(Number(lines[i][1])||0)*(Number(lines[i][2])||0),v=Math.round(a*vats[vat][1]*100)/100;
+  sub+=a;tax+=v;
+  r.querySelector(".amt").innerHTML=`${fmt(a+v)}<small>${v?"incl. VAT "+fmt(v):vat&&a?"no VAT added":""}</small>`;
+ });
+ $("sub").textContent=fmt(sub);$("vat").textContent=fmt(tax);$("total").textContent=fmt(sub+tax);$("barTotal").textContent="AED "+fmt(sub+tax);
+ $("vatName").textContent=vat===0?"VAT 5%":vats[vat][0];
+ check();
+}
+function missing(){
+ const c=$("client").value,out=[];
+ if(c===""||(c==="new"&&!$("cname").value.trim()))out.push(["Choose the client",c==="new"?"cname":"client"]);
+ const d=lines.findIndex(l=>!l[0].trim());if(d>=0)out.push([`Describe line ${d+1}`,null,d,0]);
+ const r=lines.findIndex(l=>!(Number(l[2])>0));if(r>=0)out.push([`Enter a rate on line ${r+1}`,null,r,2]);
+ return out;
+}
+function check(){
+ const list=missing(),box=$("state");
+ if(!list.length){box.innerHTML='<p class="ready">✓ Ready to save</p>';return}
+ box.innerHTML='<ul class="todo" aria-label="Still needed"></ul>';
+ list.forEach(m=>{const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=m[0];
+  b.onclick=()=>(m[1]?$(m[1]):$("rows").children[m[2]].querySelectorAll("textarea,input")[m[3]]).focus();
+  li.append(b);box.firstChild.append(li)});
+}
+$("client").onchange=e=>{
+ const c=clients[e.target.value];
+ $("newClient").hidden=e.target.value!=="new";
+ $("clientCard").hidden=!c;$("copy").hidden=!c;
+ if(c){$("clientCard").innerHTML=`<b>${c.name}</b><small>TRN ${c.trn}</small><small>${c.addr}</small>`;days=c.days;$("project").value=c.project;drawTerms()}
+ check();
+};
+$("cname").oninput=check;
+$("add").onclick=()=>{lines.push(["",1,0]);drawRows(lines.length-1)};
+$("copy").onclick=()=>{lines=clients[$("client").value].last.map(l=>[...l]);drawRows()};
+$("save").onclick=()=>{const m=missing();if(m.length){$("state").querySelector("button").click();return}$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2500)};
+drawTerms();drawVat();drawRows();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, CircleAlert, CircleCheck, Clock3, Plus, RefreshCw } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { ClipboardCheck, ChevronDown, CircleAlert, CircleCheck, Clock3, Plus, RefreshCw } from "lucide-react";
+import { LabelList, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getFinReport, type FinDashboard } from "../../api/finance";
 import type { Load, TrendDay } from "./useDashboardData";
 import { Arrive } from "../../ui";
@@ -148,6 +148,9 @@ function Key({ color, label }: { color: string; label: string }) {
   );
 }
 
+const BAR_LABEL = { fontSize: 11, fill: "var(--color-ink-600)" };
+const barLabel = (v: unknown) => (Number(v) > 0 ? compact.format(Number(v)) : "");
+
 const MONEY_IN = "var(--color-brand-600)";
 const MONEY_OUT = "var(--color-ink-300)";
 
@@ -170,7 +173,7 @@ export function MoneyChart({ state, onPick }: { state: Load<FinDashboard | null>
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
               <BarChart accessibilityLayer={false}
                 data={months}
-                margin={{ top: 4, right: 0, bottom: 0, left: -12 }}
+                margin={{ top: 18, right: 0, bottom: 0, left: -12 }}
                 barGap={4}
                 className={onPick ? "cursor-pointer" : undefined}
                 onClick={(e) => {
@@ -182,8 +185,14 @@ export function MoneyChart({ state, onPick }: { state: Load<FinDashboard | null>
                 <XAxis dataKey="label" {...AXIS} />
                 <YAxis {...AXIS} tickFormatter={(v: number) => compact.format(v)} />
                 <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} cursor={{ fill: "var(--color-ink-100)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />
-                <Bar dataKey="income" name="Money in" fill={MONEY_IN} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
-                <Bar dataKey="expense" name="Money out" fill={MONEY_OUT} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+                <Bar dataKey="income" name="Money in" fill={MONEY_IN} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+                  {/* One large month flattens the others, so each bar says its own figure. */}
+                  <LabelList dataKey="income" position="top" formatter={barLabel} style={BAR_LABEL} />
+                </Bar>
+                <Bar dataKey="expense" name="Money out" fill={MONEY_OUT} radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+                  {/* One large month flattens the others, so each bar says its own figure. */}
+                  <LabelList dataKey="expense" position="top" formatter={barLabel} style={BAR_LABEL} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -332,7 +341,7 @@ const HATCH = `repeating-linear-gradient(135deg, ${STATUS.open}55 0 3px, transpa
  * The last seven days, one bar per day for people present, on a scale from 0 to the head-count. The count and anything
  * out of the ordinary (absent, on leave) are written under each bar, so nothing depends on reading colours or hovering.
  */
-export function AttendanceChart({ state, todayText }: { state: Load<TrendDay[]>; todayText: string }) {
+export function AttendanceChart({ state, todayText, canMark }: { state: Load<TrendDay[]>; todayText: string; canMark?: boolean }) {
   const days = state.status === "ready" ? state.value.slice(-7) : [];
   const max = Math.max(...days.map((d) => d.total), 1);
   const empty = days.every((d) => d.present + d.absent + d.onLeave === 0);
@@ -340,7 +349,17 @@ export function AttendanceChart({ state, todayText }: { state: Load<TrendDay[]>;
     <Panel title="Site attendance, last 7 days" to="/attendance" note={state.status === "ready" ? `Today: ${todayText.toLowerCase()}` : undefined}>
       {state.status === "loading" && <Skeleton height={200} />}
       {state.status === "error" && <Failed />}
-      {state.status === "ready" && empty && <p className="text-sm text-ink-600">No attendance recorded in the last 7 days.</p>}
+      {state.status === "ready" && empty && (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-ink-600">No attendance recorded in the last 7 days.</p>
+          {canMark && (
+            <Link to="/attendance" className={`inline-flex min-h-11 items-center gap-1.5 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 ${focusClass}`}>
+              <ClipboardCheck aria-hidden="true" size={16} />
+              Mark today
+            </Link>
+          )}
+        </div>
+      )}
       {state.status === "ready" && !empty && (
         <>
           <p className="mb-3 text-right text-xs text-ink-600">Head-count {max}</p>
@@ -393,62 +412,6 @@ export function AttendanceChart({ state, todayText }: { state: Load<TrendDay[]>;
             </div>
           </div>
         </>
-      )}
-    </Panel>
-  );
-}
-
-/* ------------------------------------------------------------------ to do */
-
-export interface Todo {
-  key: string;
-  /** "bad" is late, "warn" is due, "info" is coming up. */
-  tone: "bad" | "warn" | "info";
-  title: string;
-  detail?: string;
-  to: string;
-}
-
-const TODO_LIMIT = 4;
-
-/** What needs doing, worst first, kept small beside the charts. */
-export function TodoList({ items, loading, failed }: { items: Todo[]; loading: boolean; failed: boolean }) {
-  const [all, setAll] = useState(false);
-  const order = { bad: 0, warn: 1, info: 2 };
-  const sorted = [...items].sort((a, b) => order[a.tone] - order[b.tone]);
-  const shown = all ? sorted : sorted.slice(0, TODO_LIMIT);
-  return (
-    <Panel title="To do" note={!loading && sorted.length ? String(sorted.length) : undefined}>
-      {loading && <Skeleton height={200} />}
-      {!loading && failed && <p className="pb-2 text-sm text-red-800">Some items could not be loaded.</p>}
-      {!loading && !failed && sorted.length === 0 && (
-        <p className="flex items-center gap-2 text-sm font-medium text-ink-800">
-          <CircleCheck aria-hidden="true" size={18} className="text-green-700" />
-          All clear. Nothing needs you today.
-        </p>
-      )}
-      {!loading && sorted.length > 0 && (
-        <ul className="-mx-2 divide-y divide-ink-200">
-          {shown.map(({ key, tone, title, detail, to }) => {
-            const Icon = tone === "bad" ? CircleAlert : Clock3;
-            return (
-              <li key={key}>
-                <Link to={to} className={`flex min-h-12 items-start gap-2.5 rounded px-2 py-2 hover:bg-brand-50 ${focusClass}`}>
-                  <Icon aria-hidden="true" size={17} className={`mt-0.5 shrink-0 ${tone === "bad" ? "text-red-700" : tone === "warn" ? "text-amber-700" : "text-ink-500"}`} />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-ink-900">{title}</span>
-                    {detail && <span className={`block text-sm ${tone === "bad" ? "text-red-800" : "text-ink-600"}`}>{detail}</span>}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!loading && sorted.length > TODO_LIMIT && (
-        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className={`mt-1 min-h-11 rounded text-sm font-semibold text-brand-700 hover:bg-brand-50 ${focusClass}`}>
-          {all ? "Show fewer" : `Show ${sorted.length - TODO_LIMIT} more`}
-        </button>
       )}
     </Panel>
   );

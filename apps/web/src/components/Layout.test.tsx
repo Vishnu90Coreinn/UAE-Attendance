@@ -117,7 +117,7 @@ describe("Layout", () => {
   it("shows the module tabs and Settings in order to an Administrator", async () => {
     await renderLayout("Administrator");
 
-    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Audit Log", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Audit Log", "Settings"]);
   });
 
   it("opens only the area you are in, and lets you open another by hand", async () => {
@@ -167,6 +167,7 @@ describe("Layout", () => {
         .map((link) => link.textContent),
     ).toEqual([
       "Dashboard",
+      "Today",
       "Worker Directory",
       "Daily Attendance",
       "Staff Attendance",
@@ -245,7 +246,7 @@ describe("Layout", () => {
   it("shows a Manager the same tabs as an Administrator", async () => {
     await renderLayout("Manager", "mgr.sam");
 
-    expect(tabLabels()).toEqual(["Dashboard", ...MODULES, "User Manager", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Settings"]);
   });
 
   it("shows a Supervisor only the site tabs and HR Letters", async () => {

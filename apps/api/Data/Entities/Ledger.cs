@@ -56,6 +56,9 @@ public static class JournalSources
     public const string PartnerOpening = "PartnerOpen";
     public const string Manual = "Manual";
 
+    /// <summary>A tax credit note (SourceId is the credit note).</summary>
+    public const string CreditNote = "CreditNote";
+
     /// <summary>A cheque issued or received: it moves money between the bank and "cheques payable" or "cheques receivable" until it clears.</summary>
     public const string Cheque = "Cheque";
 

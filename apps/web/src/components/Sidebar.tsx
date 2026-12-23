@@ -126,7 +126,7 @@ export function Sidebar({ items, collapsed, badges, expandAll = false }: Sidebar
                 type="button"
                 onClick={() => toggleGroup(group.label)}
                 aria-expanded={!hidden}
-                className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-brand-300/70 hover:text-brand-100"
+                className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-brand-300/90 hover:text-brand-100"
               >
                 {group.label}
                 <ChevronDown aria-hidden="true" size={13} className={cx("transition-transform", hidden && "-rotate-90")} />
@@ -134,7 +134,7 @@ export function Sidebar({ items, collapsed, badges, expandAll = false }: Sidebar
             ) : (
               <p
                 className={cx(
-                  "mb-1.5 px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-brand-300/70",
+                  "mb-1.5 px-3 text-[0.6875rem] font-semibold uppercase tracking-wider text-brand-300/90",
                   collapsed && "sr-only",
                 )}
               >
@@ -145,7 +145,7 @@ export function Sidebar({ items, collapsed, badges, expandAll = false }: Sidebar
               {group.sections.map((section, index) => (
                 <div key={section.label ?? index} className={cx(index > 0 && (collapsed ? "mt-2 border-t border-white/10 pt-2" : "mt-2"))}>
                   {section.label && (
-                    <p className={cx("mb-0.5 px-3 pt-1 text-[0.625rem] font-medium uppercase tracking-widest text-brand-300/45", collapsed && "sr-only")}>
+                    <p className={cx("mb-0.5 px-3 pt-1 text-[0.6875rem] font-medium uppercase tracking-widest text-brand-300/85", collapsed && "sr-only")}>
                       {section.label}
                     </p>
                   )}

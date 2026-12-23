@@ -375,6 +375,27 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
                 }
             }
 
+            // Credit notes take a sale back: less owed by the customer, less sales, less VAT due. Cancelling one reverses it, dated the day it was cancelled.
+            foreach (var note in await db.CreditNotes.AsNoTracking().Include(c => c.Invoice).OrderBy(c => c.Id).ToListAsync(ct))
+            {
+                var original = Find(JournalSources.CreditNote, note.Id, "Post");
+                if (original is null)
+                {
+                    var lines = new List<(int, decimal, decimal, string?)> { (system[SalesCode].Id, note.SubTotal, 0m, null) };
+                    if (note.VatTotal > 0m) lines.Add((system[OutputVatCode].Id, note.VatTotal, 0m, "VAT"));
+                    lines.Add((system[ReceivablesCode].Id, 0m, note.Total, null));
+                    await PostAsync(new Posting(JournalSources.CreditNote, note.Id, 0, note.NoteDate, $"{note.Number} {note.Invoice.ClientName} (against {note.Invoice.Number})", lines));
+                }
+
+                original ??= Find(JournalSources.CreditNote, note.Id, "Post");
+                if (original is not null && note.Status == InvoiceStatuses.Cancelled && Find(JournalSources.CreditNote, note.Id, "Reversal") is null)
+                {
+                    await ReverseAsync(original, transaction, ct, DateOnly.FromDateTime((note.CancelledUtc ?? DateTime.UtcNow).AddHours(4)));
+                    journals.Add(await db.Journals.Include(j => j.Lines).OrderByDescending(j => j.Id).FirstAsync(j => j.ReversesJournalId == original.Id, ct));
+                    reversed++;
+                }
+            }
+
             // Supplier bills: entering one books the cost, any VAT, and what we owe. Voiding reverses it, dated the day it was voided.
             foreach (var bill in await db.FinBills.AsNoTracking().Include(b => b.Lines).OrderBy(b => b.Id).ToListAsync(ct))
             {
@@ -596,7 +617,8 @@ public sealed partial class FinanceLedgerService(AppDbContext db, FinanceAccount
         totals.TryGetValue(receivableId, out var rt);
         var ledgerOwed = rt is null ? 0m : rt.Debit - rt.Credit;
         var invoices = await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued).Select(i => new { i.Total, Paid = i.Payments.Sum(p => p.Amount) }).ToListAsync(ct);
-        var owed = invoices.Sum(i => i.Total - i.Paid);
+        var creditedTotal = await db.CreditNotes.AsNoTracking().Where(c => c.Status == InvoiceStatuses.Issued && c.Invoice.Status == InvoiceStatuses.Issued).SumAsync(c => (decimal?)c.Total, ct) ?? 0m;
+        var owed = invoices.Sum(i => i.Total - i.Paid) - creditedTotal;
         checks.Add(new("Receivables", "Unpaid tax invoices", ledgerOwed, owed, receivableId != 0 && ledgerOwed == owed));
 
         var payableId = controls.GetValueOrDefault(PayablesCode);
