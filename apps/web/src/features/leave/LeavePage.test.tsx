@@ -150,7 +150,7 @@ it("rejects reversed dates locally and keeps overlap errors and inputs in the di
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
     "overlapping leave",
   );
-  expect(screen.getByLabelText("Start date")).toHaveValue("2026-11-01");
+  expect(screen.getByLabelText("Start date")).toHaveValue("1 Nov 2026");
 });
 it("shows server field errors and does not dismiss while a request is pending", async () => {
   let reject!: (e: unknown) => void;

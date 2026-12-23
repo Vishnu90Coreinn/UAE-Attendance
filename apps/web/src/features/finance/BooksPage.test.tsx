@@ -36,9 +36,13 @@ beforeEach(() => {
 });
 
 
-/** Opens a Books view from the grouped menu. */
+const GROUP_OF: Record<string, string> = { Journals: "Records", "Chart of accounts": "Setup" };
+
+/** Opens a view's group tab and returns the view's own tab. */
 async function view(name: string) {
-  return within(await screen.findByRole("navigation", { name: "Books views" })).getByRole("button", { name });
+  const nav = await screen.findByRole("navigation", { name: "Books views" });
+  fireEvent.click(within(nav).getByRole("button", { name: GROUP_OF[name] }));
+  return within(nav).getByRole("button", { name });
 }
 
 it("withholds trial balance downloads while a newly selected date is loading", async () => {
@@ -159,20 +163,23 @@ it("offers the Partner no way to post, reverse, edit or remap", async () => {
   expect(screen.queryByRole("button", { name: "Add account" })).not.toBeInTheDocument();
 });
 
-it("lists all eleven views in one grouped menu, and in one View list on smaller screens", async () => {
+it("reaches all eleven views through four group tabs, with the open group's views under them", async () => {
   const user = userEvent.setup();
   vi.mocked(financeApi.getReceivables).mockResolvedValue({ asOf: "2026-11-25", rows: [], buckets: [], totalOwed: 0, unrecordedPayments: 0 });
   render(<BooksPage />);
 
   const nav = await screen.findByRole("navigation", { name: "Books views" });
-  expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
-    "Trial balance", "Profit & loss", "Balance sheet", "Receivables", "Payables", "Ledger", "Journals", "Monthly journals", "Chart of accounts", "Where records post", "Year end",
-  ]);
+  const views = () => within(within(nav).getByRole("list", { name: / views$/ })).getAllByRole("button").map((b) => b.textContent);
+  expect(within(nav).getByRole("button", { name: "Statements" })).toHaveAttribute("aria-current", "true");
+  expect(views()).toEqual(["Trial balance", "Profit & loss", "Balance sheet"]);
   expect(within(nav).getByRole("button", { name: "Trial balance" })).toHaveAttribute("aria-current", "page");
-  await user.click(within(nav).getByRole("button", { name: "Receivables" }));
-  expect(within(nav).getByRole("button", { name: "Receivables" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("combobox", { name: "View" })).toHaveValue("receivables");
 
-  await user.selectOptions(screen.getByRole("combobox", { name: "View" }), "year");
-  expect(within(nav).getByRole("button", { name: "Year end" })).toHaveAttribute("aria-current", "page");
+  await user.click(within(nav).getByRole("button", { name: "Owed" }));
+  expect(views()).toEqual(["Receivables", "Payables"]);
+  expect(within(nav).getByRole("button", { name: "Receivables" })).toHaveAttribute("aria-current", "page");
+
+  await user.click(within(nav).getByRole("button", { name: "Records" }));
+  expect(views()).toEqual(["Ledger", "Journals", "Monthly journals"]);
+  await user.click(within(nav).getByRole("button", { name: "Setup" }));
+  expect(views()).toEqual(["Chart of accounts", "Where records post", "Year end"]);
 });

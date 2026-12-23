@@ -2,7 +2,7 @@ import { apiDelete, apiGet, apiGetAnyFile, apiGetBlob, apiGetFile, apiPost, apiP
 
 export type InvoiceStatus = "Draft" | "Issued" | "Cancelled";
 /** What the list shows: the stored status refined by payments. Overdue is a separate flag. */
-export type InvoiceDisplayStatus = "Draft" | "Issued" | "PartPaid" | "Paid" | "Cancelled";
+export type InvoiceDisplayStatus = "Draft" | "Issued" | "PartPaid" | "Paid" | "Credited" | "Cancelled";
 export type InvoiceStatusFilter = InvoiceDisplayStatus | "Overdue";
 /** One VAT type for the whole invoice. */
 export type InvoiceVatTreatment = "Standard" | "ZeroRated" | "Exempt";
@@ -96,6 +96,31 @@ export interface Invoice extends Omit<InvoiceInput, "lines"> {
   issuedBy: string | null;
   cancelledUtc: string | null;
   cancelReason: string | null;
+  /** The total of the credit notes that still stand. */
+  credited?: number;
+  creditNotes?: CreditNote[];
+}
+
+/** A tax credit note against an issued invoice. */
+export interface CreditNote {
+  id: number;
+  number: string;
+  status: "Issued" | "Cancelled";
+  noteDate: string;
+  reason: string;
+  lines: InvoiceLine[];
+  subTotal: number;
+  vatTotal: number;
+  total: number;
+  createdBy: string;
+  cancelledUtc: string | null;
+  cancelReason: string | null;
+}
+
+export interface CreditNoteInput {
+  noteDate: string;
+  reason: string;
+  lines: InvoiceLineInput[];
 }
 
 export interface InvoiceSummary {
@@ -193,6 +218,15 @@ export async function removePayment(id: number, paymentId: number): Promise<Invo
   // The server answers with the updated invoice, which the typed helper for DELETE does not return.
   await apiDelete(`/api/invoices/${id}/payments/${paymentId}`);
   return getInvoice(id);
+}
+export function addCreditNote(id: number, input: CreditNoteInput): Promise<Invoice> {
+  return apiPost<Invoice>(`/api/invoices/${id}/credit-notes`, input);
+}
+export function cancelCreditNote(id: number, creditNoteId: number, reason: string): Promise<Invoice> {
+  return apiPost<Invoice>(`/api/invoices/${id}/credit-notes/${creditNoteId}/cancel`, { reason });
+}
+export function getCreditNotePdf(id: number, creditNoteId: number): Promise<Blob> {
+  return apiGetBlob(`/api/invoices/${id}/credit-notes/${creditNoteId}/pdf`);
 }
 export function getInvoicePdf(id: number): Promise<Blob> {
   return apiGetBlob(`/api/invoices/${id}/pdf`);

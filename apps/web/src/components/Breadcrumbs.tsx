@@ -22,7 +22,7 @@ export function Breadcrumbs({ items }: { items: NavItem[] }) {
   const insideScreen = inner !== null || pathname !== current.path;
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 hidden text-xs text-ink-500 md:block">
+    <nav aria-label="Breadcrumb" className="mb-2 hidden text-xs text-ink-500 md:block">
       <ol className="flex flex-wrap items-center gap-1.5">
         {dashboard?.path && (
           <li className="flex items-center gap-1.5">

@@ -127,7 +127,7 @@ function Unclassified({ sales, purchases }: { sales: FinVatUnrecorded; purchases
               <h3 className="text-xs font-semibold uppercase tracking-wide">{g.title}</h3>
               <ul className="mt-1 divide-y divide-amber-200/70">
                 {(g.data.lines ?? []).map((l) => {
-                  const to = l.source === "Bill" ? `/finance/bills?q=${encodeURIComponent(l.number)}` : l.source === "Invoice" ? null : `${g.to}?period=all&q=${encodeURIComponent(l.number)}`;
+                  const to = l.source === "Bill" ? `/finance/bills?q=${encodeURIComponent(l.number)}` : l.source === "Invoice" || l.source === "Credit note" ? null : `${g.to}?period=all&q=${encodeURIComponent(l.number)}`;
                   return (
                     <li key={`${l.source}-${l.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
                       <span className="min-w-0">

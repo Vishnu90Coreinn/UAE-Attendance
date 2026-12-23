@@ -290,7 +290,19 @@ describe("App", () => {
       await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), / }, { timeout: 10000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
-    expect(await screen.findByText(/Attendance for Mon 19 Oct to approve/)).toBeInTheDocument();
+  }, 20000);
+
+  it("lists what is waiting on the Today page", async () => {
+    signInWithStoredToken("Manager");
+    vi.mocked(attendanceApi.getAttendanceSummary).mockResolvedValue({
+      submittedTotal: 3,
+      submitted: [{ date: "2026-10-19", count: 3 }],
+      rejectedTotal: 0,
+      rejected: [],
+    });
+    renderAt("/today");
+
+    expect(await screen.findByRole("listitem", { name: "Attendance for Mon 19 Oct to approve" }, { timeout: 10000 })).toBeInTheDocument();
   }, 20000);
 
   it("opens the Worker Directory at the root for a Supervisor, who has no dashboard", async () => {

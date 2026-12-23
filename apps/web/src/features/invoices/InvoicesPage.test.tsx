@@ -1,5 +1,5 @@
 import { createMemoryRouter, Link, RouterProvider } from "react-router-dom";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
@@ -341,14 +341,13 @@ describe("new invoice form", () => {
     const rate = screen.getByLabelText("Rate, line 1");
     await user.clear(rate);
     await user.type(rate, "100");
-    const vat = screen.getByLabelText("VAT");
-    expect(vat).toHaveValue("Standard");
-    expect(screen.getByLabelText("Totals preview")).toHaveTextContent("105.00");
+    expect(screen.getByRole("radio", { name: "Standard rated (5%)" })).toBeChecked();
+    expect(screen.getByLabelText("Totals preview")).toHaveTextContent("5.00");
 
-    await user.selectOptions(vat, "Exempt");
-    expect(screen.getByRole("columnheader", { name: "VAT" })).toBeInTheDocument();
-    await user.selectOptions(vat, "ZeroRated");
-    expect(screen.getByRole("columnheader", { name: "VAT 0%" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Exempt (no VAT)" }));
+    expect(screen.queryByText(/incl\. VAT/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Zero rated (0%)" }));
+    expect(screen.getByLabelText("Totals preview")).toHaveTextContent("VAT total (0%)");
     expect(screen.getByLabelText("Totals preview")).not.toHaveTextContent("105.00");
 
     await user.click(screen.getByRole("button", { name: "Save draft" }));
@@ -391,9 +390,104 @@ describe("new invoice form", () => {
     await user.click(await screen.findByRole("button", { name: "New invoice" }));
     await user.type(await screen.findByLabelText("Client name"), "Acme");
     await user.type(screen.getByLabelText("Description, line 1"), "Works");
+    await user.type(screen.getByLabelText("Rate, line 1"), "10");
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText("The due date cannot be before the invoice date.")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Please fix the highlighted fields.");
+  });
+});
+
+describe("new invoice form, quicker filling", () => {
+  const client = { id: 7, name: "Sample Contracting", trn: "100000000000003", address: "Deira" };
+  async function open() {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "New invoice" }));
+    return user;
+  }
+
+  it("asks for a client when there is a list to choose from, and takes their usual terms and project", async () => {
+    vi.mocked(invoicesApi.listInvoiceClients).mockResolvedValue([client as invoicesApi.InvoiceClient]);
+    vi.mocked(invoicesApi.listInvoices).mockResolvedValue([{ ...summary, invoiceDate: "2026-01-01", dueDate: "2026-01-31", project: "Marina Tower" }]);
+    const user = await open();
+    const picker = await screen.findByRole("combobox", { name: "Client" });
+    await waitFor(() => expect(picker).toHaveValue(""));
+    expect(screen.queryByLabelText("Client name")).not.toBeInTheDocument();
+
+    await user.selectOptions(picker, "7");
+    expect(await screen.findByText(/TRN 100000000000003/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Project")).toHaveValue("Marina Tower"));
+    expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+    expect(invoicesApi.listInvoices).toHaveBeenCalledWith({ clientId: 7 });
+  });
+
+  it("sets the due date from the terms button, and keeps a date typed by hand", async () => {
+    vi.mocked(invoicesApi.createInvoice).mockResolvedValue(invoice({ number: null, status: "Draft", displayStatus: "Draft" }));
+    const user = await open();
+    await user.type(await screen.findByLabelText("Client name"), "Acme");
+    await user.type(screen.getByLabelText("Description, line 1"), "Works");
+    await user.type(screen.getByLabelText("Rate, line 1"), "100");
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "2026-03-01" } });
+    await user.click(screen.getByRole("button", { name: "60 days" }));
+    expect(screen.getByLabelText("Due date")).toHaveValue("30 Apr 2026");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => expect(invoicesApi.createInvoice).toHaveBeenCalled());
+    expect(vi.mocked(invoicesApi.createInvoice).mock.calls[0][0]).toMatchObject({ paymentTerms: "60 days", dueDate: "2026-04-30" });
+  });
+
+  it("adds a line on Enter in the rate box, duplicates one, and lists what is still missing", async () => {
+    const user = await open();
+    await user.type(await screen.findByLabelText("Description, line 1"), "Glass");
+    await user.type(screen.getByLabelText("Rate, line 1"), "50{Enter}");
+    expect(screen.getByLabelText("Description, line 2")).toHaveFocus();
+    expect(screen.getByRole("list", { name: "Still needed" })).toHaveTextContent("Describe line 2");
+    await user.click(screen.getByRole("button", { name: "Duplicate line 1" }));
+    expect(screen.getByLabelText("Description, line 2")).toHaveValue("Glass");
+    expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+  });
+});
+
+describe("new invoice form, checks", () => {
+  async function open() {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "New invoice" }));
+    await screen.findByLabelText("Client name");
+    return user;
+  }
+
+  it("shows a typed mistake on leaving the box, never says ready, and clears once fixed", async () => {
+    const user = await open();
+    await user.type(screen.getByLabelText("Client name"), "Acme");
+    await user.type(screen.getByLabelText("Description, line 1"), "Works");
+    await user.type(screen.getByLabelText("Rate, line 1"), "abc");
+    await user.tab();
+    expect(screen.getByText("Enter a number of 0 or more, up to 2 decimals.")).toBeInTheDocument();
+    expect(screen.queryByText("Ready to save")).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Rate, line 1"));
+    await user.type(screen.getByLabelText("Rate, line 1"), "1,200");
+    expect(screen.queryByText("Enter a number of 0 or more, up to 2 decimals.")).not.toBeInTheDocument();
+    expect(screen.getByText("Ready to save")).toBeInTheDocument();
+    expect(screen.getByLabelText("Totals preview")).toHaveTextContent("1,260.00");
+  });
+
+  it("goes to the first box that needs filling when Save is pressed", async () => {
+    const user = await open();
+    await user.type(screen.getByLabelText("Client name"), "Acme");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(screen.getByLabelText("Description, line 1")).toHaveFocus();
+    expect(screen.getByText("Enter the rate.")).toBeInTheDocument();
+    expect(invoicesApi.createInvoice).not.toHaveBeenCalled();
+  });
+
+  it("refuses a due date before the invoice date", async () => {
+    const user = await open();
+    fireEvent.change(screen.getByLabelText("Invoice date"), { target: { value: "2026-03-10" } });
+    fireEvent.change(screen.getByLabelText("Due date"), { target: { value: "2026-03-01" } });
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(screen.getByText("The due date cannot be before the invoice date.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Still needed" })).toHaveTextContent("Check the due date");
   });
 });
 

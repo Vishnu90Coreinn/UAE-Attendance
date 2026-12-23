@@ -23,7 +23,7 @@ public sealed class FinanceAttentionService(AppDbContext db, TimeProvider time)
             .Select(c => new { c.DueDate, c.Amount, c.Direction }).ToListAsync(ct);
 
         var invoices = (await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued)
-            .Select(i => new { i.DueDate, i.Total, Paid = i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m }).ToListAsync(ct))
+            .Select(i => new { i.DueDate, i.Total, Paid = (i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m) + (i.CreditNotes.Where(c => c.Status == InvoiceStatuses.Issued).Sum(c => (decimal?)c.Total) ?? 0m) }).ToListAsync(ct))
             .Select(i => new { i.DueDate, Owed = i.Total - i.Paid }).Where(i => i.Owed > 0m).ToList();
 
         FinAttentionItem Item<T>(IEnumerable<T> rows, Func<T, decimal> amount) { var list = rows.ToList(); return new(list.Count, list.Sum(amount)); }

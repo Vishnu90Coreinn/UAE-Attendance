@@ -6,7 +6,7 @@ interface Props {
   invoice: Pick<
     Invoice,
     | "number" | "status" | "displayStatus" | "clientName" | "clientTrn" | "clientAddress" | "invoiceDate" | "dueDate" | "paymentTerms"
-    | "lpoRef" | "pcRef" | "project" | "scope" | "notes" | "subTotal" | "vatTotal" | "total" | "balanceDue" | "amountPaid" | "totalInWords" | "vatTreatment"
+    | "lpoRef" | "pcRef" | "project" | "scope" | "notes" | "subTotal" | "vatTotal" | "total" | "balanceDue" | "amountPaid" | "totalInWords" | "vatTreatment" | "credited"
   > & { lines: Pick<InvoiceLine, "lineNo" | "description" | "quantity" | "rate" | "taxable" | "vat" | "amount">[]; company: InvoiceCompany };
 }
 
@@ -47,7 +47,7 @@ export function InvoiceDocument({ invoice }: Props) {
           <h3 className="text-2xl font-black uppercase tracking-tight text-ink-900">{vatType.title}</h3>
           <p className="font-bold text-ink-900">{invoice.number ?? "Draft (no number yet)"}</p>
           <p className="mt-1 text-xs font-semibold uppercase text-amber-800">
-            {invoice.status === "Cancelled" ? "Cancelled" : invoice.displayStatus === "Paid" ? "Paid" : invoice.displayStatus === "PartPaid" ? "Part-paid" : invoice.status === "Draft" ? "Draft" : ""}
+            {invoice.status === "Cancelled" ? "Cancelled" : invoice.displayStatus === "Paid" ? "Paid" : invoice.displayStatus === "PartPaid" ? "Part-paid" : invoice.displayStatus === "Credited" ? "Credited" : invoice.status === "Draft" ? "Draft" : ""}
           </p>
         </div>
       </header>
@@ -131,6 +131,12 @@ export function InvoiceDocument({ invoice }: Props) {
                 <dt className="font-semibold text-ink-600">Paid</dt>
                 <dd className="font-bold tabular-nums">{formatMoney(invoice.amountPaid)}</dd>
               </div>
+              {!!invoice.credited && (
+                <div className="flex justify-between px-1">
+                  <dt className="font-semibold text-ink-600">Credit notes</dt>
+                  <dd className="font-bold tabular-nums">{formatMoney(invoice.credited)}</dd>
+                </div>
+              )}
               <div className="flex justify-between rounded border border-teal-200 bg-teal-50 p-2 text-teal-900">
                 <dt className="font-extrabold">Balance due</dt>
                 <dd className="font-extrabold tabular-nums">AED {formatMoney(invoice.balanceDue)}</dd>

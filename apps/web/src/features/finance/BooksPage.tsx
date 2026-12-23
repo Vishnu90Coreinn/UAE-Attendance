@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, Plus, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { ArrowLeftRight, BookOpen, CheckCircle2, ChevronDown, FileText, Plus, Settings2, TriangleAlert, Undo2, XCircle, type LucideIcon } from "lucide-react";
 import {
   downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
   type Journal, type LedgerAccount, type LedgerCheckResult, type LedgerFile, type LedgerStatement, type LedgerTrialBalance,
@@ -26,13 +26,48 @@ import { formatDay, formatMoney, quietZero, todayInUae } from "./financeFormat";
 type Tab = "trial" | "ledger" | "journals" | "pl" | "sheet" | "chart" | "mapping" | "year" | "receivables" | "payables" | "recurring";
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; trial: LedgerTrialBalance; check: LedgerCheckResult; chart: LedgerAccount[] };
 
-/** The eleven views, in four groups, so every one is visible and none is lost off the end of a scrolling strip. */
-const GROUPS: { key: string; label: string; tabs: readonly (readonly [Tab, string])[] }[] = [
-  { key: "statements", label: "Statements", tabs: [["trial", "Trial balance"], ["pl", "Profit & loss"], ["sheet", "Balance sheet"]] },
-  { key: "owed", label: "Owed", tabs: [["receivables", "Receivables"], ["payables", "Payables"]] },
-  { key: "records", label: "Records", tabs: [["ledger", "Ledger"], ["journals", "Journals"], ["recurring", "Monthly journals"]] },
-  { key: "setup", label: "Setup", tabs: [["chart", "Chart of accounts"], ["mapping", "Where records post"], ["year", "Year end"]] },
+/** The eleven views in four groups: the groups are one row of tabs, and the open group's views sit under it. */
+const GROUPS: { key: string; label: string; icon: LucideIcon; tabs: readonly (readonly [Tab, string])[] }[] = [
+  { key: "statements", label: "Statements", icon: FileText, tabs: [["trial", "Trial balance"], ["pl", "Profit & loss"], ["sheet", "Balance sheet"]] },
+  { key: "owed", label: "Owed", icon: ArrowLeftRight, tabs: [["receivables", "Receivables"], ["payables", "Payables"]] },
+  { key: "records", label: "Records", icon: BookOpen, tabs: [["ledger", "Ledger"], ["journals", "Journals"], ["recurring", "Monthly journals"]] },
+  { key: "setup", label: "Setup", icon: Settings2, tabs: [["chart", "Chart of accounts"], ["mapping", "Where records post"], ["year", "Year end"]] },
 ];
+
+const bookTab = "flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+
+/**
+ * One panel of tabs instead of a side menu, so the reports get the whole width of the page. The four groups are a
+ * solid switch across the top; the open group's views are outlined tabs under it, so the two levels read apart.
+ */
+function BooksNav({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+  const group = GROUPS.find((g) => g.tabs.some(([key]) => key === tab)) ?? GROUPS[0];
+  return (
+    <nav aria-label="Books views" className="rounded-card border border-line bg-white p-2 shadow-card">
+      <ul className="grid grid-cols-4 gap-1 rounded-xl bg-ink-100 p-1">
+        {GROUPS.map((g) => (
+          <li key={g.key}>
+            <button type="button" aria-current={g === group ? "true" : undefined} onClick={() => { if (g !== group) onTab(g.tabs[0][0]); }}
+              className={cx(bookTab, "gap-2", g === group ? "bg-sidebar text-white shadow-card" : "text-ink-700 hover:bg-white hover:text-ink-900")}>
+              <g.icon aria-hidden="true" size={17} className="hidden sm:block" />
+              {g.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <ul aria-label={`${group.label} views`} className="mt-2 flex flex-wrap gap-2">
+        {group.tabs.map(([key, label]) => (
+          <li key={key}>
+            <button type="button" aria-current={tab === key ? "page" : undefined} onClick={() => onTab(key)}
+              className={cx(bookTab, "border px-4 md:min-h-10", tab === key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-ink-300 bg-white text-ink-700 hover:border-brand-400 hover:text-ink-900")}>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 const TYPE_ORDER = ["Asset", "Liability", "Equity", "Revenue", "Expense"] as const;
 const GROUP_LABEL = { Asset: "Assets", Liability: "Liabilities", Equity: "Equity", Revenue: "Revenue", Expense: "Expenses" } as const;
@@ -47,7 +82,7 @@ type Notice = "check" | "warnings";
  * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
  * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
  */
-function BooksNotices({ check }: { check: LedgerCheckResult }) {
+function BooksNotices({ check, accounts, onOpen }: { check: LedgerCheckResult; accounts: LedgerAccount[]; onOpen: (a: LedgerAccount) => void }) {
   const [open, setOpen] = useState<Notice | null>(null);
   const off = check.checks.filter((c) => !c.agrees);
   const warnings = check.warnings ?? [];
@@ -76,11 +111,26 @@ function BooksNotices({ check }: { check: LedgerCheckResult }) {
       </div>
       {open === "check" && (
         <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
-          <p>
-            {check.allAgree
-              ? `${check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.`
-              : off.map((c) => `${c.name} (${c.subject}): books ${formatMoney(c.ledger)}, screens ${formatMoney(c.screens)}`).join(" · ")}
-          </p>
+          {check.allAgree ? (
+            <p>{check.checks.length} checks passed. Bank, cash, partner capital, unpaid invoices and unpaid bills all match.</p>
+          ) : (
+            <ul className="space-y-1">
+              {off.map((c) => {
+                const account = accounts.find((a) => a.name === c.subject);
+                return (
+                  <li key={`${c.name}-${c.subject}`} className="flex flex-wrap items-center gap-x-3">
+                    <span>{c.name} ({c.subject}): books {formatMoney(c.ledger)}, screens {formatMoney(c.screens)}</span>
+                    <span className="font-semibold tabular-nums">Difference {formatMoney(Math.abs(c.ledger - c.screens))}</span>
+                    {account && (
+                      <button type="button" onClick={() => onOpen(account)} className="min-h-9 rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-red-600">
+                        Open {c.subject} ledger
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {!check.allAgree && <p className="mt-1">Reconcile these differences before closing the month. Check older invoice payments without bank links and manual journals posted to bank, cash, capital, receivables or payables. Do not add a second receipt if the money is already recorded.</p>}
         </div>
       )}
@@ -369,54 +419,23 @@ export function BooksPage() {
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
       {ready && (
         <>
-          <BooksNotices check={ready.check} />
-          <div className="xl:grid xl:grid-cols-[12.5rem_minmax(0,1fr)] xl:items-start xl:gap-6">
-            {/* Wide screens: every view in one grouped menu beside the page. Narrower screens: one "View" list with the same groups. */}
-            <nav aria-label="Books views" className="hidden xl:sticky xl:top-4 xl:block">
-              {GROUPS.map((g) => (
-                <div key={g.key} className="mb-4">
-                  <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500">{g.label}</p>
-                  <ul className="space-y-0.5">
-                    {g.tabs.map(([key, label]) => (
-                      <li key={key}>
-                        <button type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}
-                          className={cx("flex min-h-10 w-full items-center rounded-md px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600",
-                            tab === key ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-ink-50 hover:text-ink-900")}>
-                          {label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-            <div className="min-w-0 space-y-5">
-              <div className="xl:hidden sm:max-w-xs">
-                <Select label="View" value={tab} onChange={(e) => setTab(e.target.value as Tab)}>
-                  {GROUPS.map((g) => (
-                    <optgroup key={g.key} label={g.label}>
-                      {g.tabs.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-                    </optgroup>
-                  ))}
-                </Select>
-              </div>
-              <Arrive key={tab} className="space-y-5">
-                {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
-                {(tab === "pl" || tab === "sheet") && (
-                  <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
-                    onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
-                )}
-                {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
-                {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
-                {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
-                {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
-                {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
-                {tab === "receivables" && <ReceivablesTab />}
-                {tab === "payables" && <PayablesTab />}
-                {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
-              </Arrive>
-            </div>
-          </div>
+          <BooksNotices check={ready.check} accounts={ready.chart} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />
+          <BooksNav tab={tab} onTab={setTab} />
+          <Arrive key={tab} className="space-y-5">
+            {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
+            {(tab === "pl" || tab === "sheet") && (
+              <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
+                onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
+            )}
+            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
+            {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
+            {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
+            {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}
+            {tab === "mapping" && <MappingTab accounts={chart ?? []} canEdit={booksAdmin} onChanged={() => void refresh()} />}
+            {tab === "receivables" && <ReceivablesTab />}
+            {tab === "payables" && <PayablesTab />}
+            {tab === "year" && <YearEndTab canClose={can(user, "finance.books.closeYear")} canReopen={booksAdmin} onChanged={() => void refresh()} />}
+          </Arrive>
         </>
       )}
     </section>

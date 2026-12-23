@@ -128,7 +128,7 @@ describe("WorkersPage - content", () => {
       "Actions",
     ]);
     const row = screen.getByRole("row", { name: /EMP-001/ });
-    expect(within(row).getByText("EMP-001")).toBeInTheDocument();
+    expect(within(row).getAllByText("EMP-001")[0]).toBeInTheDocument();   // also folded under the name below 2xl
     expect(within(row).getByText("Ahmed Khan")).toBeInTheDocument();
     expect(within(row).getByText("Glass Installer")).toBeInTheDocument();
     expect(within(row).getByText("3000.00")).toBeInTheDocument();

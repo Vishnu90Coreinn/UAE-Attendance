@@ -127,7 +127,7 @@ export function PayrollReport({
                   <td data-label="Deductions" className={cellClass}>
                     {money.format(line.totalDeductions)}
                   </td>
-                  <td data-label="Net salary" className={`${cellClass} font-semibold max-md:text-base max-md:font-bold`}>
+                  <td data-label="Net salary" className={`${cellClass} font-semibold max-md:text-base max-md:font-bold ${line.netPay < 0 ? "text-red-700" : ""}`}>
                     {money.format(line.netPay)}
                   </td>
                   {showPayslips && (

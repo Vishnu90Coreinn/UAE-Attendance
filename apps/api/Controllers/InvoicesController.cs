@@ -76,6 +76,34 @@ public sealed class InvoicesController(InvoiceService invoices, InvoicePdf pdf) 
     [RequirePermission(Permissions.Invoices.Cancel)]
     public async Task<IActionResult> Cancel(int id, CancelInvoiceRequest request, CancellationToken ct) => Map(await invoices.CancelAsync(id, request, ct));
 
+    [HttpPost("{id:int}/credit-notes")]
+    [ServiceFilter(typeof(LedgerSyncFilter))]
+    [RequirePermission(Permissions.Invoices.Cancel)]
+    public async Task<IActionResult> AddCreditNote(int id, CreditNoteRequest request, CancellationToken ct) => Map(await invoices.AddCreditNoteAsync(id, request, ct));
+
+    [HttpPost("{id:int}/credit-notes/{creditNoteId:int}/cancel")]
+    [ServiceFilter(typeof(LedgerSyncFilter))]
+    [RequirePermission(Permissions.Invoices.Cancel)]
+    public async Task<IActionResult> CancelCreditNote(int id, int creditNoteId, CancelInvoiceRequest request, CancellationToken ct) =>
+        Map(await invoices.CancelCreditNoteAsync(id, creditNoteId, request, ct));
+
+    [HttpGet("{id:int}/credit-notes/{creditNoteId:int}/pdf")]
+    [RequirePermission(Permissions.Invoices.Export)]
+    public async Task<IActionResult> CreditNotePdf(int id, int creditNoteId, CancellationToken ct)
+    {
+        var (document, note, logo, seal) = await invoices.CreditNoteForPdfAsync(id, creditNoteId, ct);
+        if (document is null) return Map(new DocumentResult(404));
+        try
+        {
+            Response.Headers.CacheControl = "no-store";
+            return File(pdf.Generate(document, logo, seal, note), "application/pdf", document.Number + ".pdf");
+        }
+        catch (PdfTextNotSupportedException)
+        {
+            return Problem(statusCode: 422, title: "The PDF supports English text. Update names that use other scripts.");
+        }
+    }
+
     [HttpPost("{id:int}/payments")]
     [ServiceFilter(typeof(LedgerSyncFilter))]
     [RequirePermission(Permissions.Invoices.PaymentAdd)]

@@ -1036,7 +1036,7 @@ export const getFinanceTaxPeriod = () => apiGet<FinanceTaxPeriodSettings>("/api/
 export const saveFinanceTaxPeriod = (value: FinanceTaxPeriodSettings) => apiPut<FinanceTaxPeriodSettings>("/api/finance/tax-period", value);
 
 export interface FinVatLine {
-  source: "Invoice" | "Bill" | "Income" | "Expense";
+  source: "Invoice" | "Credit note" | "Bill" | "Income" | "Expense";
   id: number;
   number: string;
   date: string;

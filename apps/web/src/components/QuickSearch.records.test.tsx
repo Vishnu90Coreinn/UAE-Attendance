@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as financeApi from "../api/finance";
+import * as workersApi from "../api/workers";
+import * as invoicesApi from "../api/invoices";
 import { navItemsFor } from "./navItems";
 import { QuickSearch } from "./QuickSearch";
 import type { Role } from "../api/auth";
@@ -10,6 +12,8 @@ import type { Role } from "../api/auth";
 const asUser = (role: Role, employeeId?: number) => ({ id: 1, username: "u", role, employeeId });
 
 vi.mock("../api/finance");
+vi.mock("../api/workers");
+vi.mock("../api/invoices");
 
 const items = navItemsFor(asUser("Manager"));
 const hit: financeApi.FinSearchHit = { type: "Expense", id: 28, number: "EXP-000028", name: "M S K Luxuries Properties", date: "2026-11-23", amount: 12000, status: "Active" };
@@ -69,4 +73,28 @@ it("says when nothing matches, and carries on if the search fails", async () => 
   await user.type(screen.getByRole("combobox", { name: "Search screens" }), "zzzz");
 
   await waitFor(() => expect(screen.getByText("Nothing matches.")).toBeInTheDocument());
+});
+
+it("finds a worker and a client by name, and only for those allowed to see them", async () => {
+  vi.mocked(workersApi.listWorkers).mockResolvedValue([{ id: 6, fullName: "Suresh Kumar", workerCode: "EMP-006", isActive: true } as workersApi.Worker]);
+  vi.mocked(invoicesApi.listInvoiceClients).mockResolvedValue([{ id: 2, name: "Suresh Trading" } as invoicesApi.InvoiceClient]);
+  const user = userEvent.setup();
+  const first = render(
+    <MemoryRouter initialEntries={["/dashboard"]}>
+      <QuickSearch items={items} workers clients />
+      <Routes><Route path="*" element={<Where />} /></Routes>
+    </MemoryRouter>,
+  );
+
+  await user.type(screen.getByRole("combobox", { name: "Search screens" }), "suresh");
+  expect(await screen.findByText("Suresh Trading")).toBeInTheDocument();
+  await user.keyboard("{Enter}");
+  expect(screen.getByTestId("where")).toHaveTextContent("/workers/6");
+  first.unmount();
+
+  vi.mocked(workersApi.listWorkers).mockClear();
+  show(false);
+  await user.type(screen.getByRole("combobox", { name: "Search screens" }), "suresh");
+  await new Promise((r) => setTimeout(r, 50));
+  expect(workersApi.listWorkers).not.toHaveBeenCalled();
 });

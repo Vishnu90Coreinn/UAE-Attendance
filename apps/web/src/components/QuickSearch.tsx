@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CornerDownLeft, FileText, Search } from "lucide-react";
+import { Building2, CornerDownLeft, FileText, Search, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { searchFinance, type FinSearchHit } from "../api/finance";
+import { listInvoiceClients } from "../api/invoices";
+import { listWorkers } from "../api/workers";
 import { formatDay, formatMoney } from "../features/finance/financeFormat";
 import { cx } from "../ui";
 import { NAV_ICONS } from "./navIcons";
@@ -12,18 +14,32 @@ interface QuickSearchProps {
   items: NavItem[];
   /** Also look for finance records (entries, bills, cheques, invoices) by number, name or amount. */
   records?: boolean;
+  /** Also find workers by name or code. */
+  workers?: boolean;
+  /** Also find invoice clients by name. */
+  clients?: boolean;
 }
 
-type Result = { kind: "screen"; item: NavItem } | { kind: "record"; hit: FinSearchHit };
+interface Person {
+  key: string;
+  name: string;
+  detail: string;
+  to: string;
+  icon: typeof FileText;
+}
+
+type Result = { kind: "screen"; item: NavItem } | { kind: "person"; person: Person } | { kind: "record"; hit: FinSearchHit };
 
 const WHERE: Record<FinSearchHit["type"], string> = { Expense: "/finance/expenses", Income: "/finance/income", Bill: "/finance/bills", Cheque: "/finance/cheques", Invoice: "/invoices" };
 
 /** Jump-to search in the top bar: screens, and for finance roles the records themselves. Ctrl+K or "/" focuses it; arrows and Enter pick a result. */
-export function QuickSearch({ items, records = false }: QuickSearchProps) {
+export function QuickSearch({ items, records = false, workers = false, clients = false }: QuickSearchProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [found, setFound] = useState<{ q: string; hits: FinSearchHit[] }>({ q: "", hits: [] });
+  // Both lists are small, so they are fetched when a search starts and filtered here.
+  const [directory, setDirectory] = useState<Person[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -37,7 +53,32 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
   const lookUp = records && typed.length >= 2;
   const hits = lookUp && found.q === typed ? found.hits : [];
   const searching = lookUp && found.q !== typed;
-  const results: Result[] = [...screens.map((item) => ({ kind: "screen" as const, item })), ...hits.map((hit) => ({ kind: "record" as const, hit }))];
+  const wantsPeople = (workers || clients) && typed.length >= 2;
+  const people = wantsPeople ? directory.filter((p) => `${p.name} ${p.detail}`.toLowerCase().includes(text)).slice(0, 6) : [];
+  const results: Result[] = [
+    ...screens.map((item) => ({ kind: "screen" as const, item })),
+    ...people.map((person) => ({ kind: "person" as const, person })),
+    ...hits.map((hit) => ({ kind: "record" as const, hit })),
+  ];
+
+  useEffect(() => {
+    if (!wantsPeople) return;
+    let cancelled = false;
+    // A list that cannot be read only leaves its names out; screens and records still work.
+    Promise.all([
+      workers ? listWorkers(true).catch(() => []) : [],
+      clients ? listInvoiceClients(true).catch(() => []) : [],
+    ]).then(([staff, firms]) => {
+      if (cancelled) return;
+      setDirectory([
+        ...(staff ?? []).map((w) => ({ key: `worker-${w.id}`, name: w.fullName, detail: `Worker ${w.workerCode}${w.isActive ? "" : " · Inactive"}`, to: `/workers/${w.id}`, icon: UserRound })),
+        ...(firms ?? []).map((c) => ({ key: `client-${c.id}`, name: c.name, detail: "Client · invoices", to: `/invoices?q=${encodeURIComponent(c.name)}`, icon: Building2 })),
+      ]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsPeople, workers, clients]);
 
   useEffect(() => {
     if (!lookUp) return;
@@ -71,9 +112,9 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
       if (!result.item.path) return;
       navigate(result.item.path);
     } else {
-      const to = `${WHERE[result.hit.type]}?q=${encodeURIComponent(result.hit.number)}`;
+      const to = result.kind === "person" ? result.person.to : `${WHERE[result.hit.type]}?q=${encodeURIComponent(result.hit.number)}`;
       // The invoice list reads its search only when it opens, so reopen it when it is already on screen.
-      if (result.hit.type === "Invoice" && pathname === "/invoices") window.location.assign(to);
+      if (to.startsWith("/invoices?") && pathname === "/invoices") window.location.assign(to);
       else navigate(to);
     }
     setQuery("");
@@ -99,10 +140,10 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
   }
 
   const option = (result: Result, index: number) => {
-    const Icon = result.kind === "screen" ? NAV_ICONS[result.item.key] : FileText;
+    const Icon = result.kind === "screen" ? NAV_ICONS[result.item.key] : result.kind === "person" ? result.person.icon : FileText;
     return (
       <li
-        key={result.kind === "screen" ? result.item.key : `${result.hit.type}-${result.hit.id}`}
+        key={result.kind === "screen" ? result.item.key : result.kind === "person" ? result.person.key : `${result.hit.type}-${result.hit.id}`}
         role="option"
         aria-selected={index === active}
         // mousedown fires before the input's blur, so the click is not lost when the list closes.
@@ -116,6 +157,11 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
         {Icon && <Icon aria-hidden="true" size={16} className="shrink-0 text-ink-500" />}
         {result.kind === "screen" ? (
           <span className="flex-1 truncate">{result.item.label}</span>
+        ) : result.kind === "person" ? (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{result.person.name}</span>
+            <span className="block truncate text-xs text-ink-500">{result.person.detail}</span>
+          </span>
         ) : (
           <span className="min-w-0 flex-1">
             <span className="block truncate">{result.hit.name}</span>
@@ -140,7 +186,7 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
         aria-controls={listId}
         aria-autocomplete="list"
         value={query}
-        placeholder={records ? "Search screens, entries, bills…" : "Search screens…"}
+        placeholder={workers ? "Search screens, workers, records…" : records ? "Search screens, entries, bills…" : "Search screens…"}
         autoComplete="off"
         onChange={(event) => {
           setQuery(event.target.value);
@@ -164,8 +210,10 @@ export function QuickSearch({ items, records = false }: QuickSearchProps) {
         >
           {results.length === 0 && <li className="px-4 py-3 text-sm text-ink-600">{searching ? "Searching…" : lookUp ? "Nothing matches." : "No matching screens."}</li>}
           {screens.map((item, i) => option({ kind: "screen", item }, i))}
+          {people.length > 0 && <li role="presentation" className="border-t border-line px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-500">People and clients</li>}
+          {people.map((person, i) => option({ kind: "person", person }, screens.length + i))}
           {hits.length > 0 && <li role="presentation" className="border-t border-line px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-500">Records</li>}
-          {hits.map((hit, i) => option({ kind: "record", hit }, screens.length + i))}
+          {hits.map((hit, i) => option({ kind: "record", hit }, screens.length + people.length + i))}
         </ul>
       )}
     </div>

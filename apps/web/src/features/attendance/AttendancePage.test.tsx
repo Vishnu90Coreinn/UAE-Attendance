@@ -384,7 +384,7 @@ it("uses the UAE business date before UTC midnight", async () => {
   vi.setSystemTime(new Date("2026-10-19T20:30:00Z"));
   try {
     render(<AttendancePage />);
-    expect(screen.getByLabelText("Work date")).toHaveValue("2026-10-20");
+    expect(screen.getByLabelText("Work date")).toHaveValue("20 Oct 2026");
     expect(api.getAttendance).toHaveBeenCalledWith("2026-10-20");
     await act(async () => {});
   } finally {
@@ -535,7 +535,7 @@ it("lists the days that need attention and opens one when chosen", async () => {
   });
   const user = await loaded();
   expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "2026-10-18 (3)" }));
+  await user.click(screen.getByRole("button", { name: "18 Oct 2026 (3)" }));
   await waitFor(() => expect(api.getAttendance).toHaveBeenLastCalledWith("2026-10-18"));
 });
 

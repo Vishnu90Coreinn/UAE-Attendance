@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { saveBlob } from "../payroll/downloadPdf";
 import { ExportMenu } from "../../ui";
 import { ActionFailure, SuccessRegion } from "../workers/WorkersFeedback";
+import { DateInput } from "../../ui/DateInput";
 
 const MAX_DAYS = 62;
 const fieldClass =
@@ -67,11 +68,11 @@ export function AttendanceRangeExport({ initialDate }: { initialDate: string }) 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-ink-700 max-sm:flex-1">
           Start date
-          <input type="date" value={from} max={initialDate} onChange={(e) => setFrom(e.target.value)} className={fieldClass} />
+          <DateInput value={from} max={initialDate} onChange={(e) => setFrom(e.target.value)} className={fieldClass} />
         </label>
         <label className="flex flex-col gap-1 text-ink-700 max-sm:flex-1">
           End date
-          <input type="date" value={to} max={initialDate} onChange={(e) => setTo(e.target.value)} className={fieldClass} />
+          <DateInput value={to} max={initialDate} onChange={(e) => setTo(e.target.value)} className={fieldClass} />
         </label>
         <ExportMenu what="Attendance" formats={["excel", "pdf"]} quiet disabled={!!problem} onExport={(f) => download(f as "pdf" | "excel")} />
       </div>

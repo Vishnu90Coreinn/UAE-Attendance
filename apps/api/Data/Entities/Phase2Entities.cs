@@ -35,6 +35,7 @@ public sealed class DocumentSettings
 
     /// <summary>The number the next issued invoice receives (shown as INV-000185). Only ever increases.</summary>
     public int NextInvoiceNumber { get; set; }
+    public int NextCreditNoteNumber { get; set; } = 1;
 
     /// <summary>Default signatory printed on letters.</summary>
     public string SignerName { get; set; } = "";
@@ -112,6 +113,46 @@ public sealed class Invoice
 
     public List<InvoiceLine> Lines { get; set; } = [];
     public List<InvoicePayment> Payments { get; set; } = [];
+    public List<CreditNote> CreditNotes { get; set; } = [];
+}
+
+/// <summary>
+/// A tax credit note against an issued invoice: it takes back part or all of what is still owed, with its VAT. It has its
+/// own gapless number, is final when raised (a mistake is cancelled, which keeps the number), and uses the invoice's VAT type.
+/// </summary>
+public sealed class CreditNote
+{
+    public int Id { get; set; }
+    public int InvoiceId { get; set; }
+    public Invoice Invoice { get; set; } = null!;
+    public string Number { get; set; } = "";
+
+    /// <summary><see cref="InvoiceStatuses.Issued"/> or <see cref="InvoiceStatuses.Cancelled"/>.</summary>
+    public string Status { get; set; } = InvoiceStatuses.Issued;
+    public DateOnly NoteDate { get; set; }
+    public string Reason { get; set; } = "";
+    public decimal SubTotal { get; set; }
+    public decimal VatTotal { get; set; }
+    public decimal Total { get; set; }
+    public string CreatedBy { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+    public DateTime? CancelledUtc { get; set; }
+    public string? CancelReason { get; set; }
+    public List<CreditNoteLine> Lines { get; set; } = [];
+}
+
+public sealed class CreditNoteLine
+{
+    public int Id { get; set; }
+    public int CreditNoteId { get; set; }
+    public CreditNote CreditNote { get; set; } = null!;
+    public int LineNo { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal Taxable { get; set; }
+    public decimal Vat { get; set; }
+    public decimal Amount { get; set; }
 }
 
 public sealed class InvoiceLine

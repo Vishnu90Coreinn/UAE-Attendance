@@ -14,6 +14,7 @@ import { ChipRow, LetterCards } from "./LettersPhone";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { PAGE_GAP, PhoneTitle } from "../../components/phoneUi";
 import { can } from "../../permissions";
+import { DateInput } from "../../ui/DateInput";
 
 type Tab = "requests" | "issued";
 
@@ -123,13 +124,13 @@ function IssuedLog({ onOpen }: { onOpen: (id: number) => void }) {
                 <label htmlFor="letters-from" className="text-sm font-bold text-ink-800">
                   From
                 </label>
-                <input id="letters-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={dateInput} />
+                <DateInput id="letters-from" value={from} onChange={(e) => setFrom(e.target.value)} className={dateInput} />
               </div>
               <div>
                 <label htmlFor="letters-to" className="text-sm font-bold text-ink-800">
                   To
                 </label>
-                <input id="letters-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={dateInput} />
+                <DateInput id="letters-to" value={to} onChange={(e) => setTo(e.target.value)} className={dateInput} />
               </div>
             </div>
           )}

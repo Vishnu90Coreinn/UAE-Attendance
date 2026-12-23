@@ -16,6 +16,12 @@ public sealed record InvoiceRequest(
 
 public sealed record CancelInvoiceRequest(string? Reason);
 
+public sealed record CreditNoteRequest(DateOnly? NoteDate, string? Reason, List<InvoiceLineRequest>? Lines);
+
+public sealed record CreditNoteResponse(
+    int Id, string Number, string Status, DateOnly NoteDate, string Reason, IReadOnlyList<InvoiceLineResponse> Lines,
+    decimal SubTotal, decimal VatTotal, decimal Total, string CreatedBy, DateTime? CancelledUtc, string? CancelReason);
+
 /// <summary>Body of issue. A blank <c>Number</c> takes the next automatic number; a typed one is used as it is.</summary>
 public sealed record IssueInvoiceRequest(string? Number = null);
 
@@ -38,11 +44,11 @@ public sealed record InvoiceResponse(
     IReadOnlyList<InvoiceLineResponse> Lines, IReadOnlyList<InvoicePaymentResponse> Payments,
     decimal SubTotal, decimal VatTotal, decimal Total, decimal AmountPaid, decimal BalanceDue, string TotalInWords,
     InvoiceCompany Company, string CreatedBy, DateTime? IssuedUtc, string? IssuedBy, DateTime? CancelledUtc, string? CancelReason,
-    string PcRef = "", string VatTreatment = "Standard");
+    string PcRef = "", string VatTreatment = "Standard", decimal Credited = 0m, IReadOnlyList<CreditNoteResponse>? CreditNotes = null);
 
 public sealed record InvoiceSummary(
     int Id, string? Number, string Status, string DisplayStatus, bool IsOverdue, string ClientName, string Project, string LpoRef,
-    DateOnly InvoiceDate, DateOnly DueDate, decimal Total, decimal AmountPaid, decimal BalanceDue);
+    DateOnly InvoiceDate, DateOnly DueDate, decimal Total, decimal AmountPaid, decimal BalanceDue, decimal Credited = 0m);
 
 public sealed record InvoiceClientRequest(string? Name, string? Trn, string? Address, bool? IsActive);
 

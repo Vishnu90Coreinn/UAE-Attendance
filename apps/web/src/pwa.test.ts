@@ -38,7 +38,7 @@ afterEach(() => {
 
 it("describes an installable standalone app", () => {
   const m = manifest();
-  expect(m.name).toBe("DXB HR & FINANCE");
+  expect(m.name).toBe("DE AKS BE");
   expect(m.short_name).toBeTruthy();
   expect(m.short_name.length).toBeLessThanOrEqual(16);
   expect(m.start_url).toBe("/");

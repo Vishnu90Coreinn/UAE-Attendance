@@ -42,6 +42,7 @@ describe("navItemsFor", () => {
   it("gives an Administrator the Dashboard, the modules, User Manager and Settings, in order", () => {
     expect(labelsFor("Administrator")).toEqual([
       "Dashboard",
+      "Today",
       ...MODULES,
       "User Manager",
       "Audit Log",
@@ -50,11 +51,11 @@ describe("navItemsFor", () => {
   });
 
   it("gives a Manager the Administrator's tabs except the Audit Log", () => {
-    expect(labelsFor("Manager")).toEqual(["Dashboard", ...MODULES, "User Manager", "Settings"]);
+    expect(labelsFor("Manager")).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Settings"]);
   });
 
   it("gives a Viewer (Partner) every screen except User Manager and Settings", () => {
-    expect(labelsFor("Viewer")).toEqual(["Dashboard", ...MODULES.filter((label) => label !== "Finance Setup")]);   // the partner reads the finance screens; setting them up is for the Manager and Administrator
+    expect(labelsFor("Viewer")).toEqual(["Dashboard", "Today", ...MODULES.filter((label) => label !== "Finance Setup")]);   // the partner reads the finance screens; setting them up is for the Manager and Administrator
   });
 
   it("gives HR every screen except User Manager and Settings", () => {
@@ -81,6 +82,7 @@ describe("navItemsFor", () => {
 
     expect(paths).toEqual({
       Dashboard: "/dashboard",
+      Today: "/today",
       "Worker Directory": "/workers",
       "Daily Attendance": "/attendance",
       "Payroll Summary": "/payroll",
@@ -145,8 +147,9 @@ describe("phoneNavFor", () => {
   it("puts the dashboard first and moves the rarely used screens behind More for a Manager", () => {
     const { tabs, more } = phoneNavFor(asUser("Manager"));
 
-    expect(labels(tabs)).toEqual(["Dashboard", "Daily Attendance", "Worker Directory", "Payroll Summary"]);
+    expect(labels(tabs)).toEqual(["Dashboard", "Today", "Daily Attendance", "Worker Directory"]);
     expect(labels(more)).toEqual([
+      "Payroll Summary",
       "Leave Management",
       "Finance Overview",
   "Accounts",
