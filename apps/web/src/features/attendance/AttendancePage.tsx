@@ -10,6 +10,7 @@ import {
   type AttendanceDay,
   type AttendanceRow,
 } from "../../api/attendance";
+import { formatDisplayDate } from "../../utils/date";
 import { ApiError } from "../../api/client";
 import { isLeaveStatus } from "../../utils/leaveStatuses";
 import { getPayrollSettings, type PayrollSettings } from "../../api/settings";
@@ -470,7 +471,7 @@ export function AttendancePage({
                         {otherDays.map((item) => (
                           <li key={item.date}>
                             <button type="button" onClick={() => changeDate(item.date)} className={phoneButton("secondary", "sm", "text-amber-900")}>
-                              {item.date} ({item.count})
+                              {formatDisplayDate(item.date)} ({item.count})
                             </button>
                           </li>
                         ))}
@@ -610,7 +611,7 @@ export function AttendancePage({
                   aria-current={item.date === date ? "date" : undefined}
                   className={buttonClass("secondary", "md", "text-amber-900")}
                 >
-                  {item.date} ({item.count})
+                  {formatDisplayDate(item.date)} ({item.count})
                 </button>
               </li>
             ))}

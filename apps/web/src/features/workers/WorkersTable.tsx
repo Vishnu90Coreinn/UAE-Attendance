@@ -188,7 +188,7 @@ function WorkerRow({
     <tr className="block rounded-card border border-line bg-white py-1 shadow-card hover:bg-brand-50/40 max-md:flex max-md:flex-col md:table-row md:rounded-none md:border-0 md:py-0 md:shadow-none">
       <td
         data-label="ID"
-        className={`${cellClass} ${subtitleCellClass} font-mono font-medium text-ink-600 md:whitespace-nowrap`}
+        className={`${cellClass} ${subtitleCellClass} font-mono font-medium text-ink-600 md:max-2xl:hidden md:whitespace-nowrap`}
       >
         {worker.workerCode}
       </td>
@@ -203,6 +203,10 @@ function WorkerRow({
               {worker.category === "Employee" && (
                 <span className="ml-2 rounded-md bg-sky-50 px-1.5 py-0.5 align-middle text-xs font-medium text-sky-800">Office</span>
               )}
+            </div>
+            {/* Narrower than 2xl the ID and Status columns fold in here. */}
+            <div className="hidden whitespace-nowrap font-mono text-xs font-normal text-ink-600 md:block 2xl:hidden">
+              {worker.workerCode}{!worker.isActive && " · Inactive"}
             </div>
             {worker.emiratesId && (
               <div className="whitespace-nowrap font-mono text-xs font-normal text-ink-600" title={`EID ${worker.emiratesId}`}>
@@ -259,9 +263,9 @@ function WorkerRow({
               <span className="font-medium">
                 {formatRate(worker.monthlySalary ?? 0)}
               </span>
-              <span className="text-xs text-ink-600">
-                {" "}({formatRate(worker.hourlyRate ?? 0)}/hr)
-              </span>
+            </div>
+            <div className="text-xs text-ink-600">
+              {formatRate(worker.hourlyRate ?? 0)}/hr
             </div>
             <div className="text-xs text-ink-600">
               OT <span>{overtimeText(worker)}</span>
@@ -272,7 +276,7 @@ function WorkerRow({
       <td data-label="Onboarding" className={cellClass}>
         <OnboardingCell worker={worker} />
       </td>
-      <td data-label="Status" className={cellClass}>
+      <td data-label="Status" className={`${cellClass} md:max-2xl:hidden`}>
         <WorkerStatusBadge isActive={worker.isActive} />
       </td>
       {(actions || onPrint) && (
@@ -318,10 +322,10 @@ export function WorkersTable({
     <div className="md:overflow-hidden md:rounded-card md:border md:border-line md:bg-white md:shadow-card">
       {/* Below md rows are cards; from md the table scrolls inside this container so the page itself never scrolls sideways. */}
       <div className="md:overflow-x-auto">
-        <table className="block w-full border-collapse text-left text-sm md:table">
+        <table className="block w-full border-collapse text-left text-sm md:table md:max-2xl:[&_td]:px-1.5 md:max-2xl:[&_th]:px-1.5">
           <thead className="sr-only md:not-sr-only md:table-header-group">
             <tr className="border-b border-line bg-ink-50/80 text-[0.6875rem] font-semibold uppercase tracking-wider text-ink-500">
-              <SortTh label="ID" sortKey="id" sort={sort} onToggle={toggle} className={th} />
+              <SortTh label="ID" sortKey="id" sort={sort} onToggle={toggle} className={`${th} md:max-2xl:hidden`} />
               <SortTh label="Worker" sortKey="name" sort={sort} onToggle={toggle} className={th} />
               <SortTh label="Role" sortKey="role" sort={sort} onToggle={toggle} className={th} />
               <th scope="col" className="px-3 py-3">
@@ -331,7 +335,7 @@ export function WorkersTable({
                 <SortTh label="Pay (AED)" sortKey="pay" sort={sort} onToggle={toggle} className={`${th} xl:whitespace-nowrap`} />
               )}
               <SortTh label="Onboarding" sortKey="onboarding" sort={sort} onToggle={toggle} className={th} />
-              <SortTh label="Status" sortKey="status" sort={sort} onToggle={toggle} className={th} />
+              <SortTh label="Status" sortKey="status" sort={sort} onToggle={toggle} className={`${th} md:max-2xl:hidden`} />
               {(actions || onPrint) && (
                 <th scope="col" className="p-3 text-right md:sticky md:right-0 md:bg-ink-50">
                   Actions

@@ -139,7 +139,7 @@ export function Layout() {
           </p>
         </div>
         <div className="flex min-w-0 flex-1 justify-center px-2">
-          <QuickSearch items={tabs} records={can(user, ...FINANCE_VIEW_KEYS)} />
+          <QuickSearch items={tabs} records={can(user, ...FINANCE_VIEW_KEYS)} workers={can(user, "workers.view")} clients={can(user, "invoices.view")} />
         </div>
         {user && (
           <div className="flex shrink-0 items-center gap-1.5">

@@ -197,7 +197,6 @@ export function InvoicesPage() {
   const { sorted, sort, toggle } = useSort(overdueFirst, {
     number: (r) => r.number,
     client: (r) => r.clientName,
-    project: (r) => r.project,
     date: (r) => r.invoiceDate,
     due: (r) => r.dueDate,
     total: (r) => r.total,
@@ -205,7 +204,7 @@ export function InvoicesPage() {
     status: (r) => r.displayStatus,
   });
   const paging = usePaging(sorted);
-  const thClass = "border-b border-line px-4 py-3 font-semibold";
+  const thClass = "border-b border-line px-4 py-3 font-semibold md:px-2.5";
   const rowActions = (r: InvoiceSummary) => <InvoiceRowActions row={r} canWrite={canWrite} rights={rights} canPay={canPay} downloading={downloading === r.id} onAction={(action, row) => void act(action, row)} />;
 
   if (editId && mode.kind === "list") return <LoadingState label="Opening the invoice..." />;
@@ -308,19 +307,18 @@ export function InvoicesPage() {
           <Card>
             {desktop ? (
             <TableScroll>
-              <Table className="md:[&_td]:py-2 md:[&_th]:py-2.5">
+              <Table className="md:max-2xl:[&_td]:px-1.5 md:max-2xl:[&_th]:px-1.5 md:[&_td]:py-2 md:[&_th]:py-2.5">
                 <caption className="sr-only">Invoices</caption>
                 <THead>
                   <TRow className="hover:bg-transparent">
                     <SortTh label="Invoice" sortKey="number" sort={sort} onToggle={toggle} className={thClass} />
                     <SortTh label="Client" sortKey="client" sort={sort} onToggle={toggle} className={thClass} />
-                    <SortTh label="Project" sortKey="project" sort={sort} onToggle={toggle} className={thClass} />
-                    <SortTh label="Date" sortKey="date" sort={sort} onToggle={toggle} className={thClass} />
-                    <SortTh label="Due" sortKey="due" sort={sort} onToggle={toggle} className={thClass} />
+                                        <SortTh label="Date" sortKey="date" sort={sort} onToggle={toggle} className={thClass} />
+                    <SortTh label="Due" sortKey="due" sort={sort} onToggle={toggle} className={`${thClass} md:max-2xl:hidden`} />
                     <SortTh label="Total (AED)" sortKey="total" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
                     <SortTh label="Balance (AED)" sortKey="balance" sort={sort} onToggle={toggle} className={`${thClass} text-right`} align="right" />
                     <SortTh label="Status" sortKey="status" sort={sort} onToggle={toggle} className={thClass} />
-                    <th scope="col" className={thClass}><span className="sr-only">Actions</span></th>
+                    <th scope="col" className={`${thClass} md:sticky md:right-0 md:bg-ink-50`}><span className="sr-only">Actions</span></th>
                   </TRow>
                 </THead>
                 <tbody>
@@ -332,14 +330,20 @@ export function InvoicesPage() {
                           <span className="sr-only">{`, ${r.clientName}`}</span>
                         </button>
                       </Td>
-                      <Td className="max-w-[16rem] break-words font-medium">{r.clientName}</Td>
-                      <Td className="max-w-[12rem] break-words">{r.project || "-"}</Td>
-                      <Td>{formatDate(r.invoiceDate)}</Td>
-                      <Td className={r.isOverdue ? "font-medium text-danger" : undefined}>{formatDate(r.dueDate)}</Td>
+                      <Td className="max-w-[18rem] break-words">
+                        <span className="block font-medium">{r.clientName}</span>
+                        {r.project && <span className="block text-xs text-ink-600">{r.project}</span>}
+                      </Td>
+                      <Td className="whitespace-nowrap">
+                        {formatDate(r.invoiceDate)}
+                        {/* Narrower than 2xl the due date sits here, so Status and the actions stay on screen. */}
+                        <span className={`block text-xs 2xl:hidden ${r.isOverdue ? "font-medium text-danger" : "text-ink-600"}`}>Due {formatDate(r.dueDate)}</span>
+                      </Td>
+                      <Td className={`whitespace-nowrap md:max-2xl:hidden ${r.isOverdue ? "font-medium text-danger" : ""}`}>{formatDate(r.dueDate)}</Td>
                       <Td numeric>{formatMoney(r.total)}</Td>
                       <Td numeric>{r.status === "Issued" ? formatMoney(r.balanceDue) : "-"}</Td>
                       <Td><InvoiceStatusBadges status={r.displayStatus} overdue={r.isOverdue} dueDate={r.dueDate} /></Td>
-                      <Td className="!px-2">{rowActions(r)}</Td>
+                      <Td className="bg-white !px-1 md:sticky md:right-0 md:shadow-[-8px_0_8px_-8px_rgb(19_38_42/0.12)]">{rowActions(r)}</Td>
                     </TRow>
                   ))}
                 </tbody>

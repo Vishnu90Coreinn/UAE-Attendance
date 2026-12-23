@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../api/payroll";
 import { ApiError } from "../../api/client";
@@ -386,4 +387,12 @@ it("does not offer PDF export to a role with view permission only", async () => 
   await loaded();
   expect(screen.queryByRole("button", {name:"Export PDF"})).not.toBeInTheDocument();
   expect(api.getPayrollPdf).not.toHaveBeenCalled();
+});
+
+it("says who is overdrawn and holds Finalise month until it is fixed", async () => {
+  vi.mocked(api.getPayroll).mockResolvedValue({ ...report, lines: [{ ...report.lines[0], totalDeductions: 2662.2, netPay: -440 }] });
+  render(<MemoryRouter><PayrollPage /></MemoryRouter>);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Ahmed Khan: 440.00 AED more than earned");
+  expect(screen.getByRole("button", { name: "Finalise month" })).toBeDisabled();
+  expect(screen.getByRole("link", { name: "Review deductions" })).toHaveAttribute("href", "/deductions");
 });

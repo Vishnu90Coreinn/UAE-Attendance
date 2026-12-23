@@ -535,7 +535,7 @@ it("lists the days that need attention and opens one when chosen", async () => {
   });
   const user = await loaded();
   expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "2026-10-18 (3)" }));
+  await user.click(screen.getByRole("button", { name: "18 Oct 2026 (3)" }));
   await waitFor(() => expect(api.getAttendance).toHaveBeenLastCalledWith("2026-10-18"));
 });
 
