@@ -39,7 +39,7 @@ public sealed class FinancePayeeService(AppDbContext db, IAuditLogger audit, Tim
             .GroupBy(e => e.ClientId!.Value).Select(g => new { Id = g.Key, Count = g.Count(), Sum = g.Sum(e => e.Amount) }).ToListAsync(ct)).ToDictionary(x => x.Id);
         var owed = (await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued && i.ClientId != null)
                 .OrderBy(i => i.InvoiceDate).ThenBy(i => i.Id)
-                .Select(i => new { ClientId = i.ClientId!.Value, i.Number, Balance = i.Total - (i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m) })
+                .Select(i => new { ClientId = i.ClientId!.Value, i.Number, Balance = i.Total - (i.Payments.Sum(p => (decimal?)p.Amount) ?? 0m) - (i.CreditNotes.Where(c => c.Status == InvoiceStatuses.Issued).Sum(c => (decimal?)c.Total) ?? 0m) })
                 .ToListAsync(ct))
             .Where(i => i.Balance > 0m).ToLookup(i => i.ClientId);
         return clients.Select(c => new FinClientResponse(

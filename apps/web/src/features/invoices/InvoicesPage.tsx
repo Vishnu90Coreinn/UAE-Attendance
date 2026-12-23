@@ -34,6 +34,7 @@ const STATUS_OPTIONS: { value: InvoiceStatusFilter | ""; label: string }[] = [
   { value: "Draft", label: "Draft" },
   { value: "Issued", label: "Issued (unpaid)" },
   { value: "PartPaid", label: "Part-paid" },
+  { value: "Credited", label: "Credited" },
   { value: "Paid", label: "Paid" },
   { value: "Overdue", label: "Overdue" },
   { value: "Cancelled", label: "Cancelled" },

@@ -274,7 +274,7 @@ public static class Permissions
         new(Invoices.Edit, "Tax Invoices", "Change draft invoices"),
         new(Invoices.Delete, "Tax Invoices", "Delete draft invoices"),
         new(Invoices.Issue, "Tax Invoices", "Issue invoices"),
-        new(Invoices.Cancel, "Tax Invoices", "Cancel issued invoices"),
+        new(Invoices.Cancel, "Tax Invoices", "Cancel issued invoices and raise credit notes"),
         new(Invoices.PaymentAdd, "Tax Invoices", "Record payments received"),
         new(Invoices.PaymentRemove, "Tax Invoices", "Remove recorded payments"),
         new(Invoices.Clients, "Tax Invoices", "Add or change clients"),

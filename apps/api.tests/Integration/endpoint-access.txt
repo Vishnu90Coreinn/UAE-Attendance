@@ -171,6 +171,9 @@ DELETE /api/invoices/{id}                                   -           yes     
 GET /api/invoices/{id}                                      -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/invoices/{id}                                      -           yes         yes         -           -           -           -           -           -           -
 POST /api/invoices/{id}/cancel                              -           yes         yes         -           -           -           -           -           -           -
+POST /api/invoices/{id}/credit-notes                        -           yes         yes         -           -           -           -           -           -           -
+POST /api/invoices/{id}/credit-notes/{creditNoteId}/cancel  -           yes         yes         -           -           -           -           -           -           -
+GET /api/invoices/{id}/credit-notes/{creditNoteId}/pdf      -           yes         yes         -           yes         yes         -           -           yes         -
 POST /api/invoices/{id}/duplicate                           -           yes         yes         -           -           -           -           -           -           -
 POST /api/invoices/{id}/issue                               -           yes         yes         -           -           -           -           -           -           -
 POST /api/invoices/{id}/payments                            -           yes         yes         -           yes         -           -           -           yes         -

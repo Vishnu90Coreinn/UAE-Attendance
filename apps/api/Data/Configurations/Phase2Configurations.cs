@@ -63,6 +63,7 @@ public sealed class DocumentSettingsConfiguration : IEntityTypeConfiguration<Doc
             DefaultPaymentTerms = "Due on Receipt",
             DefaultInvoiceNotes = "Thank you for your business!",
             NextInvoiceNumber = 185,
+            NextCreditNoteNumber = 1,
             SignerName = "",
             SignerTitle = "General Manager / Authorized Signatory",
             UpdatedUtc = new DateTime(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc),
@@ -151,6 +152,42 @@ public sealed class InvoicePaymentConfiguration : IEntityTypeConfiguration<Invoi
         b.Property(p => p.Reference).HasMaxLength(60).IsRequired();
         b.Property(p => p.RecordedBy).HasMaxLength(50).IsRequired();
         b.Property(p => p.RecordedUtc).HasColumnType("datetime2");
+    }
+}
+
+public sealed class CreditNoteConfiguration : IEntityTypeConfiguration<CreditNote>
+{
+    public void Configure(EntityTypeBuilder<CreditNote> b)
+    {
+        b.ToTable(t => t.HasCheckConstraint("CK_CreditNotes_Total", "[Total] > 0"));
+        b.HasOne(c => c.Invoice).WithMany(i => i.CreditNotes).HasForeignKey(c => c.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.Property(c => c.Number).HasMaxLength(30).IsRequired();
+        b.HasIndex(c => c.Number).IsUnique();
+        b.Property(c => c.Status).HasMaxLength(10).IsRequired();
+        b.Property(c => c.NoteDate).HasColumnType("date");
+        b.Property(c => c.Reason).HasMaxLength(300).IsRequired();
+        b.Property(c => c.SubTotal).HasPrecision(14, 2);
+        b.Property(c => c.VatTotal).HasPrecision(14, 2);
+        b.Property(c => c.Total).HasPrecision(14, 2);
+        b.Property(c => c.CreatedBy).HasMaxLength(50).IsRequired();
+        b.Property(c => c.CreatedUtc).HasColumnType("datetime2");
+        b.Property(c => c.CancelledUtc).HasColumnType("datetime2");
+        b.Property(c => c.CancelReason).HasMaxLength(300);
+    }
+}
+
+public sealed class CreditNoteLineConfiguration : IEntityTypeConfiguration<CreditNoteLine>
+{
+    public void Configure(EntityTypeBuilder<CreditNoteLine> b)
+    {
+        b.HasOne(l => l.CreditNote).WithMany(c => c.Lines).HasForeignKey(l => l.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(l => new { l.CreditNoteId, l.LineNo }).IsUnique();
+        b.Property(l => l.Description).HasMaxLength(500).IsRequired();
+        b.Property(l => l.Quantity).HasPrecision(14, 3);
+        b.Property(l => l.Rate).HasPrecision(14, 2);
+        b.Property(l => l.Taxable).HasPrecision(14, 2);
+        b.Property(l => l.Vat).HasPrecision(14, 2);
+        b.Property(l => l.Amount).HasPrecision(14, 2);
     }
 }
 

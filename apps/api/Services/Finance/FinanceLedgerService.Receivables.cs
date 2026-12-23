@@ -16,14 +16,17 @@ public sealed partial class FinanceLedgerService
         var date = FinanceRules.TryParseDate(asOf, out var d) ? d : FinanceRules.Today(time);
         var invoices = await db.Invoices.AsNoTracking().Include(i => i.Payments)
             .Where(i => i.Status == InvoiceStatuses.Issued && i.InvoiceDate <= date).ToListAsync(ct);
+        var credited = (await db.CreditNotes.AsNoTracking().Where(c => c.Status == InvoiceStatuses.Issued && c.NoteDate <= date)
+            .GroupBy(c => c.InvoiceId).Select(g => new { Id = g.Key, Sum = g.Sum(c => c.Total) }).ToListAsync(ct)).ToDictionary(x => x.Id, x => x.Sum);
+        // A row's total is what the invoice still asks for after credit notes.
         var rows = invoices
-            .Select(i => new { Invoice = i, Paid = i.Payments.Where(p => p.PaidDate <= date).Sum(p => p.Amount) })
-            .Where(x => x.Invoice.Total - x.Paid > 0m)
+            .Select(i => new { Invoice = i, Total = i.Total - credited.GetValueOrDefault(i.Id), Paid = i.Payments.Where(p => p.PaidDate <= date).Sum(p => p.Amount) })
+            .Where(x => x.Total - x.Paid > 0m)
             .Select(x =>
             {
                 var late = Math.Max(0, date.DayNumber - x.Invoice.DueDate.DayNumber);
                 return new ReceivableRow(x.Invoice.Id, x.Invoice.Number ?? "", x.Invoice.ClientName, FinanceRules.Format(x.Invoice.InvoiceDate), FinanceRules.Format(x.Invoice.DueDate),
-                    x.Invoice.Total, x.Paid, x.Invoice.Total - x.Paid, late, BucketOf(late));
+                    x.Total, x.Paid, x.Total - x.Paid, late, BucketOf(late));
             })
             .OrderBy(r => r.Client, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.InvoiceDate).ThenBy(r => r.Number, StringComparer.Ordinal).ToList();
         var buckets = BucketNames.Select(n => new ReceivableBucket(n, rows.Count(r => r.Bucket == n), rows.Where(r => r.Bucket == n).Sum(r => r.Balance))).ToList();
