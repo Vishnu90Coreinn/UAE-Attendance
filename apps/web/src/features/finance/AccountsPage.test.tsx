@@ -81,6 +81,9 @@ it("gives the read-only Partner the figures but no way to change anything", asyn
   expect(screen.queryByText("0353713938001")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add account" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /More actions/ })).not.toBeInTheDocument();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Activity of Main cash" }));
+  expect(screen.getByRole("menuitem", { name: "Expenses paid from it" })).toBeInTheDocument();
+  expect(screen.queryByRole("menuitem", { name: "Edit details" })).not.toBeInTheDocument();
 });
 
 it("explains an empty page and, for a Manager, offers the first account", async () => {
