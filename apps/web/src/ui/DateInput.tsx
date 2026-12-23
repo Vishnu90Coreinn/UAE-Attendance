@@ -126,7 +126,8 @@ export function DateInput({ value = "", min, max, onChange, onBlur, onKeyDown, d
         max={max}
         disabled={disabled}
         onChange={(e) => {
-          setDraft((d) => (d !== null && parseDayFirst(d, false) === e.target.value ? d : null));
+          // Emptied because the typed text is not a date: keep the text so it can be corrected.
+          setDraft((d) => (d !== null && (e.target.value === "" || parseDayFirst(d, false) === e.target.value) ? d : null));
           setUnreadable(false);
           onChange?.(e);
         }}

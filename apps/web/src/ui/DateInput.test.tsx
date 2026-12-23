@@ -59,6 +59,16 @@ describe("DateInput", () => {
     expect(box).toBeInvalid();
   });
 
+  it("keeps a wrong date typed over a good one, so it can be corrected", async () => {
+    const { box, user, onChange } = setup();
+    await user.tripleClick(box);
+    await user.keyboard("31/2/2026");
+    await user.tab();
+    expect(onChange).toHaveBeenLastCalledWith("");
+    expect(box).toHaveValue("31/2/2026");
+    expect(box).toBeInvalid();
+  });
+
   it("goes back to the old date, and does not ask twice, when the screen turns a date down", async () => {
     const { box, user, onChange } = setup({ accept: false });
     await user.clear(box);
