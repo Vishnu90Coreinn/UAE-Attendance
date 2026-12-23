@@ -11,6 +11,7 @@ import { ChangePasswordDialog } from "../features/auth/ChangePasswordDialog";
 import { useAttendanceSummary } from "../features/attendance/useAttendanceSummary";
 import { useLeaveWaiting } from "../features/dashboard/useLeaveWaiting";
 import { usePendingExpenses } from "../features/dashboard/usePendingExpenses";
+import { useDecisionTick } from "../features/today/useDecisionTick";
 import { useIsDesktop } from "../utils/useIsDesktop";
 import { AccountMenu } from "./AccountMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -71,13 +72,15 @@ export function Layout() {
   // Each menu entry counts its own module; the bell counts every decision waiting, the same way the dashboard does.
   const approvesExpenses = can(user, "finance.expenses.approve");
   const manages = can(user, "attendance.approve", "leave.approve", "staffLeave.approve") || approvesExpenses;
-  const expensesWaiting = usePendingExpenses(approvesExpenses, pathname);
-  const leaveWaiting = useLeaveWaiting(manages, pathname, { leave: can(user, "leave.view"), staffLeave: can(user, "staffLeave.view") });
+  // The counts reload on a new screen, and when something is decided without leaving one.
+  const counted = `${pathname}#${useDecisionTick()}`;
+  const expensesWaiting = usePendingExpenses(approvesExpenses, counted);
+  const leaveWaiting = useLeaveWaiting(manages, counted, { leave: can(user, "leave.view"), staffLeave: can(user, "staffLeave.view") });
   const decisions = (attendanceSummary?.submitted?.length ?? 0) + leaveWaiting.leave + leaveWaiting.staffLeave + expensesWaiting;
   const bell = manages
-    ? { count: decisions, to: "/dashboard", title: "Needs your decision", label: decisions > 0 ? `Needs your decision: ${decisions} ${decisions === 1 ? "item" : "items"}` : "Needs your decision: nothing" }
+    ? { count: decisions, to: can(user, "dashboard.view") ? "/today" : "/dashboard", title: "Needs your decision", label: decisions > 0 ? `Needs your decision: ${decisions} ${decisions === 1 ? "item" : "items"}` : "Needs your decision: nothing" }
     : { count: attendanceAttention, to: "/attendance", title: "Attendance alerts", label: attendanceAttention > 0 ? `Attendance alerts: ${attendanceAttention} need attention` : "Attendance alerts: none" };
-  const badges = { attendance: attendanceAttention, leave: leaveWaiting.leave, "staff-leave": leaveWaiting.staffLeave, "finance-expenses": expensesWaiting };
+  const badges = { today: manages ? decisions : 0, attendance: attendanceAttention, leave: leaveWaiting.leave, "staff-leave": leaveWaiting.staffLeave, "finance-expenses": expensesWaiting };
 
   function handleSignOut() {
     forgetDeviceOnSignOut();
@@ -177,7 +180,7 @@ export function Layout() {
         </div>
         {/* "relative" keeps screen-reader-only elements inside this scroll area, so focusing one cannot scroll the whole app. */}
         <div className="relative min-w-0 flex-1 overflow-y-auto">
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 py-8 outline-none lg:px-8">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[90rem] px-6 pb-8 pt-4 outline-none lg:px-8">
             <InnerCrumbProvider>
               <Breadcrumbs items={tabs} />
               {page}

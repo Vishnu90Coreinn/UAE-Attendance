@@ -26,6 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "my-expenses", label: "My Expenses", shortLabel: "Expenses", notForRoles: ["Administrator", "Manager", "Viewer"], path: "/my-expenses", needsExpenseEntry: true },
   { key: "my-profile", label: "My Profile", shortLabel: "Profile", path: "/my-profile", needsEmployee: true },
   { key: "dashboard", label: "Dashboard", shortLabel: "Home", permissions: ["dashboard.view"], path: "/dashboard" },
+  { key: "today", label: "Today", shortLabel: "Today", permissions: ["dashboard.view"], path: "/today" },
   { key: "workers", label: "Worker Directory", shortLabel: "Workers", permissions: ["workers.view"], path: "/workers" },
   { key: "attendance", label: "Daily Attendance", shortLabel: "Attendance", permissions: ["attendance.view"], path: "/attendance" },
   { key: "staff", label: "Staff Attendance", shortLabel: "Staff", permissions: ["staffAttendance.view"], path: "/staff" },
@@ -73,7 +74,7 @@ export function isHiddenOnPhone(user: CurrentUser, pathname: string): boolean {
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "today", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 

@@ -36,7 +36,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  const title = data.title || "DXB HR & FINANCE";
+  const title = data.title || "DE AKS BE";
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",

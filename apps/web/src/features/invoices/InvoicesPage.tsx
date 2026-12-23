@@ -266,7 +266,7 @@ export function InvoicesPage() {
           <span>Filters{activeFilters > 0 ? ` (${activeFilters} active)` : ""}</span>
           <span aria-hidden="true">{filtersOpen ? "Hide" : "Show"}</span>
         </button>
-        <form id="invoice-filters" role="search" aria-label="Filter invoices" className={`mt-3 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-4 xl:grid-cols-7 md:[&_label]:text-xs md:[&_label]:text-ink-600 md:[&_input]:min-h-9 md:[&_select]:min-h-9 md:[&_input]:py-0 ${filtersOpen ? "grid" : "hidden"}`} onSubmit={(e) => e.preventDefault()}>
+        <form id="invoice-filters" role="search" aria-label="Filter invoices" className={`mt-3 gap-3 sm:mt-0 sm:grid sm:grid-cols-2 sm:gap-y-2 lg:grid-cols-4 xl:grid-cols-8 md:[&_label]:text-xs md:[&_label]:text-ink-600 md:[&_input]:min-h-9 md:[&_select]:min-h-9 md:[&_input]:py-0 ${filtersOpen ? "grid" : "hidden"}`} onSubmit={(e) => e.preventDefault()}>
           <div className="sm:col-span-2">
             <TextField label="Search" placeholder="Number, client, project or LPO" value={filters.q ?? ""} onChange={(e) => setFilters({ ...filters, q: e.target.value || undefined })} />
           </div>
@@ -280,17 +280,17 @@ export function InvoicesPage() {
           <Select label="Status" value={filters.status ?? ""} onChange={(e) => setFilters({ ...filters, status: (e.target.value || undefined) as InvoiceStatusFilter | undefined })}>
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select>
+          <div className="flex flex-wrap items-center gap-2 self-end text-sm md:flex-nowrap md:gap-1 md:whitespace-nowrap md:text-xs md:[&_button]:px-2">
+            <span className="sr-only">Quick range</span>
+            <button type="button" className={rangeButton} onClick={() => setFilters({ ...filters, ...monthRange(0) })}>This month</button>
+            <button type="button" className={rangeButton} onClick={() => setFilters({ ...filters, ...monthRange(-1) })}>Last month</button>
+            {activeFilters > 0 && (
+              <button type="button" className="ml-auto rounded font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => setFilters({})}>
+                Clear filters
+              </button>
+            )}
+          </div>
         </form>
-        <div className={`mt-2 items-center gap-2 text-sm sm:flex ${filtersOpen ? "flex" : "hidden"}`}>
-          <span className="text-ink-600">Quick range</span>
-          <button type="button" className={rangeButton} onClick={() => setFilters({ ...filters, ...monthRange(0) })}>This month</button>
-          <button type="button" className={rangeButton} onClick={() => setFilters({ ...filters, ...monthRange(-1) })}>Last month</button>
-          {activeFilters > 0 && (
-            <button type="button" className="ml-auto rounded font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand-500" onClick={() => setFilters({})}>
-              Clear filters
-            </button>
-          )}
-        </div>
       </Card>
 
       {error && <LoadError message={error} onRetry={() => void load()} />}
