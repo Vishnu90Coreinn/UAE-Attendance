@@ -58,7 +58,7 @@ describe("TodayPage", () => {
     expect(within(late).getByRole("listitem", { name: "1 invoice overdue" })).toHaveTextContent("AED 1,000.00");
     expect(within(late).getByRole("listitem", { name: "Leave request from Older" })).toHaveTextContent("dates have passed");
     expect(within(screen.getByRole("region", { name: "Needs you today" })).getByRole("listitem", { name: "Leave request from Newer" })).toBeInTheDocument();
-    expect(screen.getByText("3 things need you.")).toBeInTheDocument();
+    expect(screen.getByText("3 things need you, 2 to approve or reject.")).toBeInTheDocument();
   });
 
   it("warns of the VAT deadline once it is near", () => {
@@ -79,6 +79,18 @@ describe("TodayPage", () => {
     await waitFor(() => expect(screen.queryByRole("listitem", { name: "Leave request from Sam" })).not.toBeInTheDocument());
     expect(leaveApi.approveLeave).toHaveBeenCalledWith(7);
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("asks before rejecting leave", async () => {
+    const user = userEvent.setup();
+    vi.mocked(leaveApi.rejectLeave).mockResolvedValue({} as never);
+    setup({ leave: [request(7, "Sam", "2999-01-01T00:00:00Z", "2999-12-14")] });
+    await user.click(screen.getByRole("button", { name: "Reject: Leave request from Sam" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(leaveApi.rejectLeave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Reject: Leave request from Sam" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(leaveApi.rejectLeave).toHaveBeenCalledWith(7));
   });
 
   it("lists staff expenses one by one and asks why before rejecting", async () => {
