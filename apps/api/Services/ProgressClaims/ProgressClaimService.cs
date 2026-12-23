@@ -16,7 +16,8 @@ namespace HrPayroll.Api.Services;
 /// </summary>
 public sealed class ProgressClaimService(AppDbContext db, IAuditLogger audit, TimeProvider time, IHttpContextAccessor httpContext, InvoiceService invoices)
 {
-    public const int MaxLines = 1000;
+    /// <summary>The claim screen sends every floor x shutter type, blanks included: this allows 100 floors of 200 types.</summary>
+    public const int MaxLines = 20_000;
     public const int MaxItemTypes = 200;
     public const int MaxUnits = 10_000;
     public const int MaxSize = 20_000;

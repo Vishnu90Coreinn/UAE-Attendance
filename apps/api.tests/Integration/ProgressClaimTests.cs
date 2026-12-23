@@ -187,6 +187,34 @@ public class ProgressClaimTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Conflict, (await api.PostAsync($"/api/progress-claims/{claim}/submit", new { }, s.Manager)).StatusCode);
     }
 
+    /// <summary>
+    /// The claim screen sends a line for every floor x shutter type, blank boxes included, so a tall building with many
+    /// types is well past a thousand lines.
+    /// </summary>
+    [Fact]
+    public async Task ATallBuildingWithManyShutterTypes_CanBeSavedAsOneClaim()
+    {
+        var s = await SetupAsync();
+        var lpo = await Json(await api.GetAsync($"/api/progress-lpos/{s.Lpo}", s.Manager));
+        var projectId = lpo.GetProperty("projectId").GetInt32();
+        var floorNames = Enumerable.Range(1, 40).Select(i => i.ToString()).ToArray();
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, $"/api/site-progress/{projectId}/2026-11-04",
+            new { floors = floorNames.Select(f => Floor(f, "Approved")).ToArray() }, s.Manager)).StatusCode);
+        var codes = Enumerable.Range(1, 40).Select(i => $"SD{i:00}").ToArray();
+        var body = JsonSerializer.SerializeToNode(Lpo(projectId, lpo.GetProperty("clientId").GetInt32(), "TALL-" + Guid.NewGuid().ToString("N")[..8]))!;
+        body["itemTypes"] = JsonSerializer.SerializeToNode(codes.Select(code => new { code, width = 2400, height = 3300 }).ToArray());
+        var tall = (await Json(await api.PostAsync("/api/progress-lpos", body, s.Manager))).GetProperty("id").GetInt32();
+        var claim = await NewClaimAsync(s with { Lpo = tall });
+
+        var lines = floorNames.SelectMany(f => codes.Select(c => Line(f, c, f == "1" ? 1 : 0, f == "1" ? 1 : 0))).ToArray();
+        var saved = await MarkAsync(s, claim, lines);
+
+        Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var result = await Json(saved);
+        Assert.Equal(1600, result.GetProperty("lines").GetArrayLength());
+        Assert.Equal(40, result.GetProperty("figures").GetProperty("installedUnits").GetInt32());
+    }
+
     [Fact]
     public async Task StagesAreClaimedSeparately_AndADifferentCertificateGivesOneInvoiceLinePerStage()
     {
