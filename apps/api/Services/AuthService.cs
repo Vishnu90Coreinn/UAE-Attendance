@@ -108,6 +108,7 @@ public class AuthService(
 
         user.FailedLoginCount = 0;
         user.LockoutEndUtc = null;
+        user.LastSignInUtc = now;
         audit.Write("LoginSucceeded", user.Username, nameof(User), user.Id.ToString());
         await db.SaveChangesAsync(cancellationToken);
         return new LoginResult(LoginOutcome.Success, user);

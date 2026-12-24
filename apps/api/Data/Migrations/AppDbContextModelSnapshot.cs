@@ -4238,6 +4238,9 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("LastSignInUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("LockoutEndUtc")
                         .HasColumnType("datetime2");
 

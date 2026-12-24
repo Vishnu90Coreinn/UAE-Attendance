@@ -22,6 +22,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
         builder.Property(u => u.FailedLoginCount).HasDefaultValue(0);
         builder.Property(u => u.CreatedUtc).HasColumnType("datetime2");
+        builder.Property(u => u.LastSignInUtc).HasColumnType("datetime2");
         builder.Property(u => u.LockoutEndUtc).HasColumnType("datetime2");
     }
 }
