@@ -2,7 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace HrPayroll.Api.Dtos;
 
-public sealed record UserResponse(int Id, string Username, string Role, bool IsActive, DateTime CreatedUtc);
+public sealed record UserResponse(int Id, string Username, string Role, bool IsActive, DateTime CreatedUtc, bool MustChangePassword = false);
+
+public sealed record RequirePasswordChangeResponse(int Count);
 
 public sealed record CreateUserRequest(
     [Required, StringLength(50)] string Username,

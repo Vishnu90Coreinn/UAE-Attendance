@@ -58,7 +58,7 @@ describe("ChangePasswordDialog", () => {
     expect(current).toHaveAttribute("autocomplete", "current-password");
     expect(next).toHaveAttribute("autocomplete", "new-password");
     expect(confirm).toHaveAttribute("autocomplete", "new-password");
-    expect(next).toHaveAccessibleDescription("At least 10 characters");
+    expect(next).toHaveAccessibleDescription("At least 10 characters, different from the current one");
     expect(current).toHaveFocus();
   });
 

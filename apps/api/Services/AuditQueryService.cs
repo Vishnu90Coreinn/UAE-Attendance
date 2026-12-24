@@ -46,7 +46,7 @@ public static class AuditCategories
     /// <summary>Sign-ins, accounts, roles and files taken out of the app.</summary>
     public static readonly string[] SecurityActions =
     [
-        "LoginSucceeded", "LoginFailed", "AccountLocked", "PasswordChanged", "PasswordReset", "UserCreated", "UserDeleted",
+        "LoginSucceeded", "LoginFailed", "AccountLocked", "PasswordChanged", "PasswordReset", "PasswordChangeRequired", "PasswordChangeRequestCancelled", "UserCreated", "UserDeleted",
         "UserRoleChanged", "UserActivated", "UserDeactivated", "RoleCreated", "RoleChanged", "RoleDeleted", "FileDownloaded",
     ];
 

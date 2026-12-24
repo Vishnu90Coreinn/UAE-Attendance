@@ -16,6 +16,8 @@ export interface CurrentUser {
   permissions?: string[];
   /** Menu entries the user's role leaves out on a phone-sized screen. */
   hiddenOnPhone?: string[];
+  /** An Administrator or Manager has asked for a new password; the app shows nothing else until it is set. */
+  mustChangePassword?: boolean;
 }
 
 export interface LoginResponse {

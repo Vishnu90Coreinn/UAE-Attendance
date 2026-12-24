@@ -14,6 +14,8 @@ public class User
 
     /// <summary>Goes up when the password changes. Each sign-in token carries the number it was issued with, so older tokens stop working.</summary>
     public int SecurityStamp { get; set; }
+    /// <summary>Set by an Administrator or Manager: the account can do nothing but choose a new password until it has.</summary>
+    public bool MustChangePassword { get; set; }
     public DateTime? LockoutEndUtc { get; set; }
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }

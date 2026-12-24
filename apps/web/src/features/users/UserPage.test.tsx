@@ -14,6 +14,9 @@ vi.mock("../../api/users", async (importOriginal) => ({
   updateUser: vi.fn(),
   resetUserPassword: vi.fn(),
   deleteUser: vi.fn(),
+  requirePasswordChange: vi.fn(),
+  cancelPasswordChange: vi.fn(),
+  requireAllPasswordChanges: vi.fn(),
   listAssignableRoles: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ user: { id: 1, username: "admin", role: "Administrator" } }));
@@ -196,4 +199,44 @@ it("lets a Manager reset or deactivate an Employee login but not reassign or del
   await userEvent.click(screen.getByRole("button", { name: "More actions for office.emp" }));
   expect(screen.getByRole("menuitem", { name: "Reset password" })).toBeInTheDocument();
   expect(screen.queryByRole("menuitem", { name: "Delete" })).not.toBeInTheDocument();
+});
+
+it("forces one account, after confirming, to change its password and shows that it is due", async () => {
+  vi.mocked(usersApi.requirePasswordChange).mockResolvedValue({ ...rows[1], mustChangePassword: true });
+  const user = await setup();
+  await user.click(screen.getByRole("button", { name: "More actions for site.user" }));
+  await user.click(screen.getByRole("menuitem", { name: "Force password change" }));
+  expect(usersApi.requirePasswordChange).not.toHaveBeenCalled();
+  await user.click(within(screen.getByRole("dialog", { name: "Force password change" })).getByRole("button", { name: "Force change" }));
+  expect(usersApi.requirePasswordChange).toHaveBeenCalledWith(2);
+  expect(await screen.findByText("Password change due")).toBeInTheDocument();
+});
+
+it("forces every other account at once and says how many", async () => {
+  vi.mocked(usersApi.requireAllPasswordChanges).mockResolvedValue({ count: 1 });
+  const user = await setup();
+  await user.click(screen.getByRole("button", { name: "Force password change for all" }));
+  const dialog = screen.getByRole("dialog", { name: "Force password change" });
+  expect(dialog).toHaveTextContent("Make 1 account set a new password?");
+  await user.click(within(dialog).getByRole("button", { name: "Force change" }));
+  expect(await screen.findByText("1 account must set a new password.")).toBeInTheDocument();
+});
+
+it("offers to cancel a change that is due", async () => {
+  vi.mocked(usersApi.listUsers).mockResolvedValue([rows[0], { ...rows[1], mustChangePassword: true }]);
+  vi.mocked(usersApi.cancelPasswordChange).mockResolvedValue({ ...rows[1], mustChangePassword: false });
+  const user = await setup();
+  expect(screen.getByRole("button", { name: "Force password change for all" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "More actions for site.user" }));
+  await user.click(screen.getByRole("menuitem", { name: "Cancel password change" }));
+  expect(usersApi.cancelPasswordChange).toHaveBeenCalledWith(2);
+});
+
+it("does not offer to force a password change to a custom role that manages users", async () => {
+  auth.user = { id: 9, username: "clerk", role: "Office Lead" };
+  (auth.user as { permissions?: string[] }).permissions = ["users.view", "users.manage"];
+  const user = await setup();
+  expect(screen.queryByRole("button", { name: "Force password change for all" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "More actions for site.user" }));
+  expect(screen.queryByRole("menuitem", { name: "Force password change" })).not.toBeInTheDocument();
 });

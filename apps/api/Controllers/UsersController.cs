@@ -40,6 +40,28 @@ public sealed class UsersController(UserService users) : ControllerBase
         return result.Succeeded ? NoContent() : Problem(result);
     }
 
+    [HttpPost("require-password-change")]
+    [RequirePermission(Permissions.Users.Manage)]
+    [Authorize(Roles = AdministratorOrManager)]
+    public async Task<ActionResult<RequirePasswordChangeResponse>> RequireAllPasswordChanges(CancellationToken ct) =>
+        Ok(new RequirePasswordChangeResponse(await users.RequireAllPasswordChangesAsync(CurrentUserId(), User.Identity!.Name!, IsAdministrator(), ct)));
+
+    [HttpPost("{id:int}/require-password-change")]
+    [RequirePermission(Permissions.Users.Manage)]
+    [Authorize(Roles = AdministratorOrManager)]
+    public Task<ActionResult<UserResponse>> RequirePasswordChange(int id, CancellationToken ct) => SetPasswordChange(id, true, ct);
+
+    [HttpDelete("{id:int}/require-password-change")]
+    [RequirePermission(Permissions.Users.Manage)]
+    [Authorize(Roles = AdministratorOrManager)]
+    public Task<ActionResult<UserResponse>> CancelPasswordChange(int id, CancellationToken ct) => SetPasswordChange(id, false, ct);
+
+    private async Task<ActionResult<UserResponse>> SetPasswordChange(int id, bool required, CancellationToken ct)
+    {
+        var result = await users.SetPasswordChangeRequiredAsync(id, required, CurrentUserId(), User.Identity!.Name!, IsAdministrator(), ct);
+        return result.Succeeded ? Ok(result.User) : Problem(result);
+    }
+
     [HttpDelete("{id:int}")]
     [RequirePermission(Permissions.Users.Manage)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
@@ -47,6 +69,8 @@ public sealed class UsersController(UserService users) : ControllerBase
         var result = await users.DeleteAsync(id, CurrentUserId(), User.Identity!.Name!, IsAdministrator(), ct);
         return result.Succeeded ? NoContent() : Problem(result);
     }
+
+    private const string AdministratorOrManager = Roles.Administrator + "," + Roles.Manager;
 
     private bool IsAdministrator() => User.IsInRole(Roles.Administrator);
 

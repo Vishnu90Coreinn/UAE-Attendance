@@ -1,5 +1,5 @@
 import type { Role } from "./auth";
-import { apiDelete, apiGet, apiPost, apiPut } from "./client";
+import { apiDelete, apiDeleteJson, apiGet, apiPost, apiPut } from "./client";
 
 export interface ManagedUser {
   id: number;
@@ -7,6 +7,7 @@ export interface ManagedUser {
   role: Role;
   isActive: boolean;
   createdUtc: string;
+  mustChangePassword?: boolean;
 }
 
 export interface CreateUserInput {
@@ -39,6 +40,20 @@ export function updateUser(id: number, input: UpdateUserInput): Promise<ManagedU
 
 export function resetUserPassword(id: number, password: string): Promise<void> {
   return apiPost(`/api/users/${id}/reset-password`, { password });
+}
+
+/** Asks one account to set a new password before it can do anything else. */
+export function requirePasswordChange(id: number): Promise<ManagedUser> {
+  return apiPost<ManagedUser>(`/api/users/${id}/require-password-change`, {});
+}
+
+export function cancelPasswordChange(id: number): Promise<ManagedUser> {
+  return apiDeleteJson<ManagedUser>(`/api/users/${id}/require-password-change`, {});
+}
+
+/** Every active account the signed-in user looks after, their own excepted. */
+export function requireAllPasswordChanges(): Promise<{ count: number }> {
+  return apiPost<{ count: number }>("/api/users/require-password-change", {});
 }
 
 export function deleteUser(id: number): Promise<void> {
