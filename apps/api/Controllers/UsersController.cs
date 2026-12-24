@@ -16,6 +16,11 @@ public sealed class UsersController(UserService users) : ControllerBase
     [RequirePermission(Permissions.Users.View)]
     public async Task<ActionResult<List<UserResponse>>> List(CancellationToken ct) => Ok(await users.ListAsync(IsAdministrator(), ct));
 
+    [HttpGet("{id:int}/activity")]
+    [RequirePermission(Permissions.Users.View)]
+    public async Task<ActionResult<List<UserActivityResponse>>> Activity(int id, CancellationToken ct) =>
+        await users.ActivityAsync(id, IsAdministrator(), ct) is { } rows ? Ok(rows) : NotFound();
+
     [HttpPost]
     [RequirePermission(Permissions.Users.Manage)]
     public async Task<ActionResult<UserResponse>> Create(CreateUserRequest request, CancellationToken ct)
