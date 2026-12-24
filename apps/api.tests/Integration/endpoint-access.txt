@@ -294,6 +294,7 @@ POST /api/users                                             -           yes     
 POST /api/users/require-password-change                     -           yes         yes         -           -           -           -           -           -           -
 DELETE /api/users/{id}                                      -           yes         yes         -           -           -           -           -           -           -
 PUT /api/users/{id}                                         -           yes         yes         -           -           -           -           -           -           -
+GET /api/users/{id}/activity                                -           yes         yes         -           -           -           -           -           -           -
 DELETE /api/users/{id}/require-password-change              -           yes         yes         -           -           -           -           -           -           -
 POST /api/users/{id}/require-password-change                -           yes         yes         -           -           -           -           -           -           -
 POST /api/users/{id}/reset-password                         -           yes         yes         -           -           -           -           -           -           -

@@ -40,7 +40,26 @@ public sealed class UserService(
     /// managers may give, and Employee logins, whose passwords and status they look after.
     /// </summary>
     public async Task<List<UserResponse>> ListAsync(bool administrator, CancellationToken ct) =>
-        (await Managed(db.Users.AsNoTracking(), administrator).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+        await ResponsesAsync(await Managed(db.Users.AsNoTracking(), administrator).OrderBy(x => x.Username).ToListAsync(ct), ct);
+
+    private static readonly string[] AccountActions =
+    [
+        "LoginSucceeded", "AccountLocked", "PasswordChanged", "PasswordReset", "PasswordChangeRequired",
+        "PasswordChangeRequestCancelled", "UserCreated", "UserRoleChanged", "UserActivated", "UserDeactivated",
+    ];
+
+    /// <summary>The latest things that happened to one account, for whoever may see that account.</summary>
+    public async Task<List<UserActivityResponse>?> ActivityAsync(int id, bool administrator, CancellationToken ct)
+    {
+        if (!await Managed(db.Users, administrator).AnyAsync(x => x.Id == id, ct)) return null;
+        var key = id.ToString(CultureInfo.InvariantCulture);
+        var rows = await db.AuditLogs.AsNoTracking()
+            .Where(x => x.EntityType == nameof(User) && x.EntityId == key && AccountActions.Contains(x.Action))
+            .OrderByDescending(x => x.Id).Take(6)
+            .Select(x => new { x.Action, x.TimestampUtc, x.ActorUsername })
+            .ToListAsync(ct);
+        return rows.Select(x => new UserActivityResponse(x.Action, Utc(x.TimestampUtc), x.ActorUsername)).ToList();
+    }
 
     private IQueryable<User> Managed(IQueryable<User> users, bool administrator) =>
         users.Where(x => administrator || x.Role == Roles.Employee || (x.Role != Roles.Administrator && x.Role != Roles.Manager
@@ -80,7 +99,7 @@ public sealed class UserService(
         audit.Write("UserCreated", actor, nameof(User), Id(user), new { username, role = user.Role, isActive = true });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(UserOutcome.Success, Response(user));
+        return new(UserOutcome.Success, await ResponseAsync(user, ct));
     }
 
     public async Task<UserResult> UpdateAsync(int id, UpdateUserRequest request, int actorId, string actor, bool administrator, CancellationToken ct)
@@ -106,7 +125,7 @@ public sealed class UserService(
 
         var roleChanged = !string.Equals(user.Role, request.Role, StringComparison.Ordinal);
         var activeChanged = user.IsActive != request.Active;
-        if (!roleChanged && !activeChanged) return new(UserOutcome.Success, Response(user));
+        if (!roleChanged && !activeChanged) return new(UserOutcome.Success, await ResponseAsync(user, ct));
 
         if (roleChanged)
         {
@@ -126,7 +145,7 @@ public sealed class UserService(
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return new(UserOutcome.Success, Response(user));
+        return new(UserOutcome.Success, await ResponseAsync(user, ct));
     }
 
     public async Task<UserResult> ResetPasswordAsync(int id, ResetUserPasswordRequest request, string actor, bool administrator, CancellationToken ct)
@@ -169,7 +188,7 @@ public sealed class UserService(
             await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct);
-        return new(UserOutcome.Success, Response(user));
+        return new(UserOutcome.Success, await ResponseAsync(user, ct));
     }
 
     /// <summary>
@@ -247,8 +266,19 @@ public sealed class UserService(
 
     private static UserResult Forbidden() => new(UserOutcome.Forbidden, Message: SupervisorsOnlyMessage);
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);
-    private static UserResponse Response(User user) =>
-        new(user.Id, user.Username, user.Role, user.IsActive, DateTime.SpecifyKind(user.CreatedUtc, DateTimeKind.Utc), user.MustChangePassword);
+    private async Task<UserResponse> ResponseAsync(User user, CancellationToken ct) => (await ResponsesAsync([user], ct))[0];
+
+    private async Task<List<UserResponse>> ResponsesAsync(List<User> users, CancellationToken ct)
+    {
+        var descriptions = await db.Roles.AsNoTracking().ToDictionaryAsync(r => r.Name, r => r.Description, StringComparer.OrdinalIgnoreCase, ct);
+        var now = time.GetUtcNow().UtcDateTime;
+        return users.Select(user => new UserResponse(user.Id, user.Username, user.Role, user.IsActive, Utc(user.CreatedUtc), user.MustChangePassword,
+            user.LastSignInUtc is { } seen ? Utc(seen) : null,
+            user.LockoutEndUtc is { } until && until > now ? Utc(until) : null,
+            descriptions.GetValueOrDefault(user.Role) ?? "")).ToList();
+    }
+
+    private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
     private static bool IsUniqueViolation(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)

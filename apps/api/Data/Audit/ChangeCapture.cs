@@ -19,7 +19,7 @@ internal static class ChangeCapture
         ["BankAccountNumber", "AccountNumber", "Iban", "CardNumber", "ExchangeAccountNumber", "EmiratesId", "PassportNumber"];
 
     // Bookkeeping that moves by itself: a change to only these is not worth a row.
-    private static readonly HashSet<string> Ignored = ["UpdatedUtc", "UpdatedBy", "FailedLoginCount", "LockoutEndUtc"];
+    private static readonly HashSet<string> Ignored = ["UpdatedUtc", "UpdatedBy", "FailedLoginCount", "LockoutEndUtc", "LastSignInUtc"];
 
     // Copied beside the changes so a row can be read without looking up its record.
     private static readonly string[] Subject =

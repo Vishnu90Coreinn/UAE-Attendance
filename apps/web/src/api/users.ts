@@ -8,6 +8,17 @@ export interface ManagedUser {
   isActive: boolean;
   createdUtc: string;
   mustChangePassword?: boolean;
+  /** Null until the account first signs in. */
+  lastSignInUtc?: string | null;
+  /** Set only while wrong passwords have the account locked. */
+  lockedUntilUtc?: string | null;
+  roleDescription?: string;
+}
+
+export interface UserActivity {
+  action: string;
+  atUtc: string;
+  by: string | null;
 }
 
 export interface CreateUserInput {
@@ -28,6 +39,10 @@ export function listAssignableRoles(): Promise<Role[]> {
 
 export function listUsers(): Promise<ManagedUser[]> {
   return apiGet<ManagedUser[]>("/api/users");
+}
+
+export function getUserActivity(id: number): Promise<UserActivity[]> {
+  return apiGet<UserActivity[]>(`/api/users/${id}/activity`);
 }
 
 export function createUser(input: CreateUserInput): Promise<ManagedUser> {
