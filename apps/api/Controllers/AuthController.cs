@@ -27,7 +27,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
             case LoginOutcome.Success:
                 var user = result.User!;
                 var (token, expiresUtc) = tokenService.CreateToken(user);
-                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
+                return Ok(new LoginResponse(token, expiresUtc, await CurrentUserAsync(user, cancellationToken)));
 
             case LoginOutcome.Locked:
                 return Failure(StatusCodes.Status423Locked, "Account temporarily locked. Try again later.");
@@ -53,7 +53,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
             return Unauthorized();
         }
 
-        return Ok(new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken)));
+        return Ok(await CurrentUserAsync(user, cancellationToken));
     }
 
     [HttpPost("change-password")]
@@ -75,7 +75,7 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
                 // The change ended every earlier sign-in, this one included, so the person who made it is handed a new token to carry on with.
                 var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == userId.Value, cancellationToken);
                 var (token, expiresUtc) = tokenService.CreateToken(user);
-                return Ok(new LoginResponse(token, expiresUtc, new CurrentUserResponse(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, cancellationToken), user.CanSubmitExpenses, (await db.AccessForRoleAsync(user.Role, cancellationToken)).Keys, await HiddenOnPhoneAsync(user.Role, cancellationToken))));
+                return Ok(new LoginResponse(token, expiresUtc, await CurrentUserAsync(user, cancellationToken)));
 
             case ChangePasswordOutcome.Invalid:
                 var errors = result.Errors!.ToDictionary(e => e.Key, e => new[] { e.Value });
@@ -85,6 +85,10 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
                 return Unauthorized();
         }
     }
+
+    private async Task<CurrentUserResponse> CurrentUserAsync(Data.Entities.User user, CancellationToken ct) =>
+        new(user.Id, user.Username, user.Role, await EmployeeIdAsync(user.Id, ct), user.CanSubmitExpenses,
+            (await db.AccessForRoleAsync(user.Role, ct)).Keys, await HiddenOnPhoneAsync(user.Role, ct), user.MustChangePassword);
 
     private Task<int?> EmployeeIdAsync(int userId, CancellationToken ct) =>
         db.Workers.AsNoTracking().Where(w => w.UserId == userId && w.Category == Data.Entities.WorkerCategories.Employee && w.IsActive)

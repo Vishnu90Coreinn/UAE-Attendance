@@ -19,6 +19,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Role).HasMaxLength(50).UseCollation(CaseInsensitiveCollation).IsRequired();
         builder.Property(u => u.IsActive).HasDefaultValue(true);
         builder.Property(u => u.CanSubmitExpenses).HasDefaultValue(false);
+        builder.Property(u => u.MustChangePassword).HasDefaultValue(false);
         builder.Property(u => u.FailedLoginCount).HasDefaultValue(0);
         builder.Property(u => u.CreatedUtc).HasColumnType("datetime2");
         builder.Property(u => u.LockoutEndUtc).HasColumnType("datetime2");

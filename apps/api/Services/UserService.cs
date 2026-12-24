@@ -31,6 +31,8 @@ public sealed class UserService(
     public const string SelfMutationMessage = "You cannot delete or deactivate your own account.";
     public const string LastAdministratorMessage = "At least one active Administrator account is required.";
     public const string DuplicateUsernameMessage = "Username already exists.";
+    public const string OwnPasswordMessage = "Use Change password for your own account.";
+    public const string InactivePasswordMessage = "Activate the account before asking it to change its password.";
     public const string SupervisorsOnlyMessage = "Managers can manage Supervisor, HR and Partner accounts only.";
 
     /// <summary>
@@ -38,8 +40,11 @@ public sealed class UserService(
     /// managers may give, and Employee logins, whose passwords and status they look after.
     /// </summary>
     public async Task<List<UserResponse>> ListAsync(bool administrator, CancellationToken ct) =>
-        (await db.Users.AsNoTracking().Where(x => administrator || x.Role == Roles.Employee || (x.Role != Roles.Administrator && x.Role != Roles.Manager
-            && db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role))).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+        (await Managed(db.Users.AsNoTracking(), administrator).OrderBy(x => x.Username).ToListAsync(ct)).Select(Response).ToList();
+
+    private IQueryable<User> Managed(IQueryable<User> users, bool administrator) =>
+        users.Where(x => administrator || x.Role == Roles.Employee || (x.Role != Roles.Administrator && x.Role != Roles.Manager
+            && db.Roles.Any(r => r.AssignableByUserManagers && r.Name == x.Role)));
 
     public async Task<UserResult> CreateAsync(CreateUserRequest request, string actor, bool administrator, CancellationToken ct)
     {
@@ -144,6 +149,51 @@ public sealed class UserService(
         return new(UserOutcome.Success);
     }
 
+    /// <summary>
+    /// Asks one account to choose a new password, or withdraws that request. It applies to sign-ins already open:
+    /// every request reads the flag, so nobody has to be signed out.
+    /// </summary>
+    public async Task<UserResult> SetPasswordChangeRequiredAsync(int id, bool required, int actorId, string actor, bool administrator, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await LockAsync(ct);
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (user is null) return new(UserOutcome.NotFound);
+        if (id == actorId) return new(UserOutcome.Conflict, Message: OwnPasswordMessage);
+        if (!administrator && user.Role != Roles.Employee && !await IsManagerAssignableAsync(user.Role, ct)) return Forbidden();
+        if (required && !user.IsActive) return new(UserOutcome.Conflict, Message: InactivePasswordMessage);
+
+        if (user.MustChangePassword != required)
+        {
+            SetPasswordChangeRequired(user, required, actor);
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return new(UserOutcome.Success, Response(user));
+    }
+
+    /// <summary>
+    /// Asks every active account the caller looks after, their own excepted, to choose a new password. Returns how many
+    /// were newly asked.
+    /// </summary>
+    public async Task<int> RequireAllPasswordChangesAsync(int actorId, string actor, bool administrator, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        await LockAsync(ct);
+        var users = await Managed(db.Users, administrator).Where(x => x.Id != actorId && x.IsActive && !x.MustChangePassword).ToListAsync(ct);
+        foreach (var user in users) SetPasswordChangeRequired(user, true, actor);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return users.Count;
+    }
+
+    private void SetPasswordChangeRequired(User user, bool required, string actor)
+    {
+        user.MustChangePassword = required;
+        audit.Write(required ? "PasswordChangeRequired" : "PasswordChangeRequestCancelled", actor, nameof(User), Id(user),
+            new { username = user.Username });
+    }
+
     public async Task<UserResult> DeleteAsync(int id, int actorId, string actor, bool administrator, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -198,7 +248,7 @@ public sealed class UserService(
     private static UserResult Forbidden() => new(UserOutcome.Forbidden, Message: SupervisorsOnlyMessage);
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);
     private static UserResponse Response(User user) =>
-        new(user.Id, user.Username, user.Role, user.IsActive, DateTime.SpecifyKind(user.CreatedUtc, DateTimeKind.Utc));
+        new(user.Id, user.Username, user.Role, user.IsActive, DateTime.SpecifyKind(user.CreatedUtc, DateTimeKind.Utc), user.MustChangePassword);
     private static bool IsUniqueViolation(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
