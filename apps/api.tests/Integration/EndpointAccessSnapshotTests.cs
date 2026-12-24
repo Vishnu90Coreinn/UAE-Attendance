@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.ActionConstraints;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HrPayroll.Api.Tests.Integration;
@@ -122,6 +123,8 @@ public class EndpointAccessSnapshotTests(AccessSnapshotFixture api) : IClassFixt
             {
                 using var response = await api.Client.SendAsync(BuildRequest(action, verb, template, body, tokens[account]));
                 var status = response.StatusCode;
+                // This one needs no id, so it really runs: without undoing it, every account asked here would be refused from then on.
+                if (template == "api/users/require-password-change") await ForgetPasswordRequestsAsync();
                 var refused = status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 
                 var reached = response.Headers.TryGetValues(AccessSnapshotFixture.MatchedHeader, out var matched)
@@ -140,6 +143,12 @@ public class EndpointAccessSnapshotTests(AccessSnapshotFixture api) : IClassFixt
 
         Assert.True(notReached.Count == 0, "Requests that did not reach their endpoint:\n" + string.Join('\n', notReached));
         CompareWithRecorded(table.ToString());
+    }
+
+    private async Task ForgetPasswordRequestsAsync()
+    {
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        await db.Users.Where(u => u.MustChangePassword).ExecuteUpdateAsync(u => u.SetProperty(x => x.MustChangePassword, false));
     }
 
     private async Task<string?> SignInAsync(Account account)

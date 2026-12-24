@@ -16,6 +16,8 @@ export interface AuthContextValue extends AuthState {
   /** Rejects with the ApiError when sign-in fails; the caller shows the message. */
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  /** The signed-in account has just set the new password it was asked for. */
+  passwordChanged?: () => void;
 }
 
 const SIGNED_OUT: AuthState = { status: "signedOut", user: null, token: null };
@@ -160,9 +162,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "signedIn", user: response.user, token: response.token });
   }, []);
 
+  const passwordChanged = useCallback(() => {
+    setState((current) => current.user ? { ...current, user: { ...current.user, mustChangePassword: false } } : current);
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, login, logout: clearSession }),
-    [state, login, clearSession],
+    () => ({ ...state, login, logout: clearSession, passwordChanged }),
+    [state, login, clearSession, passwordChanged],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

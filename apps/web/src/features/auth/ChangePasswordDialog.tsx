@@ -44,11 +44,17 @@ const secondaryButtonClass = buttonClass("secondary");
 
 interface FormProps {
   firstFieldRef: RefObject<HTMLInputElement | null>;
+  /** Cancel and Close. */
   onClose: () => void;
+  /**
+   * Set when the change is required: the form cannot be dismissed, its second button signs out instead, and this is
+   * called as soon as the new password is saved.
+   */
+  onRequiredDone?: () => void;
 }
 
 /** Mounted only while the dialog is open, so every opening starts with empty fields and no errors. */
-function ChangePasswordForm({ firstFieldRef, onClose }: FormProps) {
+export function ChangePasswordForm({ firstFieldRef, onClose, onRequiredDone }: FormProps) {
   const desktop = useIsDesktop();
   const idPrefix = useId();
   const nextRef = useRef<HTMLInputElement>(null);
@@ -111,6 +117,10 @@ function ChangePasswordForm({ firstFieldRef, onClose }: FormProps) {
     setServerErrors({});
     try {
       await changePassword(values.current, values.next);
+      if (onRequiredDone) {
+        onRequiredDone();
+        return;
+      }
       setDone(true);
     } catch (e) {
       const mapped: Messages = {};
@@ -200,7 +210,7 @@ function ChangePasswordForm({ firstFieldRef, onClose }: FormProps) {
         </label>
         <input {...next.input} ref={nextRef} autoComplete="new-password" />
         <p id={`${idPrefix}-next-hint`} className="mt-1 text-sm text-ink-500">
-          At least {MIN_LENGTH} characters
+          At least {MIN_LENGTH} characters, different from the current one
         </p>
         {shown.next && (
           <p id={next.errorId} className="mt-1 text-sm text-red-700">
@@ -234,7 +244,7 @@ function ChangePasswordForm({ firstFieldRef, onClose }: FormProps) {
 
       <div className={desktop ? "flex flex-wrap justify-end gap-3" : "flex flex-col-reverse gap-3"}>
         <button type="button" onClick={onClose} className={desktop ? secondaryButtonClass : phoneButton("quiet", "md", "w-full")}>
-          Cancel
+          {onRequiredDone ? "Sign out" : "Cancel"}
         </button>
         <button
           type="submit"

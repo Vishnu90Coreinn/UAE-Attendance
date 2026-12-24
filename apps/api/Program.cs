@@ -175,7 +175,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
                 var current = await db.Users.AsNoTracking()
                     .Where(user => user.Id == userId)
-                    .Select(user => new { user.Username, user.Role, user.IsActive, user.SecurityStamp })
+                    .Select(user => new { user.Username, user.Role, user.IsActive, user.SecurityStamp, user.MustChangePassword })
                     .SingleOrDefaultAsync(context.HttpContext.RequestAborted);
                 if (current is null || !current.IsActive || current.SecurityStamp != stamp || !string.Equals(current.Username, tokenName, StringComparison.OrdinalIgnoreCase))
                 {
@@ -191,6 +191,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
                 foreach (var key in keys)
                     identity.AddClaim(new Claim(PermissionClaims.Type, key));
                 if (isReadOnly) identity.AddClaim(new Claim(PermissionClaims.ReadOnly, "true"));
+                if (current.MustChangePassword) identity.AddClaim(new Claim(PasswordChangeRequiredMiddleware.ClaimType, "true"));
                 context.Principal = new ClaimsPrincipal(identity);
             },
         };
@@ -339,6 +340,7 @@ app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<PasswordChangeRequiredMiddleware>();
 app.UseMiddleware<ReadOnlyAccountMiddleware>();
 app.UseMiddleware<EmployeeScopeMiddleware>();
 app.UseAuthorization();

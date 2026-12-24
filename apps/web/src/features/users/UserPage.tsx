@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { LoadingState, PageHeader, RowMenu, StatusBadge, inputClass, segmentClass, segmentGroupClass, type RowMenuItem } from "../../ui";
-import { KeyRound, Trash2, UserPlus } from "lucide-react";
+import { LoadingState, PageHeader, RowMenu, StatusBadge, buttonClass, inputClass, segmentClass, segmentGroupClass, type RowMenuItem } from "../../ui";
+import { KeyRound, RotateCcwKey, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { ApiError } from "../../api/client";
 import {
+  cancelPasswordChange,
   createUser,
   deleteUser,
   listAssignableRoles,
   listUsers,
+  requireAllPasswordChanges,
+  requirePasswordChange,
   resetUserPassword,
   updateUser,
   type CreateUserInput,
@@ -35,6 +38,7 @@ export function UserPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ManagedUser | null>(null);
+  const [forceTarget, setForceTarget] = useState<ManagedUser | "all" | null>(null);
   const [roleChange, setRoleChange] = useState<{ row: ManagedUser; role: ManagedUser["role"] } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | undefined>();
@@ -131,25 +135,60 @@ export function UserPage() {
     } finally { if (mounted.current) setPending(false); }
   }
 
+  // Forcing a password change is for the Administrator and Managers, whatever else a custom role may manage.
+  const canForce = !readOnly && (current?.role === "Administrator" || current?.role === "Manager");
+  const unasked = rows.filter((row) => row.id !== current?.id && row.isActive && !row.mustChangePassword).length;
+  const accounts = (count: number) => `${count} ${count === 1 ? "account" : "accounts"}`;
+
+  async function force() {
+    const target = forceTarget;
+    if (!target || pending) return;
+    if (target !== "all") {
+      await mutate(() => requirePasswordChange(target.id), `${target.username} must set a new password.`);
+      if (mounted.current) setForceTarget(null);
+      return;
+    }
+    setPending(true); clearFeedback();
+    try {
+      const { count } = await requireAllPasswordChanges();
+      if (mounted.current) {
+        setSuccess(`${accounts(count)} must set a new password.`);
+        setAttempt((value) => value + 1);
+      }
+    } catch (reason) {
+      if (mounted.current) { setError(message(reason)); reloadOnConflict(reason); }
+    } finally { if (mounted.current) { setPending(false); setForceTarget(null); } }
+  }
+
   const employeeLocked = (row: ManagedUser) => row.role === "Employee" && current?.role !== "Administrator";
   const menuFor = (row: ManagedUser, self: boolean): RowMenuItem[] => [
     { label: "Reset password", icon: KeyRound, disabled: busy, onSelect: () => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setResetUser(row); } },
+    // Your own password is changed from the account menu, and an inactive account cannot sign in to change anything.
+    ...(!canForce || self || (!row.isActive && !row.mustChangePassword) ? [] : [row.mustChangePassword
+      ? { label: "Cancel password change", icon: ShieldCheck, disabled: busy, onSelect: () => { clearFeedback(); void mutate(() => cancelPasswordChange(row.id), `${row.username} no longer has to change their password.`); } }
+      : { label: "Force password change", icon: RotateCcwKey, disabled: busy, onSelect: () => { clearFeedback(); setForceTarget(row); } }]),
     // Only the Administrator deletes an Employee login or moves it to another role.
     ...(self || employeeLocked(row) ? [] : [{ label: "Delete", icon: Trash2, danger: true, disabled: busy, onSelect: () => { clearFeedback(); setDeleteTarget(row); } }]),
   ];
   const offered = assignable.map(roleLabel);
   const offeredText = offered.length > 1 ? `${offered.slice(0, -1).join(", ")} and ${offered[offered.length - 1]}` : offered[0] ?? "other";
-  const busy = pending || addOpen || !!resetUser || !!deleteTarget || !!roleChange;
+  const busy = pending || addOpen || !!resetUser || !!deleteTarget || !!roleChange || !!forceTarget;
   return (
     <section className="min-w-0 space-y-4">
       <PageHeader
         title="User Manager"
         description={readOnly ? "Accounts and their roles, for viewing only." : current?.role === "Administrator" ? "Manage access roles and account status." : `Manage ${offeredText} accounts.`}
         actions={
-          readOnly || tab !== "users" ? undefined : <button type="button" disabled={busy || assignable.length === 0} className={`${primaryButtonClass} disabled:opacity-60`}
-            onClick={() => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setAddOpen(true); }}>
-            <UserPlus aria-hidden="true" size={16} />Add User
-          </button>
+          readOnly || tab !== "users" ? undefined : <>
+            {canForce && <button type="button" disabled={busy || loading || unasked === 0} className={`${buttonClass("secondary")} disabled:opacity-60 max-md:w-full`}
+              onClick={() => { clearFeedback(); setForceTarget("all"); }}>
+              <RotateCcwKey aria-hidden="true" size={16} />Force password change for all
+            </button>}
+            <button type="button" disabled={busy || assignable.length === 0} className={`${primaryButtonClass} disabled:opacity-60 ${canForce ? "max-md:w-full" : ""}`}
+              onClick={() => { clearFeedback(); setDialogError(null); setFieldErrors(undefined); setAddOpen(true); }}>
+              <UserPlus aria-hidden="true" size={16} />Add User
+            </button>
+          </>
         }
       />
       {managesRoles && (
@@ -177,7 +216,7 @@ export function UserPage() {
                   className={inputClass}
                   onChange={(event) => { clearFeedback(); setRoleChange({ row, role: event.target.value as ManagedUser["role"] }); }}>
                   {(assignable.includes(row.role) ? assignable : [row.role, ...assignable]).map((role) => <option key={role} value={role}>{roleLabel(role)}</option>)}</select></td>
-                <td data-label="Status" className="flex items-center justify-between gap-3 border-t border-line py-2 before:content-[attr(data-label)] before:text-xs before:font-semibold before:uppercase before:text-ink-600 md:table-cell md:border-0 md:px-4 md:py-3 md:before:content-none"><StatusBadge tone={row.isActive ? "success" : "neutral"}>{row.isActive ? "Active" : "Inactive"}</StatusBadge></td>
+                <td data-label="Status" className="flex items-center justify-between gap-3 border-t border-line py-2 before:content-[attr(data-label)] before:text-xs before:font-semibold before:uppercase before:text-ink-600 md:table-cell md:border-0 md:px-4 md:py-3 md:before:content-none"><span className="flex flex-wrap items-center justify-end gap-1.5 md:justify-start"><StatusBadge tone={row.isActive ? "success" : "neutral"}>{row.isActive ? "Active" : "Inactive"}</StatusBadge>{row.mustChangePassword && <StatusBadge tone="warning" icon={KeyRound}>Password change due</StatusBadge>}</span></td>
                 {!readOnly && <td className="block border-t border-line pt-3 md:table-cell md:border-0 md:px-4 md:py-3"><div className="flex items-center gap-2 md:justify-end">
                   {!self && <button type="button" disabled={busy} className={`${actionClass} max-md:flex-1`} aria-label={`${row.isActive ? "Deactivate" : "Activate"} ${row.username}`}
                     onClick={() => void mutate(() => updateUser(row.id, { role: row.role, active: !row.isActive }), row.isActive ? "User deactivated." : "User activated.")}>{row.isActive ? "Deactivate" : "Activate"}</button>}
@@ -189,6 +228,12 @@ export function UserPage() {
         </div>}
       {addOpen && <AddUserDialog open roles={assignable} pending={pending} error={dialogError} fieldErrors={fieldErrors} onSubmit={(input) => void add(input)} onClose={() => setAddOpen(false)} />}
       {!!resetUser && <ResetPasswordDialog user={resetUser} pending={pending} error={dialogError} fieldErrors={fieldErrors} onSubmit={(password) => void reset(password)} onClose={() => setResetUser(null)} />}
+      <ConfirmDialog open={!!forceTarget} title="Force password change"
+        message={!forceTarget ? "" : forceTarget === "all"
+          ? `Make ${accounts(unasked)} set a new password? Until they do, they can use nothing else, including anyone signed in now. Your own account is not included.`
+          : `Make ${forceTarget.username} set a new password? Until they do, they can use nothing else, even if signed in now.`}
+        confirmLabel="Force change" confirmIcon={RotateCcwKey} tone="primary" pending={pending}
+        onConfirm={() => void force()} onCancel={() => setForceTarget(null)} />
       <ConfirmDialog open={!!roleChange} title="Change role"
         message={roleChange ? `Change ${roleChange.row.username} from ${roleLabel(roleChange.row.role)} to ${roleLabel(roleChange.role)}? Their access changes at once.` : ""}
         confirmLabel="Change role" confirmIcon={undefined} pending={pending}

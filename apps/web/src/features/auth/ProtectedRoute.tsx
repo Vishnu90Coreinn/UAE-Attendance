@@ -1,9 +1,10 @@
 import { LoadingState, Skeleton } from "../../ui";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { PasswordChangeRequired } from "./PasswordChangeRequired";
 
 export function ProtectedRoute() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
 
   if (status === "loading") {
@@ -29,6 +30,11 @@ export function ProtectedRoute() {
 
   if (status === "signedOut") {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  // Held here, so no screen loads (and no request is made) until the new password is set.
+  if (user?.mustChangePassword) {
+    return <PasswordChangeRequired />;
   }
 
   return <Outlet />;

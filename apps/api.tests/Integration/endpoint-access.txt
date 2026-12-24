@@ -291,8 +291,11 @@ GET /api/staff/settings                                     -           yes     
 PUT /api/staff/settings                                     -           yes         yes         -           -           -           -           -           -           -
 GET /api/users                                              -           yes         yes         -           -           -           -           -           -           -
 POST /api/users                                             -           yes         yes         -           -           -           -           -           -           -
+POST /api/users/require-password-change                     -           yes         yes         -           -           -           -           -           -           -
 DELETE /api/users/{id}                                      -           yes         yes         -           -           -           -           -           -           -
 PUT /api/users/{id}                                         -           yes         yes         -           -           -           -           -           -           -
+DELETE /api/users/{id}/require-password-change              -           yes         yes         -           -           -           -           -           -           -
+POST /api/users/{id}/require-password-change                -           yes         yes         -           -           -           -           -           -           -
 POST /api/users/{id}/reset-password                         -           yes         yes         -           -           -           -           -           -           -
 GET /api/workers                                            -           yes         yes         yes         yes         yes         -           yes         yes         -
 POST /api/workers                                           -           yes         yes         -           -           -           -           -           -           -
