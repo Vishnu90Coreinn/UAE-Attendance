@@ -82,7 +82,7 @@ function Flags({ row }: { row: Row }) {
   );
 }
 
-const amount = (value: number) => (value > 0 ? formatMoney(value) : <span className="text-ink-400">–</span>);
+const amount = (value: number) => (value > 0 ? formatMoney(value) : <span className="text-ink-500">–</span>);
 
 /** One row for each person: what is taken from this month's pay. A person opens in a side panel; advances are given from one sheet. */
 export function DeductionsPage() {

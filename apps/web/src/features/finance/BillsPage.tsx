@@ -214,8 +214,8 @@ export function BillsPage() {
           {(filter === "all" || filter === "unpaid") && ready.bills.length > 0 && (
             <dl className="grid grid-cols-1 gap-3 border-t border-line bg-ink-50 px-5 py-3 text-sm sm:grid-cols-3">
               <div><dt className="text-ink-600">Owed on these bills</dt><dd className="font-display text-lg font-bold tabular-nums text-ink-900"><Mark value={owed}>AED {formatMoney(owed)}</Mark></dd></div>
-              <div><dt className="text-ink-600">Overdue</dt><dd className={cx("font-display text-lg font-bold tabular-nums", overdue > 0 ? "text-danger" : "text-ink-400")}><Mark value={overdue}>AED {formatMoney(overdue)}</Mark></dd></div>
-              <div><dt className="text-ink-600">Due in the next 7 days</dt><dd className={cx("font-display text-lg font-bold tabular-nums", soon > 0 ? "text-ink-900" : "text-ink-400")}><Mark value={soon}>AED {formatMoney(soon)}</Mark></dd></div>
+              <div><dt className="text-ink-600">Overdue</dt><dd className={cx("font-display text-lg font-bold tabular-nums", overdue > 0 ? "text-danger" : "text-ink-500")}><Mark value={overdue}>AED {formatMoney(overdue)}</Mark></dd></div>
+              <div><dt className="text-ink-600">Due in the next 7 days</dt><dd className={cx("font-display text-lg font-bold tabular-nums", soon > 0 ? "text-ink-900" : "text-ink-500")}><Mark value={soon}>AED {formatMoney(soon)}</Mark></dd></div>
             </dl>
           )}
           {shown.length === 0 ? (

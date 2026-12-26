@@ -29,7 +29,7 @@ export function PayablesTab() {
         <CardHeader title="Payables" description={`Unpaid supplier bills as at ${formatDay(report.asOf)}`} />
         <dl className="grid grid-cols-2 gap-3 border-t border-line px-5 py-3 text-sm sm:grid-cols-5">
           {report.buckets.map((b) => (
-            <div key={b.name}><dt className="text-ink-500">{b.name}</dt><dd className={cx("tabular-nums", b.amount === 0 ? "text-ink-400" : "text-ink-900")}>{formatMoney(b.amount)}</dd></div>
+            <div key={b.name}><dt className="text-ink-500">{b.name}</dt><dd className={cx("tabular-nums", b.amount === 0 ? "text-ink-500" : "text-ink-900")}>{formatMoney(b.amount)}</dd></div>
           ))}
         </dl>
         <p className="flex items-baseline justify-between gap-3 border-t border-line bg-ink-50 px-5 py-2.5 text-sm font-semibold text-ink-900"><span>Total owed to suppliers</span><span className="font-display tabular-nums">AED {formatMoney(report.totalOwed)}</span></p>

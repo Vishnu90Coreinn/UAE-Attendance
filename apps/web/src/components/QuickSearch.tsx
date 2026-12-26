@@ -198,9 +198,12 @@ export function QuickSearch({ items, records = false, workers = false, clients =
         onKeyDown={onKeyDown}
         className="h-10 w-full rounded-lg border border-transparent bg-ink-100 pl-9 pr-14 text-sm text-ink-900 placeholder:text-ink-500 focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
       />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-ink-300 bg-white px-1.5 text-[0.6875rem] font-medium text-ink-500">
-        Ctrl K
-      </kbd>
+      {/* The field's clear button takes this spot once something is typed. */}
+      {!query && (
+        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-ink-300 bg-white px-1.5 text-[0.6875rem] font-medium text-ink-500">
+          Ctrl K
+        </kbd>
+      )}
       {open && (
         <ul
           id={listId}

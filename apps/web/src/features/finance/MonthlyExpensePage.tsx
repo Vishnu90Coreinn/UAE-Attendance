@@ -176,7 +176,7 @@ function ReadLines({ sheet }: { sheet: MonthlyExpense }) {
               <p className="break-words font-semibold text-ink-900">{line.name}</p>
               {line.note && <p className="break-words text-sm text-ink-600">{line.note}</p>}
             </div>
-            <p className={cx("whitespace-nowrap font-semibold tabular-nums", line.amount > 0 ? "text-ink-900" : "text-ink-400")}>{formatMoney(line.amount)}</p>
+            <p className={cx("whitespace-nowrap font-semibold tabular-nums", line.amount > 0 ? "text-ink-900" : "text-ink-500")}>{formatMoney(line.amount)}</p>
           </div>
           {line.items.length > 0 && (
             <ul className="ml-[1.375rem] grid gap-1.5 rounded-lg bg-ink-50 p-3 text-sm" aria-label={`Breakdown of ${line.name}`}>
