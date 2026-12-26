@@ -229,7 +229,7 @@ const counts = (change: Partial<Record<Measure, number>>, measures: Measures) =>
 /** One figure under its column heading. A dash keeps the unchanged ones quiet so the changes stand out. */
 function Cell({ label, value, strong }: { label: string; value: number | null; strong: boolean }) {
   return (
-    <span className={cx("hidden text-right tabular-nums md:block", value ? cx("font-semibold", tone(value)) : "text-ink-400", strong && "text-base")}>
+    <span className={cx("hidden text-right tabular-nums md:block", value ? cx("font-semibold", tone(value)) : "text-ink-500", strong && "text-base")}>
       <span className="sr-only">{label} </span>
       {value ? signed(value) : "–"}
     </span>

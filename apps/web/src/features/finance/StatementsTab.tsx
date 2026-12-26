@@ -144,7 +144,7 @@ function PnlTable({ data, onOpenAccount }: { data: ProfitAndLoss; onOpenAccount?
   const sticky = months ? "sticky left-0 z-10 bg-inherit" : "";
 
   function figures(amount: number, earlier: number | null, perMonth: number[] | null, marginKey?: PnlBlockKey) {
-    if (months) return [...(perMonth ?? []).map((v, i) => <td key={i} className={cx(num, v === 0 && "text-ink-400")}>{formatMoney(v)}</td>), <td key="t" className={cx(num, "font-semibold")}>{formatMoney(amount)}</td>];
+    if (months) return [...(perMonth ?? []).map((v, i) => <td key={i} className={cx(num, v === 0 && "text-ink-500")}>{formatMoney(v)}</td>), <td key="t" className={cx(num, "font-semibold")}>{formatMoney(amount)}</td>];
     if (compare) {
       const e = earlier ?? 0;
       return [
