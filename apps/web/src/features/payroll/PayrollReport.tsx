@@ -9,7 +9,7 @@ const money = new Intl.NumberFormat("en-US", {
 function UnpaidNote({ days, amount }: { days: number; amount: number }) {
   if (!amount) return null;
   return (
-    <span className="block whitespace-nowrap text-xs font-normal text-gray-600 print:hidden">
+    <span className="block whitespace-normal text-xs font-normal text-gray-600 print:hidden">
       {days} unpaid: −{money.format(amount)}
     </span>
   );
