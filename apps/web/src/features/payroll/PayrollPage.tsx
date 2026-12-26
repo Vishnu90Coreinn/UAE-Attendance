@@ -23,7 +23,7 @@ import {
   primaryButtonClass,
 } from "../workers/WorkersFeedback";
 import { SalaryPaymentsPanel } from "./SalaryPaymentsPanel";
-import { PayrollReport, PayrollSummaryStrip } from "./PayrollReport";
+import { PayrollReport } from "./PayrollReport";
 import { downloadPdf, saveBlob } from "./downloadPdf";
 import { PayrollFinalisationDialog } from "./PayrollFinalisationDialog";
 import { can } from "../../permissions";
@@ -223,7 +223,7 @@ export function PayrollPage() {
                 className={`${secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 <Download aria-hidden="true" size={16} />
-                All payslips
+                Download all payslips
               </button>
             )}
             {can(user, "payroll.finalise") && (
@@ -304,7 +304,15 @@ export function PayrollPage() {
       ) : (
         report && (
           <Arrive key={report.period} className="space-y-4">
-            <PayrollSummaryStrip report={report} />
+            <div className="rounded-card border border-line bg-white p-4 shadow-card sm:hidden">
+              <p className="text-xs font-semibold uppercase text-ink-600">Total net payroll (AED)</p>
+              <p className="mt-1 font-display text-3xl font-bold tabular-nums text-ink-900">
+                {report.totals.netPay.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              <p className="mt-1 text-sm text-ink-600">
+                {report.lines.length} {report.lines.length === 1 ? "worker" : "workers"} · {report.status}
+              </p>
+            </div>
             {report.status === "Finalised" && <SalaryPaymentsPanel key={report.period} month={report.period} category="Worker" />}
             <PayrollReport
               report={report}
