@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Card, CardHeader, LoadingState, PageHeader, sectionLinkClass, sectionNavClass } from "../../ui";
+import { flushSync } from "react-dom";
+import { Card, CardHeader, LoadingState, PageHeader, cx, sectionLinkClass, sectionNavClass } from "../../ui";
+import { PhoneCollapse } from "./PhoneCollapse";
 import { Loader2, Save, TriangleAlert } from "lucide-react";
 import { useOutletContext } from "react-router-dom";
 import type { LayoutContext } from "../../components/LayoutContext";
@@ -32,7 +34,10 @@ function failureMessage(error: unknown): string {
 }
 
 
-/** The section links. They stay in view while scrolling, and the one for the section on screen is marked. */
+/**
+ * The section links: a row under the header, or a column at the right on a wide screen. They stay in view while
+ * scrolling, and the one for the section on screen is marked. A phone has collapsed sections instead.
+ */
 function SectionNav({ showStaff }: { showStaff: boolean }) {
   const sections: [string, string][] = [
     ["company", "Company"],
@@ -51,7 +56,7 @@ function SectionNav({ showStaff }: { showStaff: boolean }) {
       let current = sections[0][0];
       for (const [id] of sections) {
         const element = document.getElementById(id);
-        if (element && element.getBoundingClientRect().top <= 140) current = id;
+        if (element && element.getBoundingClientRect().top <= 160) current = id;
       }
       setActive(current);
     };
@@ -74,14 +79,14 @@ function SectionNav({ showStaff }: { showStaff: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showStaff]);
   return (
-    <nav aria-label="Settings sections" className={`sticky top-0 z-20 mb-4 bg-canvas/95 backdrop-blur ${sectionNavClass}`}>
+    <nav aria-label="Settings sections" className={cx("sticky top-0 z-20 mb-4 bg-canvas/95 backdrop-blur max-md:hidden xl:top-4 xl:col-start-2 xl:row-start-1 xl:mb-0 xl:flex-col xl:flex-nowrap xl:self-start xl:border-b-0 xl:border-l", sectionNavClass)}>
       {sections.map(([id, label]) => (
         <a
           key={id}
           href={`#${id}`}
           aria-current={active === id ? "true" : undefined}
           onClick={() => setActive(id)}
-          className={sectionLinkClass(active === id)}
+          className={cx(sectionLinkClass(active === id), "xl:mb-0 xl:-ml-px xl:border-b-0 xl:border-l-2")}
         >
           {label}
         </a>
@@ -107,6 +112,22 @@ export function SettingsPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inputs = useRef<Partial<Record<SettingsField, HTMLInputElement | null>>>({});
+  /** The sections opened on a phone. */
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(["company", window.location.hash.slice(1)]));
+  const collapse = (id: string, title: string) => ({
+    title,
+    open: open.has(id),
+    onToggle: () => setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    }),
+  });
+  /** A field in a closed section cannot take focus, so the form's sections are opened first. */
+  function focusField(name: SettingsField) {
+    flushSync(() => setOpen((current) => new Set([...current, "company", "payroll", "signatures"])));
+    inputs.current[name]?.focus();
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -175,7 +196,7 @@ export function SettingsPage() {
     }
     const firstServerField = FIELD_ORDER.find((field) => mapped[field]);
     if (firstServerField) {
-      inputs.current[firstServerField]?.focus();
+      focusField(firstServerField);
     }
   }
 
@@ -190,7 +211,7 @@ export function SettingsPage() {
 
     const firstInvalid = FIELD_ORDER.find((field) => clientErrors[field]);
     if (firstInvalid) {
-      inputs.current[firstInvalid]?.focus();
+      focusField(firstInvalid);
       return;
     }
 
@@ -228,7 +249,9 @@ export function SettingsPage() {
   return (
     <section>
       <PageHeader title="Settings" description="Company details, payroll rates, documents and office staff attendance." />
+      <div className="xl:grid xl:grid-cols-[minmax(0,56rem)_11rem] xl:gap-x-8">
       <SectionNav showStaff={staffSettings} />
+      <div className="min-w-0 xl:col-start-1 xl:row-start-1">
 
       {load.status === "loading" && (
         <LoadingState label="Loading settings..." rows={4} />
@@ -243,7 +266,8 @@ export function SettingsPage() {
             noValidate
             className="max-w-4xl space-y-6"
           >
-            <fieldset disabled={readOnly} className="m-0 min-w-0 space-y-6 border-0 p-0">
+            <PhoneCollapse {...collapse("company", "Company")}>
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
             <Card id="company" className="scroll-mt-20">
               <CardHeader title="Company" description="The name and contact details shown on payroll reports and payslips." />
               <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -254,7 +278,11 @@ export function SettingsPage() {
                 <TextField label="Contact email" type="email" autoComplete="off" {...field("contactEmail")} />
               </div>
             </Card>
+            </fieldset>
+            </PhoneCollapse>
 
+            <PhoneCollapse {...collapse("payroll", "Payroll")}>
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
             <Card id="payroll" className="scroll-mt-20">
               <CardHeader title="Payroll" description="Rates and hours used to work out site workers' pay." />
               <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -281,7 +309,11 @@ export function SettingsPage() {
               </div>
               </div>
             </Card>
+            </fieldset>
+            </PhoneCollapse>
 
+            <PhoneCollapse {...collapse("signatures", "Signatures")}>
+            <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
             <Card id="signatures" className="scroll-mt-20">
               <CardHeader title="Payroll report signatures" description="The titles printed under the signature lines of the payroll report." />
               <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -299,8 +331,8 @@ export function SettingsPage() {
               />
               </div>
             </Card>
-
             </fieldset>
+            </PhoneCollapse>
 
             {summary.length > 0 && (
               <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -339,17 +371,25 @@ export function SettingsPage() {
         </>
       )}
       <div id="documents" className="max-w-4xl scroll-mt-20">
-        <CompanyDocumentsCard readOnly={!can(user, "settings.documents")} />
+        <PhoneCollapse {...collapse("documents", "Documents")}>
+          <CompanyDocumentsCard readOnly={!can(user, "settings.documents")} />
+        </PhoneCollapse>
       </div>
-      {staffSettings && <StaffSettingsCard />}
+      {staffSettings && (
+        <PhoneCollapse {...collapse("office-staff", "Office staff")}>
+          <StaffSettingsCard />
+        </PhoneCollapse>
+      )}
       {can(user, ...FINANCE_SETUP_KEYS) && (
-        <div id="finance" className="max-w-4xl scroll-mt-20">
+        <div id="finance" className="max-w-4xl scroll-mt-20 max-md:mt-6">
           <Card>
             <CardHeader title="Finance" description="The expense and income categories with their VAT, the month lock, and who may enter expenses have moved to their own page, next to the finance screens." />
             <div className="px-5 pb-5"><a href="/finance/setup" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700">Open Finance setup</a></div>
           </Card>
         </div>
       )}
+      </div>
+      </div>
     </section>
   );
 }
