@@ -113,13 +113,14 @@ it("renders the server's report, exact column labels, totals and signature block
       .getAllByRole("columnheader")
       .map((h) => h.textContent),
   ).toEqual([
-    "Worker Name",
-    "Designation",
-    "Days Present",
-    "Basic Pay",
-    "OT Pay",
+    "Worker",
+    "Days present",
+    "Unpaid days",
+    "Salary",
+    "Absence",
+    "Overtime",
     "Deductions",
-    "Total Net Salary",
+    "Net pay",
     "Payslip",
   ]);
   expect(screen.getByText("Gulf Glass LLC")).toBeInTheDocument();
@@ -128,6 +129,7 @@ it("renders the server's report, exact column labels, totals and signature block
   ).toBeInTheDocument();
   expect(screen.getByText("Month: October 2026")).toBeInTheDocument();
   expect(screen.getByText("Draft")).toBeInTheDocument();
+  // Salary column aside, the net shows in the row and in the total.
   expect(within(table).getAllByText("2,222.20")).toHaveLength(2);
   expect(screen.getByText("TOTAL PAYROLL")).toBeInTheDocument();
   expect(screen.getByText("Prepared By: HR Department")).toBeInTheDocument();
@@ -219,7 +221,7 @@ it("renders an empty report with zero totals and explanation", async () => {
   });
   await loaded();
   expect(screen.getByText("No workers for this month.")).toBeInTheDocument();
-  expect(screen.getAllByText("0.00")).toHaveLength(5);
+  expect(screen.getAllByText("0.00")).toHaveLength(4);
 });
 it("locks month and duplicate export while downloading", async () => {
   let resolve!: (value: Blob) => void;
@@ -397,9 +399,14 @@ it("says who is overdrawn and holds Finalise month until it is fixed", async () 
   expect(screen.getByRole("link", { name: "Review deductions" })).toHaveAttribute("href", "/deductions");
 });
 
-it("says under basic pay how many days were unpaid and what they cost", async () => {
-  const line = { ...report.lines[0], monthlySalary: 2640, absenceDeduction: 616, basicPay: 2024 };
-  vi.mocked(api.getPayroll).mockResolvedValue({ ...report, lines: [line] });
+it("explains the pay: unpaid days and their cost, from the salary to the net", async () => {
+  const line = { ...report.lines[0], monthlySalary: 2640, absenceDeduction: 616, basicPay: 2024, overtimePay: 17.76, netPay: 2041.76 };
+  vi.mocked(api.getPayroll).mockResolvedValue({ ...report, lines: [line], totals: { ...report.totals, basicPay: 2024, overtimePay: 17.76, netPay: 2041.76 } });
   await loaded();
-  expect(within(screen.getByRole("table")).getAllByText("7 unpaid: −616.00")).toHaveLength(2);
+  const strip = screen.getByLabelText("How the net payable is made up");
+  expect(strip).toHaveTextContent("2,640.00");
+  expect(strip).toHaveTextContent("− 616.00");
+  expect(strip).toHaveTextContent("7 days");
+  expect(strip).toHaveTextContent("2,041.76");
+  expect(within(screen.getByRole("table")).getAllByText("−616.00")).toHaveLength(2);
 });

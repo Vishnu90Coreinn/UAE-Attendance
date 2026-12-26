@@ -25,8 +25,9 @@ export interface PayrollLine extends PayrollAmounts {
   hourlyRate: number;
   overtimeRate: number;
   deductions: PayrollDeduction[];
+  /** The fixed salary for the month; 0 or missing on months frozen before it was recorded. */
   monthlySalary?: number;
-  /** Taken off the salary for unpaid days; already left out of basic pay. */
+  /** Taken off the salary for unpaid days. */
   absenceDeduction?: number;
 }
 export interface PayrollReport {
