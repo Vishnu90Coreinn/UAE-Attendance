@@ -46,6 +46,7 @@ const ACTIVITY: Record<string, string> = {
   PasswordChangeRequestCancelled: "Password request cancelled",
   UserCreated: "Account created",
   UserRoleChanged: "Role changed",
+  UserEmailChanged: "Email changed",
   UserActivated: "Activated",
   UserDeactivated: "Deactivated",
 };

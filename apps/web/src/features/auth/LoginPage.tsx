@@ -131,10 +131,10 @@ export function LoginPage() {
           <div className="anim-rise mx-auto w-full max-w-sm [--delay:200ms]">
             <p className="text-xs font-semibold uppercase tracking-widest text-brand-500">HR, payroll &amp; finance</p>
             <h2 className="mt-2 font-display short:mt-1 text-3xl font-semibold tracking-tight">Sign in</h2>
-            <p className="mt-2 text-sm text-ink-600">Use the username and password given to you by your administrator.</p>
+            <p className="mt-2 text-sm text-ink-600">Use the username or email and the password set up by your administrator.</p>
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-5">
-              <Field label="Username">
+              <Field label="Username or email">
                 {(p) => (
                   <input
                     {...p}

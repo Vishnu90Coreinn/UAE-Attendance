@@ -26,7 +26,7 @@ function renderLogin(entry: string | { pathname: string; state?: unknown } = "/l
 
 async function fillAndSubmit(username = "admin", password = "correct horse") {
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Username"), username);
+  await user.type(screen.getByLabelText("Username or email"), username);
   await user.type(screen.getByLabelText("Password"), password);
   await user.click(screen.getByRole("button", { name: "Sign in" }));
   return user;
@@ -45,7 +45,7 @@ describe("LoginPage", () => {
       "DE AKS BE GLASS & ALUMINIUM CO. L.L.C S.O.C",
     );
     expect(screen.getByRole("heading", { level: 2, name: "Sign in" })).toBeInTheDocument();
-    const username = screen.getByLabelText("Username");
+    const username = screen.getByLabelText("Username or email");
     const password = screen.getByLabelText("Password");
     expect(username).toHaveAttribute("autocomplete", "username");
     expect(username).toHaveFocus();
@@ -135,12 +135,12 @@ describe("LoginPage", () => {
     login.mockRejectedValue(new ApiError(401, "Invalid username or password."));
     renderLogin();
     const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Username"), "admin");
+    await user.type(screen.getByLabelText("Username or email"), "admin");
     await user.type(screen.getByLabelText("Password"), "wrong password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await screen.findByRole("alert");
-    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Username or email")).toHaveFocus());
     expect(screen.getByLabelText("Password")).toHaveValue("wrong password");
   });
 

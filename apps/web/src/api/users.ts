@@ -4,6 +4,8 @@ import { apiDelete, apiDeleteJson, apiGet, apiPost, apiPut } from "./client";
 export interface ManagedUser {
   id: number;
   username: string;
+  /** Signs in like the username does, when set. */
+  email?: string | null;
   role: Role;
   isActive: boolean;
   createdUtc: string;
@@ -25,11 +27,14 @@ export interface CreateUserInput {
   username: string;
   password: string;
   role: Role;
+  email?: string;
 }
 
 export interface UpdateUserInput {
   role: Role;
   active: boolean;
+  /** Left out, the email stays as it is; blank removes it. */
+  email?: string;
 }
 
 /** The role names the signed-in user may give an account; the server decides. */

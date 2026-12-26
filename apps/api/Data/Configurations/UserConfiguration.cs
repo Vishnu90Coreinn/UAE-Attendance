@@ -13,6 +13,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Username).HasMaxLength(50).UseCollation(CaseInsensitiveCollation).IsRequired();
         builder.HasIndex(u => u.Username).IsUnique();
 
+        builder.Property(u => u.Email).HasMaxLength(120).UseCollation(CaseInsensitiveCollation);
+        builder.HasIndex(u => u.Email).IsUnique().HasFilter("[Email] IS NOT NULL");
+
         builder.Property(u => u.PasswordHash).HasMaxLength(256).IsRequired();
         // The AllowCustomRoles migration also makes this a foreign key to Roles.Name (renames cascade), which EF cannot express
         // without making the name a key of the role.
