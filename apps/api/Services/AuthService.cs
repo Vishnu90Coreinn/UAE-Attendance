@@ -59,8 +59,11 @@ public class AuthService(
         var now = time.GetUtcNow().UtcDateTime;
         var attempted = Truncate(username);
 
-        // Username is a case-insensitive column, so this comparison is case-insensitive in SQL Server.
+        // Both columns are case-insensitive, so these comparisons are case-insensitive in SQL Server. A username wins,
+        // because some may contain "@".
         var user = await db.Users.SingleOrDefaultAsync(u => u.Username == username, cancellationToken);
+        if (user is null && username.Contains('@'))
+            user = await db.Users.SingleOrDefaultAsync(u => u.Email == username, cancellationToken);
 
         if (user is null)
         {

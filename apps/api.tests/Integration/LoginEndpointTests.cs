@@ -95,7 +95,7 @@ public class LoginEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Login_WithOversizedFields_IsABadRequest()
     {
-        var tooLongName = await PostLogin(new string('u', 51), "password");
+        var tooLongName = await PostLogin(new string('u', 121), "password");
         var tooLongPassword = await PostLogin("someone", new string('p', 129));
 
         Assert.Equal(HttpStatusCode.BadRequest, tooLongName.StatusCode);

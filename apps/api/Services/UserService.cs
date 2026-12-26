@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Net.Mail;
 using HrPayroll.Api.Auth;
 using HrPayroll.Api.Data;
 using HrPayroll.Api.Data.Entities;
@@ -31,6 +32,9 @@ public sealed class UserService(
     public const string SelfMutationMessage = "You cannot delete or deactivate your own account.";
     public const string LastAdministratorMessage = "At least one active Administrator account is required.";
     public const string DuplicateUsernameMessage = "Username already exists.";
+    public const string InvalidEmailMessage = "Enter a valid email address.";
+    public const string DuplicateEmailMessage = "Another account already uses this email.";
+    public const int MaxEmailLength = 120;
     public const string OwnPasswordMessage = "Use Change password for your own account.";
     public const string InactivePasswordMessage = "Activate the account before asking it to change its password.";
     public const string SupervisorsOnlyMessage = "Managers can manage Supervisor, HR and Partner accounts only.";
@@ -45,7 +49,7 @@ public sealed class UserService(
     private static readonly string[] AccountActions =
     [
         "LoginSucceeded", "AccountLocked", "PasswordChanged", "PasswordReset", "PasswordChangeRequired",
-        "PasswordChangeRequestCancelled", "UserCreated", "UserRoleChanged", "UserActivated", "UserDeactivated",
+        "PasswordChangeRequestCancelled", "UserCreated", "UserRoleChanged", "UserEmailChanged", "UserActivated", "UserDeactivated",
     ];
 
     /// <summary>The latest things that happened to one account, for whoever may see that account.</summary>
@@ -70,17 +74,22 @@ public sealed class UserService(
         var username = request.Username.Trim();
         var errors = Validate(username, request.Password, validatePassword: true);
         if (!await IsRoleAsync(request.Role, ct)) errors["role"] = "Select a valid role.";
+        var email = NormaliseEmail(request.Email, errors);
         if (errors.Count > 0) return Invalid(errors);
         if (!administrator && !await IsManagerAssignableAsync(request.Role, ct)) return Forbidden();
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         await LockAsync(ct);
-        if (await db.Users.AnyAsync(x => x.Username == username, ct))
+        // Usernames and emails share the sign-in box, so neither may repeat the other.
+        if (await db.Users.AnyAsync(x => x.Username == username || x.Email == username, ct))
             return Invalid(new() { ["username"] = DuplicateUsernameMessage });
+        if (email is not null && await db.Users.AnyAsync(x => x.Email == email || x.Username == email, ct))
+            return Invalid(new() { ["email"] = DuplicateEmailMessage });
 
         var user = new User
         {
             Username = username,
+            Email = email,
             Role = request.Role,
             IsActive = true,
             CreatedUtc = time.GetUtcNow().UtcDateTime,
@@ -96,7 +105,7 @@ public sealed class UserService(
             return Invalid(new() { ["username"] = DuplicateUsernameMessage });
         }
 
-        audit.Write("UserCreated", actor, nameof(User), Id(user), new { username, role = user.Role, isActive = true });
+        audit.Write("UserCreated", actor, nameof(User), Id(user), new { username, email, role = user.Role, isActive = true });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(UserOutcome.Success, await ResponseAsync(user, ct));
@@ -106,6 +115,7 @@ public sealed class UserService(
     {
         var errors = Validate(null, null, validatePassword: false);
         if (!await IsRoleAsync(request.Role, ct)) errors["role"] = "Select a valid role.";
+        var email = NormaliseEmail(request.Email, errors);
         if (errors.Count > 0) return Invalid(errors);
 
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -125,7 +135,10 @@ public sealed class UserService(
 
         var roleChanged = !string.Equals(user.Role, request.Role, StringComparison.Ordinal);
         var activeChanged = user.IsActive != request.Active;
-        if (!roleChanged && !activeChanged) return new(UserOutcome.Success, await ResponseAsync(user, ct));
+        var emailChanged = request.Email is not null && !string.Equals(user.Email, email, StringComparison.Ordinal);
+        if (emailChanged && email is not null && await db.Users.AnyAsync(x => x.Id != id && (x.Email == email || x.Username == email), ct))
+            return Invalid(new() { ["email"] = DuplicateEmailMessage });
+        if (!roleChanged && !activeChanged && !emailChanged) return new(UserOutcome.Success, await ResponseAsync(user, ct));
 
         if (roleChanged)
         {
@@ -141,6 +154,14 @@ public sealed class UserService(
             user.LockoutEndUtc = null;
             audit.Write(user.IsActive ? "UserActivated" : "UserDeactivated", actor, nameof(User), Id(user),
                 new { username = user.Username });
+        }
+
+        if (emailChanged)
+        {
+            var previous = user.Email;
+            user.Email = email;
+            audit.Write("UserEmailChanged", actor, nameof(User), Id(user),
+                new { username = user.Username, oldEmail = previous, newEmail = email });
         }
 
         await db.SaveChangesAsync(ct);
@@ -245,6 +266,16 @@ public sealed class UserService(
         return errors;
     }
 
+    /// <summary>Trimmed, or null when blank.</summary>
+    private static string? NormaliseEmail(string? value, Dictionary<string, string> errors)
+    {
+        var email = value?.Trim();
+        if (string.IsNullOrEmpty(email)) return null;
+        if (email.Length > MaxEmailLength || !MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+            errors["email"] = InvalidEmailMessage;
+        return email;
+    }
+
     /// <summary>The name must be a role's name exactly: the database compares without case, the code does not.</summary>
     private async Task<bool> IsRoleAsync(string role, CancellationToken ct) =>
         await db.Roles.Where(r => r.Name == role).Select(r => r.Name).SingleOrDefaultAsync(ct) == role;
@@ -275,7 +306,7 @@ public sealed class UserService(
         return users.Select(user => new UserResponse(user.Id, user.Username, user.Role, user.IsActive, Utc(user.CreatedUtc), user.MustChangePassword,
             user.LastSignInUtc is { } seen ? Utc(seen) : null,
             user.LockoutEndUtc is { } until && until > now ? Utc(until) : null,
-            descriptions.GetValueOrDefault(user.Role) ?? "")).ToList();
+            descriptions.GetValueOrDefault(user.Role) ?? "", user.Email)).ToList();
     }
 
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
