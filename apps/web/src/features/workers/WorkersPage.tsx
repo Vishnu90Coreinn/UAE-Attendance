@@ -13,7 +13,7 @@ import { Chip, ChipRow, chipClass, PAGE_GAP, phoneButton, PhoneTitle } from "../
 import { useWorkerList } from "./useWorkerList";
 import { WorkerFormDialog } from "./WorkerFormDialog";
 import { ActionFailure, EmptyState, LoadError, LoadingNotice, primaryButtonClass, SuccessRegion } from "./WorkersFeedback";
-import { onboardingProgress, WorkersTable } from "./WorkersTable";
+import { onboardingDue, WorkersTable } from "./WorkersTable";
 import { WorkersPhoneList } from "./WorkersPhoneList";
 import { EmployeeLoginDialog } from "../staff/EmployeeLoginDialog";
 
@@ -159,10 +159,7 @@ export function WorkersPage() {
   }, [list.workers, query, department, category]);
   const filtering = query.trim() !== "" || department !== "" || category !== "";
   const activeCount = list.workers.filter((w) => w.isActive).length;
-  const onboardingOpen = list.workers.filter((w) => {
-    const { done, total } = onboardingProgress(w);
-    return w.isActive && done < total;
-  }).length;
+  const onboardingOpen = list.workers.filter((w) => onboardingDue(w)).length;
 
   const copy = CONFIRM_COPY[confirmation?.kind ?? "delete"];
   const inactiveToggle = (

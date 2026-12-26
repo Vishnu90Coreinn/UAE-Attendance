@@ -118,9 +118,20 @@ export function onboardingProgress(worker: Worker): {
   return { done: items.filter(Boolean).length, total: items.length };
 }
 
+/** How long a new joiner with nothing ticked yet is worth chasing. */
+const NEW_JOINER_DAYS = 90;
+
+/** Whether somebody needs to act: an unfinished checklist that has been started, or that belongs to a new joiner. */
+export function onboardingDue(worker: Worker, now = Date.now()): boolean {
+  const { done, total } = onboardingProgress(worker);
+  if (!worker.isActive || done === total) return false;
+  return done > 0 || (!!worker.joinDate && now - Date.parse(worker.joinDate) <= NEW_JOINER_DAYS * 86_400_000);
+}
+
 function OnboardingCell({ worker }: { worker: Worker }) {
   const { done, total } = onboardingProgress(worker);
   const complete = done === total;
+  if (!complete && !onboardingDue(worker)) return <span className="text-ink-500">{NOT_RECORDED}</span>;
   return (
     <div
       className="flex items-center gap-2"
