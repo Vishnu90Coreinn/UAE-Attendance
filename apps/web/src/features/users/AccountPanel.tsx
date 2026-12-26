@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { KeyRound, Lock, RotateCcwKey, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { KeyRound, Lock, Mail, RotateCcwKey, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
 import type { Role } from "../../api/auth";
 import { getUserActivity, type ManagedUser, type UserActivity } from "../../api/users";
 import { roleLabel } from "../../permissions";
 import { buttonClass, controlClass, cx } from "../../ui";
+import { TextField } from "../../components/TextField";
 import { activityText, clock, date, signInText, when } from "./accountText";
 
 /** What the signed-in user may do with one account; a missing entry means the action is not offered. */
@@ -13,6 +14,7 @@ export interface AccountActions {
   cancelPasswordChange?: () => void;
   setActive?: (active: boolean) => void;
   remove?: () => void;
+  setEmail?: (email: string) => void;
 }
 
 export function AccountPanel({ user, roles, roleDisabled, busy, actions, version, onRole }: {
@@ -34,6 +36,12 @@ export function AccountPanel({ user, roles, roleDisabled, busy, actions, version
     );
     return () => { cancelled = true; };
   }, [user.id, version]);
+  const [email, setEmail] = useState(user.email ?? "");
+  useEffect(() => setEmail(user.email ?? ""), [user.id, user.email]);
+  function saveEmail(event: FormEvent) {
+    event.preventDefault();
+    actions.setEmail?.(email.trim());
+  }
   const shown = activity?.id === user.id ? activity : null;
   const button = cx(buttonClass("secondary"), "w-full");
 
@@ -46,6 +54,13 @@ export function AccountPanel({ user, roles, roleDisabled, busy, actions, version
           Locked until {clock(user.lockedUntilUtc)} after too many wrong passwords.{actions.resetPassword && " Resetting the password unlocks it."}
         </p>
       )}
+      {actions.setEmail ? (
+        <form onSubmit={saveEmail} className="space-y-2">
+          <TextField label="Email (optional)" type="email" value={email} maxLength={120} disabled={busy} autoComplete="off"
+            hint="Can be used to sign in instead of the username." onChange={(event) => setEmail(event.target.value)} />
+          {email.trim() !== (user.email ?? "") && <button type="submit" disabled={busy} className={button}><Mail aria-hidden="true" size={16} />Save email</button>}
+        </form>
+      ) : user.email && <p className="break-all text-sm text-ink-600">{user.email}</p>}
       <div>
         <label className="block text-sm font-medium text-ink-800">Role
           <select aria-label={`Role for ${user.username}`} value={user.role} disabled={roleDisabled || busy}

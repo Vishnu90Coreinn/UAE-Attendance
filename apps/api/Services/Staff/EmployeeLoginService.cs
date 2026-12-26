@@ -41,7 +41,7 @@ public sealed class EmployeeLoginService(AppDbContext db, IPasswordHasher<User> 
             if (username.Length > 50) return StaffResult<StaffLinkableUser>.Invalid("username", "Username must be 50 characters or fewer.");
             var passwordError = PasswordPolicy.Validate(request.Password ?? "", username);
             if (passwordError is not null) return StaffResult<StaffLinkableUser>.Invalid("password", passwordError);
-            if (await db.Users.AnyAsync(u => u.Username == username, ct))
+            if (await db.Users.AnyAsync(u => u.Username == username || u.Email == username, ct))
                 return StaffResult<StaffLinkableUser>.Invalid("username", UserService.DuplicateUsernameMessage);
 
             user = new User { Username = username, Role = Roles.Employee, IsActive = true, CreatedUtc = time.GetUtcNow().UtcDateTime };

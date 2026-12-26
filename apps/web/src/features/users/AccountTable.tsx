@@ -19,7 +19,7 @@ export function filterAccounts(users: ManagedUser[], filter: AccountFilter, role
   const match = FILTERS.find((item) => item.key === filter)!.match;
   const words = query.trim().toLocaleLowerCase();
   return users.filter((user) => match(user) && (!role || user.role === role)
-    && (!words || `${user.username} ${roleLabel(user.role)}`.toLocaleLowerCase().includes(words)));
+    && (!words || `${user.username} ${user.email ?? ""} ${roleLabel(user.role)}`.toLocaleLowerCase().includes(words)));
 }
 
 /** Search, role and status, laid out like the filter bar on the other list screens. */
@@ -37,7 +37,7 @@ export function AccountFilters({ users, query, role, filter, onQuery, onRole, on
     <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-white p-3 shadow-card">
       <div className="relative min-w-0 flex-1 basis-64">
         <Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-        <input type="search" aria-label="Search accounts" placeholder="Search by username or role" autoComplete="off" value={query}
+        <input type="search" aria-label="Search accounts" placeholder="Search by username, email or role" autoComplete="off" value={query}
           onChange={(event) => onQuery(event.target.value)} className={cx(inputClass, "w-full !border-transparent !bg-ink-100 pl-9")} />
       </div>
       <div className="max-sm:w-full sm:w-44">
@@ -81,6 +81,7 @@ export function AccountTable({ users, currentId, onOpen }: {
                 <TRow key={user.id}>
                   <Td className="break-words font-medium text-ink-900">
                     {user.username}{user.id === currentId && <span className="ml-2 text-xs font-normal text-ink-500">You</span>}
+                    {user.email && <span className="block break-all text-xs font-normal text-ink-500">{user.email}</span>}
                     {/* On a phone the other columns sit under the name. */}
                     <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal text-ink-600 md:hidden">{roleLabel(user.role)}{badge}</span>
                   </Td>

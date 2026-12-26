@@ -416,7 +416,7 @@ describe("App", () => {
     renderAt("/nope");
     const user = userEvent.setup();
 
-    await user.type(await screen.findByLabelText("Username"), "admin");
+    await user.type(await screen.findByLabelText("Username or email"), "admin");
     await user.type(screen.getByLabelText("Password"), "correct horse");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 

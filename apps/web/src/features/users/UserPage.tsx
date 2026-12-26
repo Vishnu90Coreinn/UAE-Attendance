@@ -188,6 +188,7 @@ export function UserPage() {
         ? () => void mutate(() => cancelPasswordChange(row.id), `${row.username} no longer has to change their password.`) : undefined,
       setActive: self ? undefined
         : (active) => void mutate(() => updateUser(row.id, { role: row.role, active }), active ? "User activated." : "User deactivated."),
+      setEmail: (email) => void mutate(() => updateUser(row.id, { role: row.role, active: row.isActive, email }), email ? "Email saved." : "Email removed."),
       // Only the Administrator deletes an Employee login or moves it to another role.
       remove: self || employeeLocked(row) ? undefined : () => { clearFeedback(); setDeleteTarget(row); },
     };

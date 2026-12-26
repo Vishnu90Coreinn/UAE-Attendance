@@ -30,6 +30,7 @@ export function AddUserDialog({ open, roles, pending, error, fieldErrors, onClos
   const first = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>(roles.includes("Supervisor") ? "Supervisor" : (roles[roles.length - 1] ?? "Supervisor"));
   const [localErrors, setLocalErrors] = useState<Record<string, string>>({});
   function submit(event: FormEvent) {
@@ -39,7 +40,7 @@ export function AddUserDialog({ open, roles, pending, error, fieldErrors, onClos
     const passwordError = validatePassword(password, username);
     if (passwordError) errors.password = passwordError;
     setLocalErrors(errors);
-    if (!Object.keys(errors).length) onSubmit({ username: username.trim(), password, role });
+    if (!Object.keys(errors).length) onSubmit({ username: username.trim(), password, role, ...(email.trim() && { email: email.trim() }) });
   }
   return (
     <Dialog open={open} title="Add User" onClose={pending ? () => {} : onClose} initialFocusRef={first}>
@@ -48,6 +49,9 @@ export function AddUserDialog({ open, roles, pending, error, fieldErrors, onClos
         <TextField label="Username" value={username} maxLength={50} disabled={pending} inputRef={first}
           error={localErrors.username ?? fieldErrors?.username?.[0]}
           onChange={(e) => { setUsername(e.target.value); setLocalErrors((x) => ({ ...x, username: "" })); }} />
+        <TextField label="Email (optional)" type="email" value={email} maxLength={120} disabled={pending} autoComplete="off"
+          hint="Can be used to sign in instead of the username." error={fieldErrors?.email?.[0]}
+          onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" value={password} maxLength={128} disabled={pending}
           hint={passwordHint} error={localErrors.password ?? fieldErrors?.password?.[0]}
           onChange={(e) => { setPassword(e.target.value); setLocalErrors((x) => ({ ...x, password: "" })); }} />

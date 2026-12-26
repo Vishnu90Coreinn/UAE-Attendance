@@ -4,6 +4,8 @@ public class User
 {
     public int Id { get; set; }
     public string Username { get; set; } = "";
+    /// <summary>Optional. When set it signs the account in, as the username does; no two accounts share one.</summary>
+    public string? Email { get; set; }
     public string PasswordHash { get; set; } = "";
     public string Role { get; set; } = "";
     public bool IsActive { get; set; } = true;
