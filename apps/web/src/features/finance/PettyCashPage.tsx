@@ -22,7 +22,7 @@ function Figure({ label, value, note }: { label: string; value: number; note: st
   return (
     <div className="min-w-0 flex-1 basis-56 px-5 py-4">
       <dt className="text-xs font-medium uppercase tracking-wide text-ink-500">{label}</dt>
-      <dd className={cx("mt-1 font-display text-2xl font-bold tabular-nums", value === 0 ? "text-ink-400" : "text-ink-900")}>
+      <dd className={cx("mt-1 font-display text-2xl font-bold tabular-nums", value === 0 ? "text-ink-500" : "text-ink-900")}>
         <Mark value={value}>
           <span className="mr-1 text-sm font-medium text-ink-500">AED</span>
           {formatMoney(value)}

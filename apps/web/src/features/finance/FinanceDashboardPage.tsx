@@ -293,17 +293,17 @@ function ChequesCard() {
         <div className="grid gap-4 px-5 pb-4 sm:grid-cols-3">
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-ink-500">Due in {summary.days} days</p>
-            <p className={cx("font-display text-xl font-bold tabular-nums", summary.dueSoonIssued === 0 ? "text-ink-400" : "text-ink-900")}>AED {formatMoney(summary.dueSoonIssued)}</p>
+            <p className={cx("font-display text-xl font-bold tabular-nums", summary.dueSoonIssued === 0 ? "text-ink-500" : "text-ink-900")}>AED {formatMoney(summary.dueSoonIssued)}</p>
             <p className="text-[13px] text-ink-500">{summary.dueSoonIssuedCount === 1 ? "1 cheque to pay" : `${summary.dueSoonIssuedCount} cheques to pay`}</p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-ink-500">Overdue</p>
-            <p className={cx("font-display text-xl font-bold tabular-nums", summary.overdueCount === 0 ? "text-ink-400" : "text-danger")}>AED {formatMoney(summary.overdueAmount)}</p>
+            <p className={cx("font-display text-xl font-bold tabular-nums", summary.overdueCount === 0 ? "text-ink-500" : "text-danger")}>AED {formatMoney(summary.overdueAmount)}</p>
             <p className="text-[13px] text-ink-500">{summary.overdueCount === 1 ? "1 cheque past its date" : `${summary.overdueCount} cheques past their date`}</p>
           </div>
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-ink-500">Post-dated, later</p>
-            <p className={cx("font-display text-xl font-bold tabular-nums", summary.laterIssued === 0 ? "text-ink-400" : "text-ink-900")}>AED {formatMoney(summary.laterIssued)}</p>
+            <p className={cx("font-display text-xl font-bold tabular-nums", summary.laterIssued === 0 ? "text-ink-500" : "text-ink-900")}>AED {formatMoney(summary.laterIssued)}</p>
             <p className="text-[13px] text-ink-500">{summary.laterIssuedCount === 1 ? "1 cheque" : `${summary.laterIssuedCount} cheques`} after {summary.days} days</p>
           </div>
         </div>

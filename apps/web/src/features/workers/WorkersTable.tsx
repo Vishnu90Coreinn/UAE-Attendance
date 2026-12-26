@@ -194,7 +194,7 @@ function WorkerRow({
       </td>
       <td
         data-label="Name"
-        className={`${cellClass} ${titleCellClass} text-ink-800`}
+        className={`${cellClass} ${titleCellClass} text-ink-800 md:max-2xl:!pl-4`}
       >
         <div className="flex items-center gap-3">
           <div>
@@ -326,7 +326,7 @@ export function WorkersTable({
           <thead className="sr-only md:not-sr-only md:table-header-group">
             <tr className="border-b border-line bg-ink-50/80 text-[0.6875rem] font-semibold uppercase tracking-wider text-ink-500">
               <SortTh label="ID" sortKey="id" sort={sort} onToggle={toggle} className={`${th} md:max-2xl:hidden`} />
-              <SortTh label="Worker" sortKey="name" sort={sort} onToggle={toggle} className={th} />
+              <SortTh label="Worker" sortKey="name" sort={sort} onToggle={toggle} className={`${th} md:max-2xl:!pl-4`} />
               <SortTh label="Role" sortKey="role" sort={sort} onToggle={toggle} className={th} />
               <th scope="col" className="px-3 py-3">
                 Contact
