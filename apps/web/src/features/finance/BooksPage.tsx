@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, BookOpen, CheckCircle2, ChevronDown, FileText, Plus, Settings2, TriangleAlert, Undo2, XCircle, type LucideIcon } from "lucide-react";
 import {
   downloadJournals, downloadLedger, downloadTrialBalance, getLedgerChart, getLedgerCheck, getLedgerStatement, getLedgerTrialBalance, listJournals, reverseManualJournal, syncLedger,
@@ -29,9 +30,9 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 /** The eleven views in four groups: the groups are one row of tabs, and the open group's views sit under it. */
 const GROUPS: { key: string; label: string; icon: LucideIcon; tabs: readonly (readonly [Tab, string])[] }[] = [
   { key: "statements", label: "Statements", icon: FileText, tabs: [["trial", "Trial balance"], ["pl", "Profit & loss"], ["sheet", "Balance sheet"]] },
-  { key: "owed", label: "Owed", icon: ArrowLeftRight, tabs: [["receivables", "Receivables"], ["payables", "Payables"]] },
+  { key: "owed", label: "Money owed", icon: ArrowLeftRight, tabs: [["receivables", "Receivables"], ["payables", "Payables"]] },
   { key: "records", label: "Records", icon: BookOpen, tabs: [["ledger", "Ledger"], ["journals", "Journals"], ["recurring", "Monthly journals"]] },
-  { key: "setup", label: "Setup", icon: Settings2, tabs: [["chart", "Chart of accounts"], ["mapping", "Where records post"], ["year", "Year end"]] },
+  { key: "setup", label: "Setup", icon: Settings2, tabs: [["chart", "Chart of accounts"], ["mapping", "Account mapping"], ["year", "Year end"]] },
 ];
 
 const bookTab = "flex min-h-11 w-full items-center justify-center rounded-lg text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
@@ -55,11 +56,11 @@ function BooksNav({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
           </li>
         ))}
       </ul>
-      <ul aria-label={`${group.label} views`} className="mt-2 flex flex-wrap gap-2">
+      <ul aria-label={`${group.label} views`} className="mt-2 flex flex-wrap gap-2 max-sm:grid max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:gap-1">
         {group.tabs.map(([key, label]) => (
           <li key={key}>
             <button type="button" aria-current={tab === key ? "page" : undefined} onClick={() => onTab(key)}
-              className={cx(bookTab, "border px-4 md:min-h-10", tab === key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-ink-300 bg-white text-ink-700 hover:border-brand-400 hover:text-ink-900")}>
+              className={cx(bookTab, "h-full border px-4 text-center leading-tight max-sm:px-1 max-sm:text-[13px] md:min-h-10", tab === key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-ink-300 bg-white text-ink-700 hover:border-brand-400 hover:text-ink-900")}>
               {label}
             </button>
           </li>
@@ -86,7 +87,7 @@ type Notice = "check" | "warnings";
  * The ledger check and the classification warnings, folded into one row of chips so they take a line, not half the
  * screen. Each chip keeps its colour and count, so the state is clear at a glance; its full text opens below it.
  */
-function BooksNotices({ check, accounts, onOpen }: { check: LedgerCheckResult; accounts: LedgerAccount[]; onOpen: (a: LedgerAccount) => void }) {
+function BooksNotices({ check, accounts, onOpen, actions }: { check: LedgerCheckResult; accounts: LedgerAccount[]; onOpen: (a: LedgerAccount) => void; actions: ReactNode }) {
   const [open, setOpen] = useState<Notice | null>(null);
   const off = check.checks.filter((c) => !c.agrees);
   const warnings = check.warnings ?? [];
@@ -112,6 +113,7 @@ function BooksNotices({ check, accounts, onOpen }: { check: LedgerCheckResult; a
             <ChevronDown aria-hidden="true" size={15} className={cx("transition-transform", open === "warnings" && "rotate-180")} />
           </button>
         )}
+        <div className="ml-auto flex gap-2">{actions}</div>
       </div>
       {open === "check" && (
         <div id="books-check" className={cx("mt-2 rounded-card border px-4 py-3 text-sm", check.allAgree ? "border-green-200 bg-green-50 text-green-900" : "border-red-200 bg-red-50 text-red-900")}>
@@ -166,7 +168,7 @@ function Downloads({ make, name, what }: { make: (f: LedgerFile) => Promise<Blob
 function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalance; asOf: string; onDate: (date: string) => void; onOpen: (a: LedgerAccount) => void }) {
   return (
     <Card>
-      <CardHeader title="Trial balance" description={`As at ${formatDay(trial.asOf)}. Total debits must equal total credits.`}
+      <CardHeader title={`Trial balance as at ${formatDay(trial.asOf)}`} description="Everything posted up to this date. Total debits must equal total credits."
         actions={trial.asOf === asOf ? <Downloads make={(f) => downloadTrialBalance(f, trial.asOf)} name={`Trial_Balance_${trial.asOf}`} what="Trial balance" /> : undefined} />
       <div className="px-5 py-3 sm:max-w-xs"><TextField label="Trial balance as at" type="date" value={asOf} max={todayInUae()} onChange={(e) => { if (e.target.value) onDate(e.target.value); }} /></div>
       {trial.asOf !== asOf && <p role="status" className="px-5 pb-3 text-sm text-ink-600">Loading the trial balance for {formatDay(asOf)}. Downloads are available when the selected report is ready.</p>}
@@ -194,8 +196,8 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
                     <tr key={a.id} className="max-sm:flex max-sm:items-center max-sm:px-2">
                       <td className="px-4 py-2.5 font-mono text-[13px] text-ink-500 max-sm:px-2">{a.code}</td>
                       <td className="px-4 py-2.5 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2"><button type="button" onClick={() => onOpen(a)} className="text-left font-medium text-brand-700 hover:underline">{a.name}</button></td>
-                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.debit), phoneDebit, a.debit === 0 && a.credit !== 0 && "max-sm:hidden")}>{formatMoney(a.debit)}</td>
-                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.credit), phoneCredit, a.credit === 0 && "max-sm:hidden")}>{formatMoney(a.credit)}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.debit), phoneDebit, a.debit === 0 && a.credit !== 0 && "max-sm:hidden")}>{a.debit ? formatMoney(a.debit) : "–"}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.credit), phoneCredit, a.credit === 0 && "max-sm:hidden")}>{a.credit ? formatMoney(a.credit) : "–"}</td>
                     </tr>
                   )),
                 ];
@@ -214,7 +216,7 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
 }
 
 function LedgerView({ accounts, accountId, onAccount, range }: { accounts: LedgerAccount[]; accountId: number | null; onAccount: (id: number | null) => void; range?: { from: string; to: string } | null }) {
-  const [from, setFrom] = useState(range?.from ?? "2000-01-01");
+  const [from, setFrom] = useState(range?.from ?? `${todayInUae().slice(0, 4)}-01-01`);
   const [to, setTo] = useState(range?.to ?? todayInUae());
   const [statement, setStatement] = useState<LedgerStatement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -248,9 +250,9 @@ function LedgerView({ accounts, accountId, onAccount, range }: { accounts: Ledge
       {accountId === null && <p className="border-t border-line px-5 py-6 text-sm text-ink-600">Choose an account, or open one from the trial balance.</p>}
       {statement && (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full text-sm max-sm:block sm:min-w-[40rem]">
             <caption className="sr-only">Ledger of {statement.account.name}</caption>
-            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600 max-sm:sr-only">
               <tr>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Date</th>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Journal</th>
@@ -259,18 +261,18 @@ function LedgerView({ accounts, accountId, onAccount, range }: { accounts: Ledge
                 <th scope="col" className="px-4 py-2.5 text-right font-semibold">Balance</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              <tr className="text-ink-600"><td className="px-4 py-2" colSpan={4}>Opening balance on {formatDay(statement.from)}</td><td className="px-4 py-2 text-right tabular-nums">{formatMoney(statement.opening)}</td></tr>
+            <tbody className="divide-y divide-line max-sm:block">
+              <tr className="text-ink-600 max-sm:flex max-sm:justify-between max-sm:gap-3"><td className="px-4 py-2" colSpan={4}>Opening balance on {formatDay(statement.from)}</td><td className="px-4 py-2 text-right tabular-nums">{formatMoney(statement.opening)}</td></tr>
               {statement.lines.map((l, i) => (
-                <tr key={i}>
-                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-700">{formatDay(l.date)}</td>
-                  <td className="px-4 py-2.5"><span className="block text-ink-900">{l.description}{l.part === "Reversal" && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Reversal</span>}</span><span className="font-mono text-[13px] text-ink-500">{l.journalNumber}</span></td>
-                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.debit))}>{formatMoney(l.debit)}</td>
-                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.credit))}>{formatMoney(l.credit)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-900">{formatMoney(l.balance)}</td>
+                <tr key={i} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-2.5">
+                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-700 max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0">{formatDay(l.date)}</td>
+                  <td className="px-4 py-2.5 max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0"><span className="block text-ink-900">{l.description}{l.part === "Reversal" && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Reversal</span>}</span><span className="font-mono text-[13px] text-ink-500">{l.journalNumber}</span></td>
+                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.debit), "max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0", l.debit ? phoneDebit : "max-sm:hidden", "max-sm:px-0")}>{l.debit ? formatMoney(l.debit) : "–"}</td>
+                  <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(l.credit), "max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0", l.credit ? phoneCredit : "max-sm:hidden", "max-sm:px-0")}>{l.credit ? formatMoney(l.credit) : "–"}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-ink-900 max-sm:col-span-2 max-sm:row-start-3 max-sm:p-0 max-sm:before:mr-1 max-sm:before:text-xs max-sm:before:text-ink-500 max-sm:before:content-['Balance']">{formatMoney(l.balance)}</td>
                 </tr>
               ))}
-              <tr className="bg-ink-50 font-semibold text-ink-900"><td className="px-4 py-2.5" colSpan={4}>Closing balance on {formatDay(statement.to)}</td><td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(statement.closing)}</td></tr>
+              <tr className="bg-ink-50 font-semibold text-ink-900 max-sm:flex max-sm:justify-between max-sm:gap-3"><td className="px-4 py-2.5" colSpan={4}>Closing balance on {formatDay(statement.to)}</td><td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(statement.closing)}</td></tr>
             </tbody>
           </table>
         </div>
@@ -287,6 +289,12 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
   const [version, setVersion] = useState(0);
   const [posting, setPosting] = useState(false);
   const [reversing, setReversing] = useState<Journal | null>(null);
+  const [query, setQuery] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const words = query.trim().toLocaleLowerCase();
+  const shown = (list?.items ?? []).filter((j) => (!from || j.date >= from) && (!to || j.date <= to)
+    && (!words || [j.number, j.description, ...j.lines.flatMap((l) => [l.accountCode, l.accountName])].join(" ").toLocaleLowerCase().includes(words)));
   useEffect(() => {
     let cancelled = false;
     listJournals()
@@ -309,9 +317,17 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
         </>} />
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
       {!list && !error && <p className="px-5 pb-5 text-sm text-ink-600">Loading...</p>}
+      {list && list.items.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 border-t border-line px-5 py-3 sm:grid-cols-[minmax(0,1fr)_11rem_11rem]">
+          <div className="col-span-2 sm:col-span-1"><TextField label="Search journals" type="search" placeholder="Number, description or account" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+          <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </div>
+      )}
+      {list && list.items.length > 0 && shown.length === 0 && <p role="status" className="border-t border-line px-5 py-4 text-sm text-ink-600">No journals match.</p>}
       {list && (
         <ul className="divide-y divide-line border-t border-line">
-          {list.items.map((j) => (
+          {shown.map((j) => (
             <li key={j.id} className="px-5 py-3">
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
                 <span className="font-mono text-[13px] text-ink-500">{j.number}</span>
@@ -370,8 +386,10 @@ export function BooksPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncFailure, setSyncFailure] = useState<string | null>(null);
   const [syncVersion, setSyncVersion] = useState(0);
-  // A notification opens the books on the tab it is about, for example ?tab=year.
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get("tab") === "year" ? "year" : "trial"));
+  // The tab is part of the address, so it survives a refresh and Back returns to it. A notification uses ?tab=year.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = GROUPS.flatMap((g) => g.tabs).find(([key]) => key === params.get("tab"))?.[0] ?? "trial";
+  const setTab = (next: Tab) => { if (next !== tab) setParams({ tab: next }); };
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [accountId, setAccountId] = useState<number | null>(null);
   const [ledgerRange, setLedgerRange] = useState<{ from: string; to: string } | null>(null);
@@ -410,20 +428,23 @@ export function BooksPage() {
 
   const ready = load.status === "ready" ? load : null;
   const chart = ready?.chart;
+  const syncButton = canPost ? <Button size="sm" variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button> : undefined;
+  // The ledger opens on the first account with something in it, rather than on nothing.
+  const ledgerAccountId = accountId ?? ready?.trial.accounts[0]?.id ?? null;
   return (
     <section className="space-y-5">
-      <PageHeader title="Books" description="The double-entry view of the same records, posted automatically." actions={
-        <>
-          {ready && <Button variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>}
-          {canPost && <Button variant="secondary" disabled={syncing} onClick={() => void synchronize()}>{syncing ? "Synchronizing…" : "Sync books"}</Button>}
-        </>
-      } />
+      <PageHeader title="Books" description="The double-entry view of the same records, posted automatically."
+        actions={ready ? undefined : syncButton} />
       {syncFailure && <ActionFailure message={syncFailure} />}
       {load.status === "loading" && <LoadingState label="Loading the books..." withCards />}
       {load.status === "error" && <LoadError message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />}
       {ready && (
         <>
-          <BooksNotices check={ready.check} accounts={ready.chart} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />
+          <BooksNotices check={ready.check} accounts={ready.chart} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }}
+            actions={<>
+              <Button size="sm" variant="secondary" disabled={syncing} onClick={() => void refresh()}>Check again</Button>
+              {syncButton}
+            </>} />
           <BooksNav tab={tab} onTab={setTab} />
           <Arrive key={tab} className="space-y-5">
             {tab === "trial" && <TrialBalance trial={ready.trial} asOf={asOf} onDate={setAsOf} onOpen={(a) => { setAccountId(a.id); setLedgerRange(null); setTab("ledger"); }} />}
@@ -431,7 +452,7 @@ export function BooksPage() {
               <StatementsTab which={tab} pnlView={pnlView} onPnlView={setPnlView} onOpenChart={() => setTab("chart")}
                 onOpenAccount={(id, from, to) => { setAccountId(id); setLedgerRange({ from, to }); setTab("ledger"); }} />
             )}
-            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={accountId} onAccount={setAccountId} range={ledgerRange} />}
+            {tab === "ledger" && <LedgerView accounts={ready.chart} accountId={ledgerAccountId} onAccount={setAccountId} range={ledgerRange} />}
             {tab === "journals" && <Journals accounts={ready.chart} canEdit={canPost} onChanged={() => void refresh()} />}
             {tab === "recurring" && <RecurringTab accounts={ready.chart} canEdit={can(user, "finance.books.recurring")} variant={desktop ? "center" : "sheet"} onChanged={() => void refresh()} />}
             {tab === "chart" && <ChartTab accounts={chart ?? []} variant={desktop ? "center" : "sheet"} canEdit={can(user, "finance.books.chart")} onChanged={(m) => { notify.success(m); void refresh(); }} />}

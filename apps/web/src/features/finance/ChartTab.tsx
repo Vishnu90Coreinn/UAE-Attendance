@@ -69,6 +69,8 @@ function AccountDialog({ account, variant, onClose, onSaved }: { account: Ledger
   );
 }
 
+const TYPE_HEADING: Record<LedgerAccount["type"], string> = { Asset: "Assets", Liability: "Liabilities", Equity: "Equity", Revenue: "Revenue", Expense: "Expenses" };
+
 function groupLabel(a: LedgerAccount): string | null {
   if (a.type !== "Revenue" && a.type !== "Expense") return null;
   return PNL_GROUPS[a.type].find((g) => g.value === a.pnlGroup)?.label.replace(" (direct cost)", "") ?? null;
@@ -77,24 +79,44 @@ function groupLabel(a: LedgerAccount): string | null {
 /** The chart of accounts: every account with its balance, where the accountant can rename, recode, add and switch off. */
 export function ChartTab({ accounts, variant, canEdit, onChanged }: { accounts: LedgerAccount[]; variant: "center" | "sheet"; canEdit: boolean; onChanged: (message: string) => void }) {
   const [editing, setEditing] = useState<LedgerAccount | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const [hideZero, setHideZero] = useState(false);
+  const words = query.trim().toLocaleLowerCase();
+  const shown = accounts.filter((a) => (!hideZero || a.balance !== 0) && (!words || `${a.code} ${a.name}`.toLocaleLowerCase().includes(words)));
   return (
     <Card>
       <CardHeader title="Chart of accounts" description="Accounts are never deleted, only switched off. Opening balance equity is needed by the system."
         actions={canEdit ? <Button size="sm" icon={Plus} onClick={() => setEditing("new")}>Add account</Button> : undefined} />
-      <ul className="divide-y divide-line border-t border-line">
-        {accounts.map((a) => (
-          <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-            <span className="w-14 font-mono text-[13px] text-ink-500">{a.code}</span>
-            <span className="min-w-0 flex-1 basis-48">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2 border-t border-line px-5 py-3">
+        <div className="w-full sm:w-72"><TextField label="Search accounts" type="search" placeholder="Code or name" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-800">
+          <input type="checkbox" className="size-5" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} />
+          Hide zero balances
+        </label>
+      </div>
+      {shown.length === 0 && <p role="status" className="border-t border-line px-5 py-4 text-sm text-ink-600">No accounts match.</p>}
+      {TYPES.map((type) => {
+        const rows = shown.filter((a) => a.type === type);
+        return rows.length === 0 ? null : (
+          <section key={type} aria-label={TYPE_HEADING[type]}>
+            <h3 className="border-t border-line bg-brand-50/50 px-5 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-800">{TYPE_HEADING[type]}</h3>
+            <ul className="divide-y divide-line border-t border-line">
+        {rows.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 max-sm:flex-nowrap max-sm:gap-x-2 max-sm:px-3 max-sm:py-2">
+            <span className="w-14 font-mono text-[13px] text-ink-500 max-sm:w-9 max-sm:shrink-0">{a.code}</span>
+            <span className="min-w-0 flex-1 basis-48 max-sm:basis-0">
               <span className={cx("break-words text-[15px] font-medium", a.isActive ? "text-ink-900" : "text-ink-500 line-through")}>{a.name}</span>
-              <span className="block text-[13px] text-ink-500">{a.type}{groupLabel(a) ? ` · ${groupLabel(a)}` : ""}{a.isSystem ? " · system" : ""}</span>
+              {(groupLabel(a) || a.isSystem) && <span className="block text-[13px] text-ink-500">{[groupLabel(a), a.isSystem ? "system" : null].filter(Boolean).join(" · ")}</span>}
             </span>
             {!a.isActive && <StatusBadge tone="neutral" variant="soft">Switched off</StatusBadge>}
-            <span className={cx("w-32 text-right font-display text-base font-bold tabular-nums text-ink-900", quietZero(a.balance))}>{formatMoney(a.balance)}</span>
-            {canEdit && <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={() => setEditing(a)} aria-label={`Edit ${a.name}`}>Edit</Button>}
+            <span className={cx("w-32 text-right font-display text-base font-bold tabular-nums text-ink-900 max-sm:w-auto max-sm:text-sm", quietZero(a.balance))}>{formatMoney(a.balance)}</span>
+            {canEdit && <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={() => setEditing(a)} aria-label={`Edit ${a.name}`}><span className="max-sm:sr-only">Edit</span></Button>}
           </li>
         ))}
-      </ul>
+            </ul>
+          </section>
+        );
+      })}
       {editing && <AccountDialog account={editing === "new" ? null : editing} variant={variant} onClose={() => setEditing(null)} onSaved={(m) => { setEditing(null); onChanged(m); }} />}
     </Card>
   );

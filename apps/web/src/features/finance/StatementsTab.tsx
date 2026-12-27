@@ -260,7 +260,7 @@ function ProfitLoss({ view: controlled, onView, onOpenAccount, onOpenChart }: { 
   const monthly = columns === "monthly";
   return (
     <Card>
-      <CardHeader title="Profit and loss" description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
+      <CardHeader title={`Profit and loss, ${formatRange(range.from, range.to)}`} description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
         actions={<>
           <Button size="sm" variant="ghost" icon={Info} aria-expanded={about} aria-controls="pnl-about" onClick={() => setAbout((v) => !v)}>About this report</Button>
           {data && <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} what="Profit and loss" />}
@@ -352,7 +352,7 @@ function Sheet() {
   }, [asOf]);
   return (
     <Card>
-      <CardHeader title="Balance sheet" description="What the company holds, what it owes, and the owners' share, at one date. Unpaid invoices appear as money owed to the company, and unpaid supplier bills as money the company owes."
+      <CardHeader title={`Balance sheet as at ${formatDay(asOf)}`} description="What the company holds, what it owes, and the owners' share, at one date. Unpaid invoices appear as money owed to the company, and unpaid supplier bills as money the company owes."
         actions={data ? <Downloads make={(f) => downloadBalanceSheet(data.asOf, f)} name={`Balance_Sheet_${data.asOf}`} what="Balance sheet" /> : undefined} />
       <div className="px-5 py-4 sm:max-w-xs"><TextField label="As at" type="date" value={asOf} max={today} onChange={(e) => setAsOf(e.target.value)} /></div>
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}

@@ -37,17 +37,17 @@ export function PayablesTab() {
           <p className="border-t border-line px-5 py-4 text-sm text-ink-600">No unpaid bills.</p>
         ) : (
           <div className="overflow-x-auto border-t border-line">
-            <table className="w-full min-w-[40rem] text-sm">
-              <thead><tr className="text-left text-xs uppercase tracking-wide text-ink-500"><th className="px-4 py-2">Bill</th><th className="px-4 py-2">Supplier</th><th className="px-4 py-2">Due</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2 text-right">Paid</th><th className="px-4 py-2 text-right">Owed</th></tr></thead>
-              <tbody className="divide-y divide-line">
+            <table className="w-full text-sm max-sm:block sm:min-w-[40rem]">
+              <thead className="max-sm:sr-only"><tr className="text-left text-xs uppercase tracking-wide text-ink-500"><th className="px-4 py-2">Bill</th><th className="px-4 py-2">Supplier</th><th className="px-4 py-2">Due</th><th className="px-4 py-2 text-right">Total</th><th className="px-4 py-2 text-right">Paid</th><th className="px-4 py-2 text-right">Owed</th></tr></thead>
+              <tbody className="divide-y divide-line max-sm:block">
                 {report.rows.map((r) => (
-                  <tr key={r.billId}>
-                    <td className="px-4 py-2.5 font-medium text-ink-900"><a className="text-brand-700 underline" href={`/finance/bills?q=${encodeURIComponent(r.billNo)}`}>{r.billNo}</a></td>
-                    <td className="px-4 py-2.5 text-ink-900">{r.supplier}</td>
-                    <td className="whitespace-nowrap px-4 py-2.5 text-ink-700">{formatDay(r.dueDate)}{r.daysOverdue > 0 && <span className="ml-2 text-xs text-danger">{r.daysOverdue} days late</span>}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(r.total)}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-ink-600">{formatMoney(r.paid)}</td>
-                    <td className="px-4 py-2.5 text-right font-medium tabular-nums text-ink-900">{formatMoney(r.balance)}</td>
+                  <tr key={r.billId} className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-3">
+                    <td className="px-4 py-2.5 font-medium text-ink-900 max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0"><a className="text-brand-700 underline" href={`/finance/bills?q=${encodeURIComponent(r.billNo)}`}>{r.billNo}</a></td>
+                    <td className="px-4 py-2.5 text-ink-900 max-sm:col-span-2 max-sm:row-start-2 max-sm:p-0">{r.supplier}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-ink-700 max-sm:col-span-2 max-sm:row-start-3 max-sm:p-0 max-sm:before:mr-1 max-sm:before:content-['Due']">{formatDay(r.dueDate)}{r.daysOverdue > 0 && <span className="ml-2 text-xs text-danger">{r.daysOverdue} days late</span>}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums max-sm:col-start-1 max-sm:row-start-4 max-sm:p-0 max-sm:text-left max-sm:text-ink-600 max-sm:before:mr-1 max-sm:before:content-['Total']">{formatMoney(r.total)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-ink-600 max-sm:col-start-2 max-sm:row-start-4 max-sm:p-0 max-sm:before:mr-1 max-sm:before:content-['Paid']">{formatMoney(r.paid)}</td>
+                    <td className="px-4 py-2.5 text-right font-medium tabular-nums text-ink-900 max-sm:col-start-2 max-sm:row-start-1 max-sm:p-0 max-sm:text-base max-sm:before:mr-1 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-ink-500 max-sm:before:content-['Owed']">{formatMoney(r.balance)}</td>
                   </tr>
                 ))}
               </tbody>
