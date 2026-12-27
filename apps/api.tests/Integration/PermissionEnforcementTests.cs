@@ -23,7 +23,9 @@ public class EveryEndpointDeclaresAccessTests(AccessSnapshotFixture api) : IClas
         || template.StartsWith("api/push/", StringComparison.Ordinal)
         || template.StartsWith("api/staff/me", StringComparison.Ordinal)
         || template.StartsWith("api/staff/punches/{id:long}/selfie", StringComparison.Ordinal)   // checked in the action: own, or staff attendance
-        || template.StartsWith("api/finance/my/", StringComparison.Ordinal);                     // the per-user "can submit expenses" switch
+        || template.StartsWith("api/finance/my/", StringComparison.Ordinal)                      // the per-user "can submit expenses" switch
+        // Administrator role only, so that no custom role can be given it; the download checks its own cookie. endpoint-access.txt records who gets in.
+        || template == "api/backups" || template.StartsWith("api/backups/", StringComparison.Ordinal);
 
     [Fact]
     public void EveryAction_RequiresAPermission_OrIsOpenOnPurpose()
