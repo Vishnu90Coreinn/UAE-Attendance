@@ -50,7 +50,7 @@ export function AddUserDialog({ open, roles, pending, error, fieldErrors, onClos
           error={localErrors.username ?? fieldErrors?.username?.[0]}
           onChange={(e) => { setUsername(e.target.value); setLocalErrors((x) => ({ ...x, username: "" })); }} />
         <TextField label="Email (optional)" type="email" value={email} maxLength={120} disabled={pending} autoComplete="off"
-          hint="Can be used to sign in instead of the username." error={fieldErrors?.email?.[0]}
+          hint="Used to sign in. After it is added, the username works one more time." error={fieldErrors?.email?.[0]}
           onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" value={password} maxLength={128} disabled={pending}
           hint={passwordHint} error={localErrors.password ?? fieldErrors?.password?.[0]}

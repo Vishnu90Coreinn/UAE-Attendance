@@ -6,6 +6,8 @@ public class User
     public string Username { get; set; } = "";
     /// <summary>Optional. When set it signs the account in, as the username does; no two accounts share one.</summary>
     public string? Email { get; set; }
+    /// <summary>When an account with an email last got its one sign-in by username. While set, only the email signs it in.</summary>
+    public DateTime? UsernameSignInNoticeUtc { get; set; }
     public string PasswordHash { get; set; } = "";
     public string Role { get; set; } = "";
     public bool IsActive { get; set; } = true;

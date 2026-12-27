@@ -24,6 +24,8 @@ export interface LoginResponse {
   token: string;
   expiresUtc: string;
   user: CurrentUser;
+  /** Something the person should read after signing in. */
+  notice?: string | null;
 }
 
 /** A 401 here means wrong credentials, not an expired session, so it must not sign anyone out. */

@@ -57,7 +57,7 @@ export function AccountPanel({ user, roles, roleDisabled, busy, actions, version
       {actions.setEmail ? (
         <form onSubmit={saveEmail} className="space-y-2">
           <TextField label="Email (optional)" type="email" value={email} maxLength={120} disabled={busy} autoComplete="off"
-            hint="Can be used to sign in instead of the username." onChange={(event) => setEmail(event.target.value)} />
+            hint="Used to sign in. After it is added, the username works one more time." onChange={(event) => setEmail(event.target.value)} />
           {email.trim() !== (user.email ?? "") && <button type="submit" disabled={busy} className={button}><Mail aria-hidden="true" size={16} />Save email</button>}
         </form>
       ) : user.email && <p className="break-all text-sm text-ink-600">{user.email}</p>}
