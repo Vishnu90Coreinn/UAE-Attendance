@@ -109,6 +109,24 @@ public class FinanceImportTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task ARowUploadedAsNoVat_IsNotAskedForAVatType()
+    {
+        var token = await ManagerAsync();
+        var account = await AccountNameAsync();
+        var day = TestFinance.Today.AddDays(-1);
+        var party = TestFinance.Unique("NoVat");
+        var file = NonVatBook(Expense, [D(day), party, "Office Rent", account, 250m]);
+
+        var (response, _) = await UploadAsync(token, "expenses", file, commit: true);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var vat = await (await Get(token, $"/api/finance/reports/vat?from={D(day)}&to={D(day)}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.DoesNotContain(vat.GetProperty("unrecordedPurchases").GetProperty("lines").EnumerateArray(), l => l.GetProperty("party").GetString() == party);
+        var list = await (await Get(token, $"/api/finance/expenses?q={party}")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(list.GetProperty("items")[0].GetProperty("noVatChosen").GetBoolean());
+    }
+
+    [Fact]
     public async Task Commit_WithAnyBadRow_ImportsNothing()
     {
         var token = await ManagerAsync();

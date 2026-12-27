@@ -79,7 +79,12 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
       return "";
     }
   };
-  const [taxTypeId, setTaxTypeId] = useState(() => (entry ? String(entry.taxTypeId ?? 0) : startingTax(categoryId)));
+  const [taxTypeId, setTaxTypeId] = useState(() => {
+    if (!entry) return startingTax(categoryId);
+    if (entry.taxTypeId != null) return String(entry.taxTypeId);
+    // Correcting must not turn "nobody has said" into "No VAT" by itself: the form asks.
+    return entry.noVatChosen || categories.find((c) => String(c.id) === categoryId)?.noVat ? "0" : "";
+  });
   const [taxTouched, setTaxTouched] = useState(Boolean(entry));
   const [taxInclusive, setTaxInclusive] = useState(true);
   const [recovery, setRecovery] = useState(String(entry?.recoverableTaxPercent ?? 100));
@@ -248,7 +253,7 @@ export function EntryDialog({ kind, entry, accounts, categories: allCategories, 
     setPending(true);
     try {
       const primary = split && lineInput ? [...lineInput].sort((a, b) => b.amount - a.amount)[0].categoryId : Number(categoryId);
-      const input = { recoverableTaxPercent: income ? 100 : parseMoneyInput(recovery)!, taxTypeId: Number(taxTypeId || 0), taxInclusive, entryDate: date, categoryId: primary, accountId: Number(accountId), party: party.trim(), amount: value, reference: reference.trim(), notes: notes.trim(), files, noReceiptReason: !income && files.length + keep.length === 0 && noReceipt ? noReceiptReason.trim() : undefined, keepAttachmentIds: keep, payeeId: payeeId ? Number(payeeId) : null, clientId: offered.some((c) => String(c.id) === clientId) ? Number(clientId) : null, lines: lineInput };
+      const input = { recoverableTaxPercent: income ? 100 : parseMoneyInput(recovery)!, taxTypeId: taxTypeId === "" ? null : Number(taxTypeId), taxInclusive, entryDate: date, categoryId: primary, accountId: Number(accountId), party: party.trim(), amount: value, reference: reference.trim(), notes: notes.trim(), files, noReceiptReason: !income && files.length + keep.length === 0 && noReceipt ? noReceiptReason.trim() : undefined, keepAttachmentIds: keep, payeeId: payeeId ? Number(payeeId) : null, clientId: offered.some((c) => String(c.id) === clientId) ? Number(clientId) : null, lines: lineInput };
       const saved = submitMode ? await submitFinExpense(input) : entry ? await correctFinEntry(kind, entry.id, input) : await createFinEntry(kind, input);
       try {
         localStorage.setItem(LAST_ACCOUNT, accountId);

@@ -176,6 +176,8 @@ export interface FinEntry {
   taxAmount?: number;
   taxInclusive?: boolean;
   recoverableTaxPercent?: number;
+  /** Someone said this entry carries no VAT. */
+  noVatChosen?: boolean;
 }
 
 export interface FinEntryList {

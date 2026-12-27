@@ -276,6 +276,39 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
         Assert.Equal(10m, fixedIt.Body.GetProperty("taxAmount").GetDecimal());
     }
 
+    private async Task<List<string>> UnrecordedAsync(string token, DateOnly from, DateOnly to)
+    {
+        var vat = (await SendAsync(HttpMethod.Get, $"/api/finance/reports/vat?from={D(from)}&to={D(to)}", token)).Body;
+        return vat.GetProperty("unrecordedPurchases").GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("party").GetString()!).Order().ToList();
+    }
+
+    [Fact]
+    public async Task VatReport_DoesNotAskForATypeOnceNoVatWasSaid_OnAnEntryOrByItsCategory()
+    {
+        var token = await ManagerAsync();
+        var account = (await TestFinance.AddAccountAsync(api.ConnectionString, opening: 100_000m, openingDate: new DateOnly(2000, 1, 1))).Id;
+        var d = new DateOnly(2001, 5, 10);   // a month nobody else uses
+        var end = new DateOnly(2001, 5, 31);
+        async Task<int> Spend(string party, int? tax, int category = 1) =>
+            (await SendAsync(HttpMethod.Post, "/api/finance/expenses", token, content: Form(account, 70m, d, tax, category: category, party: party))).Body.GetProperty("id").GetInt32();
+        var said = await Spend("Said No VAT", 0);
+        var blank = await Spend("Nobody said", null);
+        await Spend("Salary", null, category: 4);   // Monthly Salary never carries VAT
+
+        Assert.Equal(["Nobody said"], await UnrecordedAsync(token, d, end));
+
+        // Correcting the blank one with "No VAT" takes it off the list.
+        var fixedIt = await SendAsync(HttpMethod.Put, $"/api/finance/expenses/{blank}", token, content: Form(account, 70m, d, 0, party: "Nobody said"));
+        Assert.True(fixedIt.Body.GetProperty("noVatChosen").GetBoolean());
+        Assert.Empty(await UnrecordedAsync(token, d, end));
+
+        // And a "No VAT" entry corrected to Standard is in the return as usual.
+        var taxed = await SendAsync(HttpMethod.Put, $"/api/finance/expenses/{said}", token, content: Form(account, 105m, d, Standard, party: "Said No VAT"));
+        Assert.False(taxed.Body.GetProperty("noVatChosen").GetBoolean());
+        var vat = (await SendAsync(HttpMethod.Get, $"/api/finance/reports/vat?from={D(d)}&to={D(end)}", token)).Body;
+        Assert.Equal(5m, vat.GetProperty("inputVat").GetDecimal());
+    }
+
     [Fact]
     public async Task VatReport_ShowsSalesPurchasesAndTheNetPayable_AndWhatHasNoTypeYet()
     {
@@ -286,7 +319,7 @@ public class FinanceVatTests(ReceiptsFixture api) : IClassFixture<ReceiptsFixtur
         await SendAsync(HttpMethod.Post, "/api/finance/income", token, content: Form(account, 400m, d, ZeroRated, category: 10, party: "Export"));
         await SendAsync(HttpMethod.Post, "/api/finance/expenses", token, content: Form(account, 105m, d, Standard, party: "Buy 1"));    // net 100, input 5
         await SendAsync(HttpMethod.Post, "/api/finance/expenses", token, content: Form(account, 1000m, d, ReverseCharge, party: "Abroad"));   // 50 out and 50 in
-        await SendAsync(HttpMethod.Post, "/api/finance/expenses", token, content: Form(account, 70m, d, 0, party: "No type"));
+        await SendAsync(HttpMethod.Post, "/api/finance/expenses", token, content: Form(account, 70m, d, null, party: "No type"));
 
         var vat = (await SendAsync(HttpMethod.Get, "/api/finance/reports/vat?from=2004-08-01&to=2004-08-31", token)).Body;
 

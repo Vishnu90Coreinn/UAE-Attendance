@@ -207,6 +207,9 @@ public sealed class FinEntry
 
     /// <summary>An expense saved with no receipt or supplier invoice: why there is none. Null when papers are attached.</summary>
     public string? NoReceiptReason { get; set; }
+
+    /// <summary>Someone said this carries no VAT, so the VAT return does not ask for its type. False with no type means nobody has said.</summary>
+    public bool NoVatChosen { get; set; }
     public string Status { get; set; } = FinStatuses.Active;
     public string? VoidReason { get; set; }
     public string? VoidedBy { get; set; }

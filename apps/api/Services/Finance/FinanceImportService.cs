@@ -366,6 +366,7 @@ public sealed class FinanceImportService(AppDbContext db, IAuditLogger audit, IH
                     Kind = kind, EntryNo = prefix + number.ToString("000000"), EntryDate = r.Date, CategoryId = r.Category.Id, Party = r.Party, AccountId = r.Account.Id,
                     Amount = r.Amount, Reference = r.Reference, Notes = r.Notes, CreatedBy = actor, CreatedUtc = now, ExternalSource = source, ExternalId = r.SourceId,
                     TaxTypeId = r.Tax?.Id, TaxRate = r.Tax?.Rate ?? 0m, TaxAmount = r.TaxAmount, TaxInclusive = r.Inclusive, RecoverableTaxPercent = r.Recovery,
+                    NoVatChosen = r.Tax is null,   // the sheet requires "No VAT" or "With VAT" on every row
                 };
                 entry.Lines.Add(new FinEntryLine { CategoryId = r.Category.Id, Amount = r.Amount });
                 db.FinEntries.Add(entry);
