@@ -22,6 +22,8 @@ POST /api/auth/login                                        yes         yes     
 GET /api/auth/me                                            -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 GET /api/backups                                            -           yes         -           -           -           -           -           -           -           -
 GET /api/backups/download/{name}/content                    yes         -           -           -           -           -           -           -           -           -
+POST /api/backups/run                                       -           yes         -           -           -           -           -           -           -           -
+PUT /api/backups/settings                                   -           yes         -           -           -           -           -           -           -           -
 POST /api/backups/{name}/link                               -           yes         -           -           -           -           -           -           -           -
 GET /api/branding/logo                                      yes         yes         yes         yes         yes         yes         -           yes         yes         -
 GET /api/certificate-requests                               -           yes         yes         yes         yes         yes         -           yes         yes         -
