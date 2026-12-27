@@ -310,7 +310,7 @@ export function SpendingDonut({
           <div aria-hidden="true" className="relative h-36">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 144 }}>
               <PieChart accessibilityLayer={false}>
-                <Pie data={slices} dataKey="amount" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} isAnimationActive={false}>
+                <Pie rootTabIndex={-1} data={slices} dataKey="amount" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} isAnimationActive={false}>
                   {slices.map((s) => <Cell key={s.name} fill={s.color} />)}
                 </Pie>
                 <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />

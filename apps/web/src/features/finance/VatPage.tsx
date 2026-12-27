@@ -31,6 +31,10 @@ function failure(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
 }
 
+/** On a phone a VAT row is stacked, so each figure carries its column's name. */
+const phoneFigure = "max-sm:p-0 max-sm:before:mr-1 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-ink-500";
+const phoneRow = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-start max-sm:gap-x-3 max-sm:px-4 max-sm:py-2.5";
+
 function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; vatLabel: string }) {
   const [open, setOpen] = useState<number[]>([]);
   const toggle = (id: number) => setOpen((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
@@ -52,9 +56,9 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
         <p className="border-t border-line px-5 py-4 text-sm text-ink-600">Nothing with a VAT type in this period.</p>
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full min-w-[30rem] table-fixed text-sm">
+          <table className="w-full table-fixed text-sm max-sm:block sm:min-w-[30rem]">
             <caption className="sr-only">{title}: net amount and VAT for each VAT type</caption>
-            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600 max-sm:sr-only">
               <tr>
                 <th scope="col" className="w-[40%] px-4 py-2.5 text-left font-semibold">VAT type</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-semibold">Entries</th>
@@ -62,33 +66,33 @@ function Block({ title, rows, vatLabel }: { title: string; rows: FinVatRow[]; va
                 <th scope="col" className="px-4 py-2.5 text-right font-semibold">{vatLabel}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line max-sm:block">
               {rows.map((r) => {
                 const expanded = open.includes(r.taxTypeId);
                 const Chevron = expanded ? ChevronDown : ChevronRight;
                 return (
                   <Fragment key={r.taxTypeId}>
-                    <tr>
-                      <td className="px-4 py-2.5 text-ink-900">
+                    <tr className={phoneRow}>
+                      <td className="px-4 py-2.5 text-ink-900 max-sm:col-start-1 max-sm:row-start-1 max-sm:p-0">
                         <button type="button" aria-expanded={expanded} onClick={() => toggle(r.taxTypeId)} className="flex min-h-9 items-center gap-1.5 text-left font-medium text-brand-700 hover:underline">
                           <Chevron aria-hidden="true" size={16} className="shrink-0" />
                           <span>{r.taxType}</span>
                         </button>
                         {r.rate > 0 && <span className="ml-5 text-[13px] text-ink-500">{r.rate}%</span>}
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{r.count}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(r.net)}</td>
-                      <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(r.vat))}>{formatMoney(r.vat)}{recoverable(r.vat, r.recoverableVat ?? r.vat)}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums max-sm:col-start-2 max-sm:row-start-2 max-sm:before:content-['Entries']", phoneFigure)}>{r.count}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums max-sm:col-start-1 max-sm:row-start-2 max-sm:text-left max-sm:before:content-['Net']", phoneFigure)}>{formatMoney(r.net)}</td>
+                      <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:before:content-['VAT']", phoneFigure, quietZero(r.vat))}>{formatMoney(r.vat)}{recoverable(r.vat, r.recoverableVat ?? r.vat)}</td>
                     </tr>
                     {expanded && r.lines?.map((l) => (
-                      <tr key={`${l.source}-${l.id}`} className="bg-ink-50/60 text-[13px]">
-                        <td colSpan={2} className="break-words py-2 pl-9 pr-4">
+                      <tr key={`${l.source}-${l.id}`} className={cx("bg-ink-50/60 text-[13px]", phoneRow)}>
+                        <td colSpan={2} className="break-words py-2 pl-9 pr-4 max-sm:col-span-2 max-sm:py-0 max-sm:pl-5 max-sm:pr-0">
                           <span className="font-semibold text-ink-900">{l.number}</span>
                           {l.party && <span className="text-ink-800"> · {l.party}</span>}
                           <span className="block text-xs text-ink-600">{l.source} · {formatDay(l.date)}</span>
                         </td>
-                        <td className="px-4 py-2 text-right tabular-nums">{formatMoney(l.net)}</td>
-                        <td className={cx("px-4 py-2 text-right tabular-nums", quietZero(l.vat))}>{formatMoney(l.vat)}{recoverable(l.vat, l.recoverableVat)}</td>
+                        <td className={cx("px-4 py-2 text-right tabular-nums max-sm:col-start-1 max-sm:pl-5 max-sm:text-left max-sm:before:content-['Net']", phoneFigure)}>{formatMoney(l.net)}</td>
+                        <td className={cx("px-4 py-2 text-right tabular-nums max-sm:col-start-2 max-sm:before:content-['VAT']", phoneFigure, quietZero(l.vat))}>{formatMoney(l.vat)}{recoverable(l.vat, l.recoverableVat)}</td>
                       </tr>
                     ))}
                   </Fragment>
@@ -156,21 +160,21 @@ function BoxesCard({ report }: { report: FinVatReport }) {
   const { sales, purchases } = vatBoxes(report);
   const part = (title: string, boxes: typeof sales, purchase: boolean) => (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[30rem] table-fixed text-sm">
+      <table className="w-full table-fixed text-sm max-sm:block sm:min-w-[30rem]">
         <caption className="sr-only">{title}: VAT 201 boxes</caption>
-        <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+        <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600 max-sm:sr-only">
           <tr>
             <th scope="col" className="w-[52%] px-4 py-2.5 text-left font-semibold">{title}</th>
             <th scope="col" className="px-4 py-2.5 text-right font-semibold">Amount</th>
             <th scope="col" className="px-4 py-2.5 text-right font-semibold">{purchase ? "VAT / recoverable" : "VAT"}</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-line max-sm:block">
           {boxes.map((b) => (
-            <tr key={b.box}>
-              <td className="px-4 py-2.5"><span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded bg-ink-100 px-1.5 text-xs font-semibold tabular-nums text-ink-800">{b.box}</span>{b.label}</td>
-              <td className="px-4 py-2.5 text-right tabular-nums">{formatMoney(b.net)}</td>
-              <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums", quietZero(b.vat))}>{formatMoney(b.vat)}{b.recoverable !== undefined && b.recoverable !== b.vat && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(b.recoverable)}</span>}</td>
+            <tr key={b.box} className={phoneRow}>
+              <td className="px-4 py-2.5 max-sm:col-span-2 max-sm:p-0"><span className="mr-2 inline-flex h-6 min-w-6 items-center justify-center rounded bg-ink-100 px-1.5 text-xs font-semibold tabular-nums text-ink-800">{b.box}</span>{b.label}</td>
+              <td className={cx("px-4 py-2.5 text-right tabular-nums max-sm:text-left max-sm:before:content-['Amount']", phoneFigure)}>{formatMoney(b.net)}</td>
+              <td className={cx("px-4 py-2.5 text-right font-semibold tabular-nums max-sm:before:content-['VAT']", phoneFigure, quietZero(b.vat))}>{formatMoney(b.vat)}{b.recoverable !== undefined && b.recoverable !== b.vat && <span className="block text-xs font-normal text-ink-600">Recoverable: {formatMoney(b.recoverable)}</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -264,7 +268,7 @@ export function VatPage() {
               </button>
             ))}
           </div>
-          <div className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-[11rem_11rem]">
+          <div className="grid w-full grid-cols-2 gap-3 max-sm:[&_input]:pl-2.5 max-sm:[&_input]:text-[15px] sm:w-auto sm:grid-cols-[11rem_11rem]">
             <TextField label="From" type="date" value={range.from} max={today} onChange={(e) => { periodTouched.current = true; setPreset("custom"); setRange((r) => ({ ...r, from: e.target.value })); }} />
             <TextField label="To" type="date" value={range.to} max={today} onChange={(e) => { periodTouched.current = true; setPreset("custom"); setRange((r) => ({ ...r, to: e.target.value })); }} />
           </div>

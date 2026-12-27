@@ -140,7 +140,14 @@ function PnlTable({ data, onOpenAccount }: { data: ProfitAndLoss; onOpenAccount?
     ? [...months.map((m) => m.label), "Total"]
     : compare ? ["This period", `${formatDay(data.compareFrom!)} – ${formatDay(data.compareTo!)}`, "Change", "%"] : ["Amount", "% of revenue"];
   const width = head.length + 1;
-  const num = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
+  const num = cx("whitespace-nowrap px-3 py-2 text-right tabular-nums", !months && "max-sm:px-2");
+  /** On a phone a comparison's four figures sit under their account, each with its own label. */
+  const stacked = compare && !months;
+  const row = stacked ? "max-sm:grid max-sm:grid-cols-2" : "";
+  const nameCell = stacked ? "max-sm:col-span-2" : "";
+  const cell = (label: string) => stacked
+    ? { "data-label": label, extra: "max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-1 max-sm:before:text-xs max-sm:before:text-ink-500 max-sm:before:content-[attr(data-label)]" }
+    : { extra: "" };
   const sticky = months ? "sticky left-0 z-10 bg-inherit" : "";
 
   function figures(amount: number, earlier: number | null, perMonth: number[] | null, marginKey?: PnlBlockKey) {
@@ -148,10 +155,10 @@ function PnlTable({ data, onOpenAccount }: { data: ProfitAndLoss; onOpenAccount?
     if (compare) {
       const e = earlier ?? 0;
       return [
-        <td key="a" className={num}>{formatMoney(amount)}</td>,
-        <td key="c" className={cx(num, "text-ink-600")}>{formatMoney(e)}</td>,
-        <td key="d" className={cx(num, "text-ink-700")}>{signed(amount - e)}</td>,
-        <td key="p" className={cx(num, "text-ink-600")}>{changePercent(amount, e)}</td>,
+        ...([["a", "Now", formatMoney(amount), ""], ["c", "Before", formatMoney(e), "text-ink-600"], ["d", "Change", signed(amount - e), "text-ink-700"], ["p", "Change %", changePercent(amount, e), "text-ink-600"]] as const).map(([key, label, value, tone]) => {
+          const { extra, ...data } = cell(label);
+          return <td key={key} {...data} className={cx(num, tone, extra)}>{value}</td>;
+        }),
       ];
     }
     return [
@@ -162,45 +169,45 @@ function PnlTable({ data, onOpenAccount }: { data: ProfitAndLoss; onOpenAccount?
 
   return (
     <div className="overflow-x-auto border-t border-line">
-      <table className={cx("w-full text-sm", months ? "min-w-[64rem]" : compare ? "min-w-[40rem]" : "min-w-[26rem]")}>
+      <table className={cx("w-full text-sm", months ? "min-w-[64rem]" : compare ? "max-sm:block sm:min-w-[40rem]" : "sm:min-w-[26rem]")}>
         <caption className="sr-only">Profit and loss from {formatDay(data.from)} to {formatDay(data.to)}, in AED</caption>
-        <thead>
+        <thead className={cx(stacked && "max-sm:sr-only")}>
           <tr className="border-b border-line bg-white text-xs font-semibold uppercase tracking-wide text-ink-600">
-            <th scope="col" className={cx("min-w-[13rem] px-5 py-2.5 text-left", sticky, months && "bg-white")}>Account</th>
-            {head.map((h) => <th key={h} scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">{h}</th>)}
+            <th scope="col" className={cx("px-5 py-2.5 text-left sm:min-w-[13rem] max-sm:px-3", months && "max-sm:min-w-[9rem]", sticky, months && "bg-white")}>Account</th>
+            {head.map((h) => <th key={h} scope="col" className={cx("px-3 py-2.5 text-right sm:whitespace-nowrap", !months && "max-sm:px-2")}>{h}</th>)}
           </tr>
         </thead>
-        <tbody>
+        <tbody className={cx(stacked && "max-sm:block")}>
           {data.blocks.map((b) => b.kind === "section" ? (
             <Fragment key={b.key}>
-              <tr className="bg-brand-50/50">
-                <th scope="colgroup" colSpan={width} className="px-5 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-brand-800"><span className="sticky left-5">{b.title}</span></th>
+              <tr className={cx("bg-brand-50/50", stacked && "max-sm:block")}>
+                <th scope="colgroup" colSpan={width} className={cx("px-5 py-1.5 max-sm:px-3 text-left text-xs font-semibold uppercase tracking-wide text-brand-800", stacked && "max-sm:block")}><span className="sticky left-5">{b.title}</span></th>
               </tr>
-              {b.lines.length === 0 && <tr className="bg-white"><td colSpan={width} className="px-5 py-2.5 text-ink-500"><span className="sticky left-5">Nothing in this period.</span></td></tr>}
+              {b.lines.length === 0 && <tr className={cx("bg-white", stacked && "max-sm:block")}><td colSpan={width} className={cx("px-5 py-2.5 max-sm:px-3 text-ink-500", stacked && "max-sm:block")}><span className="sticky left-5">Nothing in this period.</span></td></tr>}
               {b.lines.map((l) => (
-                <tr key={l.accountId} className="border-b border-line bg-white last:border-0 hover:bg-ink-50">
-                  <th scope="row" className={cx("px-5 py-0 text-left font-normal", sticky)}>
+                <tr key={l.accountId} className={cx("border-b border-line bg-white last:border-0 hover:bg-ink-50", row)}>
+                  <th scope="row" className={cx("px-5 py-0 text-left font-normal max-sm:px-3", sticky, nameCell)}>
                     {onOpenAccount ? (
                       <button type="button" onClick={() => onOpenAccount(l.accountId, data.from, data.to)} aria-label={`Open the ledger of ${l.name}`}
-                        className="flex min-h-11 w-full items-center gap-3 rounded text-left text-ink-900 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
-                        <span className="w-12 shrink-0 font-mono text-[13px] text-ink-500">{l.code}</span>
+                        className="flex min-h-11 w-full items-center gap-3 rounded text-left text-ink-900 max-sm:gap-2 hover:text-brand-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                        <span className="w-12 shrink-0 font-mono text-[13px] text-ink-500 max-sm:w-9">{l.code}</span>
                         <span className="min-w-0 break-words">{l.name}</span>
                       </button>
                     ) : (
-                      <span className="flex min-h-11 items-center gap-3"><span className="w-12 shrink-0 font-mono text-[13px] text-ink-500">{l.code}</span><span className="min-w-0 break-words">{l.name}</span></span>
+                      <span className="flex min-h-11 items-center gap-3"><span className="w-12 shrink-0 font-mono text-[13px] text-ink-500 max-sm:w-9">{l.code}</span><span className="min-w-0 break-words">{l.name}</span></span>
                     )}
                   </th>
                   {figures(l.amount, l.compare, l.months)}
                 </tr>
               ))}
-              <tr className="border-t border-line bg-ink-50 font-semibold text-ink-900">
-                <th scope="row" className={cx("px-5 py-2.5 text-left", sticky)}>{TOTAL_LABEL[b.key] ?? `Total ${b.title.toLowerCase()}`}</th>
+              <tr className={cx("border-t border-line bg-ink-50 font-semibold text-ink-900", row)}>
+                <th scope="row" className={cx("px-5 py-2.5 text-left max-sm:px-3", sticky, nameCell)}>{TOTAL_LABEL[b.key] ?? `Total ${b.title.toLowerCase()}`}</th>
                 {figures(b.amount, b.compare, b.months)}
               </tr>
             </Fragment>
           ) : (
-            <tr key={b.key} className={cx("border-t-2 border-ink-300 bg-white font-display font-bold", b.key === "netProfit" ? "text-base" : "text-[15px]", b.amount < 0 ? "text-danger" : "text-ink-900")}>
-              <th scope="row" className={cx("px-5 py-3 text-left", sticky)}>{b.title}</th>
+            <tr key={b.key} className={cx("border-t-2 border-ink-300 bg-white font-display font-bold", b.key === "netProfit" ? "text-base" : "text-[15px]", b.amount < 0 ? "text-danger" : "text-ink-900", row)}>
+              <th scope="row" className={cx("px-5 py-3 text-left max-sm:px-3", sticky, nameCell)}>{b.title}</th>
               {figures(b.amount, b.compare, b.months, b.key)}
             </tr>
           ))}
@@ -253,7 +260,7 @@ function ProfitLoss({ view: controlled, onView, onOpenAccount, onOpenChart }: { 
   const monthly = columns === "monthly";
   return (
     <Card>
-      <CardHeader title="Profit and loss" description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
+      <CardHeader title={`Profit and loss, ${formatRange(range.from, range.to)}`} description="Revenue less costs, in steps. Counts what was invoiced and billed, paid or not."
         actions={<>
           <Button size="sm" variant="ghost" icon={Info} aria-expanded={about} aria-controls="pnl-about" onClick={() => setAbout((v) => !v)}>About this report</Button>
           {data && <Downloads make={(f) => downloadProfitAndLoss(data.from, data.to, data.columns, f)} name={`Profit_and_Loss_${data.from}_${data.to}`} what="Profit and loss" />}
@@ -345,7 +352,7 @@ function Sheet() {
   }, [asOf]);
   return (
     <Card>
-      <CardHeader title="Balance sheet" description="What the company holds, what it owes, and the owners' share, at one date. Unpaid invoices appear as money owed to the company, and unpaid supplier bills as money the company owes."
+      <CardHeader title={`Balance sheet as at ${formatDay(asOf)}`} description="What the company holds, what it owes, and the owners' share, at one date. Unpaid invoices appear as money owed to the company, and unpaid supplier bills as money the company owes."
         actions={data ? <Downloads make={(f) => downloadBalanceSheet(data.asOf, f)} name={`Balance_Sheet_${data.asOf}`} what="Balance sheet" /> : undefined} />
       <div className="px-5 py-4 sm:max-w-xs"><TextField label="As at" type="date" value={asOf} max={today} onChange={(e) => setAsOf(e.target.value)} /></div>
       {error && <p role="alert" className="px-5 pb-4 text-sm text-danger">{error}</p>}
