@@ -24,9 +24,13 @@ public sealed class BackupStore(IConfiguration configuration, IHostEnvironment e
     private string ReceiptsFolder => Path.GetFullPath(configuration["Finance:ReceiptsPath"] is { Length: > 0 } path
         ? path : Path.Combine(environment.ContentRootPath, "App_Data", "receipts"));
 
-    public async Task<string> FolderAsync(AppDbContext db, CancellationToken ct) =>
-        await db.BackupSettings.AsNoTracking().Where(s => s.Id == BackupSettings.SingletonId).Select(s => s.Folder).SingleOrDefaultAsync(ct)
-            is { Length: > 0 } chosen ? chosen : DefaultFolder;
+    public async Task<BackupSettings> SettingsAsync(AppDbContext db, CancellationToken ct) =>
+        await db.BackupSettings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == BackupSettings.SingletonId, ct)
+            ?? new BackupSettings { Id = BackupSettings.SingletonId };
+
+    public string FolderOf(BackupSettings settings) => settings.Folder is { Length: > 0 } chosen ? chosen : DefaultFolder;
+
+    public async Task<string> FolderAsync(AppDbContext db, CancellationToken ct) => FolderOf(await SettingsAsync(db, ct));
 
     /// <summary>
     /// The folder as it will be saved, or why it cannot be used. It is created if missing, and must be writable. It is

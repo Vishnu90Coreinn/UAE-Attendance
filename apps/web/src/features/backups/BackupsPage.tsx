@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { Download, HardDriveDownload, RefreshCw } from "lucide-react";
 import { ApiError } from "../../api/client";
-import { listBackups, startBackupDownload, type BackupList } from "../../api/backups";
+import { listBackups, runBackup, startBackupDownload, type BackupContents, type BackupList } from "../../api/backups";
+import { BackUpNow, ScheduleCard, WHEN } from "./BackupPanels";
 import { useAuth } from "../../contexts/AuthContext";
 import { Button, Card, EmptyState, LoadingState, PageHeader, Table, TableScroll, Td, THead, Th, TRow, notify } from "../../ui";
 import { NoAccess } from "../auth/RequirePermission";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
-
-const WHEN = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
 export function fileSize(bytes: number): string {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -36,7 +35,24 @@ export function BackupsPage() {
     return () => { cancelled = true; };
   }, [administrator, version]);
 
+  // While one is running, look again every couple of seconds.
+  const running = !!list?.run?.running;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setTimeout(() => setVersion((v) => v + 1), 2000);
+    return () => window.clearTimeout(timer);
+  }, [running, list]);
+
   if (!administrator) return <NoAccess />;
+
+  async function start(contents: BackupContents) {
+    setError(null);
+    try {
+      setList(await runBackup(contents));
+    } catch (e) {
+      setError(failure(e));
+    }
+  }
 
   async function download(name: string) {
     setError(null);
@@ -55,15 +71,16 @@ export function BackupsPage() {
 
   return (
     <section className="space-y-4">
-      <PageHeader title="Backups" description="Download the server's backup files. Keep downloaded copies somewhere only you can reach: they hold all pay and personal data."
+      <PageHeader title="Backups" description="Make and download backups. Keep downloaded copies somewhere only you can reach: they hold all pay and personal data."
         actions={<Button variant="secondary" icon={RefreshCw} onClick={() => setVersion((v) => v + 1)}>Refresh</Button>} />
       {error && <ActionFailure message={error} />}
+      {list && <BackUpNow list={list} onStart={(c) => void start(c)} />}
       {loadError ? <LoadError message={loadError} onRetry={() => setVersion((v) => v + 1)} />
         : !list ? <LoadingState label="Loading backups..." />
         : list.files.length === 0 ? (
           <Card>
             <EmptyState icon={HardDriveDownload} title="No backups found"
-              description={`${list.folderExists ? "Nothing is in" : "The server has no folder"} ${list.folder}. Backup files ending in .bak or .zip appear here.`} />
+              description={`${list.folderExists ? "Nothing is in" : "Nothing has been written yet to"} ${list.folder}.`} />
           </Card>
         ) : (
           <Card>
@@ -99,6 +116,7 @@ export function BackupsPage() {
             </TableScroll>
           </Card>
         )}
+      {list && <ScheduleCard list={list} onSaved={setList} />}
     </section>
   );
 }

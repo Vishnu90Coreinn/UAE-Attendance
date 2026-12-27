@@ -10,8 +10,11 @@ using Microsoft.Net.Http.Headers;
 
 namespace HrPayroll.Api.Controllers;
 
-public sealed record BackupListResponse(string Folder, bool FolderExists, IReadOnlyList<BackupFile> Files, string DefaultFolder, BackupRun? Run);
-public sealed record BackupFolderRequest(string? Folder);
+public sealed record BackupSettingsDto(string? Folder, bool ScheduleEnabled, string Frequency, int DayOfWeek, string Time, string Contents, int Keep);
+public sealed record BackupLastRun(DateTime AtUtc, string? FileName, string? Error);
+public sealed record BackupListResponse(string Folder, bool FolderExists, IReadOnlyList<BackupFile> Files, string DefaultFolder, BackupRun? Run,
+    BackupSettingsDto Settings, DateTime? NextRunUtc, BackupLastRun? LastScheduled);
+public sealed record BackupStartRequest(string? Contents);
 public sealed record BackupLinkResponse(string Url);
 
 /// <summary>
@@ -21,7 +24,7 @@ public sealed record BackupLinkResponse(string Url);
 /// </summary>
 [ApiController]
 [Route("api/backups")]
-public sealed class BackupsController(BackupStore store, BackupRunner runner, BackupTicket tickets, AppDbContext db, IAuditLogger audit) : ControllerBase
+public sealed class BackupsController(BackupStore store, BackupRunner runner, BackupTicket tickets, AppDbContext db, IAuditLogger audit, TimeProvider time) : ControllerBase
 {
     [HttpGet]
     [Authorize(Roles = Roles.Administrator)]
@@ -29,41 +32,63 @@ public sealed class BackupsController(BackupStore store, BackupRunner runner, Ba
 
     private async Task<BackupListResponse> ListingAsync(CancellationToken ct)
     {
-        var folder = await store.FolderAsync(db, ct);
+        var settings = await store.SettingsAsync(db, ct);
+        var folder = store.FolderOf(settings);
         // The run is read first: one that has just finished is then already in the list of files.
         var run = runner.Latest;
-        return new(folder, Directory.Exists(folder), store.List(folder), store.DefaultFolder, run);
+        return new(folder, Directory.Exists(folder), store.List(folder), store.DefaultFolder, run,
+            new(settings.Folder, settings.ScheduleEnabled, settings.Frequency, settings.DayOfWeek, settings.Time.ToString("HH:mm", CultureInfo.InvariantCulture), settings.Contents, settings.Keep),
+            settings.ScheduleEnabled ? BackupScheduler.NextDue(settings, time.GetUtcNow().UtcDateTime) : null,
+            settings.LastRunUtc is { } at ? new(DateTime.SpecifyKind(at, DateTimeKind.Utc), settings.LastRunFile, settings.LastRunError) : null);
     }
 
-    /// <summary>Starts a backup of the database and receipts. It carries on by itself; the list says how it went.</summary>
+    /// <summary>Starts a backup now. It carries on by itself; the list says how it went.</summary>
     [HttpPost("run")]
     [Authorize(Roles = Roles.Administrator)]
-    public async Task<ActionResult<BackupListResponse>> Run(CancellationToken ct)
+    public async Task<ActionResult<BackupListResponse>> Run(BackupStartRequest request, CancellationToken ct)
     {
+        var contents = request.Contents ?? BackupContents.Full;
+        if (!BackupContents.All.Contains(contents)) return Invalid("contents", "Choose what to back up.");
         var folder = await store.FolderAsync(db, ct);
-        if (!runner.Start(folder, User.Identity!.Name!)) return Problem(statusCode: 409, title: "A backup is already running.");
+        if (!runner.Start(folder, contents, User.Identity!.Name!)) return Problem(statusCode: 409, title: "A backup is already running.");
         return Accepted(await ListingAsync(ct));
     }
 
-    /// <summary>Changes where backups are kept; a blank folder goes back to the default. Files already made stay where they are.</summary>
-    [HttpPut("folder")]
+    /// <summary>The folder and the schedule. A blank folder goes back to the default; files already made stay where they are.</summary>
+    [HttpPut("settings")]
     [Authorize(Roles = Roles.Administrator)]
-    public async Task<ActionResult<BackupListResponse>> SetFolder(BackupFolderRequest request, CancellationToken ct)
+    public async Task<ActionResult<BackupListResponse>> Save(BackupSettingsDto request, CancellationToken ct)
     {
-        if (runner.Latest is { Running: true }) return Problem(statusCode: 409, title: "Wait for the backup to finish.");
-        string? folder = null;
-        if (!string.IsNullOrWhiteSpace(request.Folder))
-        {
-            (folder, var error) = store.Prepare(request.Folder);
-            if (error is not null) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["folder"] = [error] }));
-        }
+        if (!BackupFrequencies.All.Contains(request.Frequency)) return Invalid("frequency", "Choose daily or weekly.");
+        if (request.DayOfWeek is < 0 or > 6) return Invalid("dayOfWeek", "Choose a day.");
+        if (!TimeOnly.TryParseExact(request.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)) return Invalid("time", "Enter the time as hours and minutes.");
+        if (!BackupContents.All.Contains(request.Contents)) return Invalid("contents", "Choose what to back up.");
+        if (request.Keep is < 1 or > BackupSettings.MaxKeep) return Invalid("keep", $"Keep from 1 to {BackupSettings.MaxKeep} backups.");
+
         var settings = await db.BackupSettings.SingleOrDefaultAsync(s => s.Id == BackupSettings.SingletonId, ct);
         if (settings is null) db.BackupSettings.Add(settings = new BackupSettings { Id = BackupSettings.SingletonId });
-        audit.Write("BackupFolderChanged", details: new { from = settings.Folder, to = folder });
-        settings.Folder = folder;
+
+        var folder = string.IsNullOrWhiteSpace(request.Folder) ? null : request.Folder.Trim();
+        if (folder != settings.Folder && folder is not null)
+        {
+            if (runner.Latest is { Running: true }) return Problem(statusCode: 409, title: "Wait for the backup to finish before changing the folder.");
+            (folder, var error) = store.Prepare(folder);
+            if (error is not null) return Invalid("folder", error);
+        }
+
+        audit.Write("BackupSettingsChanged", details: new { folder, request.ScheduleEnabled, request.Frequency, request.DayOfWeek, request.Time, request.Contents, request.Keep });
+        // A new time starts from now: it must not set off a backup for a time of day that has already gone by.
+        var rescheduled = settings.ScheduledThroughUtc is null || settings.Time != at || settings.Frequency != request.Frequency
+            || settings.DayOfWeek != request.DayOfWeek || settings.ScheduleEnabled != request.ScheduleEnabled;
+        if (rescheduled) settings.ScheduledThroughUtc = time.GetUtcNow().UtcDateTime;
+        (settings.Folder, settings.ScheduleEnabled, settings.Frequency, settings.DayOfWeek, settings.Time, settings.Contents, settings.Keep) =
+            (folder, request.ScheduleEnabled, request.Frequency, request.DayOfWeek, at, request.Contents, request.Keep);
         await db.SaveChangesAsync(ct);
         return await ListingAsync(ct);
     }
+
+    private ActionResult Invalid(string field, string message) =>
+        ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [message] }));
 
     [HttpPost("{name}/link")]
     [Authorize(Roles = Roles.Administrator)]

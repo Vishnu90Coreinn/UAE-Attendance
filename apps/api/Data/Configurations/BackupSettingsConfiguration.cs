@@ -11,5 +11,10 @@ public class BackupSettingsConfiguration : IEntityTypeConfiguration<BackupSettin
         builder.ToTable("BackupSettings");
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Folder).HasMaxLength(BackupSettings.FolderMaxLength);
+        builder.Property(s => s.Frequency).HasMaxLength(10);
+        builder.Property(s => s.Contents).HasMaxLength(10);
+        builder.Property(s => s.Time).HasColumnType("time(0)");
+        builder.Property(s => s.LastRunFile).HasMaxLength(200);
+        builder.Property(s => s.LastRunError).HasMaxLength(1000);
     }
 }

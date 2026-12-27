@@ -27,6 +27,7 @@ public class ApiFixture : IAsyncLifetime
 
     public string ConnectionString => _database.ConnectionString;
     public HttpClient Client { get; private set; } = null!;
+    public IServiceProvider Services => _derived!.Services;
 
     public async Task InitializeAsync()
     {
