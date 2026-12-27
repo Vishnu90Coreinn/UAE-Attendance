@@ -210,3 +210,13 @@ it("offers the camera only on a phone", async () => {
   render(<EntryDialog kind="Expense" accounts={[account]} categories={categories} variant="sheet" onClose={vi.fn()} onSaved={vi.fn()} />);
   expect(screen.getByText("Take photo")).toBeInTheDocument();
 });
+
+it("asks again when correcting an entry nobody gave a VAT answer for, and keeps a chosen 'No VAT'", async () => {
+  const entry = { id: 5, kind: "Expense", entryNo: "EXP-000005", entryDate: "2026-07-01", categoryId: 1, categoryName: "Company expenses", party: "Supplier", accountId: 1, amount: 70, status: "Active", attachments: [{ id: 1, fileName: "r.pdf", contentType: "application/pdf", sizeBytes: 9 }], taxTypeId: null } as unknown as FinEntry;
+  const dialog = (over: Partial<FinEntry>) => <EntryDialog kind="Expense" entry={{ ...entry, ...over }} accounts={[account]} categories={categories} variant="center" onClose={vi.fn()} onSaved={vi.fn()} />;
+  const blank = render(dialog({}));
+  expect(await screen.findByLabelText("VAT type")).toHaveValue("");
+  blank.unmount();
+  render(dialog({ noVatChosen: true }));
+  expect(await screen.findByLabelText("VAT type")).toHaveValue("0");
+});
