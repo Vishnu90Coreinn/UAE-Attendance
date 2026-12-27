@@ -1,4 +1,7 @@
 using System.Globalization;
+using HrPayroll.Api.Data;
+using HrPayroll.Api.Data.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace HrPayroll.Api.Services;
 
@@ -6,21 +9,64 @@ namespace HrPayroll.Api.Services;
 public sealed record BackupFile(string Name, long SizeBytes, DateTime ModifiedUtc, bool Ready, string? Sha256);
 
 /// <summary>
-/// Reads the backup folder: <c>Backups:Path</c>, or <c>App_Data/backups</c> under the site. It only reads; whatever makes
-/// the backups writes them there. A file is only ever named by one the folder itself lists, never by a path from a request.
+/// The backup folder: the one an Administrator saved, else <c>Backups:Path</c>, else <c>App_Data/backups</c> under the
+/// site. A file is only ever named by one the folder itself lists, never by a path from a request.
 /// </summary>
 public sealed class BackupStore(IConfiguration configuration, IHostEnvironment environment)
 {
     private static readonly string[] Extensions = [".bak", ".zip"];
+    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    public string Folder => configuration["Backups:Path"] is { Length: > 0 } path
+    public string DefaultFolder => configuration["Backups:Path"] is { Length: > 0 } path
         ? Path.GetFullPath(path, environment.ContentRootPath)
         : Path.Combine(environment.ContentRootPath, "App_Data", "backups");
 
-    public bool FolderExists => Directory.Exists(Folder);
+    private string ReceiptsFolder => Path.GetFullPath(configuration["Finance:ReceiptsPath"] is { Length: > 0 } path
+        ? path : Path.Combine(environment.ContentRootPath, "App_Data", "receipts"));
 
-    public List<BackupFile> List() => FolderExists
-        ? new DirectoryInfo(Folder).EnumerateFiles()
+    public async Task<string> FolderAsync(AppDbContext db, CancellationToken ct) =>
+        await db.BackupSettings.AsNoTracking().Where(s => s.Id == BackupSettings.SingletonId).Select(s => s.Folder).SingleOrDefaultAsync(ct)
+            is { Length: > 0 } chosen ? chosen : DefaultFolder;
+
+    /// <summary>
+    /// The folder as it will be saved, or why it cannot be used. It is created if missing, and must be writable. It is
+    /// never a network share, a drive's root, the receipts folder, or part of the site other than App_Data: a release
+    /// empties the rest of the site, and the web server would hand files there to anyone.
+    /// </summary>
+    public (string? Folder, string? Error) Prepare(string typed)
+    {
+        var path = typed.Trim();
+        if (path.Length > BackupSettings.FolderMaxLength) return (null, "Use a shorter folder path.");
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal)) return (null, "Choose a folder on the server itself, not a network share.");
+        if (!Path.IsPathFullyQualified(path)) return (null, OperatingSystem.IsWindows() ? @"Type the full path, such as D:\Backups\HrPayroll." : "Type the full path of the folder.");
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (string.Equals(full, Path.TrimEndingDirectorySeparator(Path.GetPathRoot(full)!), PathComparison) || full.Length == 0)
+            return (null, "Choose a folder, not the whole drive.");
+        var site = Path.GetFullPath(environment.ContentRootPath);
+        if (Within(full, site) && !Within(full, Path.Combine(site, "App_Data"))) return (null, "Inside the site, only a folder under App_Data can be used. A folder outside the site is better.");
+        if (Within(full, ReceiptsFolder)) return (null, "The backup folder cannot be inside the receipts folder.");
+        try
+        {
+            Directory.CreateDirectory(full);
+            var probe = Path.Combine(full, $".write-test-{Guid.NewGuid():N}");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, "The site cannot write to that folder. Give its application pool account permission, then save again.");
+        }
+        return (full, null);
+    }
+
+    private static bool Within(string path, string folder)
+    {
+        var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        return string.Equals(path, parent, PathComparison) || path.StartsWith(parent + Path.DirectorySeparatorChar, PathComparison);
+    }
+
+    public List<BackupFile> List(string folder) => Directory.Exists(folder)
+        ? new DirectoryInfo(folder).EnumerateFiles()
             .Where(f => Extensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase))
             .OrderByDescending(f => f.LastWriteTimeUtc).ThenBy(f => f.Name, StringComparer.Ordinal)
             .Select(f => new BackupFile(f.Name, f.Length, f.LastWriteTimeUtc, IsComplete(f), Checksum(f)))
@@ -28,8 +74,8 @@ public sealed class BackupStore(IConfiguration configuration, IHostEnvironment e
         : [];
 
     /// <summary>The file of that exact name, if the folder lists it and nothing is still writing it.</summary>
-    public FileInfo? Find(string name) => List().FirstOrDefault(f => f.Ready && string.Equals(f.Name, name, StringComparison.Ordinal)) is { } found
-        ? new FileInfo(Path.Combine(Folder, found.Name))
+    public FileInfo? Find(string folder, string name) => List(folder).FirstOrDefault(f => f.Ready && string.Equals(f.Name, name, StringComparison.Ordinal)) is { } found
+        ? new FileInfo(Path.Combine(folder, found.Name))
         : null;
 
     /// <summary>Whoever is still writing a file holds it open, so it cannot be opened for shared reading.</summary>

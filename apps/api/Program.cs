@@ -138,6 +138,8 @@ builder.Services.AddLetters();
 builder.Services.AddSiteProgress();
 builder.Services.AddProgressClaims();
 builder.Services.AddSingleton<BackupStore>();
+builder.Services.AddSingleton<BackupRunner>();
+builder.Services.AddSingleton<IDatabaseBackup, SqlDatabaseBackup>();
 builder.Services.AddSingleton<BackupTicket>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

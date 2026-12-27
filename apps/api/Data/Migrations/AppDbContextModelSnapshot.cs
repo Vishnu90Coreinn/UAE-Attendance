@@ -222,6 +222,20 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("AuditLogs", "audit");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.BackupSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Folder")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BackupSettings", (string)null);
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.CertificateRequest", b =>
                 {
                     b.Property<int>("Id")
