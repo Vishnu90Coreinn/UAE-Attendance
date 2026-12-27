@@ -1,3 +1,4 @@
+import { notify } from "../ui/notify";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getMe, login as loginRequest, type CurrentUser } from "../api/auth";
 import { setAccessChangedHandler, setAuthToken, setTokenRenewedHandler, setUnauthorizedHandler } from "../api/client";
@@ -160,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     storeToken(response.token);
     tokenRef.current = response.token;
     setState({ status: "signedIn", user: response.user, token: response.token });
+    if (response.notice) notify.important(response.notice);
   }, []);
 
   const passwordChanged = useCallback(() => {

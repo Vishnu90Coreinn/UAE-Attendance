@@ -12,6 +12,10 @@ export const notify = {
     // With something to click, it waits longer.
     toast.success(message, action ? { duration: 12000, action } : { duration: 6000 });
   },
+  /** Something the person must read. Stays until dismissed. */
+  important(message: string) {
+    toast.warning(message, { id: message, duration: Infinity });
+  },
   /** A failure with no better place on the page. Stays until dismissed, and a repeat does not stack. */
   error(message: string) {
     toast.error(message, { id: message, duration: Infinity });
@@ -32,6 +36,7 @@ export function AppToaster() {
       icons={{
         success: <CircleCheck aria-hidden="true" size={18} />,
         error: <CircleAlert aria-hidden="true" size={18} />,
+        warning: <CircleAlert aria-hidden="true" size={18} />,
         loading: <Loader2 aria-hidden="true" size={18} className="animate-spin" />,
       }}
       toastOptions={{ closeButtonAriaLabel: "Dismiss" }}

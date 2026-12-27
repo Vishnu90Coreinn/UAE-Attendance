@@ -4274,6 +4274,9 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasColumnType("nvarchar(50)")
                         .UseCollation("SQL_Latin1_General_CP1_CI_AS");
 
+                    b.Property<DateTime?>("UsernameSignInNoticeUtc")
+                        .HasColumnType("datetime2");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")

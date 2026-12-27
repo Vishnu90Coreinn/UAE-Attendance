@@ -27,7 +27,13 @@ public sealed class AuthController(AppDbContext db, AuthService authService, Jwt
             case LoginOutcome.Success:
                 var user = result.User!;
                 var (token, expiresUtc) = tokenService.CreateToken(user);
-                return Ok(new LoginResponse(token, expiresUtc, await CurrentUserAsync(user, cancellationToken)));
+                var notice = result.UseEmailNextTime
+                    ? $"Next time, sign in with your email ({user.Email}). Your username will not work for signing in again."
+                    : null;
+                return Ok(new LoginResponse(token, expiresUtc, await CurrentUserAsync(user, cancellationToken), notice));
+
+            case LoginOutcome.UseEmail:
+                return Failure(StatusCodes.Status403Forbidden, "Sign in with your email address instead of your username.");
 
             case LoginOutcome.Locked:
                 return Failure(StatusCodes.Status423Locked, "Account temporarily locked. Try again later.");
