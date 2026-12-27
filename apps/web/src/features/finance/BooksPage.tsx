@@ -69,6 +69,10 @@ function BooksNav({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
   );
 }
 
+/** On a phone a debit or credit sits on its account's row, marked Dr or Cr, and the empty side is left out. */
+const phoneDebit = "max-sm:px-2 max-sm:before:mr-1 max-sm:before:text-xs before:text-ink-500 max-sm:before:content-['Dr']";
+const phoneCredit = "max-sm:px-2 max-sm:before:mr-1 max-sm:before:text-xs before:text-ink-500 max-sm:before:content-['Cr']";
+
 const TYPE_ORDER = ["Asset", "Liability", "Equity", "Revenue", "Expense"] as const;
 const GROUP_LABEL = { Asset: "Assets", Liability: "Liabilities", Equity: "Equity", Revenue: "Revenue", Expense: "Expenses" } as const;
 
@@ -170,9 +174,9 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
         <EmptyState icon={BookOpen} title="Nothing posted yet" description="Entries, transfers and opening balances post here by themselves." />
       ) : (
         <div className="overflow-x-auto border-t border-line">
-          <table className="w-full min-w-[34rem] text-sm">
+          <table className="w-full text-sm max-sm:block sm:min-w-[34rem]">
             <caption className="sr-only">Debit and credit total of every account with activity</caption>
-            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600">
+            <thead className="bg-ink-50 text-xs uppercase tracking-wide text-ink-600 max-sm:sr-only">
               <tr>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Code</th>
                 <th scope="col" className="px-4 py-2.5 text-left font-semibold">Account</th>
@@ -180,26 +184,26 @@ function TrialBalance({ trial, asOf, onDate, onOpen }: { trial: LedgerTrialBalan
                 <th scope="col" className="px-4 py-2.5 text-right font-semibold">Credit</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line max-sm:block">
               {TYPE_ORDER.flatMap((type) => {
                 const rows = trial.accounts.filter((a) => a.type === type);
                 if (rows.length === 0) return [];
                 return [
-                  <tr key={type} className="bg-brand-50/50"><th colSpan={4} scope="colgroup" className="px-4 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-brand-800">{GROUP_LABEL[type]}</th></tr>,
+                  <tr key={type} className="bg-brand-50/50 max-sm:block"><th colSpan={4} scope="colgroup" className="px-4 py-1.5 text-left max-sm:block text-xs font-semibold uppercase tracking-wide text-brand-800">{GROUP_LABEL[type]}</th></tr>,
                   ...rows.map((a) => (
-                    <tr key={a.id}>
-                      <td className="px-4 py-2.5 font-mono text-[13px] text-ink-500">{a.code}</td>
-                      <td className="px-4 py-2.5"><button type="button" onClick={() => onOpen(a)} className="text-left font-medium text-brand-700 hover:underline">{a.name}</button></td>
-                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.debit))}>{formatMoney(a.debit)}</td>
-                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.credit))}>{formatMoney(a.credit)}</td>
+                    <tr key={a.id} className="max-sm:flex max-sm:items-center max-sm:px-2">
+                      <td className="px-4 py-2.5 font-mono text-[13px] text-ink-500 max-sm:px-2">{a.code}</td>
+                      <td className="px-4 py-2.5 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2"><button type="button" onClick={() => onOpen(a)} className="text-left font-medium text-brand-700 hover:underline">{a.name}</button></td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.debit), phoneDebit, a.debit === 0 && a.credit !== 0 && "max-sm:hidden")}>{formatMoney(a.debit)}</td>
+                      <td className={cx("px-4 py-2.5 text-right tabular-nums", quietZero(a.credit), phoneCredit, a.credit === 0 && "max-sm:hidden")}>{formatMoney(a.credit)}</td>
                     </tr>
                   )),
                 ];
               })}
-              <tr className="bg-ink-50 font-semibold text-ink-900">
-                <td className="px-4 py-2.5" colSpan={2}>Total {trial.balanced ? "" : "(does not balance)"}</td>
-                <td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(trial.totalDebit)}</td>
-                <td className="px-4 py-2.5 text-right font-display tabular-nums">{formatMoney(trial.totalCredit)}</td>
+              <tr className="bg-ink-50 font-semibold text-ink-900 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:justify-end max-sm:px-2">
+                <td className="px-4 py-2.5 max-sm:mr-auto max-sm:px-2" colSpan={2}>Total {trial.balanced ? "" : "(does not balance)"}</td>
+                <td className={cx("px-4 py-2.5 text-right font-display tabular-nums", phoneDebit)}>{formatMoney(trial.totalDebit)}</td>
+                <td className={cx("px-4 py-2.5 text-right font-display tabular-nums", phoneCredit)}>{formatMoney(trial.totalCredit)}</td>
               </tr>
             </tbody>
           </table>
@@ -312,22 +316,22 @@ function Journals({ accounts, canEdit, onChanged }: { accounts: LedgerAccount[];
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
                 <span className="font-mono text-[13px] text-ink-500">{j.number}</span>
                 <span className="tabular-nums text-ink-700">{formatDay(j.date)}</span>
-                <span className="min-w-0 flex-1 break-words font-medium text-ink-900">{j.description}</span>
+                <span className="min-w-0 flex-1 break-words font-medium text-ink-900 max-sm:order-last max-sm:basis-full">{j.description}</span>
                 {j.part === "Reversal" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Reversal</span>}
                 {j.isManual && j.part === "Post" && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-800">By hand{j.createdBy ? ` · ${j.createdBy}` : ""}{j.reversed ? " · reversed" : ""}</span>}
                 {canEdit && j.isManual && j.part === "Post" && !j.reversed && (
                   <Button size="sm" variant="ghost" icon={Undo2} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setReversing(j)} aria-label={`Reverse ${j.number}`}>Reverse</Button>
                 )}
               </p>
-              <table className="mt-1.5 w-full text-[13px]">
+              <table className="mt-1.5 w-full text-[13px] max-sm:block">
                 <caption className="sr-only">Lines of {j.number}</caption>
-                <tbody>
+                <tbody className="max-sm:block">
                   {j.lines.map((l, i) => (
-                    <tr key={i} className="text-ink-700">
-                      <td className="w-14 font-mono text-[13px] text-ink-500">{l.accountCode}</td>
-                      <td className={cx(l.credit > 0 && "pl-6")}>{l.accountName}{l.memo ? <span className="text-ink-500"> ({l.memo})</span> : null}</td>
-                      <td className="w-28 text-right tabular-nums">{l.debit > 0 ? formatMoney(l.debit) : ""}</td>
-                      <td className="w-28 text-right tabular-nums">{l.credit > 0 ? formatMoney(l.credit) : ""}</td>
+                    <tr key={i} className="text-ink-700 max-sm:flex max-sm:items-baseline max-sm:gap-2 max-sm:py-0.5">
+                      <td className="w-14 font-mono text-[13px] text-ink-500 max-sm:w-10 max-sm:shrink-0">{l.accountCode}</td>
+                      <td className={cx("max-sm:min-w-0 max-sm:flex-1", l.credit > 0 && "pl-6 max-sm:pl-3")}>{l.accountName}{l.memo ? <span className="text-ink-500"> ({l.memo})</span> : null}</td>
+                      <td className={cx("w-28 text-right tabular-nums max-sm:w-auto", l.debit > 0 ? phoneDebit : "max-sm:hidden", "max-sm:px-0")}>{l.debit > 0 ? formatMoney(l.debit) : ""}</td>
+                      <td className={cx("w-28 text-right tabular-nums max-sm:w-auto", l.credit > 0 ? phoneCredit : "max-sm:hidden", "max-sm:px-0")}>{l.credit > 0 ? formatMoney(l.credit) : ""}</td>
                     </tr>
                   ))}
                 </tbody>
