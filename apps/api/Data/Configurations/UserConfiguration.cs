@@ -27,5 +27,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.CreatedUtc).HasColumnType("datetime2");
         builder.Property(u => u.LastSignInUtc).HasColumnType("datetime2");
         builder.Property(u => u.LockoutEndUtc).HasColumnType("datetime2");
+        builder.Property(u => u.UsernameSignInNoticeUtc).HasColumnType("datetime2");
     }
 }

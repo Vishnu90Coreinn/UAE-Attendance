@@ -11,13 +11,16 @@ public enum LoginOutcome
     Success,
     InvalidCredentials,
     Locked,
+    /// <summary>The right password, but by a username that has had its one sign-in since the account got an email.</summary>
+    UseEmail,
 }
 
 /// <summary>
 /// Result of a sign-in attempt. <see cref="User"/> is set only for <see cref="LoginOutcome.Success"/>;
 /// every failure cause other than a lockout is deliberately the same <see cref="LoginOutcome.InvalidCredentials"/>.
 /// </summary>
-public sealed record LoginResult(LoginOutcome Outcome, User? User = null)
+/// <summary><c>UseEmailNextTime</c> marks the one sign-in by username that an account with an email is allowed.</summary>
+public sealed record LoginResult(LoginOutcome Outcome, User? User = null, bool UseEmailNextTime = false)
 {
     public bool Succeeded => Outcome == LoginOutcome.Success;
 }
@@ -111,10 +114,21 @@ public class AuthService(
 
         user.FailedLoginCount = 0;
         user.LockoutEndUtc = null;
+
+        // Checked only after the password, so the answer tells nobody else that the account exists or has an email.
+        var byUsername = user.Email is not null && !string.Equals(username, user.Email, StringComparison.OrdinalIgnoreCase);
+        if (byUsername && user.UsernameSignInNoticeUtc is not null)
+        {
+            audit.Write("LoginFailed", attempted, nameof(User), user.Id.ToString(), new { Reason = "UsernameRetired" });
+            await db.SaveChangesAsync(cancellationToken);
+            return new LoginResult(LoginOutcome.UseEmail);
+        }
+        if (byUsername) user.UsernameSignInNoticeUtc = now;
+
         user.LastSignInUtc = now;
         audit.Write("LoginSucceeded", user.Username, nameof(User), user.Id.ToString());
         await db.SaveChangesAsync(cancellationToken);
-        return new LoginResult(LoginOutcome.Success, user);
+        return new LoginResult(LoginOutcome.Success, user, byUsername);
     }
 
     /// <summary>

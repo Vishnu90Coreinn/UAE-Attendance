@@ -27,18 +27,20 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
 
         var entries = await db.FinEntries.AsNoTracking()
             .Where(e => e.Status == FinStatuses.Active && e.InvoiceId == null && e.BillId == null && e.CategoryId != FinanceRules.VatPaymentCategoryId && e.CategoryId != FinanceRules.VatRefundCategoryId && (e.Kind == FinEntryKinds.Expense || e.Kind == FinEntryKinds.Income) && e.EntryDate >= start && e.EntryDate <= end)
-            .Select(e => new { e.Kind, e.TaxTypeId, e.Amount, e.TaxAmount, e.RecoverableTaxPercent, Source = e.Kind, e.Id, Number = e.EntryNo, Date = e.EntryDate, e.Party }).ToListAsync(ct);
+            .Select(e => new { e.Kind, e.TaxTypeId, e.Amount, e.TaxAmount, e.RecoverableTaxPercent, Source = e.Kind, e.Id, Number = e.EntryNo, Date = e.EntryDate, e.Party,
+                // Said to carry no VAT, on the entry or by a category that never does: nothing left to choose.
+                NoVat = e.NoVatChosen || e.Category.NoVat }).ToListAsync(ct);
         var list = entries.ToList();
         // Tax invoices carry their VAT from the day they are issued (the tax point), whether or not they have been paid. A payment on one adds nothing here.
         var types = await db.FinTaxTypes.AsNoTracking().OrderBy(t => t.SortOrder).ToListAsync(ct);
         foreach (var i in await db.Invoices.AsNoTracking().Where(i => i.Status == InvoiceStatuses.Issued && i.InvoiceDate >= start && i.InvoiceDate <= end).Select(i => new { i.Total, i.VatTotal, i.VatTreatment, i.Id, i.Number, i.InvoiceDate, i.ClientName }).ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.VatTotal, RecoverableTaxPercent = 100m, Source = "Invoice", i.Id, Number = i.Number ?? "", Date = i.InvoiceDate, Party = i.ClientName });
+            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == i.VatTreatment)?.Id, Amount = i.Total, TaxAmount = i.VatTotal, RecoverableTaxPercent = 100m, Source = "Invoice", i.Id, Number = i.Number ?? "", Date = i.InvoiceDate, Party = i.ClientName, NoVat = false });
         // A credit note takes VAT back in the period it is dated, whenever the invoice was.
         foreach (var c in await db.CreditNotes.AsNoTracking().Where(c => c.Status == InvoiceStatuses.Issued && c.NoteDate >= start && c.NoteDate <= end).Select(c => new { c.Total, c.VatTotal, c.Invoice.VatTreatment, c.Id, c.Number, c.NoteDate, c.Invoice.ClientName }).ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == c.VatTreatment)?.Id, Amount = -c.Total, TaxAmount = -c.VatTotal, RecoverableTaxPercent = 100m, Source = "Credit note", c.Id, c.Number, Date = c.NoteDate, Party = c.ClientName });
+            list.Add(new { Kind = FinEntryKinds.Income, TaxTypeId = types.FirstOrDefault(t => t.Treatment == c.VatTreatment)?.Id, Amount = -c.Total, TaxAmount = -c.VatTotal, RecoverableTaxPercent = 100m, Source = "Credit note", c.Id, c.Number, Date = c.NoteDate, Party = c.ClientName, NoVat = false });
         // Supplier bills carry their VAT from the bill date, whether or not they have been paid. A payment on one adds nothing here.
         foreach (var b in await db.FinBills.AsNoTracking().Where(b => b.Status == FinBillStatuses.Open && b.BillDate >= start && b.BillDate <= end).Select(b => new { b.TaxTypeId, b.Total, b.TaxAmount, b.RecoverableTaxPercent, b.Id, b.BillNo, b.BillDate, b.SupplierName }).ToListAsync(ct))
-            list.Add(new { Kind = FinEntryKinds.Expense, b.TaxTypeId, Amount = b.Total, b.TaxAmount, b.RecoverableTaxPercent, Source = "Bill", b.Id, Number = b.BillNo, Date = b.BillDate, Party = b.SupplierName });
+            list.Add(new { Kind = FinEntryKinds.Expense, b.TaxTypeId, Amount = b.Total, b.TaxAmount, b.RecoverableTaxPercent, Source = "Bill", b.Id, Number = b.BillNo, Date = b.BillDate, Party = b.SupplierName, NoVat = true });   // the bill form starts on Standard, so none was chosen
         entries = list;
 
         List<FinVatRow> Rows(string kind) => types
@@ -57,7 +59,7 @@ public sealed class FinanceVatService(AppDbContext db, TimeProvider time)
         // Entries with no VAT type are listed (oldest first) so each can be opened and corrected; the amount is the whole amount, as there is no VAT to take out of it.
         FinVatUnrecorded Unrecorded(string kind)
         {
-            var m = entries.Where(e => e.Kind == kind && e.TaxTypeId == null).OrderBy(e => e.Date).ThenBy(e => e.Number).ToList();
+            var m = entries.Where(e => e.Kind == kind && e.TaxTypeId == null && !e.NoVat).OrderBy(e => e.Date).ThenBy(e => e.Number).ToList();
             return new(m.Count, m.Sum(e => e.Amount), m.Select(e => new FinVatLine(e.Source, e.Id, e.Number, FinanceRules.Format(e.Date), e.Party, e.Amount, 0m, 0m)).ToList());
         }
 

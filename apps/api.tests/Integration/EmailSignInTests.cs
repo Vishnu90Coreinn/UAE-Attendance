@@ -60,4 +60,32 @@ public class EmailSignInTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(HttpStatusCode.Created, (await CreateAsync(admin, TestUsers.UniqueName("none"), null)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await CreateAsync(admin, TestUsers.UniqueName("none"), "  ")).StatusCode);
     }
+
+    [Fact]
+    public async Task AUsernameWorksOnceAfterAnEmailIsAdded_ThenOnlyTheEmail()
+    {
+        var admin = await AdminAsync();
+        var username = TestUsers.UniqueName("once");
+        var email = $"{username}@example.com";
+        var id = (await JsonAsync(await CreateAsync(admin, username, email))).GetProperty("id").GetInt32();
+
+        var first = await SignInAsync(username);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Contains(email, (await JsonAsync(first)).GetProperty("notice").GetString());
+
+        var second = await SignInAsync(username);
+        Assert.Equal(HttpStatusCode.Forbidden, second.StatusCode);
+        Assert.Contains("email", (await JsonAsync(second)).GetProperty("title").GetString());
+        // A wrong password still says nothing about the account.
+        var wrong = await api.Client.PostAsJsonAsync("/api/auth/login", new { username, password = "not-the-password" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+
+        var byEmail = await SignInAsync(email);
+        Assert.Equal(HttpStatusCode.OK, byEmail.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await JsonAsync(byEmail)).GetProperty("notice").ValueKind);
+
+        // A new address allows the username one more time.
+        await api.SendAsync(HttpMethod.Put, $"/api/users/{id}", new { role = Roles.Supervisor, active = true, email = "new." + email }, admin);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(username)).StatusCode);
+    }
 }

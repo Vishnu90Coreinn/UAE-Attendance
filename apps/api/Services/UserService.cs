@@ -160,6 +160,7 @@ public sealed class UserService(
         {
             var previous = user.Email;
             user.Email = email;
+            user.UsernameSignInNoticeUtc = null;   // a new address starts again with one sign-in by username
             audit.Write("UserEmailChanged", actor, nameof(User), Id(user),
                 new { username = user.Username, oldEmail = previous, newEmail = email });
         }

@@ -155,8 +155,11 @@ const MONEY_IN = "var(--color-brand-600)";
 const MONEY_OUT = "var(--color-ink-300)";
 
 export function MoneyChart({ state, onPick }: { state: Load<FinDashboard | null>; onPick?: (month: string) => void }) {
-  const months = state.status === "ready" && state.value ? state.value.buckets.slice(-6) : [];
-  const empty = months.every((m) => m.income === 0 && m.expense === 0);
+  const lastSix = state.status === "ready" && state.value ? state.value.buckets.slice(-6) : [];
+  // Start at the first month with money in it: a company new to the app has nothing to show before that.
+  const first = lastSix.findIndex((m) => m.income !== 0 || m.expense !== 0);
+  const months = first < 0 ? [] : lastSix.slice(first);
+  const empty = months.length === 0;
   return (
     <Panel title="Money in and out" to="/finance">
       {state.status === "loading" && <Skeleton height={240} />}
@@ -307,7 +310,7 @@ export function SpendingDonut({
           <div aria-hidden="true" className="relative h-36">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 300, height: 144 }}>
               <PieChart accessibilityLayer={false}>
-                <Pie data={slices} dataKey="amount" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} isAnimationActive={false}>
+                <Pie rootTabIndex={-1} data={slices} dataKey="amount" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} isAnimationActive={false}>
                   {slices.map((s) => <Cell key={s.name} fill={s.color} />)}
                 </Pie>
                 <Tooltip itemStyle={{ color: "var(--color-ink-800)" }} formatter={(v) => `AED ${money.format(Number(v))}`} />

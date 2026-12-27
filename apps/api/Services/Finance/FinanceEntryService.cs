@@ -40,7 +40,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         files.Select(f => new FinAttachmentResponse(f.Id, f.FileName, f.ContentType, f.SizeBytes)).ToList(),
         e.VoidedBy, e.VoidedUtc, e.ReplacesEntryId, replacesNo, replacedByNo, e.PartnerId, e.PayeeId,
         e.Lines.OrderByDescending(l => l.Amount).ThenBy(l => l.Id).Select(l => new FinEntryLineResponse(l.CategoryId, l.Category.Name, l.Amount, l.Note)).ToList(),
-        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId, e.AdvanceWorkerId, e.IsSalary, e.NoReceiptReason);
+        e.TaxTypeId, e.TaxRate, e.TaxAmount, e.TaxInclusive, e.InvoiceId, e.BillId, e.RecoverableTaxPercent, e.ClientId, e.AdvanceWorkerId, e.IsSalary, e.NoReceiptReason, e.NoVatChosen);
 
     /// <summary>EntryNo of the entry each given entry replaces, and of the entry that replaced it.</summary>
     private async Task<(Dictionary<int, string> Replaces, Dictionary<int, string> ReplacedBy)> ChainAsync(IReadOnlyCollection<FinEntry> rows, CancellationToken ct)
@@ -444,6 +444,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
                 Kind = kind, EntryNo = "PENDING", EntryDate = date, CategoryId = category!.Id, Party = party!, AccountId = account!.Id,
                 Amount = amount, Reference = FinanceRules.Clean(form.Reference), Notes = FinanceRules.Clean(form.Notes),
                 TaxTypeId = taxType?.Id, TaxRate = taxRate, TaxAmount = taxAmount, TaxInclusive = inclusive, RecoverableTaxPercent = recovery, NoReceiptReason = kind == FinEntryKinds.Expense ? noReceiptReason : null,
+                NoVatChosen = !capital && form.TaxTypeId is 0,
                 CreatedBy = actor, CreatedUtc = now, ReplacesEntryId = replaces?.Id, PartnerId = partner?.Id, PayeeId = payee?.Id, ClientId = client?.Id, Lines = lineRows,
                 Status = pending ? FinStatuses.Pending : FinStatuses.Active, AdvanceWorkerId = advanceWorkerId, IsSalary = salary,
             };

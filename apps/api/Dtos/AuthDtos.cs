@@ -16,4 +16,5 @@ public sealed record CurrentUserResponse(int Id, string Username, string Role, i
     IReadOnlyList<string>? Permissions = null, IReadOnlyList<string>? HiddenOnPhone = null,
     bool MustChangePassword = false);
 
-public sealed record LoginResponse(string Token, DateTime ExpiresUtc, CurrentUserResponse User);
+/// <summary><c>Notice</c> is something the person should read after signing in.</summary>
+public sealed record LoginResponse(string Token, DateTime ExpiresUtc, CurrentUserResponse User, string? Notice = null);

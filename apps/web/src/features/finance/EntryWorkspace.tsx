@@ -68,17 +68,17 @@ export function EntryWorkspace(p: Props) {
           <div className="px-4 py-3">
             <dt className="text-xs font-medium text-ink-600">{p.income ? "Total received" : "Recorded payments"}</dt>
             <dd className="mt-1 font-display text-xl font-semibold tabular-nums text-ink-900"><span className="me-1 text-xs font-medium text-ink-500">AED</span>{p.result ? formatMoney(p.result.total) : "…"}</dd>
-            <p className="mt-1 hidden text-xs text-ink-500 @min-[600px]:block">{p.income ? "Recorded receipts. Excludes voided entries." : "Includes advances. Excludes pending and voided."}</p>
+            <dd className="mt-1 hidden text-xs text-ink-500 @min-[600px]:block">{p.income ? "Recorded receipts. Excludes voided entries." : "Includes advances. Excludes pending and voided."}</dd>
           </div>
           <div className="px-4 py-3">
             <dt className="text-xs font-medium text-ink-600">{p.income ? "Recorded receipts" : "Awaiting approval"}</dt>
             <dd className="mt-1 font-display text-xl font-semibold tabular-nums text-ink-900">{p.income ? p.result?.count ?? "…" : <><span className="me-1 text-xs font-medium text-ink-500">AED</span>{p.result ? formatMoney(p.result.pendingTotal ?? 0) : "…"}</>}</dd>
-            <p className="mt-1 text-xs text-ink-500">{p.income ? "Includes invoice collections" : <>{p.result?.pendingCount ?? 0} pending<span className="hidden @min-[600px]:inline"> · Not in recorded payments</span></>}</p>
+            <dd className="mt-1 text-xs text-ink-500">{p.income ? "Includes invoice collections" : <>{p.result?.pendingCount ?? 0} pending<span className="hidden @min-[600px]:inline"> · Not in recorded payments</span></>}</dd>
           </div>
           <div className="col-span-2 grid grid-cols-[1fr_auto] items-center border-t border-line px-4 py-2 @min-[600px]:col-span-1 @min-[600px]:block @min-[600px]:border-t-0 @min-[600px]:py-3">
             <dt className="text-xs font-medium text-ink-600">{p.income ? "Without attachments" : "Missing documents"}</dt>
             <dd className="font-display text-xl font-semibold tabular-nums text-ink-900 @min-[600px]:mt-1">{p.result?.missingDocumentCount ?? "…"}</dd>
-            <p className="mt-1 hidden text-xs text-ink-500 @min-[600px]:block">{p.income ? "Attachments are optional for income" : "Recorded and pending · Receipts or signed copies"}</p>
+            <dd className="mt-1 hidden text-xs text-ink-500 @min-[600px]:block">{p.income ? "Attachments are optional for income" : "Recorded and pending · Receipts or signed copies"}</dd>
           </div>
         </dl>
         <details className="border-t border-line px-4 py-2 text-xs text-ink-600 @min-[600px]:hidden"><summary className="cursor-pointer py-1">About these totals</summary><p className="pt-2 leading-relaxed">{p.income ? "Total received includes recorded receipts and invoice collections, excluding voided entries. Attachments are optional for income." : "Recorded payments include advances and exclude pending and voided entries. Missing documents covers recorded and pending entries without receipts or signed copies."} Totals cover the selected period and filters across all views.</p></details>

@@ -3,7 +3,7 @@ import { Pencil, Phone } from "lucide-react";
 import { Link, useInRouterContext } from "react-router-dom";
 import type { Worker } from "../../api/workers";
 import { RowMenu, type RowMenuItem } from "../../ui";
-import { onboardingProgress, workerMenuItems, type RowActions } from "./WorkersTable";
+import { onboardingDue, onboardingProgress, workerMenuItems, type RowActions } from "./WorkersTable";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
@@ -82,7 +82,7 @@ export function WorkersPhoneList({
                 </span>
                 <span className="mt-0.5 block truncate text-[0.8125rem] leading-snug text-ink-700">{worker.designation}</span>
                 {place && <span className="block truncate text-xs leading-snug text-ink-600">{place}</span>}
-                {showOnboarding && worker.isActive && done < total && (
+                {showOnboarding && onboardingDue(worker) && (
                   <span className="mt-1 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">
                     Onboarding {done}/{total}
                     <span className="sr-only"> tasks complete</span>
