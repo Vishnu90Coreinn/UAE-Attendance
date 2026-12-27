@@ -53,6 +53,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<StaffLeaveRequest> StaffLeaveRequests => Set<StaffLeaveRequest>();
     public DbSet<StaffLeaveAttachment> StaffLeaveAttachments => Set<StaffLeaveAttachment>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
+    public DbSet<BackupSettings> BackupSettings => Set<BackupSettings>();
 
     // Expense and income tracking (Phase 3, stage 3).
     public DbSet<FinAccount> FinAccounts => Set<FinAccount>();
