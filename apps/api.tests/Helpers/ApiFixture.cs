@@ -22,6 +22,9 @@ public class ApiFixture : IAsyncLifetime
     /// <summary>A fixture subclass replaces services here (for example a recording push sender).</summary>
     protected virtual void ConfigureTestServices(IServiceCollection services) { }
 
+    /// <summary>A fixture for tests that send cookies themselves turns this off.</summary>
+    protected virtual bool HandleCookies => true;
+
     public string ConnectionString => _database.ConnectionString;
     public HttpClient Client { get; private set; } = null!;
 
@@ -34,7 +37,7 @@ public class ApiFixture : IAsyncLifetime
         foreach (var (key, value) in ExtraConfig) config[key] = value;
         _factory = new ApiFactory(_database.ConnectionString, config);
         _derived = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(ConfigureTestServices));
-        Client = _derived.CreateClient();
+        Client = _derived.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = HandleCookies });
     }
 
     public async Task DisposeAsync()

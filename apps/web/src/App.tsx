@@ -15,6 +15,9 @@ import { NotFound } from "./pages/NotFound";
  * Each screen loads on first visit, so signing in downloads only the shell and the screen being opened. The dashboard
  * is the heaviest because it pulls in the chart library.
  */
+const BackupsPage = lazy(() =>
+  import("./features/backups/BackupsPage").then((m) => ({ default: m.BackupsPage })),
+);
 const TodayPage = lazy(() =>
   import("./features/today/TodayPage").then((m) => ({ default: m.TodayPage })),
 );
@@ -401,6 +404,7 @@ function AppRoutes() {
                 </RequirePermission>
               }
             />
+            <Route path="backups" element={<BackupsPage />} />
             <Route path="audit" element={<RequirePermission anyOf={["audit.view"]}><AuditPage /></RequirePermission>} />
             <Route
               path="settings"

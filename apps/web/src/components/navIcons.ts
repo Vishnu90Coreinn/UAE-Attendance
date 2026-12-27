@@ -1,4 +1,5 @@
 import {
+  DatabaseBackup,
   CalendarRange,
   Percent,
   BookOpen,
@@ -73,6 +74,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   progress: HardHat,
   users: UserCog,
   audit: ScrollText,
+  backups: DatabaseBackup,
   settings: Settings,
 };
 
@@ -100,5 +102,5 @@ export const NAV_GROUPS: ReadonlyArray<{ label: string; keys: readonly string[];
   },
   { label: "Documents", keys: ["letters"] },
   { label: "Site", keys: ["progress"] },
-  { label: "Administration", keys: ["users", "audit", "settings"] },
+  { label: "Administration", keys: ["users", "audit", "backups", "settings"] },
 ];

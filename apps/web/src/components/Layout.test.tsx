@@ -117,7 +117,7 @@ describe("Layout", () => {
   it("shows the module tabs and Settings in order to an Administrator", async () => {
     await renderLayout("Administrator");
 
-    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Audit Log", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Audit Log", "Backups", "Settings"]);
   });
 
   it("opens only the area you are in, and lets you open another by hand", async () => {
@@ -197,6 +197,7 @@ describe("Layout", () => {
       "Site Progress",
       "User Manager",
       "Audit Log",
+      "Backups",
       "Settings",
     ]);
     expect(

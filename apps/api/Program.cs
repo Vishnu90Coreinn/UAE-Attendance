@@ -137,6 +137,8 @@ builder.Services.AddInvoicing();
 builder.Services.AddLetters();
 builder.Services.AddSiteProgress();
 builder.Services.AddProgressClaims();
+builder.Services.AddSingleton<BackupStore>();
+builder.Services.AddSingleton<BackupTicket>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)

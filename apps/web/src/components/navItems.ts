@@ -8,6 +8,8 @@ export interface NavItem {
   shortLabel: string;
   /** Holding any one of these keys shows the tab. Self-service tabs have none. The server enforces access independently. */
   permissions?: readonly Permission[];
+  /** Only these roles see the tab. */
+  onlyForRoles?: readonly Role[];
   /** Roles that never see the tab, whatever their keys. */
   notForRoles?: readonly Role[];
   /** Route of the screen. Tabs without one are disabled placeholders until their slice is built. */
@@ -56,6 +58,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "progress", label: "Site Progress", shortLabel: "Progress", permissions: ["progress.view"], path: "/progress" },
   { key: "users", label: "User Manager", shortLabel: "Users", permissions: ["users.view"], path: "/users" },
   { key: "audit", label: "Audit Log", shortLabel: "Audit", permissions: ["audit.view"], path: "/audit" },
+  { key: "backups", label: "Backups", shortLabel: "Backups", onlyForRoles: ["Administrator"], path: "/backups" },
   { key: "settings", label: "Settings", shortLabel: "Settings", permissions: ["settings.view"], path: "/settings" },
 ];
 
@@ -63,6 +66,7 @@ export function navItemsFor(user: CurrentUser): NavItem[] {
   return NAV_ITEMS.filter((item) =>
     (!item.permissions || can(user, ...item.permissions))
     && !item.notForRoles?.includes(user.role)
+    && (!item.onlyForRoles || item.onlyForRoles.includes(user.role))
     && (!item.needsEmployee || user.employeeId != null)
     && (!item.needsExpenseEntry || user.canSubmitExpenses === true));
 }
@@ -74,7 +78,7 @@ export function isHiddenOnPhone(user: CurrentUser, pathname: string): boolean {
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "today", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "today", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "backups", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 
