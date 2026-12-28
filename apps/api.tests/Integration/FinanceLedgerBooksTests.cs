@@ -35,6 +35,31 @@ public class FinanceLedgerBooksTests(ApiFixture api) : IClassFixture<ApiFixture>
         return await response.Content.ReadAsByteArrayAsync();
     }
 
+    [Fact]
+    public async Task TheLedgerPdf_TakesTypographicPunctuationAndInvisibleMarks_AndNamesWhatItCannotPrint()
+    {
+        var token = await ManagerAsync();
+        var debit = await NewLedgerAccountAsync(token, "Expense");
+        var credit = await NewLedgerAccountAsync(token, "Liability");
+        var day = TestFinance.Today.AddDays(-1);
+        object Entry(string description) => Journal(debit, credit, 10m, description, day);
+        var url = $"/api/finance/ledger/accounts/{debit}/statement?from={D(day)}&to={D(day)}&format=pdf";
+
+        // A long dash, curly quotes, a narrow space, a left-to-right mark and a byte order mark, as pasted text carries them.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/journals", token, Entry("\u200ERent \u2013 Dec \u2018Al Noor\u2019\u202F\u2026\uFEFF"))).Status);
+        Assert.NotEmpty(await DownloadAsync(url, token));
+
+        // An Arabic payee name prints too.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/journals", token, Entry("EXP-000230 \u0639\u0628\u062F \u0627\u0644\u0644\u0647 \u0646\u0627\u064A\u0641 \u0632\u0642\u0631\u0648\u0642."))).Status);
+        Assert.NotEmpty(await DownloadAsync(url, token));
+
+        // A script there is no font for is still refused, rather than printed as question marks.
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/journals", token, Entry("Rent \u09AD\u09BE\u09DC\u09BE"))).Status);
+        var refused = await SendAsync(HttpMethod.Get, url, token);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.Status);
+        Assert.Contains("Rent \u09AD\u09BE\u09DC\u09BE", refused.Body.GetProperty("title").GetString());
+    }
+
     private async Task<int> NewLedgerAccountAsync(string token, string type, string? name = null)
     {
         var code = "9" + Random.Shared.Next(1000, 9999) + Guid.NewGuid().ToString("N")[..3];

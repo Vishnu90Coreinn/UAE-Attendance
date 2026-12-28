@@ -15,7 +15,8 @@ public sealed record WorkerRequest(
     string? Nationality = null, decimal? HousingAllowance = null, decimal? TransportAllowance = null, decimal? OtherAllowance = null,
     string? BankName = null, string? BankAccountNumber = null, string? Iban = null,
     string? ExchangeName = null, string? CardNumber = null, string? ExchangeAccountNumber = null, decimal? BasicSalary = null,
-    string? Category = null);
+    string? Category = null,
+    DateOnly? EmiratesIdIssue = null, DateOnly? EmiratesIdExpiry = null, DateOnly? PassportExpiry = null, DateOnly? VisaIssue = null, DateOnly? VisaExpiry = null);
 
 /// <summary>
 /// <c>OvertimeRate</c> is the worker's own rate (null = none set); <c>EffectiveOvertimeRate</c> is that rate, or the
@@ -32,6 +33,7 @@ public sealed record WorkerResponse(
     string? Nationality = null, decimal? HousingAllowance = null, decimal? TransportAllowance = null, decimal? OtherAllowance = null,
     string? BankName = null, string? BankAccountNumber = null, string? Iban = null,
     string? ExchangeName = null, string? CardNumber = null, string? ExchangeAccountNumber = null, decimal? BasicSalary = null,
-    string Category = "Worker", int? UserId = null, string? Username = null);
+    string Category = "Worker", int? UserId = null, string? Username = null,
+    DateOnly? EmiratesIdIssue = null, DateOnly? EmiratesIdExpiry = null, DateOnly? PassportExpiry = null, DateOnly? VisaIssue = null, DateOnly? VisaExpiry = null);
 
 public sealed record NextWorkerCodeResponse(string WorkerCode);

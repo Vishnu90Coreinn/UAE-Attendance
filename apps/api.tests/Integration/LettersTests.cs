@@ -441,7 +441,7 @@ public class LettersTests(ApiFixture api) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Pdf_OfALetterWithNonLatinText_Is422()
     {
-        var workerId = await WorkerAsync("محمد");
+        var workerId = await WorkerAsync("রহিম");   // Bengali: there is no font for it
         var token = await TokenAsync(Roles.Manager);
         var id = (await IssueAsync(token, workerId, "Noc", "2020-01-05")).GetProperty("id").GetInt32();
 

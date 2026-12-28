@@ -30,6 +30,11 @@ public class WorkerConfiguration : IEntityTypeConfiguration<Worker>
         builder.HasOne(w => w.User).WithMany().HasForeignKey(w => w.UserId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(w => w.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL");
         builder.Property(w => w.JoinDate).HasColumnType("date");
+        builder.Property(w => w.EmiratesIdIssue).HasColumnType("date");
+        builder.Property(w => w.EmiratesIdExpiry).HasColumnType("date");
+        builder.Property(w => w.PassportExpiry).HasColumnType("date");
+        builder.Property(w => w.VisaIssue).HasColumnType("date");
+        builder.Property(w => w.VisaExpiry).HasColumnType("date");
         builder.Property(w => w.Department).HasMaxLength(80);
         builder.Property(w => w.EmiratesId).HasMaxLength(25);
         builder.Property(w => w.PassportNumber).HasMaxLength(20);

@@ -22,6 +22,7 @@ public sealed class LetterPdf
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var page = document.AddPage(PageSize.A4);
             Draw(new PdfCanvas(page, regular, bold), content, settings);
             return document.Build();

@@ -324,7 +324,7 @@ describe("WorkersPage - add and edit", () => {
       exchangeName: null,
       cardNumber: null,
       exchangeAccountNumber: null,
-      joinDate: null,
+      joinDate: null, emiratesIdIssue: null, emiratesIdExpiry: null, passportExpiry: null, visaIssue: null, visaExpiry: null,
       department: null,
       emiratesId: null,
       passportNumber: null,
