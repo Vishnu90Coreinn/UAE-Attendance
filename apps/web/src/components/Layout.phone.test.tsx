@@ -147,6 +147,7 @@ describe("Layout on a phone", () => {
       ["Site Progress", "/progress"],
       ["HR Letters", "/letters"],
       ["User Manager", "/users"],
+      ["Backups", "/backups"],
       ["Settings", "/settings"],
     ]);
 

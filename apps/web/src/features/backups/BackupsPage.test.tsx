@@ -37,8 +37,17 @@ it("starts a browser download through a plain link, and offers none for a file s
   click.mockRestore();
 });
 
-it("shows anyone but an Administrator nothing, and asks the server for nothing", () => {
+it("lets a Manager back up and download, without the automatic backup settings", async () => {
   as("Manager");
+  render(<BackupsPage />);
+  expect(await screen.findByRole("button", { name: "Back up now" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Download done.bak" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Save settings" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Backup folder on the server")).not.toBeInTheDocument();
+});
+
+it("shows anyone else nothing, and asks the server for nothing", () => {
+  as("HR");
   render(<BackupsPage />);
   expect(screen.getByText("You do not have access to this page")).toBeInTheDocument();
   expect(api.listBackups).not.toHaveBeenCalled();
