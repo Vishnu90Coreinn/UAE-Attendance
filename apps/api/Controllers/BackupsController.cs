@@ -18,16 +18,16 @@ public sealed record BackupStartRequest(string? Contents);
 public sealed record BackupLinkResponse(string Url);
 
 /// <summary>
-/// Backups hold everything, pay and passwords included, so only an Administrator may list or fetch them. The download
-/// itself is a plain link the browser can resume: the Administrator first asks for it, and gets a cookie good for that
-/// one file for a short while.
+/// Backups hold everything, pay and passwords included, so only an Administrator or a Manager may list, make or fetch
+/// them, and only an Administrator says when and where they are made. The download itself is a plain link the browser can
+/// resume: the person first asks for it, and gets a cookie good for that one file for a short while.
 /// </summary>
 [ApiController]
 [Route("api/backups")]
 public sealed class BackupsController(BackupStore store, BackupRunner runner, BackupTicket tickets, AppDbContext db, IAuditLogger audit, TimeProvider time) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Roles = Roles.Administrator)]
+    [Authorize(Roles = AdministratorOrManager)]
     public async Task<ActionResult<BackupListResponse>> List(CancellationToken ct) => await ListingAsync(ct);
 
     private async Task<BackupListResponse> ListingAsync(CancellationToken ct)
@@ -44,7 +44,7 @@ public sealed class BackupsController(BackupStore store, BackupRunner runner, Ba
 
     /// <summary>Starts a backup now. It carries on by itself; the list says how it went.</summary>
     [HttpPost("run")]
-    [Authorize(Roles = Roles.Administrator)]
+    [Authorize(Roles = AdministratorOrManager)]
     public async Task<ActionResult<BackupListResponse>> Run(BackupStartRequest request, CancellationToken ct)
     {
         var contents = request.Contents ?? BackupContents.Full;
@@ -87,11 +87,13 @@ public sealed class BackupsController(BackupStore store, BackupRunner runner, Ba
         return await ListingAsync(ct);
     }
 
+    private const string AdministratorOrManager = Roles.Administrator + "," + Roles.Manager;
+
     private ActionResult Invalid(string field, string message) =>
         ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { [field] = [message] }));
 
     [HttpPost("{name}/link")]
-    [Authorize(Roles = Roles.Administrator)]
+    [Authorize(Roles = AdministratorOrManager)]
     public async Task<ActionResult<BackupLinkResponse>> Link(string name, CancellationToken ct)
     {
         if (store.Find(await store.FolderAsync(db, ct), name) is not { } file) return Problem(statusCode: 404, title: "That backup is not available.");
@@ -116,7 +118,7 @@ public sealed class BackupsController(BackupStore store, BackupRunner runner, Ba
     {
         if (await tickets.ReadAsync(Request.Cookies[BackupTicket.CookieName], name) is not { } holder) return Unauthorized();
         var allowed = await db.Users.AnyAsync(u => u.Id == holder.UserId && u.SecurityStamp == holder.Stamp && u.IsActive
-            && !u.MustChangePassword && u.Role == Roles.Administrator, ct);
+            && !u.MustChangePassword && (u.Role == Roles.Administrator || u.Role == Roles.Manager), ct);
         if (!allowed) return Unauthorized();
         if (store.Find(await store.FolderAsync(db, ct), name) is not { } file) return Problem(statusCode: 404, title: "That backup is not available.");
 

@@ -247,7 +247,7 @@ describe("Layout", () => {
   it("shows a Manager the same tabs as an Administrator", async () => {
     await renderLayout("Manager", "mgr.sam");
 
-    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Settings"]);
+    expect(tabLabels()).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Backups", "Settings"]);
   });
 
   it("shows a Supervisor only the site tabs and HR Letters", async () => {

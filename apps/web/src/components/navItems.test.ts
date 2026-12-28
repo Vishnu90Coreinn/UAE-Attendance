@@ -52,7 +52,7 @@ describe("navItemsFor", () => {
   });
 
   it("gives a Manager the Administrator's tabs except the Audit Log", () => {
-    expect(labelsFor("Manager")).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Settings"]);
+    expect(labelsFor("Manager")).toEqual(["Dashboard", "Today", ...MODULES, "User Manager", "Backups", "Settings"]);
   });
 
   it("gives a Viewer (Partner) every screen except User Manager and Settings", () => {
@@ -177,6 +177,7 @@ describe("phoneNavFor", () => {
       "Site Progress",
       "HR Letters",
       "User Manager",
+      "Backups",
       "Settings",
     ]);
   });
@@ -184,9 +185,9 @@ describe("phoneNavFor", () => {
   it("gives an Administrator the same split as a Manager", () => {
     const admin = phoneNavFor(asUser("Administrator"));
     const manager = phoneNavFor(asUser("Manager"));
-    // Only the Administrator has the Audit Log and Backups, under More.
+    // Only the Administrator has the Audit Log, under More.
     expect(admin.tabs).toEqual(manager.tabs);
-    expect(admin.more.filter((item) => item.key !== "audit" && item.key !== "backups")).toEqual(manager.more);
+    expect(admin.more.filter((item) => item.key !== "audit")).toEqual(manager.more);
   });
 
   it("shows a Supervisor their five screens with no More", () => {
