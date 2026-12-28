@@ -157,6 +157,7 @@ public sealed class LeaveExportService(AppDbContext db, Microsoft.Extensions.Con
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var logo = CompanyLogo.ForPdf(companyLogo);
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
 

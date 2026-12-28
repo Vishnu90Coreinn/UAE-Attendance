@@ -66,7 +66,7 @@ public class PayrollEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task UnsupportedPdfText_Returns422_WithoutRestrictingWorkerOrJsonReport()
     {
         var (_, token) = await TestWorkers.SignInAsync(api, Roles.Manager);
-        var worker = await TestWorkers.CreateAsync(api.ConnectionString, fullName: "محمد علي", designation: "عامل");
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString, fullName: "রহিম আলী", designation: "শ্রমিক");
         try
         {
             var response = await api.GetAsync("/api/payroll/pdf?month=2026-01", token);
@@ -75,7 +75,7 @@ public class PayrollEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
             Assert.Equal("This PDF supports English text. Update unsupported characters or use Print for this report.",
                 (await TestWorkers.ReadJsonAsync(response)).GetProperty("title").GetString());
             var json = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/payroll?month=2026-01", token));
-            Assert.Equal("محمد علي", json.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("workerId").GetInt32() == worker.Id).GetProperty("workerName").GetString());
+            Assert.Equal("রহিম আলী", json.GetProperty("lines").EnumerateArray().Single(l => l.GetProperty("workerId").GetInt32() == worker.Id).GetProperty("workerName").GetString());
         }
         finally
         {

@@ -29,6 +29,7 @@ public sealed class WorkerProfilePdf(IConfiguration configuration, CompanyLogo c
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var page = document.AddPage(PageSize.A4);
             Draw(new PdfCanvas(page, regular, bold), worker, company, includeRates, CompanyLogo.ForPdf(companyLogo), photo);
             return document.Build();

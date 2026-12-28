@@ -26,6 +26,7 @@ public sealed class SiteProgressPdf(IConfiguration configuration, CompanyLogo co
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var logo = CompanyLogo.ForPdf(companyLogo);
             var images = new Dictionary<byte[], PdfPageBuilder.AddedImage>();
             var details = PdfText.Letterhead(configuration, company.ContactEmail);
@@ -160,6 +161,7 @@ public sealed class SiteProgressPdf(IConfiguration configuration, CompanyLogo co
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var logo = CompanyLogo.ForPdf(companyLogo);
             var images = new Dictionary<byte[], PdfPageBuilder.AddedImage>();
             var details = PdfText.Letterhead(configuration, company.ContactEmail);

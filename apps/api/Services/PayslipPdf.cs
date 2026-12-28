@@ -28,6 +28,7 @@ public sealed class PayslipPdf(IConfiguration configuration, CompanyLogo company
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var logo = CompanyLogo.ForPdf(companyLogo);
             foreach (var line in lines)
             {

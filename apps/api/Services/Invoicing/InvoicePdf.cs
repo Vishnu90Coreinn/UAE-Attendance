@@ -63,6 +63,7 @@ public sealed class InvoicePdf
         using var document = new PdfDocumentBuilder();
         var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
         var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+        PdfText.WithArabic(document, regular, bold);
         var images = new Dictionary<byte[], PdfPageBuilder.AddedImage>();
         var pages = new List<PdfCanvas>();
         PdfCanvas NewPage()

@@ -594,7 +594,7 @@ public class InvoiceEndpointTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Pdf_RefusesTextOutsideLatinWith422()
     {
         var token = await ManagerToken();
-        var id = (await CreateAsync(token, Body(client: "شركة النجم"))).GetProperty("id").GetInt32();
+        var id = (await CreateAsync(token, Body(client: "তারা কোম্পানি"))).GetProperty("id").GetInt32();
         Assert.Equal((HttpStatusCode)422, (await api.GetAsync($"/api/invoices/{id}/pdf", token)).StatusCode);
     }
 

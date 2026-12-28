@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using HrPayroll.Api.Dtos;
 using Microsoft.Extensions.Configuration;
@@ -8,7 +10,11 @@ using UglyToad.PdfPig.Writer;
 
 namespace HrPayroll.Api.Services;
 
-public sealed class PdfTextNotSupportedException(Exception inner) : Exception("The payroll PDF contains unsupported text.", inner);
+public sealed class PdfTextNotSupportedException(Exception inner, string? text = null) : Exception("The payroll PDF contains unsupported text.", inner)
+{
+    /// <summary>The piece of text that could not be printed, when it is known.</summary>
+    public string? Text { get; } = text;
+}
 
 /// <summary>A4 payroll report with the company letterhead, embedded openly licensed fonts and selectable text.</summary>
 public sealed class PayrollPdf(IConfiguration? configuration = null, CompanyLogo? companyLogo = null)
@@ -29,6 +35,7 @@ public sealed class PayrollPdf(IConfiguration? configuration = null, CompanyLogo
         using var document = new PdfDocumentBuilder();
         var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
         var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+        PdfText.WithArabic(document, regular, bold);
         var logo = CompanyLogo.ForPdf(companyLogo);
         var details = PdfText.Letterhead(configuration, report.Company.ContactEmail);
         var pages = new List<PdfPageBuilder>();
@@ -224,12 +231,38 @@ internal static class PdfText
     /// </summary>
     public static void EnsurePrintable(string text)
     {
-        if (text.Any(c => c > 'ɏ' || (char.IsControl(c) && !char.IsWhiteSpace(c))))
-            throw new PdfTextNotSupportedException(new InvalidOperationException("Text outside the Latin range: " + text));
+        if (ArabicText.Unshaped(Plain(text)).Any(c => c > 'ɏ' && !ArabicText.IsSupported(c) || (char.IsControl(c) && !char.IsWhiteSpace(c))))
+            throw new PdfTextNotSupportedException(new InvalidOperationException("Text outside the Latin range: " + text), text);
+    }
+
+    /// <summary>
+    /// Typed and pasted text often carries typographic punctuation, or marks that cannot be seen (from a chat or a bank's
+    /// page). Those have a plain equivalent, or none is needed, so they are no reason to refuse a whole document.
+    /// </summary>
+    public static string Plain(string text)
+    {
+        if (text.All(c => c <= 'ɏ')) return text;
+        var result = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            switch (c)
+            {
+                case >= '\u2010' and <= '\u2015' or '\u2212': result.Append('-'); break;
+                case >= '\u2018' and <= '\u201B' or '\u2032': result.Append('\''); break;
+                case >= '\u201C' and <= '\u201F' or '\u2033': result.Append('"'); break;
+                case '\u2022' or '\u2023' or '\u25CF' or '\u2219': result.Append('\u00B7'); break;
+                case '\u2026': result.Append("..."); break;
+                case '\u2192': result.Append("->"); break;
+                case >= '\u2000' and <= '\u200A' or '\u202F' or '\u205F' or '\u3000': result.Append(' '); break;
+                case >= '\u200B' and <= '\u200F' or >= '\u202A' and <= '\u202E' or >= '\u2060' and <= '\u2069' or '\uFEFF': break;
+                default: result.Append(c); break;
+            }
+        }
+        return result.ToString();
     }
 
     /// <summary>Line breaks and tabs in free text would fail a single-line draw, so they become spaces first.</summary>
-    public static string Flatten(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+    public static string Flatten(string text) => Regex.Replace(Plain(text), @"\s+", " ").Trim();
 
     public static string Number(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
 
@@ -246,6 +279,18 @@ internal static class PdfText
     public sealed record LetterheadDetails(string Address1, string Address2, string Contact);
 
     public static byte[] Font(string weight) => Asset($"NotoSans-{weight}.ttf", "Fonts");
+
+    private static readonly ConditionalWeakTable<PdfDocumentBuilder.AddedFont, Lazy<PdfDocumentBuilder.AddedFont>> Arabic = new();
+
+    /// <summary>Gives a document its Arabic fonts, added only if something in it needs them, so English files stay as they were.</summary>
+    public static void WithArabic(PdfDocumentBuilder document, PdfDocumentBuilder.AddedFont regular, PdfDocumentBuilder.AddedFont bold)
+    {
+        Arabic.Add(regular, new(() => document.AddTrueTypeFont(Asset("NotoSansArabic-Regular.ttf", "Fonts"))));
+        Arabic.Add(bold, new(() => document.AddTrueTypeFont(Asset("NotoSansArabic-Bold.ttf", "Fonts"))));
+    }
+
+    public static PdfDocumentBuilder.AddedFont ArabicFor(PdfDocumentBuilder.AddedFont font) =>
+        Arabic.TryGetValue(font, out var arabic) ? arabic.Value : font;
 
     public static byte[] Asset(string fileName, string folder = "Assets")
     {

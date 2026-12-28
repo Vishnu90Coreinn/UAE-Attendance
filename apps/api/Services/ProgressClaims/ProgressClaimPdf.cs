@@ -39,6 +39,7 @@ public sealed class ProgressClaimPdf
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             draw(document, regular, bold, new Dictionary<byte[], PdfPageBuilder.AddedImage>());
             return document.Build();
         }
