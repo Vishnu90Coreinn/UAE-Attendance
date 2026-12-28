@@ -87,13 +87,22 @@ public class BackupRunTests(BackupRunFixture api) : IClassFixture<BackupRunFixtu
     }
 
     [Theory]
-    [InlineData(Roles.Manager)]
     [InlineData(Roles.HR)]
-    public async Task OnlyAnAdministratorStartsOrSchedules(string role)
+    [InlineData(Roles.Supervisor)]
+    public async Task OtherRolesNeitherStartNorSchedule(string role)
     {
         var user = await TestUsers.CreateAsync(api.ConnectionString, role: role);
         var token = await TestUsers.LoginAsync(api.Client, user.Username);
         Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Post, "/api/backups/run", new { contents = "Full" }, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Put, "/api/backups/settings", Settings(), token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AManagerStartsABackup_ButCannotChangeTheSchedule()
+    {
+        var user = await TestUsers.CreateAsync(api.ConnectionString, role: Roles.Manager);
+        var token = await TestUsers.LoginAsync(api.Client, user.Username);
+        await RunAsync(token, "Database");
         Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Put, "/api/backups/settings", Settings(), token)).StatusCode);
     }
 

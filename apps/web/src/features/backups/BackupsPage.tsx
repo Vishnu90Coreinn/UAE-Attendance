@@ -22,18 +22,20 @@ const failure = (error: unknown) => error instanceof ApiError ? error.message : 
 export function BackupsPage() {
   const { user } = useAuth();
   const administrator = user?.role === "Administrator";
+  // Managers make and download backups; when and where they are made is the Administrator's to say.
+  const allowed = administrator || user?.role === "Manager";
   const [list, setList] = useState<BackupList | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    if (!administrator) return;
+    if (!allowed) return;
     let cancelled = false;
     setLoadError(null);
     listBackups().then((l) => !cancelled && setList(l)).catch((e) => !cancelled && setLoadError(failure(e)));
     return () => { cancelled = true; };
-  }, [administrator, version]);
+  }, [allowed, version]);
 
   // While one is running, look again every couple of seconds.
   const running = !!list?.run?.running;
@@ -43,7 +45,7 @@ export function BackupsPage() {
     return () => window.clearTimeout(timer);
   }, [running, list]);
 
-  if (!administrator) return <NoAccess />;
+  if (!allowed) return <NoAccess />;
 
   async function start(contents: BackupContents) {
     setError(null);
@@ -116,7 +118,7 @@ export function BackupsPage() {
             </TableScroll>
           </Card>
         )}
-      {list && <ScheduleCard list={list} onSaved={setList} />}
+      {list && administrator && <ScheduleCard list={list} onSaved={setList} />}
     </section>
   );
 }

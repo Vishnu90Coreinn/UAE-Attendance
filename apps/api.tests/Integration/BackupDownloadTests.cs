@@ -15,7 +15,7 @@ public sealed class BackupFixture : ApiFixture
     protected override IReadOnlyDictionary<string, string?> ExtraConfig => new Dictionary<string, string?> { ["Backups:Path"] = Folder };
 }
 
-/// <summary>Backups: Administrators only, fetched through a short-lived cookie, resumable, and never outside the folder.</summary>
+/// <summary>Backups: Administrators and Managers only, fetched through a short-lived cookie, resumable, and never outside the folder.</summary>
 public class BackupDownloadTests(BackupFixture api) : IClassFixture<BackupFixture>
 {
     private static readonly byte[] Content = Enumerable.Range(0, 100_000).Select(i => (byte)(i % 251)).ToArray();
@@ -75,7 +75,6 @@ public class BackupDownloadTests(BackupFixture api) : IClassFixture<BackupFixtur
     }
 
     [Theory]
-    [InlineData(Roles.Manager)]
     [InlineData(Roles.HR)]
     [InlineData(Roles.Supervisor)]
     public async Task NobodyElseMayListOrAsk(string role)
@@ -84,6 +83,16 @@ public class BackupDownloadTests(BackupFixture api) : IClassFixture<BackupFixtur
         var (_, token) = await SignInAsync(role);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/backups", token)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Post, $"/api/backups/{name}/link", token)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AManagerListsAndDownloadsToo()
+    {
+        var name = Make();
+        var (_, token) = await SignInAsync(Roles.Manager);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/backups", token)).StatusCode);
+        var (url, cookie) = await LinkAsync(token, name);
+        Assert.Equal(Content, await (await SendAsync(HttpMethod.Get, url, cookie: cookie)).Content.ReadAsByteArrayAsync());
     }
 
     [Fact]
