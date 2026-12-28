@@ -49,6 +49,11 @@ function initialValues(worker: Worker | null): WorkerFormValues {
         cardNumber: worker.cardNumber ?? "",
         exchangeAccountNumber: worker.exchangeAccountNumber ?? "",
         joinDate: worker.joinDate ?? "",
+        emiratesIdIssue: worker.emiratesIdIssue ?? "",
+        emiratesIdExpiry: worker.emiratesIdExpiry ?? "",
+        passportExpiry: worker.passportExpiry ?? "",
+        visaIssue: worker.visaIssue ?? "",
+        visaExpiry: worker.visaExpiry ?? "",
         department: worker.department ?? "",
         emiratesId: worker.emiratesId ?? "",
         passportNumber: worker.passportNumber ?? "",
@@ -77,6 +82,11 @@ function initialValues(worker: Worker | null): WorkerFormValues {
         cardNumber: "",
         exchangeAccountNumber: "",
         joinDate: "",
+        emiratesIdIssue: "",
+        emiratesIdExpiry: "",
+        passportExpiry: "",
+        visaIssue: "",
+        visaExpiry: "",
         department: "",
         emiratesId: "",
         passportNumber: "",
@@ -156,6 +166,11 @@ function WorkerForm({ worker, hidePay, firstFieldRef, onClose, onSaved }: FormPr
   const joinRef = useRef<HTMLInputElement>(null);
   const departmentRef = useRef<HTMLInputElement>(null);
   const emiratesIdRef = useRef<HTMLInputElement>(null);
+  const emiratesIdIssueRef = useRef<HTMLInputElement>(null);
+  const emiratesIdExpiryRef = useRef<HTMLInputElement>(null);
+  const passportExpiryRef = useRef<HTMLInputElement>(null);
+  const visaIssueRef = useRef<HTMLInputElement>(null);
+  const visaExpiryRef = useRef<HTMLInputElement>(null);
   const passportRef = useRef<HTMLInputElement>(null);
   const housingRef = useRef<HTMLInputElement>(null);
   const basicSalaryRef = useRef<HTMLInputElement>(null);
@@ -192,6 +207,11 @@ function WorkerForm({ worker, hidePay, firstFieldRef, onClose, onSaved }: FormPr
     cardNumber: cardNumberRef,
     exchangeAccountNumber: exchangeAccountRef,
     joinDate: joinRef,
+    emiratesIdIssue: emiratesIdIssueRef,
+    emiratesIdExpiry: emiratesIdExpiryRef,
+    passportExpiry: passportExpiryRef,
+    visaIssue: visaIssueRef,
+    visaExpiry: visaExpiryRef,
     department: departmentRef,
     emiratesId: emiratesIdRef,
     passportNumber: passportRef,
@@ -451,7 +471,14 @@ function WorkerForm({ worker, hidePay, firstFieldRef, onClose, onSaved }: FormPr
             spellCheck={false}
             {...field("emiratesId")}
           />
+          <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+            <TextField label="Emirates ID issue date" type="date" {...field("emiratesIdIssue")} />
+            <TextField label="Emirates ID expiry date" type="date" hint="You are reminded a month before." {...field("emiratesIdExpiry")} />
+          </div>
           <TextField label="Passport number" autoComplete="off" autoCapitalize="characters" spellCheck={false} {...field("passportNumber")} />
+          <TextField label="Passport expiry date" type="date" hint="You are reminded a month before." {...field("passportExpiry")} />
+          <TextField label="Visa issue date" type="date" {...field("visaIssue")} />
+          <TextField label="Visa expiry date" type="date" hint="You are reminded a month before." {...field("visaExpiry")} />
           <TextField label="Phone" type="tel" placeholder="+971 50 123 4567" autoComplete="off" {...field("phone")} />
           <TextField label="Email" type="email" autoComplete="off" spellCheck={false} {...field("email")} />
           <div className="sm:col-span-2">

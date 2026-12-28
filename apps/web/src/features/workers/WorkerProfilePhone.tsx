@@ -234,6 +234,11 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
               <Row label="Joined">{worker.joinDate && `${formatDate(worker.joinDate)}${tenure ? ` (${tenure})` : ""}`}</Row>
               <Secret label="Emirates ID" value={worker.emiratesId} />
               <Secret label="Passport number" value={worker.passportNumber} />
+              <Row label="Emirates ID issued">{worker.emiratesIdIssue && formatDate(worker.emiratesIdIssue)}</Row>
+              <Row label="Emirates ID expires">{worker.emiratesIdExpiry && formatDate(worker.emiratesIdExpiry)}</Row>
+              <Row label="Passport expires">{worker.passportExpiry && formatDate(worker.passportExpiry)}</Row>
+              <Row label="Visa issued">{worker.visaIssue && formatDate(worker.visaIssue)}</Row>
+              <Row label="Visa expires">{worker.visaExpiry && formatDate(worker.visaExpiry)}</Row>
             </Group>
             {worker.notes && (
               <section aria-label="Notes" className="space-y-2">

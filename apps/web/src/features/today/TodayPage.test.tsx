@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as financeApi from "../../api/finance";
 import * as leaveApi from "../../api/leave";
+import * as workersApi from "../../api/workers";
 import { useAuth } from "../../contexts/AuthContext";
 import * as data from "../dashboard/useDashboardData";
 import { TodayPage } from "./TodayPage";
@@ -11,6 +12,7 @@ import { TodayPage } from "./TodayPage";
 vi.mock("../../contexts/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../../api/finance", async (importOriginal) => ({ ...(await importOriginal<typeof financeApi>()), listFinEntries: vi.fn(), approveFinExpense: vi.fn(), rejectFinExpense: vi.fn() }));
 vi.mock("../../api/leave", async (importOriginal) => ({ ...(await importOriginal<typeof leaveApi>()), approveLeave: vi.fn(), rejectLeave: vi.fn() }));
+vi.mock("../../api/workers", async (importOriginal) => ({ ...(await importOriginal<typeof workersApi>()), listExpiringDocuments: vi.fn() }));
 vi.mock("../dashboard/useDashboardData", async (importOriginal) => ({ ...(await importOriginal<typeof data>()), useDashboardData: vi.fn() }));
 
 const ready = <T,>(value: T) => ({ status: "ready" as const, value });
@@ -64,6 +66,17 @@ describe("TodayPage", () => {
   it("warns of the VAT deadline once it is near", () => {
     setup({ attention: { vatDaysLeft: 10 } });
     expect(screen.getByRole("link", { name: "Open VAT: VAT return for Oct–Dec" })).toHaveAttribute("href", "/finance/vat");
+  });
+
+  it("lists expired and expiring documents, linked to the profile", async () => {
+    vi.mocked(workersApi.listExpiringDocuments).mockResolvedValue([
+      { workerId: 4, workerCode: "EMP-4", workerName: "Ali", document: "Visa", expiry: "2026-12-01", daysLeft: -3 },
+      { workerId: 4, workerCode: "EMP-4", workerName: "Ali", document: "Emirates ID", expiry: "2026-12-28", daysLeft: 24 },
+    ]);
+    setup();
+    const late = await screen.findByRole("region", { name: "Late" });
+    expect(within(late).getByRole("listitem", { name: "Visa of Ali expired 3 days ago" })).toHaveTextContent("EMP-4");
+    expect(screen.getByRole("link", { name: "Open profile: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4");
   });
 
   it("says all clear when nothing is waiting", () => {

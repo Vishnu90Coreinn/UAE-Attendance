@@ -12,6 +12,11 @@ export type WorkerField =
   | "transportAllowance"
   | "otherAllowance"
   | "joinDate"
+  | "emiratesIdIssue"
+  | "emiratesIdExpiry"
+  | "passportExpiry"
+  | "visaIssue"
+  | "visaExpiry"
   | "department"
   | "emiratesId"
   | "passportNumber"
@@ -43,7 +48,12 @@ export const FIELD_ORDER: readonly WorkerField[] = [
   "joinDate",
   "department",
   "emiratesId",
+  "emiratesIdIssue",
+  "emiratesIdExpiry",
   "passportNumber",
+  "passportExpiry",
+  "visaIssue",
+  "visaExpiry",
   "nationality",
   "bankName",
   "bankAccountNumber",
@@ -302,6 +312,11 @@ export function toWorkerInput(values: WorkerFormValues, checklist?: ChecklistVal
     joinDate: values.joinDate.trim() === "" ? null : values.joinDate.trim(),
     department: optional(values.department),
     emiratesId: optional(values.emiratesId),
+    emiratesIdIssue: values.emiratesIdIssue.trim() === "" ? null : values.emiratesIdIssue.trim(),
+    emiratesIdExpiry: values.emiratesIdExpiry.trim() === "" ? null : values.emiratesIdExpiry.trim(),
+    passportExpiry: values.passportExpiry.trim() === "" ? null : values.passportExpiry.trim(),
+    visaIssue: values.visaIssue.trim() === "" ? null : values.visaIssue.trim(),
+    visaExpiry: values.visaExpiry.trim() === "" ? null : values.visaExpiry.trim(),
     passportNumber: optional(values.passportNumber),
     phone: optional(values.phone),
     email: optional(values.email),

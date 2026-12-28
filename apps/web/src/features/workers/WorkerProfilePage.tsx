@@ -331,6 +331,11 @@ export function WorkerProfilePage() {
               <Fact label="Nationality">{worker.nationality}</Fact>
               <Fact label="Emirates ID">{worker.emiratesId && <span className="font-mono">{worker.emiratesId}</span>}</Fact>
               <Fact label="Passport number">{worker.passportNumber && <span className="font-mono">{worker.passportNumber}</span>}</Fact>
+              <Fact label="Emirates ID issued">{worker.emiratesIdIssue && formatDisplayDate(worker.emiratesIdIssue)}</Fact>
+              <Fact label="Emirates ID expires">{worker.emiratesIdExpiry && formatDisplayDate(worker.emiratesIdExpiry)}</Fact>
+              <Fact label="Passport expires">{worker.passportExpiry && formatDisplayDate(worker.passportExpiry)}</Fact>
+              <Fact label="Visa issued">{worker.visaIssue && formatDisplayDate(worker.visaIssue)}</Fact>
+              <Fact label="Visa expires">{worker.visaExpiry && formatDisplayDate(worker.visaExpiry)}</Fact>
               <Fact label="Joined">{worker.joinDate && `${formatDisplayDate(worker.joinDate)}${served ? ` (${served})` : ""}`}</Fact>
             </Section>
             <Section title="Contact">

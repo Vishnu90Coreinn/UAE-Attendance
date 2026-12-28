@@ -165,6 +165,11 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             MonthlySalary = input.MonthlySalary,
             OvertimeRate = input.OvertimeRate,
             JoinDate = request.JoinDate,
+            EmiratesIdIssue = request.EmiratesIdIssue,
+            EmiratesIdExpiry = request.EmiratesIdExpiry,
+            PassportExpiry = request.PassportExpiry,
+            VisaIssue = request.VisaIssue,
+            VisaExpiry = request.VisaExpiry,
             Department = input.Department,
             EmiratesId = input.EmiratesId,
             PassportNumber = input.PassportNumber,
@@ -297,6 +302,36 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
         {
             changes["overtimeRate"] = new FieldChange(worker.OvertimeRate, input.OvertimeRate);
             worker.OvertimeRate = input.OvertimeRate;
+        }
+
+        if (worker.EmiratesIdIssue != request.EmiratesIdIssue)
+        {
+            changes["emiratesIdIssue"] = new FieldChange(worker.EmiratesIdIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.EmiratesIdIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            worker.EmiratesIdIssue = request.EmiratesIdIssue;
+        }
+
+        if (worker.EmiratesIdExpiry != request.EmiratesIdExpiry)
+        {
+            changes["emiratesIdExpiry"] = new FieldChange(worker.EmiratesIdExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.EmiratesIdExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            worker.EmiratesIdExpiry = request.EmiratesIdExpiry;
+        }
+
+        if (worker.PassportExpiry != request.PassportExpiry)
+        {
+            changes["passportExpiry"] = new FieldChange(worker.PassportExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.PassportExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            worker.PassportExpiry = request.PassportExpiry;
+        }
+
+        if (worker.VisaIssue != request.VisaIssue)
+        {
+            changes["visaIssue"] = new FieldChange(worker.VisaIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.VisaIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            worker.VisaIssue = request.VisaIssue;
+        }
+
+        if (worker.VisaExpiry != request.VisaExpiry)
+        {
+            changes["visaExpiry"] = new FieldChange(worker.VisaExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.VisaExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            worker.VisaExpiry = request.VisaExpiry;
         }
 
         if (worker.Department != input.Department)
@@ -517,6 +552,14 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
         return value;
     }
 
+    /// <summary>A date that was typed wrongly (year 0026, or an expiry before the issue) would silently never remind anyone.</summary>
+    private static void DocumentDate(DateOnly? value, string key, Dictionary<string, string> errors, DateOnly? after = null)
+    {
+        if (value is not { } date) return;
+        if (date.Year is < 1950 or > 2100) errors[key] = "Check the year.";
+        else if (date <= after) errors[key] = "The expiry date must be after the issue date.";
+    }
+
     /// <summary>Trims an optional text field; blank becomes null and too-long text records an error under <paramref name="key"/>.</summary>
     private static string? OptionalText(string? value, int maxLength, string key, string label, Dictionary<string, string> errors)
     {
@@ -633,6 +676,11 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             errors["overtimeRate"] = "Overtime rate can have at most 2 decimal places.";
         }
 
+        DocumentDate(request.EmiratesIdIssue, "emiratesIdIssue", errors);
+        DocumentDate(request.EmiratesIdExpiry, "emiratesIdExpiry", errors, after: request.EmiratesIdIssue);
+        DocumentDate(request.PassportExpiry, "passportExpiry", errors);
+        DocumentDate(request.VisaIssue, "visaIssue", errors);
+        DocumentDate(request.VisaExpiry, "visaExpiry", errors, after: request.VisaIssue);
         var department = OptionalText(request.Department, MaxDepartmentLength, "department", "Department", errors);
         var emiratesId = OptionalText(request.EmiratesId, MaxEmiratesIdLength, "emiratesId", "Emirates ID", errors);
         var passport = OptionalText(request.PassportNumber, MaxPassportLength, "passportNumber", "Passport number", errors);
@@ -734,5 +782,6 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             worker.Nationality, worker.HousingAllowance, worker.TransportAllowance, worker.OtherAllowance,
             worker.BankName, worker.BankAccountNumber, worker.Iban,
             worker.ExchangeName, worker.CardNumber, worker.ExchangeAccountNumber, worker.BasicSalary,
-            worker.Category, worker.UserId, username);
+            worker.Category, worker.UserId, username,
+            worker.EmiratesIdIssue, worker.EmiratesIdExpiry, worker.PassportExpiry, worker.VisaIssue, worker.VisaExpiry);
 }
