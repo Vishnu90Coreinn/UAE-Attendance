@@ -94,7 +94,7 @@ describe("worker form - letter details", () => {
 describe("validateWorker - letter details", () => {
   const base: WorkerFormValues = {
     workerCode: "EMP-1", fullName: "A", designation: "B", hourlyRate: "5", monthlySalary: "1200", basicSalary: "", overtimeRate: "",
-    housingAllowance: "", transportAllowance: "", otherAllowance: "", joinDate: "", department: "", emiratesId: "",
+    housingAllowance: "", transportAllowance: "", otherAllowance: "", joinDate: "", department: "", emiratesId: "", emiratesIdIssue: "", emiratesIdExpiry: "", passportExpiry: "", visaIssue: "", visaExpiry: "",
     passportNumber: "", nationality: "", bankName: "", bankAccountNumber: "", iban: "", exchangeName: "", cardNumber: "", exchangeAccountNumber: "", phone: "", email: "",
     emergencyContact: "", workLocation: "", notes: "",
   };

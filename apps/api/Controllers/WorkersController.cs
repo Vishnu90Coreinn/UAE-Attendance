@@ -9,8 +9,14 @@ namespace HrPayroll.Api.Controllers;
 
 [ApiController]
 [Route("api/workers")]
-public sealed class WorkersController(WorkerService workers, WageRedactor wages, WorkerProfileService profiles) : ControllerBase
+public sealed class WorkersController(WorkerService workers, WageRedactor wages, WorkerProfileService profiles, DocumentExpiryService documents) : ControllerBase
 {
+    /// <summary>Documents that have expired or will within a month, soonest first. For those who keep the records.</summary>
+    [HttpGet("expiring-documents")]
+    [RequirePermission(Permissions.Workers.Edit)]
+    public async Task<ActionResult<List<ExpiringDocument>>> ExpiringDocuments(CancellationToken cancellationToken) =>
+        Ok(await documents.ListAsync(cancellationToken));
+
     [HttpGet]
     [RequirePermission(Permissions.Workers.View)]
     public async Task<ActionResult<List<WorkerResponse>>> List(

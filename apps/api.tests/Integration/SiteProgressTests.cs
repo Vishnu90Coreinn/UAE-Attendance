@@ -368,7 +368,7 @@ public class SiteProgressTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Pdf_RefusesTextTheFontCannotPrint_With422()
     {
         var (project, _, supervisor) = await ProjectAsync();
-        await SaveAsync(project, "2026-10-10", [Floor("الطابق", 1, 1, "InProgress", "Pending")], supervisor);
+        await SaveAsync(project, "2026-10-10", [Floor("তলা", 1, 1, "InProgress", "Pending")], supervisor);
 
         Assert.Equal((HttpStatusCode)422, (await api.GetAsync($"/api/site-progress/{project}/pdf?date=2026-10-10", supervisor)).StatusCode);
     }

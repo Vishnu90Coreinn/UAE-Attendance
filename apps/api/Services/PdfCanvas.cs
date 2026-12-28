@@ -13,15 +13,42 @@ internal sealed class PdfCanvas(
     public void Jpeg(byte[] data, double x, double y, double width, double height) =>
         page.AddJpeg(data, new PdfRectangle(x, y, x + width, y + height));
 
-    public double Width(string text, double size, bool strong = false) =>
-        page.MeasureText(PdfText.Flatten(text), size, new PdfPoint(0, 0), strong ? bold : regular)
-            .Select(l => l.BoundingBox.Right).DefaultIfEmpty(0).Max();
+    public double Width(string text, double size, bool strong = false)
+    {
+        var flat = PdfText.Flatten(text);
+        var font = strong ? bold : regular;
+        if (!flat.Any(ArabicText.IsArabic))
+            return page.MeasureText(flat, size, new PdfPoint(0, 0), font).Select(l => l.BoundingBox.Right).DefaultIfEmpty(0).Max();
+        return Segments(ArabicText.Visual(flat), font).Sum(s => Advance(s.Text, size, s.Font));
+    }
 
     public void Text(string text, double x, double baseline, double size = 8, bool strong = false, PdfStyle.Rgb? color = null)
     {
         page.SetTextAndFillColor(color ?? PdfStyle.Ink);
-        page.AddText(PdfText.Flatten(text), size, new PdfPoint(x, baseline), strong ? bold : regular);
+        var flat = PdfText.Flatten(text);
+        var font = strong ? bold : regular;
+        if (!flat.Any(ArabicText.IsArabic)) { page.AddText(flat, size, new PdfPoint(x, baseline), font); return; }
+        foreach (var segment in Segments(ArabicText.Visual(flat), font))
+        {
+            page.AddText(segment.Text, size, new PdfPoint(x, baseline), segment.Font);
+            x += Advance(segment.Text, size, segment.Font);
+        }
     }
+
+    /// <summary>The line cut where the alphabet changes, each piece with the font that has its letters.</summary>
+    private static IEnumerable<(string Text, PdfDocumentBuilder.AddedFont Font)> Segments(string visual, PdfDocumentBuilder.AddedFont font)
+    {
+        var start = 0;
+        for (var i = 1; i <= visual.Length; i++)
+        {
+            if (i < visual.Length && ArabicText.IsArabic(visual[i]) == ArabicText.IsArabic(visual[start])) continue;
+            yield return (visual[start..i], ArabicText.IsArabic(visual[start]) ? PdfText.ArabicFor(font) : font);
+            start = i;
+        }
+    }
+
+    private double Advance(string text, double size, PdfDocumentBuilder.AddedFont font) =>
+        page.MeasureText(text, size, new PdfPoint(0, 0), font).Select(l => l.EndBaseLine.X).DefaultIfEmpty(0).Last();
 
     public void RightText(string text, double rightEdge, double baseline, double size = 8, bool strong = false, PdfStyle.Rgb? color = null) =>
         Text(text, rightEdge - Width(text, size, strong), baseline, size, strong, color);

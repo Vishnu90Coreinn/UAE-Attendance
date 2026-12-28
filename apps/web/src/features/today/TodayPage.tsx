@@ -5,6 +5,7 @@ import { approveAttendance } from "../../api/attendance";
 import { ApiError } from "../../api/client";
 import { approveFinExpense, listFinEntries, rejectFinExpense, type FinEntry } from "../../api/finance";
 import { approveLeave, rejectLeave } from "../../api/leave";
+import { listExpiringDocuments, type ExpiringDocument } from "../../api/workers";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsDesktop } from "../../utils/useIsDesktop";
@@ -44,6 +45,37 @@ function usePendingList(enabled: boolean, version: number): FinEntry[] | null {
   return list;
 }
 
+/** Identity documents expired or expiring within a month, for those who keep the records. */
+function useExpiringDocuments(enabled: boolean): ExpiringDocument[] {
+  const [list, setList] = useState<ExpiringDocument[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => listExpiringDocuments())
+      .then((r) => !cancelled && setList(r ?? []))
+      .catch(() => !cancelled && setList([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+  return list;
+}
+
+function documentRow(d: ExpiringDocument): Row {
+  const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+  const when = d.daysLeft < 0 ? `expired ${days(-d.daysLeft)} ago` : d.daysLeft === 0 ? "expires today" : `expires in ${days(d.daysLeft)}`;
+  return {
+    key: `doc-${d.workerId}-${d.document}`,
+    group: d.daysLeft < 0 ? "late" : d.daysLeft <= 7 ? "due" : "soon",
+    kind: "People",
+    title: `${d.document} of ${d.workerName} ${when}`,
+    detail: `${d.workerCode} · ${dayMonth(d.expiry)} ${d.expiry.slice(0, 4)}`,
+    to: `/workers/${d.workerId}`,
+    open: "Open profile",
+  };
+}
+
 /** Whether the row has buttons that decide it, not only one that opens it. */
 const hasDecision = (row: Row) => !!(row.decision || row.expense);
 
@@ -63,7 +95,8 @@ export function TodayPage() {
   const [rejecting, setRejecting] = useState<FinEntry | null>(null);
   const [staffAsking, setStaffAsking] = useState<{ row: Row; approve: boolean } | null>(null);
 
-  const shared: Row[] = buildTodos(data, user);
+  const documents = useExpiringDocuments(can(user, "workers.edit"));
+  const shared: Row[] = [...buildTodos(data, user), ...documents.map(documentRow)];
   const rows: Row[] = (approvesExpenses && pending
     ? [
         ...shared.filter((t) => t.key !== "expenses"),

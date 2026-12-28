@@ -654,6 +654,19 @@ namespace HrPayroll.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.DocumentReminderState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("SentThrough")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DocumentReminderState", (string)null);
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.DocumentSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -4407,6 +4420,12 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasMaxLength(25)
                         .HasColumnType("nvarchar(25)");
 
+                    b.Property<DateOnly?>("EmiratesIdExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EmiratesIdIssue")
+                        .HasColumnType("date");
+
                     b.Property<string>("ExchangeAccountNumber")
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
@@ -4464,6 +4483,9 @@ namespace HrPayroll.Api.Data.Migrations
                         .HasPrecision(9, 2)
                         .HasColumnType("decimal(9,2)");
 
+                    b.Property<DateOnly?>("PassportExpiry")
+                        .HasColumnType("date");
+
                     b.Property<string>("PassportNumber")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -4493,6 +4515,12 @@ namespace HrPayroll.Api.Data.Migrations
 
                     b.Property<int?>("UserId")
                         .HasColumnType("int");
+
+                    b.Property<DateOnly?>("VisaExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("VisaIssue")
+                        .HasColumnType("date");
 
                     b.Property<bool>("VisaMedicalCleared")
                         .ValueGeneratedOnAdd()

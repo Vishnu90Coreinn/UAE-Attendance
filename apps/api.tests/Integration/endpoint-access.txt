@@ -305,6 +305,7 @@ POST /api/users/{id}/require-password-change                -           yes     
 POST /api/users/{id}/reset-password                         -           yes         yes         -           -           -           -           -           -           -
 GET /api/workers                                            -           yes         yes         yes         yes         yes         -           yes         yes         -
 POST /api/workers                                           -           yes         yes         -           -           -           -           -           -           -
+GET /api/workers/expiring-documents                         -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/workers/next-code                                  -           yes         yes         yes         yes         yes         -           yes         yes         -
 DELETE /api/workers/{id}                                    -           yes         yes         -           -           -           -           -           -           -
 GET /api/workers/{id}                                       -           yes         yes         yes         yes         yes         -           yes         yes         -

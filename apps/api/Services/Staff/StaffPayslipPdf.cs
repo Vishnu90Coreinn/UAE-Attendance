@@ -33,6 +33,7 @@ public sealed class StaffPayslipPdf(IConfiguration configuration, CompanyLogo co
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             var logo = CompanyLogo.ForPdf(companyLogo);
             foreach (var slip in slips)
                 Draw(new PdfCanvas(document.AddPage(PageSize.A4), regular, bold), company, slip, logo);

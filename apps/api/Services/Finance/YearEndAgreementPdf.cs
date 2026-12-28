@@ -60,6 +60,7 @@ public sealed class YearEndAgreementPdf
             using var document = new PdfDocumentBuilder();
             var regular = document.AddTrueTypeFont(PdfText.Font("Regular"));
             var bold = document.AddTrueTypeFont(PdfText.Font("Bold"));
+            PdfText.WithArabic(document, regular, bold);
             PdfCanvas cv = null!;
             var y = Top;
             void NewPage()

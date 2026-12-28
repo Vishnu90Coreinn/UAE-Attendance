@@ -38,9 +38,11 @@ public sealed class LedgerController(FinanceLedgerService ledger, FinanceLedgerE
             var file = await make();
             return file.Status == 200 ? File(file.Value!.Content, file.Value.ContentType, file.Value.FileName) : Map(file);
         }
-        catch (PdfTextNotSupportedException)
+        catch (PdfTextNotSupportedException e)
         {
-            return Problem(statusCode: 422, title: "The PDF supports English text. Use the Excel or CSV file for names in other scripts.");
+            return Problem(statusCode: 422, title: e.Text is { } text
+                ? $"The PDF cannot print this text: \"{(text.Length > 80 ? text[..80] + "..." : text)}\". Change it, or use the Excel or CSV file."
+                : "The PDF supports English text. Use the Excel or CSV file for names in other scripts.");
         }
     }
 

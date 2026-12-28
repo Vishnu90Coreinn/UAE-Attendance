@@ -30,6 +30,13 @@ public class Worker
 
     public DateOnly? JoinDate { get; set; }
 
+    // Identity documents. An expired one is fined by the day, so their expiry is watched.
+    public DateOnly? EmiratesIdIssue { get; set; }
+    public DateOnly? EmiratesIdExpiry { get; set; }
+    public DateOnly? PassportExpiry { get; set; }
+    public DateOnly? VisaIssue { get; set; }
+    public DateOnly? VisaExpiry { get; set; }
+
     // Optional profile details; null means "not recorded".
     public string? Department { get; set; }
     public string? EmiratesId { get; set; }

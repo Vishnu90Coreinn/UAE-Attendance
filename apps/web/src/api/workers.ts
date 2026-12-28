@@ -16,6 +16,11 @@ export interface Worker {
   isActive: boolean;
   /** YYYY-MM-DD, or null when not recorded. */
   joinDate?: string | null;
+  emiratesIdIssue?: string | null;
+  emiratesIdExpiry?: string | null;
+  passportExpiry?: string | null;
+  visaIssue?: string | null;
+  visaExpiry?: string | null;
   department?: string | null;
   emiratesId?: string | null;
   passportNumber?: string | null;
@@ -68,6 +73,11 @@ export interface WorkerInput {
   overtimeRate?: number | null;
   /** YYYY-MM-DD, or null when unknown. Printed on the payslip. */
   joinDate?: string | null;
+  emiratesIdIssue?: string | null;
+  emiratesIdExpiry?: string | null;
+  passportExpiry?: string | null;
+  visaIssue?: string | null;
+  visaExpiry?: string | null;
   /** Optional profile details; null or omitted means not recorded. */
   department?: string | null;
   emiratesId?: string | null;
@@ -144,4 +154,18 @@ export function activateWorker(id: number): Promise<Worker> {
 /** A hard delete; the API answers 409 when the worker already has records. */
 export function deleteWorker(id: number): Promise<void> {
   return apiDelete(`/api/workers/${id}`);
+}
+
+/** A document that has expired or expires within a month; daysLeft is negative once it has expired. */
+export interface ExpiringDocument {
+  workerId: number;
+  workerCode: string;
+  workerName: string;
+  document: string;
+  expiry: string;
+  daysLeft: number;
+}
+
+export function listExpiringDocuments(): Promise<ExpiringDocument[]> {
+  return apiGet<ExpiringDocument[]>("/api/workers/expiring-documents");
 }
