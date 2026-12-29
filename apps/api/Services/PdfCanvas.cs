@@ -172,7 +172,11 @@ internal static class PdfLetterhead
         const double textLeft = 112;
         var y = 797.0;
         // Keep the company name clear of the (right-aligned) document title: wrap it in the space the title leaves free.
-        var nameWidth = Math.Clamp(Right - cv.Width(title, TitleSize, true) - 16 - textLeft, 150, 270);
+        // A title too long to sit beside the name (a ledger of a long account name) is itself wrapped.
+        const double titleMost = Right - textLeft - 16 - 150;
+        var titleLines = cv.Width(title, TitleSize, true) <= titleMost ? [title] : cv.Wrap(title, titleMost, TitleSize, true);
+        var drop = (titleLines.Count - 1) * 15.0;
+        var nameWidth = Math.Clamp(Right - titleLines.Max(line => cv.Width(line, TitleSize, true)) - 16 - textLeft, 150, 270);
         foreach (var line in cv.Wrap(company.CompanyName, nameWidth, 11.5, true))
         {
             cv.Text(line, textLeft, y, 11.5, true, PdfStyle.Teal);
@@ -188,17 +192,17 @@ internal static class PdfLetterhead
             y -= 10.5;
         }
 
-        cv.RightText(title, Right, 797, TitleSize, true, PdfStyle.Teal);
-        cv.RightText(subtitle, Right, 780, 9.5, false, PdfStyle.Ink);
+        for (var i = 0; i < titleLines.Count; i++) cv.RightText(titleLines[i], Right, 797 - i * 15, TitleSize, true, PdfStyle.Teal);
+        cv.RightText(subtitle, Right, 780 - drop, 9.5, false, PdfStyle.Ink);
         if (badge is not null)
         {
             var color = string.Equals(badge, "FINALISED", StringComparison.OrdinalIgnoreCase) ? PdfStyle.Teal : PdfStyle.Amber;
             var width = cv.Width(badge, 7, true) + 18;
-            cv.Outline(Right - width, 758, width, 14, 0.9, color);
-            cv.Text(badge, Right - width + 9, 762.5, 7, true, color);
+            cv.Outline(Right - width, 758 - drop, width, 14, 0.9, color);
+            cv.Text(badge, Right - width + 9, 762.5 - drop, 7, true, color);
         }
 
-        var rule = Math.Min(751, lastBaseline - 9);
+        var rule = Math.Min(751 - drop, lastBaseline - 9);
         Accent(cv, rule);
         return rule;
     }
