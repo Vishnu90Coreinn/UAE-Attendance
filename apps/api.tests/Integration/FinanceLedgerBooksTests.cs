@@ -60,6 +60,24 @@ public class FinanceLedgerBooksTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Contains("Rent \u09AD\u09BE\u09DC\u09BE", refused.Body.GetProperty("title").GetString());
     }
 
+    [Fact]
+    public async Task TheLedgerPdf_WrapsALongTitleAndDescription_InsteadOfCuttingThem()
+    {
+        var token = await ManagerAsync();
+        var debit = await NewLedgerAccountAsync(token, "Asset", "A very long company account name for glass and aluminium installation and maintenance works L.L.C ENDOFNAME");
+        var credit = await NewLedgerAccountAsync(token, "Liability");
+        var day = TestFinance.Today.AddDays(-1);
+        var description = "Visa renewal fees for the site team paid through the bank counter after the second reminder ENDOFTEXT";
+        Assert.Equal(HttpStatusCode.Created, (await SendAsync(HttpMethod.Post, "/api/finance/ledger/journals", token, Journal(debit, credit, 10m, description, day))).Status);
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(await DownloadAsync($"/api/finance/ledger/accounts/{debit}/statement?from={D(day)}&to={D(day)}&format=pdf", token));
+        var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+        Assert.Contains("ENDOFTEXT", text);
+        Assert.Contains("ENDOFNAME", text);
+        // Nothing of the title runs off the left of the page.
+        Assert.All(pdf.GetPage(1).Letters, letter => Assert.True(letter.BoundingBox.Left >= 0));
+    }
+
     private async Task<int> NewLedgerAccountAsync(string token, string type, string? name = null)
     {
         var code = "9" + Random.Shared.Next(1000, 9999) + Guid.NewGuid().ToString("N")[..3];
