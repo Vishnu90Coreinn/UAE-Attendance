@@ -186,6 +186,7 @@ public sealed class StaffExportService(
     private const double Left = PdfLetterhead.Left;
     private const double Right = PdfLetterhead.Right;
     private const double RowHeight = 21;
+    private const double LineStep = 10;
     private const double BottomMargin = 72;
 
     private const string StaffFooter = "Confidential: staff record for internal company use only.";
@@ -249,7 +250,12 @@ public sealed class StaffExportService(
 
                 for (var i = 0; i < t.Rows.Count; i++)
                 {
-                    if (yPos - RowHeight < BottomMargin)
+                    // Text wraps onto further lines rather than being cut, and the row grows to hold them.
+                    var cells = t.Columns.Select((column, c) => column.Right
+                        ? [page.Fit(t.Rows[i][c], widths[c] - 8, 8)]
+                        : page.Wrap(t.Rows[i][c], widths[c] - 8, 8, c == 1)).ToArray();
+                    var height = RowHeight + (cells.Max(lines => lines.Count) - 1) * LineStep;
+                    if (yPos - height < BottomMargin)
                     {
                         page = NewPage();
                         yPos = 800;
@@ -257,18 +263,17 @@ public sealed class StaffExportService(
                         yPos -= 22;
                     }
 
-                    if (i % 2 == 1) page.Fill(Left, yPos - RowHeight, Right - Left, RowHeight, PdfStyle.Stripe);
+                    if (i % 2 == 1) page.Fill(Left, yPos - height, Right - Left, height, PdfStyle.Stripe);
                     var x = Left;
                     for (var c = 0; c < t.Columns.Length; c++)
                     {
-                        var text = page.Fit(t.Rows[i][c], widths[c] - 8, 8);
-                        if (t.Columns[c].Right) page.RightText(text, x + widths[c] - 4, yPos - 14, 8);
-                        else page.Text(text, x + 4, yPos - 14, 8, c == 1);
+                        if (t.Columns[c].Right) page.RightText(cells[c][0], x + widths[c] - 4, yPos - 14, 8);
+                        else for (var l = 0; l < cells[c].Count; l++) page.Text(cells[c][l], x + 4, yPos - 14 - l * LineStep, 8, c == 1);
                         x += widths[c];
                     }
 
-                    page.Rule(Left, Right, yPos - RowHeight, 0.4, PdfStyle.Hairline);
-                    yPos -= RowHeight;
+                    page.Rule(Left, Right, yPos - height, 0.4, PdfStyle.Hairline);
+                    yPos -= height;
                 }
 
                 foreach (var note in t.Notes)
