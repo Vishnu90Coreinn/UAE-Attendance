@@ -11,7 +11,7 @@ import { formatRange, StatusPill } from "../leave/LeavePhone";
 import { onboardingProgress } from "./WorkersTable";
 import { WorkerStatusBadge } from "./WorkerStatusBadge";
 
-export type ProfileTab = "overview" | "pay" | "onboarding" | "leave";
+export type ProfileTab = "overview" | "pay" | "documents" | "onboarding" | "leave";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
@@ -120,6 +120,8 @@ interface Props {
   showPay: boolean;
   /** Managers and the Administrator also see the salary and rates. */
   showRates: boolean;
+  /** The documents tab, for those who keep the records. */
+  documents?: ReactNode;
   canEdit: boolean;
   canDownload: boolean;
   onEdit: () => void;
@@ -133,12 +135,13 @@ interface Props {
  * One worker on a phone. The top is who they are and the two things you do about it, call or edit; below, one tab at a time,
  * each a short list of rows. The work and contact details come first, and documents and account numbers are hidden until asked for.
  */
-export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRates, canEdit, canDownload, onEdit, onDownload, tenure, money, formatDate }: Props) {
+export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRates, documents, canEdit, canDownload, onEdit, onDownload, tenure, money, formatDate }: Props) {
   const progress = onboardingProgress(worker);
   const place = [worker.department, worker.workLocation].filter(Boolean).join(" · ");
   const tabs: { key: ProfileTab; label: string }[] = [
     { key: "overview", label: "Overview" },
     ...(showPay ? [{ key: "pay" as const, label: "Pay & bank" }] : []),
+    ...(documents ? [{ key: "documents" as const, label: "Documents" }] : []),
     { key: "onboarding", label: "Onboarding" },
     { key: "leave", label: "Leave" },
   ];
@@ -191,7 +194,7 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
         )}
       </section>
 
-      <div role="tablist" aria-label="Worker record" className="grid auto-cols-fr grid-flow-col gap-1 rounded-2xl bg-ink-100 p-1">
+      <div role="tablist" aria-label="Worker record" className="flex flex-wrap gap-1 rounded-2xl bg-ink-100 p-1">
         {tabs.map(({ key, label }) => (
           <button
             key={key}
@@ -201,7 +204,7 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
             aria-selected={tab === key}
             aria-controls={`panel-${key}`}
             onClick={() => onTab(key)}
-            className={`min-h-12 rounded-xl px-1 text-[0.8125rem] font-bold transition-colors duration-150 ${focusRing} ${
+            className={`min-h-12 flex-auto whitespace-nowrap rounded-xl px-2.5 text-[0.8125rem] font-bold transition-colors duration-150 ${focusRing} ${
               tab === key ? "bg-white text-ink-900 shadow-card" : "text-ink-700 active:bg-white/60"
             }`}
           >
@@ -234,11 +237,6 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
               <Row label="Joined">{worker.joinDate && `${formatDate(worker.joinDate)}${tenure ? ` (${tenure})` : ""}`}</Row>
               <Secret label="Emirates ID" value={worker.emiratesId} />
               <Secret label="Passport number" value={worker.passportNumber} />
-              <Row label="Emirates ID issued">{worker.emiratesIdIssue && formatDate(worker.emiratesIdIssue)}</Row>
-              <Row label="Emirates ID expires">{worker.emiratesIdExpiry && formatDate(worker.emiratesIdExpiry)}</Row>
-              <Row label="Passport expires">{worker.passportExpiry && formatDate(worker.passportExpiry)}</Row>
-              <Row label="Visa issued">{worker.visaIssue && formatDate(worker.visaIssue)}</Row>
-              <Row label="Visa expires">{worker.visaExpiry && formatDate(worker.visaExpiry)}</Row>
             </Group>
             {worker.notes && (
               <section aria-label="Notes" className="space-y-2">
@@ -311,6 +309,8 @@ export function WorkerProfilePhone({ worker, photo, tab, onTab, showPay, showRat
             </ul>
           </section>
         )}
+
+        {tab === "documents" && documents}
 
         {tab === "leave" && <PhoneLeave workerId={worker.id} />}
       </div>

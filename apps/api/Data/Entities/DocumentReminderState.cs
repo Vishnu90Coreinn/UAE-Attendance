@@ -4,6 +4,8 @@ namespace HrPayroll.Api.Data.Entities;
 public class DocumentReminderState
 {
     public const int SingletonId = 1;
+    /// <summary>The row that records how far the finance reminders have been sent.</summary>
+    public const int FinanceId = 2;
 
     public int Id { get; set; }
     public DateOnly SentThrough { get; set; }

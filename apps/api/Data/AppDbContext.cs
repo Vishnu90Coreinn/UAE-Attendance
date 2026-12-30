@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<StaffLeaveAttachment> StaffLeaveAttachments => Set<StaffLeaveAttachment>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<BackupSettings> BackupSettings => Set<BackupSettings>();
+    public DbSet<WorkerDocumentFile> WorkerDocumentFiles => Set<WorkerDocumentFile>();
     public DbSet<DocumentReminderState> DocumentReminderState => Set<DocumentReminderState>();
 
     // Expense and income tracking (Phase 3, stage 3).

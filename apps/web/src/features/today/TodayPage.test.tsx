@@ -76,7 +76,14 @@ describe("TodayPage", () => {
     setup();
     const late = await screen.findByRole("region", { name: "Late" });
     expect(within(late).getByRole("listitem", { name: "Visa of Ali expired 3 days ago" })).toHaveTextContent("EMP-4");
-    expect(screen.getByRole("link", { name: "Open profile: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4");
+    expect(screen.getByRole("link", { name: "Open documents: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4?tab=documents");
+  });
+
+  it("tells cheques to fund apart from cheques to deposit", () => {
+    const one = { count: 1, amount: 150 };
+    setup({ attention: { issuedDueSoon: one, toDeposit: one } });
+    expect(screen.getByRole("listitem", { name: "1 cheque to fund within 7 days" })).toHaveTextContent("keep funds in the bank");
+    expect(screen.getByRole("listitem", { name: "1 cheque to deposit" })).toBeInTheDocument();
   });
 
   it("says all clear when nothing is waiting", () => {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clearNewParam, hasNewParam } from "../../utils/startParam";
 import { ClipboardList, Search, Trash2, UserCheck, UserPlus, UsersRound, UserX } from "lucide-react";
 import { ApiError } from "../../api/client";
-import { activateWorker, deactivateWorker, deleteWorker, getWorkerProfilePdf, type Worker } from "../../api/workers";
+import { activateWorker, deactivateWorker, deleteWorker, getWorkerProfilePdf, listDocumentAttention, type Worker } from "../../api/workers";
 import { Button, Card, PageHeader, StatCard, cx, inputClass } from "../../ui";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { can } from "../../permissions";
@@ -65,6 +65,16 @@ export function WorkersPage() {
   const [query, setQuery] = useState("");
   const [department, setDepartment] = useState("");
   const [category, setCategory] = useState<"" | "Worker" | "Employee">("");
+  // Null while the filter is off; the ids to show while it is on.
+  const [attention, setAttention] = useState<Set<number> | null>(null);
+  async function toggleAttention() {
+    if (attention) return setAttention(null);
+    try {
+      setAttention(new Set(await listDocumentAttention()));
+    } catch (error) {
+      setFailure(failureMessage(error));
+    }
+  }
   const [loginFor, setLoginFor] = useState<Worker | null>(null);
   const [formOpen, setFormOpen] = useState(() => canAdd && hasNewParam());
   useEffect(clearNewParam, []);
@@ -152,12 +162,13 @@ export function WorkersPage() {
     return list.workers.filter((w) => {
       if (department && w.department !== department) return false;
       if (category && (w.category ?? "Worker") !== category) return false;
+      if (attention && !attention.has(w.id)) return false;
       if (!text) return true;
       return [w.fullName, w.workerCode, w.designation, w.emiratesId, w.phone, w.department]
         .some((value) => value?.toLowerCase().includes(text));
     });
-  }, [list.workers, query, department, category]);
-  const filtering = query.trim() !== "" || department !== "" || category !== "";
+  }, [list.workers, query, department, category, attention]);
+  const filtering = query.trim() !== "" || department !== "" || category !== "" || attention !== null;
   const activeCount = list.workers.filter((w) => w.isActive).length;
   const onboardingOpen = list.workers.filter((w) => onboardingDue(w)).length;
 
@@ -290,6 +301,11 @@ export function WorkersPage() {
                   </select>
                 </>
               )}
+              {canEdit && (
+                <Chip on={attention !== null} onClick={() => void toggleAttention()}>
+                  Documents due
+                </Chip>
+              )}
               {inactiveChip}
             </ChipRow>
           </div>
@@ -312,6 +328,7 @@ export function WorkersPage() {
                 setQuery("");
                 setDepartment("");
                 setCategory("");
+                setAttention(null);
               }}
               className="font-semibold text-brand-700 underline focus-visible:outline-2 focus-visible:outline-brand-500"
             >
@@ -431,6 +448,17 @@ export function WorkersPage() {
               </select>
             </div>
           )}
+          {canEdit && (
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ink-700">
+              <input
+                type="checkbox"
+                checked={attention !== null}
+                onChange={() => void toggleAttention()}
+                className="h-5 w-5 rounded border-ink-300 accent-brand-600 focus-visible:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/30"
+              />
+              Missing or expiring documents
+            </label>
+          )}
           {inactiveToggle}
         </div>
       )}
@@ -452,6 +480,7 @@ export function WorkersPage() {
               setQuery("");
               setDepartment("");
               setCategory("");
+              setAttention(null);
             }}
             className="font-medium text-brand-700 underline focus-visible:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500/30"
           >

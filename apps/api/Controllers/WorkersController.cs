@@ -17,6 +17,12 @@ public sealed class WorkersController(WorkerService workers, WageRedactor wages,
     public async Task<ActionResult<List<ExpiringDocument>>> ExpiringDocuments(CancellationToken cancellationToken) =>
         Ok(await documents.ListAsync(cancellationToken));
 
+    /// <summary>Who has a document to renew or a copy still to upload.</summary>
+    [HttpGet("documents-attention")]
+    [RequirePermission(Permissions.Workers.Edit)]
+    public async Task<ActionResult<List<int>>> DocumentsAttention(CancellationToken cancellationToken) =>
+        Ok(await documents.NeedingAttentionAsync(cancellationToken));
+
     [HttpGet]
     [RequirePermission(Permissions.Workers.View)]
     public async Task<ActionResult<List<WorkerResponse>>> List(

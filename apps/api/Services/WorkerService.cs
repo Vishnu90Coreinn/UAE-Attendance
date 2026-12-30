@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using HrPayroll.Api.Data;
 using HrPayroll.Api.Data.Entities;
 using HrPayroll.Api.Dtos;
+using HrPayroll.Api.Services.Finance;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,7 +29,7 @@ public sealed record WorkerResult(
     public bool Succeeded => Outcome == WorkerOutcome.Success;
 }
 
-public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProvider time)
+public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProvider time, IReceiptStore files)
 {
     public const string DuplicateCodeMessage = "Worker ID already exists.";
     public const string InUseMessage = "This worker has records and cannot be deleted. Deactivate the worker instead.";
@@ -165,11 +166,6 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             MonthlySalary = input.MonthlySalary,
             OvertimeRate = input.OvertimeRate,
             JoinDate = request.JoinDate,
-            EmiratesIdIssue = request.EmiratesIdIssue,
-            EmiratesIdExpiry = request.EmiratesIdExpiry,
-            PassportExpiry = request.PassportExpiry,
-            VisaIssue = request.VisaIssue,
-            VisaExpiry = request.VisaExpiry,
             Department = input.Department,
             EmiratesId = input.EmiratesId,
             PassportNumber = input.PassportNumber,
@@ -302,36 +298,6 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
         {
             changes["overtimeRate"] = new FieldChange(worker.OvertimeRate, input.OvertimeRate);
             worker.OvertimeRate = input.OvertimeRate;
-        }
-
-        if (worker.EmiratesIdIssue != request.EmiratesIdIssue)
-        {
-            changes["emiratesIdIssue"] = new FieldChange(worker.EmiratesIdIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.EmiratesIdIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            worker.EmiratesIdIssue = request.EmiratesIdIssue;
-        }
-
-        if (worker.EmiratesIdExpiry != request.EmiratesIdExpiry)
-        {
-            changes["emiratesIdExpiry"] = new FieldChange(worker.EmiratesIdExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.EmiratesIdExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            worker.EmiratesIdExpiry = request.EmiratesIdExpiry;
-        }
-
-        if (worker.PassportExpiry != request.PassportExpiry)
-        {
-            changes["passportExpiry"] = new FieldChange(worker.PassportExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.PassportExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            worker.PassportExpiry = request.PassportExpiry;
-        }
-
-        if (worker.VisaIssue != request.VisaIssue)
-        {
-            changes["visaIssue"] = new FieldChange(worker.VisaIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.VisaIssue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            worker.VisaIssue = request.VisaIssue;
-        }
-
-        if (worker.VisaExpiry != request.VisaExpiry)
-        {
-            changes["visaExpiry"] = new FieldChange(worker.VisaExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), request.VisaExpiry?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            worker.VisaExpiry = request.VisaExpiry;
         }
 
         if (worker.Department != input.Department)
@@ -516,11 +482,15 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             return new WorkerResult(WorkerOutcome.NotFound);
         }
 
+        // The rows go with the worker; the files themselves are removed once that has happened.
+        var copies = await db.WorkerDocumentFiles.Where(f => f.WorkerId == id).Select(f => f.StoredName).ToListAsync(cancellationToken);
         db.Workers.Remove(worker);
         audit.Write("WorkerDeleted", entityType: nameof(Worker), entityId: IdText(worker),
             details: new { workerCode = worker.WorkerCode, fullName = worker.FullName });
 
-        return await TrySaveAsync(cancellationToken, deleting: true) switch
+        var outcome = await TrySaveAsync(cancellationToken, deleting: true);
+        if (outcome == SaveOutcome.Saved) copies.ForEach(files.Delete);
+        return outcome switch
         {
             SaveOutcome.Saved => new WorkerResult(WorkerOutcome.Success),
             SaveOutcome.InUse => new WorkerResult(WorkerOutcome.InUse),
@@ -550,14 +520,6 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
         else if (value > MaxAllowance) errors[key] = $"{label} must be {MaxAllowance.ToString("0.00", CultureInfo.InvariantCulture)} or less.";
         else if (decimal.Round(value.Value, 2) != value.Value) errors[key] = $"{label} can have at most 2 decimal places.";
         return value;
-    }
-
-    /// <summary>A date that was typed wrongly (year 0026, or an expiry before the issue) would silently never remind anyone.</summary>
-    private static void DocumentDate(DateOnly? value, string key, Dictionary<string, string> errors, DateOnly? after = null)
-    {
-        if (value is not { } date) return;
-        if (date.Year is < 1950 or > 2100) errors[key] = "Check the year.";
-        else if (date <= after) errors[key] = "The expiry date must be after the issue date.";
     }
 
     /// <summary>Trims an optional text field; blank becomes null and too-long text records an error under <paramref name="key"/>.</summary>
@@ -676,11 +638,6 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             errors["overtimeRate"] = "Overtime rate can have at most 2 decimal places.";
         }
 
-        DocumentDate(request.EmiratesIdIssue, "emiratesIdIssue", errors);
-        DocumentDate(request.EmiratesIdExpiry, "emiratesIdExpiry", errors, after: request.EmiratesIdIssue);
-        DocumentDate(request.PassportExpiry, "passportExpiry", errors);
-        DocumentDate(request.VisaIssue, "visaIssue", errors);
-        DocumentDate(request.VisaExpiry, "visaExpiry", errors, after: request.VisaIssue);
         var department = OptionalText(request.Department, MaxDepartmentLength, "department", "Department", errors);
         var emiratesId = OptionalText(request.EmiratesId, MaxEmiratesIdLength, "emiratesId", "Emirates ID", errors);
         var passport = OptionalText(request.PassportNumber, MaxPassportLength, "passportNumber", "Passport number", errors);
@@ -783,5 +740,5 @@ public partial class WorkerService(AppDbContext db, IAuditLogger audit, TimeProv
             worker.BankName, worker.BankAccountNumber, worker.Iban,
             worker.ExchangeName, worker.CardNumber, worker.ExchangeAccountNumber, worker.BasicSalary,
             worker.Category, worker.UserId, username,
-            worker.EmiratesIdIssue, worker.EmiratesIdExpiry, worker.PassportExpiry, worker.VisaIssue, worker.VisaExpiry);
+            worker.EmiratesIdIssue, worker.EmiratesIdExpiry, worker.PassportExpiry, worker.VisaIssue, worker.VisaExpiry, worker.LabourCardNumber, worker.LabourCardExpiry);
 }
