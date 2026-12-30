@@ -36,6 +36,8 @@ public class Worker
     public DateOnly? PassportExpiry { get; set; }
     public DateOnly? VisaIssue { get; set; }
     public DateOnly? VisaExpiry { get; set; }
+    public string? LabourCardNumber { get; set; }
+    public DateOnly? LabourCardExpiry { get; set; }
 
     // Optional profile details; null means "not recorded".
     public string? Department { get; set; }

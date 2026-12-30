@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiGetBlob, apiGetFile, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiGetAnyFile, apiGetBlob, apiGetFile, apiPost, apiPostForm, apiPut } from "./client";
 
 export interface Worker {
   id: number;
@@ -73,11 +73,6 @@ export interface WorkerInput {
   overtimeRate?: number | null;
   /** YYYY-MM-DD, or null when unknown. Printed on the payslip. */
   joinDate?: string | null;
-  emiratesIdIssue?: string | null;
-  emiratesIdExpiry?: string | null;
-  passportExpiry?: string | null;
-  visaIssue?: string | null;
-  visaExpiry?: string | null;
   /** Optional profile details; null or omitted means not recorded. */
   department?: string | null;
   emiratesId?: string | null;
@@ -168,4 +163,45 @@ export interface ExpiringDocument {
 
 export function listExpiringDocuments(): Promise<ExpiringDocument[]> {
   return apiGet<ExpiringDocument[]>("/api/workers/expiring-documents");
+}
+
+export type WorkerDocumentType = "Passport" | "Visa" | "EmiratesId" | "LabourCard";
+
+export interface WorkerDocumentFile {
+  id: number;
+  fileName: string;
+  contentType: string;
+  size: number;
+  uploadedUtc: string;
+  uploadedBy: string;
+}
+
+export interface WorkerDocument {
+  type: WorkerDocumentType;
+  number: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  files: WorkerDocumentFile[];
+  previous: WorkerDocumentFile[];
+}
+
+export function listWorkerDocuments(workerId: number): Promise<WorkerDocument[]> {
+  return apiGet<WorkerDocument[]>(`/api/workers/${workerId}/documents`);
+}
+
+export function saveWorkerDocument(workerId: number, type: WorkerDocumentType, form: FormData): Promise<WorkerDocument[]> {
+  return apiPostForm<WorkerDocument[]>(`/api/workers/${workerId}/documents/${type}`, form);
+}
+
+export function getWorkerDocumentFile(workerId: number, fileId: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/workers/${workerId}/documents/files/${fileId}`);
+}
+
+export function deleteWorkerDocumentFile(workerId: number, fileId: number): Promise<void> {
+  return apiDelete(`/api/workers/${workerId}/documents/files/${fileId}`);
+}
+
+/** Ids of active people with a document to renew or a copy still to upload. */
+export function listDocumentAttention(): Promise<number[]> {
+  return apiGet<number[]>("/api/workers/documents-attention");
 }

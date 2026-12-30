@@ -76,7 +76,7 @@ describe("TodayPage", () => {
     setup();
     const late = await screen.findByRole("region", { name: "Late" });
     expect(within(late).getByRole("listitem", { name: "Visa of Ali expired 3 days ago" })).toHaveTextContent("EMP-4");
-    expect(screen.getByRole("link", { name: "Open profile: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4");
+    expect(screen.getByRole("link", { name: "Open documents: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4?tab=documents");
   });
 
   it("says all clear when nothing is waiting", () => {

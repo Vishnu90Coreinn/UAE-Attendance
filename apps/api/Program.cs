@@ -138,6 +138,7 @@ builder.Services.AddLetters();
 builder.Services.AddSiteProgress();
 builder.Services.AddProgressClaims();
 builder.Services.AddScoped<DocumentExpiryService>();
+builder.Services.AddScoped<WorkerDocumentService>();
 builder.Services.AddSingleton<DocumentReminders>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DocumentReminders>());
 builder.Services.AddSingleton<BackupStore>();

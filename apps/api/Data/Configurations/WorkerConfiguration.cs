@@ -35,6 +35,8 @@ public class WorkerConfiguration : IEntityTypeConfiguration<Worker>
         builder.Property(w => w.PassportExpiry).HasColumnType("date");
         builder.Property(w => w.VisaIssue).HasColumnType("date");
         builder.Property(w => w.VisaExpiry).HasColumnType("date");
+        builder.Property(w => w.LabourCardExpiry).HasColumnType("date");
+        builder.Property(w => w.LabourCardNumber).HasMaxLength(25);
         builder.Property(w => w.Department).HasMaxLength(80);
         builder.Property(w => w.EmiratesId).HasMaxLength(25);
         builder.Property(w => w.PassportNumber).HasMaxLength(20);

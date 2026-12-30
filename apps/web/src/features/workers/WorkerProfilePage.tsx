@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, Banknote, CalendarDays, CheckCircle2, Circle, Download, HardHat, Pencil, User, UserRound,
+  ArrowLeft, Banknote, CalendarDays, CheckCircle2, Circle, Download, FileText, HardHat, Pencil, User, UserRound,
 } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { listLeave, type LeaveRequest } from "../../api/leave";
 import { getWorkerPhoto, getWorkerProfilePdf, listWorkers, type Worker } from "../../api/workers";
@@ -14,13 +14,14 @@ import { formatDisplayDate } from "../../utils/date";
 import { formatRate } from "../../utils/money";
 import { saveBlob } from "../payroll/downloadPdf";
 import { LoadError } from "./WorkersFeedback";
+import { DocumentsTab } from "./DocumentsTab";
 import { WorkerFormDialog } from "./WorkerFormDialog";
 import { WorkerStatusBadge } from "./WorkerStatusBadge";
 import { onboardingProgress } from "./WorkersTable";
 import { WorkerProfilePhone } from "./WorkerProfilePhone";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 
-type TabKey = "overview" | "pay" | "onboarding" | "leave";
+type TabKey = "overview" | "pay" | "documents" | "onboarding" | "leave";
 
 const NOT_RECORDED = "Not recorded";
 
@@ -164,7 +165,9 @@ export function WorkerProfilePage() {
   const [worker, setWorker] = useState<Worker | null>(null);
   useInnerCrumb(worker?.fullName ?? null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>("overview");
+  const [search] = useSearchParams();
+  // An expiry reminder links straight to the documents.
+  const [tab, setTab] = useState<TabKey>(() => (search.get("tab") === "documents" && canEdit ? "documents" : "overview"));
   const [editing, setEditing] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
@@ -228,6 +231,7 @@ export function WorkerProfilePage() {
           onTab={setTab}
           showPay={showPay}
           showRates={editsPay}
+          documents={canEdit ? <DocumentsTab workerId={worker.id} onChanged={load} /> : undefined}
           canEdit={canEdit}
           canDownload={canDownload}
           onEdit={() => setEditing(true)}
@@ -256,6 +260,7 @@ export function WorkerProfilePage() {
   const tabs: { key: TabKey; label: string; icon: typeof User; show: boolean }[] = [
     { key: "overview", label: "Overview", icon: User, show: true },
     { key: "pay", label: "Pay & bank", icon: Banknote, show: showPay },
+    { key: "documents", label: "Documents", icon: FileText, show: canEdit },
     { key: "onboarding", label: "Onboarding", icon: HardHat, show: true },
     { key: "leave", label: "Leave", icon: CalendarDays, show: true },
   ];
@@ -331,11 +336,6 @@ export function WorkerProfilePage() {
               <Fact label="Nationality">{worker.nationality}</Fact>
               <Fact label="Emirates ID">{worker.emiratesId && <span className="font-mono">{worker.emiratesId}</span>}</Fact>
               <Fact label="Passport number">{worker.passportNumber && <span className="font-mono">{worker.passportNumber}</span>}</Fact>
-              <Fact label="Emirates ID issued">{worker.emiratesIdIssue && formatDisplayDate(worker.emiratesIdIssue)}</Fact>
-              <Fact label="Emirates ID expires">{worker.emiratesIdExpiry && formatDisplayDate(worker.emiratesIdExpiry)}</Fact>
-              <Fact label="Passport expires">{worker.passportExpiry && formatDisplayDate(worker.passportExpiry)}</Fact>
-              <Fact label="Visa issued">{worker.visaIssue && formatDisplayDate(worker.visaIssue)}</Fact>
-              <Fact label="Visa expires">{worker.visaExpiry && formatDisplayDate(worker.visaExpiry)}</Fact>
               <Fact label="Joined">{worker.joinDate && `${formatDisplayDate(worker.joinDate)}${served ? ` (${served})` : ""}`}</Fact>
             </Section>
             <Section title="Contact">
@@ -427,6 +427,8 @@ export function WorkerProfilePage() {
             </ul>
           </Card>
         )}
+
+        {tab === "documents" && canEdit && <DocumentsTab workerId={worker.id} onChanged={load} />}
 
         {tab === "leave" && <LeaveTab workerId={worker.id} />}
       </div>
