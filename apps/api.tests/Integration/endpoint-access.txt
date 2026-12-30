@@ -151,6 +151,11 @@ PUT /api/finance/payees/{id}                                -           yes     
 GET /api/finance/reports/summary                            -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/reports/vat                                -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/finance/search                                     -           yes         yes         -           yes         yes         -           -           yes         -
+GET /api/finance/statements                                 -           yes         yes         -           -           yes         -           -           -           -
+POST /api/finance/statements                                -           yes         yes         -           -           -           -           -           -           -
+DELETE /api/finance/statements/{id}                         -           yes         yes         -           -           -           -           -           -           -
+GET /api/finance/statements/{id}/download                   -           yes         yes         -           -           yes         -           -           -           -
+GET /api/finance/statements/{id}/file                       -           yes         yes         -           -           yes         -           -           -           -
 GET /api/finance/submitters                                 -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/finance/submitters/{userId}                        -           yes         yes         -           yes         -           -           -           yes         -
 GET /api/finance/tax-period                                 -           yes         yes         -           yes         yes         -           -           yes         -

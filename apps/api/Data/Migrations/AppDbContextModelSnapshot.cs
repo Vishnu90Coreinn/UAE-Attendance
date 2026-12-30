@@ -966,6 +966,59 @@ namespace HrPayroll.Api.Data.Migrations
                     b.ToTable("FinAttachments");
                 });
 
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinBankStatement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("Month")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReplacedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Year", "Month")
+                        .IsUnique()
+                        .HasFilter("[ReplacedUtc] IS NULL");
+
+                    b.ToTable("FinBankStatements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FinBankStatements_Month", "[Month] IS NULL OR ([Month] >= 1 AND [Month] <= 12)");
+                        });
+                });
+
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinBill", b =>
                 {
                     b.Property<int>("Id")
@@ -4797,6 +4850,17 @@ namespace HrPayroll.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinBankStatement", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.FinAccount", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("HrPayroll.Api.Data.Entities.FinBill", b =>

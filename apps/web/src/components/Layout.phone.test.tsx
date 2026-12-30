@@ -125,6 +125,7 @@ describe("Layout on a phone", () => {
       ["Leave Management", "/leave"],
       ["Finance Overview", "/finance"],
       ["Accounts", "/finance/accounts"],
+      ["Bank statements", "/finance/statements"],
       ["Expenses", "/finance/expenses"],
       ["Monthly Expense", "/finance/monthly-expense"],
       ["Bills", "/finance/bills"],

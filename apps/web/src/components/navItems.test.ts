@@ -15,6 +15,7 @@ const MODULES = [
   "Leave Management",
   "Finance Overview",
   "Accounts",
+  "Bank statements",
   "Expenses",
   "Monthly Expense",
   "Bills",
@@ -91,6 +92,7 @@ describe("navItemsFor", () => {
       "Leave Management": "/leave",
       "Finance Overview": "/finance",
       Accounts: "/finance/accounts",
+      "Bank statements": "/finance/statements",
       Expenses: "/finance/expenses", "Monthly Expense": "/finance/monthly-expense",
       Bills: "/finance/bills",
       Income: "/finance/income",
@@ -155,6 +157,7 @@ describe("phoneNavFor", () => {
       "Leave Management",
       "Finance Overview",
   "Accounts",
+  "Bank statements",
       "Expenses",
       "Monthly Expense",
       "Bills",
@@ -231,7 +234,8 @@ describe("activeNavItem", () => {
 
 it("gives HR, the accountant, every Finance screen including setup", () => {
   const hr = navItemsFor(asUser("HR")).map((item) => item.path);
-  const manager = navItemsFor(asUser("Manager")).map((item) => item.path).filter((path) => path?.startsWith("/finance"));
+  // Bank statements are the one Finance screen the accountant does not start with.
+  const manager = navItemsFor(asUser("Manager")).map((item) => item.path).filter((path) => path?.startsWith("/finance") && path !== "/finance/statements");
   expect(hr).toEqual(expect.arrayContaining(manager));
   expect(hr).toContain("/finance/setup");
   expect(navItemsFor(asUser("Supervisor")).some((item) => item.path?.startsWith("/finance"))).toBe(false);
