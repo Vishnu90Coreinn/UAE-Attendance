@@ -95,11 +95,9 @@ it("renders the authoritative calendar days and all prototype columns", async ()
     [
       "Worker",
       "Leave Type",
-      "Start Date",
-      "End Date",
+      "Dates",
       "Days",
       "Status",
-      "Photo",
       "Actions",
     ],
   );
@@ -185,12 +183,27 @@ it("approves and rejects requests, refreshing their server state", async () => {
   vi.mocked(api.rejectLeave).mockResolvedValue({ ...row, status: "Rejected" });
   const user = await setup();
   await user.click(screen.getByRole("button", { name: /Approve leave/ }));
+  expect(api.approveLeave).not.toHaveBeenCalled();
+  await user.click(within(screen.getByRole("dialog", { name: "Approve leave request" })).getByRole("button", { name: "Approve" }));
   expect(api.approveLeave).toHaveBeenCalledWith(1);
   await screen.findByText("Leave approved.");
   await screen.findByRole("table");
   await user.click(screen.getByRole("button", { name: /Reject leave/ }));
-  expect(api.rejectLeave).toHaveBeenCalledWith(1);
+  expect(api.rejectLeave).not.toHaveBeenCalled();
+  await user.type(screen.getByRole("textbox", { name: /Reason/ }), "Dates need review");
+  await user.click(within(screen.getByRole("dialog", { name: "Reject leave request" })).getByRole("button", { name: "Reject" }));
+  expect(api.rejectLeave).toHaveBeenCalledWith(1, "Dates need review");
   expect(await screen.findByText("Leave rejected.")).toBeInTheDocument();
+});
+it("cancels rejection without changing the request", async () => {
+  const user = await setup();
+  await user.click(screen.getByRole("button", { name: /Reject leave/ }));
+  const dialog = screen.getByRole("dialog", { name: "Reject leave request" });
+  expect(within(dialog).getByText("These leave dates have already passed.")).toBeInTheDocument();
+  await user.type(within(dialog).getByRole("textbox", { name: /Reason/ }), "Check dates");
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(api.rejectLeave).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 it("shows a Viewer the leave requests with no way to raise, approve, reject or delete", async () => {
   auth.role = "Viewer";
@@ -240,7 +253,7 @@ it("a Supervisor can request leave but never sees Approve or Reject", async () =
     screen.getByRole("button", { name: "New Leave Request" }),
   ).toBeEnabled();
   expect(
-    screen.queryByRole("button", { name: /Approve|Reject/ }),
+    screen.queryByRole("button", { name: /Approve leave|Reject leave/ }),
   ).not.toBeInTheDocument();
   await openForm(user);
 });
@@ -267,7 +280,7 @@ it.each([
   vi.mocked(api.listLeave).mockResolvedValue([{ ...row, ...patch }]);
   await setup();
   expect(
-    screen.queryByRole("button", { name: /More actions|Approve|Reject/ }),
+    screen.queryByRole("button", { name: /More actions|Approve leave|Reject leave/ }),
   ).not.toBeInTheDocument();
   expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
 });
@@ -275,16 +288,10 @@ it("a Supervisor can still filter and read", async () => {
   auth.role = "Supervisor";
   auth.username = "sup.omar";
   const user = await setup();
-  await user.selectOptions(
-    screen.getByLabelText("Filter by status"),
-    "Approved",
-  );
-  await screen.findByRole("table");
+  await user.click(screen.getByRole("button", { name: "Approved 0" }));
+  expect(screen.getByText("No leave requests match these filters.")).toBeInTheDocument();
   await user.selectOptions(screen.getByLabelText("Filter by worker"), "7");
-  expect(api.listLeave).toHaveBeenLastCalledWith({
-    status: "Approved",
-    workerId: 7,
-  });
+  expect(api.listLeave).toHaveBeenLastCalledWith({ workerId: 7 });
 });
 it("offers retry and an empty state without repeating the worker lookup", async () => {
   vi.mocked(api.listLeave)
@@ -309,9 +316,8 @@ it("ignores a stale filter response", async () => {
     )
     .mockResolvedValue([]);
   render(<LeavePage />);
-  fireEvent.change(screen.getByLabelText("Filter by status"), {
-    target: { value: "Rejected" },
-  });
+  await screen.findByRole("combobox", { name: "Filter by worker" });
+  fireEvent.change(screen.getByLabelText("Filter by worker"), { target: { value: "7" } });
   await screen.findByText("No leave requests match these filters.");
   await act(async () => resolve([row]));
   expect(screen.queryByText("Ahmed Khan")).not.toBeInTheDocument();
@@ -322,6 +328,7 @@ it("reports a conflicting decision and reloads the authoritative list", async ()
   );
   const user = await setup();
   await user.click(screen.getByRole("button", { name: /Approve leave/ }));
+  await user.click(within(screen.getByRole("dialog", { name: "Approve leave request" })).getByRole("button", { name: "Approve" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Leave overlaps another request.",
   );

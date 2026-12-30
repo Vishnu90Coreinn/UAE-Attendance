@@ -24,14 +24,15 @@ interface Options {
   invoices?: unknown[];
   leave?: unknown[];
   attention?: object;
+  submitted?: { date: string; count: number }[];
 }
 
-function setup({ invoices = [], leave = [], attention = {} }: Options = {}) {
+function setup({ invoices = [], leave = [], attention = {}, submitted = [] }: Options = {}) {
   vi.mocked(useAuth).mockReturnValue({ status: "signedIn", user: { id: 1, username: "boss", role: "Manager" }, token: "t", login: vi.fn(), logout: vi.fn() });
   const refresh = vi.fn();
   vi.mocked(data.useDashboardData).mockReturnValue({
     trend: ready([{ date: "2026-11-01", label: "D", present: 5, absent: 0, onLeave: 0, notRecorded: 0, total: 5 }]),
-    waiting: ready({ submitted: [], rejected: [], submittedTotal: 0, rejectedTotal: 0 }),
+    waiting: ready({ submitted, rejected: [], submittedTotal: 0, rejectedTotal: 0 }),
     leave: ready(leave),
     staffLeave: ready([]),
     staff: ready({ missingSignOut: 0, outsideOffice: 0 }),
@@ -56,11 +57,31 @@ beforeEach(() => {
 describe("TodayPage", () => {
   it("puts late things above what is due today", () => {
     setup({ invoices: [invoice], leave: [request(1, "Newer", "2999-01-01T00:00:00Z", "2999-12-14"), request(2, "Older", "2020-01-01T00:00:00Z", "2020-01-14")] });
-    const late = screen.getByRole("region", { name: "Late" });
+    const late = screen.getByRole("region", { name: "Overdue" });
     expect(within(late).getByRole("listitem", { name: "1 invoice overdue" })).toHaveTextContent("AED 1,000.00");
     expect(within(late).getByRole("listitem", { name: "Leave request from Older" })).toHaveTextContent("dates have passed");
-    expect(within(screen.getByRole("region", { name: "Needs you today" })).getByRole("listitem", { name: "Leave request from Newer" })).toBeInTheDocument();
-    expect(screen.getByText("3 things need you, 2 to approve or reject.")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Action required" })).getByRole("listitem", { name: "Leave request from Newer" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("3 items requiring attention/2 pending approvals");
+  });
+
+  it("groups old attendance as overdue and ended periods as action required", () => {
+    setup({ submitted: [{ date: "2020-01-01", count: 12 }], attention: { openMonth: "November 2026" } });
+    expect(within(screen.getByRole("region", { name: "Overdue" })).getByRole("listitem", { name: "Attendance awaiting approval" })).toHaveTextContent("12 entries");
+    expect(within(screen.getByRole("region", { name: "Action required" })).getByRole("listitem", { name: "Close November 2026" })).toBeInTheDocument();
+  });
+
+  it("shows overdue VAT with a positive overdue age", () => {
+    setup({ attention: { vatDaysLeft: -3 } });
+    expect(within(screen.getByRole("region", { name: "Overdue" })).getByRole("listitem")).toHaveTextContent("3 days overdue");
+  });
+
+  it("filters the list without losing the approval total", async () => {
+    const user = userEvent.setup();
+    setup({ invoices: [invoice], leave: [request(7, "Sam", "2999-01-01T00:00:00Z", "2999-12-14")] });
+    await user.click(screen.getByRole("button", { name: "Approvals 1" }));
+    expect(screen.queryByRole("listitem", { name: "1 invoice overdue" })).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "Leave request from Sam" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("2 items requiring attention");
   });
 
   it("warns of the VAT deadline once it is near", () => {

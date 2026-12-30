@@ -71,6 +71,29 @@ public sealed class LeaveTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Rejection_reason_is_trimmed_and_saved_in_audit()
+    {
+        var (worker, token) = await Setup();
+        var id = (await Json(await Create(worker, token))).GetProperty("id").GetInt32();
+        var result = await api.PostAsync($"/api/leave/{id}/reject", new { reason = "  Dates need review  " }, token);
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        var entry = await db.AuditLogs.SingleAsync(a => a.Action == "LeaveRejected" && a.EntityId == id.ToString());
+        Assert.Equal("Dates need review", JsonDocument.Parse(entry.DetailsJson!).RootElement.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task Oversized_rejection_reason_does_not_decide_leave()
+    {
+        var (worker, token) = await Setup();
+        var id = (await Json(await Create(worker, token))).GetProperty("id").GetInt32();
+        var result = await api.PostAsync($"/api/leave/{id}/reject", new { reason = new string('x', 1001) }, token);
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        Assert.Equal("Pending", (await db.LeaveRequests.SingleAsync(x => x.Id == id)).Status);
+    }
+
+    [Fact]
     public async Task Concurrent_creations_cannot_reserve_the_same_interval()
     {
         var (worker, token) = await Setup();
