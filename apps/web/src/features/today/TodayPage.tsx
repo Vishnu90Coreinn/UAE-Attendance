@@ -71,8 +71,8 @@ function documentRow(d: ExpiringDocument): Row {
     kind: "People",
     title: `${d.document} of ${d.workerName} ${when}`,
     detail: `${d.workerCode} · ${dayMonth(d.expiry)} ${d.expiry.slice(0, 4)}`,
-    to: `/workers/${d.workerId}`,
-    open: "Open profile",
+    to: `/workers/${d.workerId}?tab=documents`,
+    open: "Open documents",
   };
 }
 

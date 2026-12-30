@@ -4461,6 +4461,13 @@ namespace HrPayroll.Api.Data.Migrations
                     b.Property<DateOnly?>("JoinDate")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("LabourCardExpiry")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LabourCardNumber")
+                        .HasMaxLength(25)
+                        .HasColumnType("nvarchar(25)");
+
                     b.Property<decimal>("MonthlySalary")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
@@ -4614,6 +4621,61 @@ namespace HrPayroll.Api.Data.Migrations
                             t.HasCheckConstraint("CK_WorkerDeductions_Amount", "[Amount] > 0");
 
                             t.HasCheckConstraint("CK_WorkerDeductions_Month", "[Month] BETWEEN 1 AND 12");
+                        });
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.WorkerDocumentFile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime?>("ReplacedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Size")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StoredName")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UploadedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("WorkerId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkerId", "Type");
+
+                    b.ToTable("WorkerDocumentFiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkerDocumentFiles_Type", "[Type] IN ('Passport', 'Visa', 'EmiratesId', 'LabourCard')");
                         });
                 });
 
@@ -5320,6 +5382,17 @@ namespace HrPayroll.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("DeductionType");
+
+                    b.Navigation("Worker");
+                });
+
+            modelBuilder.Entity("HrPayroll.Api.Data.Entities.WorkerDocumentFile", b =>
+                {
+                    b.HasOne("HrPayroll.Api.Data.Entities.Worker", "Worker")
+                        .WithMany()
+                        .HasForeignKey("WorkerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Worker");
                 });

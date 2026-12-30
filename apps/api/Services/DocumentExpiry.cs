@@ -22,15 +22,26 @@ public sealed class DocumentExpiryService(AppDbContext db, TimeProvider time)
         var today = Today(time);
         var until = today.AddDays(WarningDays);
         var workers = await db.Workers.AsNoTracking()
-            .Where(w => w.IsActive && (w.EmiratesIdExpiry <= until || w.PassportExpiry <= until || w.VisaExpiry <= until))
-            .Select(w => new { w.Id, w.WorkerCode, w.FullName, w.EmiratesIdExpiry, w.PassportExpiry, w.VisaExpiry })
+            .Where(w => w.IsActive && (w.EmiratesIdExpiry <= until || w.PassportExpiry <= until || w.VisaExpiry <= until || w.LabourCardExpiry <= until))
+            .Select(w => new { w.Id, w.WorkerCode, w.FullName, w.EmiratesIdExpiry, w.PassportExpiry, w.VisaExpiry, w.LabourCardExpiry })
             .ToListAsync(ct);
         return workers
-            .SelectMany(w => new[] { ("Emirates ID", w.EmiratesIdExpiry), ("Passport", w.PassportExpiry), ("Visa", w.VisaExpiry) }
+            .SelectMany(w => new[] { ("Emirates ID", w.EmiratesIdExpiry), ("Passport", w.PassportExpiry), ("Visa", w.VisaExpiry), ("Labour card", w.LabourCardExpiry) }
                 .Where(d => d.Item2 <= until)
                 .Select(d => new ExpiringDocument(w.Id, w.WorkerCode, w.FullName, d.Item1, d.Item2!.Value, d.Item2.Value.DayNumber - today.DayNumber)))
             .OrderBy(d => d.Expiry).ThenBy(d => d.WorkerCode, StringComparer.Ordinal).ThenBy(d => d.Document, StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>Active people with a document expired or expiring within a month, or with any of the copies not yet uploaded.</summary>
+    public async Task<List<int>> NeedingAttentionAsync(CancellationToken ct)
+    {
+        var until = Today(time).AddDays(WarningDays);
+        return await db.Workers.AsNoTracking()
+            .Where(w => w.IsActive && (w.EmiratesIdExpiry <= until || w.PassportExpiry <= until || w.VisaExpiry <= until || w.LabourCardExpiry <= until
+                || db.WorkerDocumentFiles.Where(f => f.WorkerId == w.Id && f.ReplacedUtc == null).Select(f => f.Type).Distinct().Count() < WorkerDocumentTypes.All.Length))
+            .Select(w => w.Id)
+            .ToListAsync(ct);
     }
 }
 

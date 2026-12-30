@@ -19,11 +19,81 @@ public class DocumentExpiryTests(ApiFixture api) : IClassFixture<ApiFixture>
 
     private async Task<string> TokenAsync(string role) => (await TestWorkers.SignInAsync(api, role)).Token;
 
-    private async Task<HttpResponseMessage> SaveAsync(int id, string token, object documents)
+    private async Task<HttpResponseMessage> SaveAsync(int id, string token, string type, string? issue, string? expiry, string? number = null, params (string Name, byte[] Content)[] files)
     {
-        var worker = await (await api.GetAsync($"/api/workers/{id}", token)).Content.ReadFromJsonAsync<Dictionary<string, object?>>();
-        foreach (var p in documents.GetType().GetProperties()) worker![p.Name] = p.GetValue(documents);
-        return await api.SendAsync(HttpMethod.Put, $"/api/workers/{id}", worker, token);
+        var form = new MultipartFormDataContent();
+        if (number is not null) form.Add(new StringContent(number), "number");
+        if (issue is not null) form.Add(new StringContent(issue), "issueDate");
+        if (expiry is not null) form.Add(new StringContent(expiry), "expiryDate");
+        foreach (var (name, content) in files) form.Add(new ByteArrayContent(content), "files", name);
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/workers/{id}/documents/{type}") { Content = form };
+        request.Headers.Authorization = new("Bearer", token);
+        return await api.Client.SendAsync(request);
+    }
+
+    private static readonly byte[] Pdf = "%PDF-1.4 sample"u8.ToArray();
+
+    private async Task<JsonElement> DocumentAsync(int id, string token, string type) =>
+        (await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/workers/{id}/documents", token))).EnumerateArray().Single(d => d.GetProperty("type").GetString() == type);
+
+    private async Task<bool> NeedsAttentionAsync(int id, string token) =>
+        (await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/workers/documents-attention", token))).EnumerateArray().Any(e => e.GetInt32() == id);
+
+    [Fact]
+    public async Task ARenewal_MakesTheNewCopyCurrent_AndKeepsTheOldOne()
+    {
+        var token = await TokenAsync(Roles.HR);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, "EmiratesId", D(-700), D(10), "784-1", ("front.pdf", Pdf), ("back.pdf", Pdf))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, "EmiratesId", D(-1), D(700), "784-1", ("new.pdf", Pdf))).StatusCode);
+        // Changing only the dates leaves the copy where it is.
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, "EmiratesId", D(-1), D(701), "784-1")).StatusCode);
+
+        var document = await DocumentAsync(worker.Id, token, "EmiratesId");
+        Assert.Equal(D(701), document.GetProperty("expiryDate").GetString());
+        var current = Assert.Single(document.GetProperty("files").EnumerateArray());
+        Assert.Equal("new.pdf", current.GetProperty("fileName").GetString());
+        Assert.Equal(2, document.GetProperty("previous").GetArrayLength());
+
+        var download = await api.GetAsync($"/api/workers/{worker.Id}/documents/files/{current.GetProperty("id").GetInt32()}", token);
+        Assert.Equal("application/pdf", download.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(Pdf, await download.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
+    public async Task ACopyUploadedByMistake_CanBeRemoved_AndOnlyFromItsOwnWorker()
+    {
+        var token = await TokenAsync(Roles.Manager);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString);
+        var other = await TestWorkers.CreateAsync(api.ConnectionString);
+        await SaveAsync(worker.Id, token, "Passport", null, null, "N1", ("p.pdf", Pdf));
+        var id = (await DocumentAsync(worker.Id, token, "Passport")).GetProperty("files")[0].GetProperty("id").GetInt32();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await api.GetAsync($"/api/workers/{other.Id}/documents/files/{id}", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await api.SendAsync(HttpMethod.Delete, $"/api/workers/{other.Id}/documents/files/{id}", null, token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Delete, $"/api/workers/{worker.Id}/documents/files/{id}", null, token)).StatusCode);
+        Assert.Equal(0, (await DocumentAsync(worker.Id, token, "Passport")).GetProperty("files").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task OtherKindsOfFileAreRefused_AndNothingIsChanged()
+    {
+        var token = await TokenAsync(Roles.Manager);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString);
+        var refused = await SaveAsync(worker.Id, token, "Visa", null, D(5), null, ("visa.pdf", "not a pdf"u8.ToArray()));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await DocumentAsync(worker.Id, token, "Visa")).GetProperty("expiryDate").ValueKind);
+    }
+
+    [Fact]
+    public async Task SomeoneWithAllFourCopiesAndNothingDue_NeedsNoAttention()
+    {
+        var token = await TokenAsync(Roles.Manager);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString);
+        foreach (var type in new[] { "Passport", "Visa", "EmiratesId" }) await SaveAsync(worker.Id, token, type, null, D(400), null, ("c.pdf", Pdf));
+        Assert.True(await NeedsAttentionAsync(worker.Id, token));
+        await SaveAsync(worker.Id, token, "LabourCard", null, D(400), "10", ("c.pdf", Pdf));
+        Assert.False(await NeedsAttentionAsync(worker.Id, token));
     }
 
     [Fact]
@@ -31,13 +101,15 @@ public class DocumentExpiryTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var token = await TokenAsync(Roles.Manager);
         var worker = await TestWorkers.CreateAsync(api.ConnectionString, fullName: "Document Holder");
-        var saved = await SaveAsync(worker.Id, token, new { emiratesIdIssue = D(-700), emiratesIdExpiry = D(30), passportExpiry = D(31), visaIssue = D(-800), visaExpiry = D(-2) });
-        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, "EmiratesId", D(-700), D(30))).StatusCode);
+        await SaveAsync(worker.Id, token, "Passport", null, D(31));
+        await SaveAsync(worker.Id, token, "Visa", D(-800), D(-2));
+        await SaveAsync(worker.Id, token, "LabourCard", null, D(4), "555");
 
         var list = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/workers/expiring-documents", token));
         var mine = list.EnumerateArray().Where(d => d.GetProperty("workerId").GetInt32() == worker.Id)
             .Select(d => (d.GetProperty("document").GetString(), d.GetProperty("daysLeft").GetInt32())).ToList();
-        Assert.Equal([("Visa", -2), ("Emirates ID", 30)], mine);
+        Assert.Equal([("Visa", -2), ("Labour card", 4), ("Emirates ID", 30)], mine);
     }
 
     [Fact]
@@ -45,18 +117,20 @@ public class DocumentExpiryTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var token = await TokenAsync(Roles.Manager);
         var worker = await TestWorkers.CreateAsync(api.ConnectionString);
-        var refused = await SaveAsync(worker.Id, token, new { visaIssue = D(0), visaExpiry = D(-1), passportExpiry = "0027-01-01" });
+        var refused = await SaveAsync(worker.Id, token, "Visa", D(0), D(-1));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        var errors = (await TestWorkers.ReadJsonAsync(refused)).GetProperty("errors");
-        Assert.True(errors.TryGetProperty("visaExpiry", out _));
-        Assert.True(errors.TryGetProperty("passportExpiry", out _));
+        Assert.True((await TestWorkers.ReadJsonAsync(refused)).GetProperty("errors").TryGetProperty("expiryDate", out _));
+        Assert.Equal(HttpStatusCode.BadRequest, (await SaveAsync(worker.Id, token, "Passport", null, "0027-01-01")).StatusCode);
     }
 
     [Fact]
     public async Task TheListIsForThoseWhoKeepTheRecords()
     {
-        var response = await api.GetAsync("/api/workers/expiring-documents", await TokenAsync(Roles.Supervisor));
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var token = await TokenAsync(Roles.Supervisor);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/workers/expiring-documents", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync($"/api/workers/{worker.Id}/documents", token)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await SaveAsync(worker.Id, token, "Visa", null, D(5))).StatusCode);
     }
 
     [Theory]
@@ -94,7 +168,7 @@ public class DocumentExpiryTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var token = await TokenAsync(Roles.Manager);
         var worker = await TestWorkers.CreateAsync(api.ConnectionString, fullName: "Visa Holder");
-        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, new { visaExpiry = "2040-03-31" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(worker.Id, token, "Visa", null, "2040-03-31")).StatusCode);
 
         var sent = new Sent();
         async Task TickAsync(string utc)

@@ -213,7 +213,7 @@ public class WorkerConstraintTests(TestDatabase database) : IClassFixture<TestDa
             .ToDictionary(r => (string)r["COLUMN_NAME"]!);
 
         Assert.Equal(
-            new[] { "BadgeIssued", "BankAccountNumber", "BankName", "BasicSalary", "CardNumber", "Category", "ContractSigned", "CreatedUtc", "Department", "Designation", "Email", "EmergencyContact", "EmiratesId", "EmiratesIdExpiry", "EmiratesIdIssue", "ExchangeAccountNumber", "ExchangeName", "FullName", "HourlyRate", "HousingAllowance", "Iban", "Id", "IsActive", "JoinDate", "MonthlySalary", "Nationality", "Notes", "OtherAllowance", "OvertimeRate", "PassportExpiry", "PassportNumber", "Phone", "SafetyGearIssued", "SiteOrientationDone", "TransportAllowance", "UpdatedUtc", "UserId", "VisaExpiry", "VisaIssue", "VisaMedicalCleared", "WorkerCode", "WorkLocation", "WpsRegistered" },
+            new[] { "BadgeIssued", "BankAccountNumber", "BankName", "BasicSalary", "CardNumber", "Category", "ContractSigned", "CreatedUtc", "Department", "Designation", "Email", "EmergencyContact", "EmiratesId", "EmiratesIdExpiry", "EmiratesIdIssue", "ExchangeAccountNumber", "ExchangeName", "FullName", "HourlyRate", "HousingAllowance", "Iban", "Id", "IsActive", "JoinDate", "LabourCardExpiry", "LabourCardNumber", "MonthlySalary", "Nationality", "Notes", "OtherAllowance", "OvertimeRate", "PassportExpiry", "PassportNumber", "Phone", "SafetyGearIssued", "SiteOrientationDone", "TransportAllowance", "UpdatedUtc", "UserId", "VisaExpiry", "VisaIssue", "VisaMedicalCleared", "WorkerCode", "WorkLocation", "WpsRegistered" },
             columns.Keys.Order().ToArray());
 
         Assert.Equal("nvarchar", columns["WorkerCode"]["DATA_TYPE"]);
@@ -235,7 +235,7 @@ public class WorkerConstraintTests(TestDatabase database) : IClassFixture<TestDa
         Assert.Equal("YES", columns["JoinDate"]["IS_NULLABLE"]);
         Assert.Equal("datetime2", columns["CreatedUtc"]["DATA_TYPE"]);
         Assert.Equal("datetime2", columns["UpdatedUtc"]["DATA_TYPE"]);
-        Assert.All(columns.Where(c => c.Key is not ("OvertimeRate" or "JoinDate" or "Department" or "EmiratesId" or "EmiratesIdIssue" or "EmiratesIdExpiry" or "PassportExpiry" or "VisaIssue" or "VisaExpiry" or "PassportNumber" or "Phone" or "Email" or "EmergencyContact" or "WorkLocation" or "Notes" or "Nationality" or "BankName" or "BankAccountNumber" or "Iban" or "ExchangeName" or "CardNumber" or "ExchangeAccountNumber" or "BasicSalary" or "UserId")).Select(c => c.Value), column => Assert.Equal("NO", column["IS_NULLABLE"]));
+        Assert.All(columns.Where(c => c.Key is not ("OvertimeRate" or "JoinDate" or "Department" or "EmiratesId" or "EmiratesIdIssue" or "EmiratesIdExpiry" or "PassportExpiry" or "VisaIssue" or "VisaExpiry" or "LabourCardNumber" or "LabourCardExpiry" or "PassportNumber" or "Phone" or "Email" or "EmergencyContact" or "WorkLocation" or "Notes" or "Nationality" or "BankName" or "BankAccountNumber" or "Iban" or "ExchangeName" or "CardNumber" or "ExchangeAccountNumber" or "BasicSalary" or "UserId")).Select(c => c.Value), column => Assert.Equal("NO", column["IS_NULLABLE"]));
     }
 
     [Fact]
