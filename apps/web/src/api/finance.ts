@@ -1,4 +1,4 @@
-import { apiDeleteJson, apiGet, apiGetAnyFile, apiGetBlob, apiGetFile, apiPost, apiPostForm, apiPut, apiPutForm } from "./client";
+import { apiDeleteJson, apiGet, apiGetAnyFile, apiGetBlob, apiGetFile, apiPost, apiPostForm, apiPut, apiPutForm, apiDelete } from "./client";
 
 /** Custody is petty cash held by one staff member. */
 export type FinAccountKind = "Bank" | "Cash" | "Custody";
@@ -1501,4 +1501,59 @@ export function getFinVoucherNumbering(): Promise<FinVoucherNumbering> {
 }
 export function saveFinVoucherNumbering(numbering: FinVoucherNumbering): Promise<FinVoucherNumbering> {
   return apiPut<FinVoucherNumbering>("/api/finance/vouchers/settings", numbering);
+}
+
+// ---- Bank statements ----
+
+export interface BankStatementAccount {
+  id: number;
+  name: string;
+  bankName: string | null;
+  openingDate: string;
+  isActive: boolean;
+}
+
+export interface BankStatementFile {
+  id: number;
+  /** 1 to 12; null for a yearly statement. */
+  month: number | null;
+  fileName: string;
+  size: number;
+  uploadedUtc: string;
+  uploadedBy: string;
+}
+
+export interface BankStatementYear {
+  accounts: BankStatementAccount[];
+  accountId: number | null;
+  year: number;
+  /** Today in the UAE, which says which months have ended. */
+  today: string;
+  current: BankStatementFile[];
+  replaced: BankStatementFile[];
+}
+
+export function getBankStatements(accountId?: number, year?: number): Promise<BankStatementYear> {
+  const query = new URLSearchParams();
+  if (accountId) query.set("accountId", String(accountId));
+  if (year) query.set("year", String(year));
+  const text = query.toString();
+  return apiGet<BankStatementYear>(`/api/finance/statements${text ? `?${text}` : ""}`);
+}
+
+export function uploadBankStatement(form: FormData): Promise<void> {
+  return apiPostForm<void>("/api/finance/statements", form);
+}
+
+/** The bytes for the in-app reader. */
+export function readBankStatement(id: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/statements/${id}/file`);
+}
+
+export function downloadBankStatement(id: number): Promise<Blob> {
+  return apiGetAnyFile(`/api/finance/statements/${id}/download`);
+}
+
+export function deleteBankStatement(id: number): Promise<void> {
+  return apiDelete(`/api/finance/statements/${id}`);
 }

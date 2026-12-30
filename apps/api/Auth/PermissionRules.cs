@@ -14,7 +14,7 @@ public static class PermissionRules
         Permissions.Deductions.AdvancesCancel,
         Permissions.StaffPayroll.Finalise, Permissions.Invoices.Delete, Permissions.Invoices.Cancel, Permissions.Invoices.PaymentRemove,
         Permissions.SiteProgress.Delete, Permissions.Finance.BooksCloseYear, Permissions.Finance.BooksAdmin,
-        Permissions.Finance.SetupMonthLock, Permissions.Users.Manage, Permissions.RolesAccess.Manage,
+        Permissions.Finance.SetupMonthLock, Permissions.Finance.StatementsDelete, Permissions.Users.Manage, Permissions.RolesAccess.Manage,
         Permissions.Audit.View, Permissions.Audit.Export,
     };
 

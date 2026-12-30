@@ -102,6 +102,9 @@ const PettyCashPage = lazy(() =>
 const MyExpensesPage = lazy(() =>
   import("./features/finance/MyExpensesPage").then((m) => ({ default: m.MyExpensesPage })),
 );
+const BankStatementsPage = lazy(() =>
+  import("./features/finance/BankStatementsPage").then((m) => ({ default: m.BankStatementsPage })),
+);
 const ChequesPage = lazy(() =>
   import("./features/finance/ChequesPage").then((m) => ({ default: m.ChequesPage })),
 );
@@ -315,6 +318,14 @@ function AppRoutes() {
               }
             />
             <Route path="my-expenses" element={<MyExpensesRoute />} />
+            <Route
+              path="finance/statements"
+              element={
+                <RequirePermission anyOf={["finance.statements.view"]}>
+                  <BankStatementsPage />
+                </RequirePermission>
+              }
+            />
             <Route
               path="finance/cheques"
               element={
