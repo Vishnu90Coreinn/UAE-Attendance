@@ -95,7 +95,7 @@ describe("TodayPage", () => {
       { workerId: 4, workerCode: "EMP-4", workerName: "Ali", document: "Emirates ID", expiry: "2026-12-28", daysLeft: 24 },
     ]);
     setup();
-    const late = await screen.findByRole("region", { name: "Late" });
+    const late = await screen.findByRole("region", { name: "Overdue" });
     expect(within(late).getByRole("listitem", { name: "Visa of Ali expired 3 days ago" })).toHaveTextContent("EMP-4");
     expect(screen.getByRole("link", { name: "Open documents: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4?tab=documents");
   });
