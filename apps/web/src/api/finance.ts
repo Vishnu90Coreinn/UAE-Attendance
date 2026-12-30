@@ -1369,6 +1369,11 @@ export interface FinAttention {
   overdueCheques: FinAttentionItem;
   chequesDueSoon: FinAttentionItem;
   overdueInvoices: FinAttentionItem;
+  /** Cheques by what has to be done about them. */
+  issuedDueSoon?: FinAttentionItem;
+  receivedDueSoon?: FinAttentionItem;
+  toDeposit?: FinAttentionItem;
+  notCleared?: FinAttentionItem;
   pendingApprovals: number;
   /** A finished month that has activity but is not locked yet, e.g. "October 2026". */
   openMonth: string | null;

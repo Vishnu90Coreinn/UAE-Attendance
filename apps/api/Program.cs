@@ -141,6 +141,7 @@ builder.Services.AddScoped<DocumentExpiryService>();
 builder.Services.AddScoped<WorkerDocumentService>();
 builder.Services.AddSingleton<DocumentReminders>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DocumentReminders>());
+builder.Services.AddHostedService<HrPayroll.Api.Services.Finance.FinanceReminders>();
 builder.Services.AddSingleton<BackupStore>();
 builder.Services.AddSingleton<BackupRunner>();
 builder.Services.AddSingleton<IDatabaseBackup, SqlDatabaseBackup>();

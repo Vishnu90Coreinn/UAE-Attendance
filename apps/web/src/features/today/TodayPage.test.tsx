@@ -79,6 +79,13 @@ describe("TodayPage", () => {
     expect(screen.getByRole("link", { name: "Open documents: Emirates ID of Ali expires in 24 days" })).toHaveAttribute("href", "/workers/4?tab=documents");
   });
 
+  it("tells cheques to fund apart from cheques to deposit", () => {
+    const one = { count: 1, amount: 150 };
+    setup({ attention: { issuedDueSoon: one, toDeposit: one } });
+    expect(screen.getByRole("listitem", { name: "1 cheque to fund within 7 days" })).toHaveTextContent("keep funds in the bank");
+    expect(screen.getByRole("listitem", { name: "1 cheque to deposit" })).toBeInTheDocument();
+  });
+
   it("says all clear when nothing is waiting", () => {
     setup();
     expect(screen.getByText("All clear")).toBeInTheDocument();

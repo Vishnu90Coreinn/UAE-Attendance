@@ -488,7 +488,9 @@ public sealed record FinAttentionItem(int Count, decimal Amount);
 /// <summary>What to act on: overdue and soon-due bills, cheques and invoices, expenses waiting for approval, a finished month still open, and the next VAT return.</summary>
 public sealed record FinAttention(
     FinAttentionItem OverdueBills, FinAttentionItem BillsDueSoon, FinAttentionItem OverdueCheques, FinAttentionItem ChequesDueSoon, FinAttentionItem OverdueInvoices,
-    int PendingApprovals, string? OpenMonth, string VatPeriod, string VatDue, int VatDaysLeft, bool VatPeriodConfirmed = false);
+    int PendingApprovals, string? OpenMonth, string VatPeriod, string VatDue, int VatDaysLeft, bool VatPeriodConfirmed,
+    // Cheques by what has to be done about them: fund the ones written, deposit the ones received.
+    FinAttentionItem IssuedDueSoon, FinAttentionItem ReceivedDueSoon, FinAttentionItem ToDeposit, FinAttentionItem NotCleared);
 
 // ---- search across the finance records ----
 /// <summary><c>Type</c> is Expense, Income, Bill, Cheque or Invoice. <c>Number</c> is what the screen lists it by.</summary>
