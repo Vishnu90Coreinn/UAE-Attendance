@@ -195,6 +195,11 @@ public static class Permissions
         public const string SetupMonthLock = "finance.setup.monthLock";
         public const string SetupStaff = "finance.setup.staff";
         public const string SetupNumbering = "finance.setup.numbering";
+        public const string StatementsView = "finance.statements.view";
+        public const string StatementsUpload = "finance.statements.upload";
+        /// <summary>Saving a copy of a statement, as opposed to reading it in the app.</summary>
+        public const string StatementsExport = "finance.statements.export";
+        public const string StatementsDelete = "finance.statements.delete";
     }
 
     public static class Users
@@ -328,6 +333,10 @@ public static class Permissions
         new(Finance.ChequesAdd, "Finance: Cheques", "Add cheques"),
         new(Finance.ChequesEdit, "Finance: Cheques", "Change cheques and their files"),
         new(Finance.ChequesStatus, "Finance: Cheques", "Mark cheques cleared, bounced or cancelled"),
+        new(Finance.StatementsView, "Finance: Bank statements", "See bank statements"),
+        new(Finance.StatementsUpload, "Finance: Bank statements", "Upload bank statements"),
+        new(Finance.StatementsExport, "Finance: Bank statements", "Download bank statements"),
+        new(Finance.StatementsDelete, "Finance: Bank statements", "Delete bank statements"),
         new(Finance.VouchersView, "Finance: Vouchers", "See and download vouchers"),
         new(Finance.VouchersEdit, "Finance: Vouchers", "Change vouchers"),
         new(Finance.PayeesView, "Finance: Payees", "See payees"),

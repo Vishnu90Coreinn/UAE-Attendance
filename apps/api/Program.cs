@@ -139,6 +139,7 @@ builder.Services.AddSiteProgress();
 builder.Services.AddProgressClaims();
 builder.Services.AddScoped<DocumentExpiryService>();
 builder.Services.AddScoped<WorkerDocumentService>();
+builder.Services.AddScoped<HrPayroll.Api.Services.Finance.BankStatementService>();
 builder.Services.AddSingleton<DocumentReminders>();
 builder.Services.AddHostedService(services => services.GetRequiredService<DocumentReminders>());
 builder.Services.AddHostedService<HrPayroll.Api.Services.Finance.FinanceReminders>();

@@ -54,6 +54,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IAuditContext?
     public DbSet<StaffLeaveAttachment> StaffLeaveAttachments => Set<StaffLeaveAttachment>();
     public DbSet<PushDevice> PushDevices => Set<PushDevice>();
     public DbSet<BackupSettings> BackupSettings => Set<BackupSettings>();
+    public DbSet<FinBankStatement> FinBankStatements => Set<FinBankStatement>();
     public DbSet<WorkerDocumentFile> WorkerDocumentFiles => Set<WorkerDocumentFile>();
     public DbSet<DocumentReminderState> DocumentReminderState => Set<DocumentReminderState>();
 

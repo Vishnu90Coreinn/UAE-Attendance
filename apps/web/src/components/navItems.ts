@@ -39,6 +39,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "leave", label: "Leave Management", shortLabel: "Leave", permissions: ["leave.view"], path: "/leave" },
   { key: "finance-overview", label: "Finance Overview", shortLabel: "Finance", permissions: ["finance.overview.view"], path: "/finance" },
   { key: "finance-accounts", label: "Accounts", shortLabel: "Accounts", permissions: ["finance.accounts.view"], path: "/finance/accounts" },
+  { key: "finance-statements", label: "Bank statements", shortLabel: "Statements", permissions: ["finance.statements.view"], path: "/finance/statements" },
   { key: "finance-expenses", label: "Expenses", shortLabel: "Expenses", permissions: ["finance.expenses.view"], path: "/finance/expenses" },
   { key: "finance-monthly-expense", label: "Monthly Expense", shortLabel: "Monthly", permissions: ["finance.monthlyExpense.view"], path: "/finance/monthly-expense" },
   { key: "finance-bills", label: "Bills", shortLabel: "Bills", permissions: ["finance.bills.view"], path: "/finance/bills" },
@@ -78,7 +79,7 @@ export function isHiddenOnPhone(user: CurrentUser, pathname: string): boolean {
 }
 
 /** Most to least used on a phone: the first screens get bottom-bar slots, the rest go behind "More". */
-const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "today", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "backups", "settings"];
+const PHONE_ORDER = ["my-attendance", "my-leave", "my-letters", "my-expenses", "my-profile", "dashboard", "today", "attendance", "workers", "payroll", "leave", "finance-overview", "finance-accounts", "finance-statements", "finance-expenses", "finance-monthly-expense", "finance-bills", "finance-income", "invoices", "progress-claims", "finance-petty-cash", "finance-cheques", "finance-vouchers", "finance-payees", "finance-partners", "finance-vat", "finance-books", "finance-reports", "finance-setup", "deductions", "staff", "staff-payroll", "staff-leave", "progress", "letters", "users", "backups", "settings"];
 /** A bottom bar holds five slots at most; when "More" is needed it takes the last one. */
 const PHONE_SLOTS = 5;
 
