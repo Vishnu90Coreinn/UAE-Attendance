@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace HrPayroll.Api.Services.Finance;
 
 public sealed record FinEntryFilter(string? From, string? To, int? CategoryId, int? AccountId, decimal? Min, decimal? Max, string? Search, bool IncludeVoided, int? PartnerId = null, int? PayeeId = null, string? CreatedBy = null,
-    string? Status = null, int? Page = null, int PageSize = 50, string? SortBy = null, string? SortDirection = null);
+    string? Status = null, int? Page = null, int PageSize = 50, string? SortBy = null, string? SortDirection = null, bool MissingDocuments = false);
 
 /// <summary>Expenses and income (one table, two kinds): recording them with their receipts, and listing them with filters.</summary>
 public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHttpContextAccessor http, TimeProvider time, IReceiptStore store, FinancePeriodService periods)
@@ -71,10 +71,12 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         if (FinanceRules.Clean(f.Search) is { } q)
             query = query.Where(e => e.Party.Contains(q) || (e.Reference != null && e.Reference.Contains(q)) || (e.Notes != null && e.Notes.Contains(q)) || e.EntryNo.Contains(q));
 
+        if (f.MissingDocuments) query = query.Where(e => e.Status != FinStatuses.Voided && !db.FinAttachments.Any(a => a.EntryId == e.Id));
         var active = query.Where(e => e.Status == FinStatuses.Active);
         var total = (await active.Where(e => e.Kind != FinEntryKinds.CapitalOut).SumAsync(e => (decimal?)e.Amount, ct) ?? 0m)
             - (await active.Where(e => e.Kind == FinEntryKinds.CapitalOut).SumAsync(e => (decimal?)e.Amount, ct) ?? 0m);
         var count = await active.CountAsync(ct);
+        var voidedCount = await query.CountAsync(e => e.Status == FinStatuses.Voided, ct);
         var pending = query.Where(e => e.Status == FinStatuses.Pending);
         var pendingCount = await pending.CountAsync(ct);
         var pendingTotal = await pending.SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
@@ -99,7 +101,7 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         var ids = rows.Select(r => r.Id).ToList();
         var files = (await db.FinAttachments.AsNoTracking().Where(x => ids.Contains(x.EntryId)).OrderBy(x => x.Id).ToListAsync(ct)).ToLookup(x => x.EntryId);
         var (replaces, replacedBy) = await ChainAsync(rows, ct);
-        return new(rows.Select(r => ToResponse(r, files[r.Id], r.ReplacesEntryId is { } o ? replaces.GetValueOrDefault(o) : null, replacedBy.GetValueOrDefault(r.Id))).ToList(), total, count, truncated, pendingCount, pendingTotal, matchingCount, missingDocumentCount);
+        return new(rows.Select(r => ToResponse(r, files[r.Id], r.ReplacesEntryId is { } o ? replaces.GetValueOrDefault(o) : null, replacedBy.GetValueOrDefault(r.Id))).ToList(), total, count, truncated, pendingCount, pendingTotal, matchingCount, missingDocumentCount, voidedCount);
     }
 
     public async Task<FinResult<FinEntryResponse>> GetAsync(string kind, int id, CancellationToken ct)
