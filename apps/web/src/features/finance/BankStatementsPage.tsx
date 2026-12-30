@@ -9,7 +9,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
-import { Button, Card, EmptyState, IconButton, LoadingState, PageHeader, Select, cx, notify } from "../../ui";
+import { useIsDesktop } from "../../utils/useIsDesktop";
+import { Button, Card, EmptyState, IconButton, LoadingState, PageHeader, Select, StatusBadge, TRow, THead, Table, TableScroll, Td, Th, notify, type StatusTone } from "../../ui";
 import { formatDisplayDate } from "../../utils/date";
 import { saveBlob } from "../payroll/downloadPdf";
 import { LoadError } from "../workers/WorkersFeedback";
@@ -33,16 +34,17 @@ export function monthState(data: BankStatementYear, month: number): MonthState {
   return opened && key < opened ? "before" : "missing";
 }
 
-const STATES: Record<MonthState, { label: string; edge: string; chip: string }> = {
-  uploaded: { label: "Uploaded", edge: "border-l-success", chip: "bg-emerald-100 text-emerald-900" },
-  missing: { label: "Missing", edge: "border-l-amber-500", chip: "bg-amber-100 text-amber-900" },
-  later: { label: "Not due yet", edge: "border-l-ink-300", chip: "bg-ink-100 text-ink-700" },
-  before: { label: "Before opening", edge: "border-l-ink-300", chip: "bg-ink-100 text-ink-700" },
+const STATES: Record<MonthState, { label: string; tone: StatusTone }> = {
+  uploaded: { label: "Uploaded", tone: "success" },
+  missing: { label: "Missing", tone: "warning" },
+  later: { label: "Not due yet", tone: "neutral" },
+  before: { label: "Before opening", tone: "neutral" },
 };
 
-/** Each bank account's PDF statements, a card per month and one for the whole year. */
+/** Each bank account's PDF statements, listed a month per row with one row for the whole year. */
 export function BankStatementsPage() {
   const { user } = useAuth();
+  const desktop = useIsDesktop(1024);
   const canUpload = can(user, "finance.statements.upload");
   const canDownload = can(user, "finance.statements.export");
   const canDelete = can(user, "finance.statements.delete");
@@ -108,28 +110,67 @@ export function BankStatementsPage() {
   const yearly = data.current.find((f) => f.month === null);
   const older = (month: number | null) => data.replaced.filter((f) => f.month === month);
 
-  const file = (f: BankStatementFile) => (
-    <div key={f.id} className="space-y-2">
-      <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1 text-sm">
-          <span className="block truncate font-medium text-ink-900">{f.fileName}</span>
-          <span className="text-xs text-ink-600">{size(f.size)} · {formatDisplayDate(f.uploadedUtc.slice(0, 10))} · {f.uploadedBy}</span>
-        </p>
-        {canDelete && <IconButton icon={Trash2} label={`Delete ${f.fileName}`} onClick={() => setRemoving(f)} />}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" aria-label={`View ${f.fileName}`} onClick={() => setReading({ file: f, load: () => readBankStatement(f.id) })}>View</Button>
-        {canDownload && <Button variant="secondary" size="sm" aria-label={`Download ${f.fileName}`} onClick={() => void download(f)}>Download</Button>}
-      </div>
-    </div>
+  // The yearly statement first, then each month; all rows read the same way.
+  const rows = [
+    {
+      key: "year",
+      name: `Whole year ${data.year}`,
+      month: null as number | null,
+      state: yearly ? STATES.uploaded : { label: "Optional", tone: "neutral" as StatusTone },
+      current: yearly,
+      canAdd: true,
+    },
+    ...MONTHS.map((name, i) => ({
+      key: name,
+      name,
+      month: (i + 1) as number | null,
+      state: STATES[states[i]],
+      current: data.current.find((f) => f.month === i + 1),
+      // An account may have statements from before it was entered here, so those months can be filled too.
+      canAdd: states[i] === "missing" || states[i] === "before",
+    })),
+  ];
+  type Row = (typeof rows)[number];
+
+  const meta = (f: BankStatementFile) => `${size(f.size)} · ${formatDisplayDate(f.uploadedUtc.slice(0, 10))} · ${f.uploadedBy}`;
+  const fileName = (f: BankStatementFile) => (
+    <>
+      <span className="block truncate text-sm font-medium text-ink-900">{f.fileName}</span>
+      <span className="block text-xs text-ink-600">{meta(f)}</span>
+    </>
+  );
+  const open = (f: BankStatementFile) => (
+    <>
+      <Button variant="secondary" size="sm" aria-label={`View ${f.fileName}`} onClick={() => setReading({ file: f, load: () => readBankStatement(f.id) })}>View</Button>
+      {canDownload && <Button variant="secondary" size="sm" aria-label={`Download ${f.fileName}`} onClick={() => void download(f)}>Download</Button>}
+      {canDelete && <IconButton icon={Trash2} label={`Delete ${f.fileName}`} onClick={() => setRemoving(f)} />}
+    </>
+  );
+  const actions = (row: Row) => (
+    <>
+      {row.current && open(row.current)}
+      {canUpload && (row.current || row.canAdd) && (
+        <Button variant={row.current ? "ghost" : "secondary"} size="sm" icon={Upload} aria-label={`${row.current ? "Replace" : "Upload"} ${row.name}`} onClick={() => setUploading({ month: row.month })}>
+          {row.current ? "Replace" : "Upload PDF"}
+        </Button>
+      )}
+    </>
   );
   const history = (month: number | null) =>
     older(month).length > 0 && (
-      <details>
-        <summary className="cursor-pointer text-sm font-medium text-ink-700">Older files ({older(month).length})</summary>
-        <div className="mt-2 space-y-3">{older(month).map(file)}</div>
+      <details className="mt-1">
+        <summary className="cursor-pointer text-xs font-medium text-ink-700">Older files ({older(month).length})</summary>
+        <ul className="mt-2 space-y-2">
+          {older(month).map((f) => (
+            <li key={f.id} className="space-y-1">
+              <div className="min-w-0">{fileName(f)}</div>
+              <div className="flex flex-wrap items-center gap-2">{open(f)}</div>
+            </li>
+          ))}
+        </ul>
       </details>
     );
+  const badge = (row: Row) => <StatusBadge tone={row.state.tone} variant="soft">{row.state.label}</StatusBadge>;
 
   return (
     <section className="space-y-4">
@@ -152,43 +193,42 @@ export function BankStatementsPage() {
         {missing.length > 0 && <span className="text-amber-900">{missing.length} missing: {missing.join(", ")}</span>}
       </p>
 
-      <section aria-label={`Yearly statement ${data.year}`} className="space-y-3 rounded-card border border-line bg-white p-4 shadow-card">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-ink-900">Yearly statement {data.year}</h2>
-            <p className="text-sm text-ink-600">Optional. One PDF for the whole year.</p>
-          </div>
-          {canUpload && <Button variant="secondary" icon={Upload} onClick={() => setUploading({ month: null })}>{yearly ? "Replace yearly statement" : "Upload yearly statement"}</Button>}
-        </div>
-        {yearly && file(yearly)}
-        {history(null)}
-      </section>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {MONTHS.map((name, i) => {
-          const state = states[i];
-          const current = data.current.find((f) => f.month === i + 1);
-          // An account may have statements from before it was entered here, so those months can be filled too.
-          const open = state === "missing" || state === "before";
-          return (
-            <section key={name} aria-label={name} className={cx("flex flex-col gap-3 rounded-card border border-l-4 border-line bg-white p-4 shadow-card", STATES[state].edge)}>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-base font-semibold text-ink-900">{name}</h2>
-                <span className={cx("rounded-full px-2.5 py-1 text-xs font-bold", STATES[state].chip)}>{STATES[state].label}</span>
-              </div>
-              {current && file(current)}
-              {history(i + 1)}
-              {canUpload && (current || open) && (
-                <div className="mt-auto">
-                  <Button variant="secondary" size="sm" icon={Upload} aria-label={`${current ? "Replace" : "Upload"} ${name}`} onClick={() => setUploading({ month: i + 1 })}>
-                    {current ? "Replace" : "Upload PDF"}
-                  </Button>
+      <Card>
+        {desktop ? (
+          <TableScroll>
+            <Table className="[&_tbody_td]:py-2.5 [&_tbody_td]:align-middle">
+              <THead><tr><Th>Period</Th><Th>Status</Th><Th>File</Th><Th align="right">Actions</Th></tr></THead>
+              <tbody>
+                {rows.map((row) => (
+                  <TRow key={row.key}>
+                    <Td className="whitespace-nowrap font-semibold text-ink-900">{row.name}</Td>
+                    <Td className="whitespace-nowrap">{badge(row)}</Td>
+                    <Td className="w-full max-w-0">
+                      {row.current ? fileName(row.current) : <span className="text-sm text-ink-500">No file</span>}
+                      {history(row.month)}
+                    </Td>
+                    <Td><div className="flex items-center justify-end gap-2 whitespace-nowrap">{actions(row)}</div></Td>
+                  </TRow>
+                ))}
+              </tbody>
+            </Table>
+          </TableScroll>
+        ) : (
+          <ul className="divide-y divide-line">
+            {rows.map((row) => (
+              <li key={row.key} aria-label={row.name} className="space-y-2 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-ink-900">{row.name}</span>
+                  {badge(row)}
                 </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
+                {row.current && <div className="min-w-0">{fileName(row.current)}</div>}
+                <div className="flex flex-wrap items-center gap-2 empty:hidden">{actions(row)}</div>
+                {history(row.month)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Dialog open={uploading !== null} title="Upload statement" onClose={() => setUploading(null)}>
         {uploading && (
