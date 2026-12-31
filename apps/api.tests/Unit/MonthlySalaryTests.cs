@@ -89,6 +89,35 @@ public class MonthlySalaryTests
         Assert.Equal(800m, basic);
     }
 
+    // Every day before joining is unpaid (confirmed by the client), even in a 31-day month where the worker is then
+    // paid 27 days for 28 employed. Only a day actually worked is never lost to the 30-day basis.
+    [Theory]
+    [InlineData(2, 53.33, 1546.67)]
+    [InlineData(4, 160, 1440)]
+    [InlineData(31, 1546.67, 53.33)] // one day worked
+    public void AJoinerInA31DayMonth_LosesTheDaysBeforeJoining_ButNeverADayWorked(int joinDay, decimal expectedDeduction, decimal expectedBasic)
+    {
+        var (basic, deduction) = PayrollCalculator.MonthlyBasic(1600m, new(2026, 12, 1), new DateOnly(2026, 12, joinDay), new(2027, 1, 1), FullMonth(2026, 12));
+        Assert.Equal(expectedDeduction, deduction);
+        Assert.Equal(expectedBasic, basic);
+    }
+
+    [Fact]
+    public void AJoinerWhoWorksOneDayAndMissesTheNext_IsPaidTheDayWorked()
+    {
+        var days = FullMonth(2026, 12);
+        days[new(2026, 12, 31)] = ("Absent", 0m);
+        var (basic, _) = PayrollCalculator.MonthlyBasic(1600m, new(2026, 12, 1), new DateOnly(2026, 12, 30), new(2027, 1, 1), days);
+        Assert.Equal(53.33m, basic);
+    }
+
+    [Fact]
+    public void AJoinerInAShortMonth_LosesOnlyTheDaysBeforeJoining()
+    {
+        var (_, deduction) = PayrollCalculator.MonthlyBasic(1600m, new(2026, 2, 1), new DateOnly(2026, 2, 2), new(2026, 3, 1), FullMonth(2026, 2));
+        Assert.Equal(53.33m, deduction);
+    }
+
     [Fact]
     public void ARestDayEarnsOneShift_ForAnyStatus()
     {
