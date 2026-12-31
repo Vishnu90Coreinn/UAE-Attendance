@@ -92,6 +92,7 @@ GET /api/finance/expenses/pending-count                     -           yes     
 GET /api/finance/expenses/{id}                              -           yes         yes         -           yes         yes         -           -           yes         -
 PUT /api/finance/expenses/{id}                              -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/expenses/{id}/approve                     -           yes         yes         -           yes         -           -           -           yes         -
+POST /api/finance/expenses/{id}/payment-proof               -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/expenses/{id}/reject                      -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/expenses/{id}/void                        -           yes         yes         -           yes         -           -           -           yes         -
 POST /api/finance/import/{kind}                             -           yes         yes         -           yes         -           -           -           yes         -
