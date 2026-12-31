@@ -1,30 +1,14 @@
 import { Check, Hourglass, Paperclip, Trash2, X, type LucideIcon } from "lucide-react";
 import type { LeaveRequest, LeaveStatus } from "../../api/leave";
 import { RowMenu, type RowMenuItem } from "../../ui";
+import { dubaiDate } from "../dashboard/helpers";
 import { phoneButton } from "../../components/phoneUi";
 import { canDeleteLeave, type LeaveRights } from "./LeaveTable";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500";
 
-const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
-function parts(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return { year, month, day, label: MONTH.format(new Date(Date.UTC(year, month - 1, day))) };
-}
-
-/**
- * A request's dates the way people say them: "25-28 Nov" within a month, "28 Nov - 2 Dec" across two, a single day on
- * its own. The year appears only when it is not this year, so a request from last December is not mistaken for this one.
- */
-export function formatRange(start: string, end: string): string {
-  const a = parts(start);
-  const b = parts(end);
-  const thisYear = new Date().getUTCFullYear();
-  const year = (y: number) => (y === thisYear ? "" : ` ${y}`);
-  if (start === end) return `${a.day} ${a.label}${year(a.year)}`;
-  if (a.year === b.year && a.month === b.month) return `${a.day}–${b.day} ${a.label}${year(a.year)}`;
-  return `${a.day} ${a.label}${a.year === b.year ? "" : year(a.year)} – ${b.day} ${b.label}${year(b.year)}`;
-}
+import { formatRange } from "./leaveDates";
+export { formatRange } from "./leaveDates";
 
 const STATUS: Record<LeaveStatus, { tone: string; icon: LucideIcon }> = {
   Pending: { tone: "bg-amber-100 text-amber-900", icon: Hourglass },
@@ -73,7 +57,7 @@ function Row({ row, rights, username, busy, onApprove, onReject, onDelete, onVie
   return (
     <li aria-label={`${row.workerName}, ${row.leaveType}`} className="px-4 py-4">
       <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1 break-words text-base font-semibold leading-snug text-ink-900">
+        <p className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-ink-900">
           {row.workerName}
           {!row.workerIsActive && <span className="ml-2 rounded-md bg-ink-200 px-1.5 py-0.5 align-middle text-xs font-semibold text-ink-700">Inactive</span>}
         </p>
@@ -82,12 +66,13 @@ function Row({ row, rights, username, busy, onApprove, onReject, onDelete, onVie
           <RowMenu label={`More actions for ${row.workerName} starting ${row.startDate}`} items={menu} className="-my-1.5 -mr-2 shrink-0" />
         )}
       </div>
-      <p className="mt-1 text-[0.9375rem] font-medium text-ink-800">
+      <p className="mt-1 text-[0.8125rem] font-medium text-ink-800">
         {row.leaveType} · <span className="tabular-nums">{formatRange(row.startDate, row.endDate)}</span> · {days}
       </p>
       <p className="mt-1.5 text-[0.8125rem] text-ink-600">
         {row.workerCode} · {who}
       </p>
+      {row.status === "Pending" && row.endDate < dubaiDate() && <p className="leave-overdue-label">Leave dates have passed</p>}
       {row.hasAttachment && (
         <button
           type="button"
@@ -107,7 +92,7 @@ function Row({ row, rights, username, busy, onApprove, onReject, onDelete, onVie
             disabled={busy}
             onClick={() => onApprove(row)}
             aria-label={`Approve leave for ${row.workerName} starting ${row.startDate}`}
-            className={phoneButton("primary", "sm")}
+            className={phoneButton("primary", "sm", "leave-approve")}
           >
             <Check aria-hidden="true" size={16} strokeWidth={3} />
             Approve
@@ -118,7 +103,7 @@ function Row({ row, rights, username, busy, onApprove, onReject, onDelete, onVie
               disabled={busy}
               onClick={() => onReject(row)}
               aria-label={`Reject leave for ${row.workerName} starting ${row.startDate}`}
-              className={phoneButton("danger", "sm")}
+              className={phoneButton("danger", "sm", "leave-reject")}
             >
               <X aria-hidden="true" size={16} strokeWidth={3} />
               Reject
@@ -142,7 +127,7 @@ export function LeaveList(props: LeaveListProps) {
   const group = (title: string, rows: LeaveRequest[]) => (
     <section aria-label={title} className="space-y-2">
       {headed && <h3 className="px-1 text-sm font-bold text-ink-700">{title}</h3>}
-      <ul aria-label={title} className="divide-y divide-ink-100 overflow-hidden rounded-3xl border border-line bg-white shadow-card">
+      <ul aria-label={title} className="divide-y divide-ink-100 overflow-hidden rounded-md border border-line bg-white">
         {rows.map((row) => (
           <Row key={row.id} row={row} {...props} />
         ))}

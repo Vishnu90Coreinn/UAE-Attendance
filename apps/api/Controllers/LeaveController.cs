@@ -69,12 +69,12 @@ public sealed class LeaveController(LeaveService leave, LeaveBalanceService bala
 
     [HttpPost("{id:int}/reject")]
     [RequirePermission(Permissions.Leave.Approve)]
-    public async Task<IActionResult> Reject(int id, CancellationToken ct) => await DecideAsync(id, "Rejected", ct);
+    public async Task<IActionResult> Reject(int id, CancellationToken ct, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] LeaveDecisionRequest? request = null) => await DecideAsync(id, "Rejected", ct, request?.Reason);
 
     /// <summary>Decides a request and tells the supervisor who raised it.</summary>
-    private async Task<IActionResult> DecideAsync(int id, string status, CancellationToken ct)
+    private async Task<IActionResult> DecideAsync(int id, string status, CancellationToken ct, string? reason = null)
     {
-        var result = await leave.ChangeAsync(id, status, User.Identity!.Name!, CanDeleteAny(), ct);
+        var result = await leave.ChangeAsync(id, status, User.Identity!.Name!, CanDeleteAny(), ct, reason);
         if (result is { StatusCode: 200, Value: LeaveResponse decided })
             await push.NotifyUsernameAsync(decided.CreatedBy,
                 new(status == "Approved" ? "Leave approved" : "Leave rejected", $"{decided.WorkerName}: {decided.LeaveType}, {decided.StartDate} to {decided.EndDate}", "/leave"), ct);

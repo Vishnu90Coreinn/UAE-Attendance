@@ -11,3 +11,5 @@ public sealed record LeaveTypeBalance(string LeaveType, int Allowance, int Used,
     string? EligibleFrom, string? PeriodStart, string? PeriodEnd);
 public sealed record WorkerLeaveBalance(int WorkerId, string WorkerCode, string WorkerName, string? JoinDate,
     IReadOnlyList<LeaveTypeBalance> Balances);
+
+public sealed record LeaveDecisionRequest([System.ComponentModel.DataAnnotations.StringLength(1000)] string? Reason);

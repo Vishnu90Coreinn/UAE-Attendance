@@ -10,7 +10,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { can } from "../../permissions";
-import { Button, Card, EmptyState, LoadingState, PageHeader, buttonClass, cx, notify } from "../../ui";
+import { Button, Card, EmptyState, LoadingState, cx, notify } from "../../ui";
 import { announceAttendanceSummaryChanged } from "../attendance/useAttendanceSummary";
 import { useDashboardData } from "../dashboard/useDashboardData";
 import { dayMonth, money } from "../dashboard/helpers";
@@ -18,12 +18,15 @@ import { VoidDialog } from "../finance/VoidDialog";
 import { DecisionDialog } from "../staff/LeaveDecisions";
 import { buildTodos, type Todo, type TodoGroup, type TodoKind } from "./buildTodos";
 import { announceDecision } from "./useDecisionTick";
+import { dubaiDate } from "../dashboard/helpers";
+import "./today.css";
 
-const GROUPS: { key: TodoGroup; label: string; mark: string }[] = [
-  { key: "late", label: "Late", mark: "bg-red-700" },
-  { key: "due", label: "Needs you today", mark: "bg-amber-500" },
-  { key: "soon", label: "Coming up", mark: "bg-ink-300" },
+const GROUPS: { key: TodoGroup; label: string; description: string }[] = [
+  { key: "late", label: "Overdue", description: "Past dates and unresolved requests" },
+  { key: "due", label: "Action required", description: "Ready for review or follow-up" },
+  { key: "soon", label: "Upcoming", description: "Dates to plan for" },
 ];
+const KIND_LABELS = { All: "All items", Approvals: "Approvals", Money: "Finance", Payroll: "Payroll", People: "Workforce" };
 
 /** A row on this page is either one of the shared to-dos or one staff expense with its own decision. */
 type Row = Todo & { expense?: FinEntry };
@@ -113,7 +116,8 @@ export function TodayPage() {
   const shown = rows.filter((r) => current === "All" || r.kind === current);
   // The same things the menu and the bell count, said here so the two numbers are not a puzzle.
   const toDecide = rows.filter((r) => r.decision || r.expense).length;
-  const summary = `${rows.length} ${rows.length === 1 ? "thing needs" : "things need"} you${toDecide === 0 ? "." : `, ${toDecide} to approve or reject.`}`;
+
+  const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Dubai" }).format(new Date(`${dubaiDate()}T12:00:00+04:00`));
 
   /** The row has been decided: take it off at once, then bring the figures and menu counts up to date. */
   function settle(key: string, message: string) {
@@ -142,11 +146,11 @@ export function TodayPage() {
   function buttons(row: Row) {
     const off = busy !== null;
     const mine = busy?.key === row.key ? busy : null;
-    const open = <Link to={row.to} className={buttonClass("secondary", "md", "max-sm:flex-1")} aria-label={`${row.open}: ${row.title}`}>{row.open}</Link>;
+    const open = <Link to={row.to} className="today-open" aria-label={`${row.open}: ${row.title}`}>{row.open}<ChevronRight aria-hidden="true" size={15} /></Link>;
     const pair = (approve: () => void, reject: () => void, approveLabel = "Approve") => (
       <>
-        <Button variant="secondary" icon={X} className="max-sm:flex-1" disabled={off} aria-label={`Reject: ${row.title}`} onClick={reject}>{mine && !mine.approve ? "Rejecting..." : "Reject"}</Button>
-        <Button icon={Check} className="max-sm:flex-1" disabled={off} aria-label={`${approveLabel}: ${row.title}`} onClick={approve}>{mine?.approve ? "Approving..." : approveLabel}</Button>
+        <Button variant="ghost" size="sm" className="today-decision" disabled={off} aria-label={`Reject: ${row.title}`} onClick={reject}>{mine && !mine.approve ? "Rejecting..." : "Reject"}</Button>
+        <Button size="sm" icon={Check} className="today-decision" disabled={off} aria-label={`${approveLabel}: ${row.title}`} onClick={approve}>{mine?.approve ? "Approving..." : approveLabel}</Button>
       </>
     );
     const expense = row.expense;
@@ -165,7 +169,7 @@ export function TodayPage() {
       return (
         <>
           {open}
-          <Button icon={Check} className="max-sm:flex-1" disabled={off} aria-label={`Approve all: ${row.title}`}
+          <Button variant="secondary" size="sm" icon={Check} className="today-decision" disabled={off} aria-label={`Approve all: ${row.title}`}
             onClick={() => setAsking({ row, approve: true, title: "Approve all attendance", message: `Approve every waiting entry for ${dayMonth(d.date)}? ${row.detail ?? ""}`, confirmLabel: "Approve all", action: async () => { await approveAttendance(d.date); announceAttendanceSummaryChanged(); }, done: "Attendance approved." })}>
             {mine ? "Approving..." : "Approve all"}
           </Button>
@@ -178,11 +182,14 @@ export function TodayPage() {
   const rejectingKey = rejecting ? `e-${rejecting.id}` : "";
 
   return (
-    <section className="min-w-0">
-      <PageHeader
-        title="Today"
-        description={loading ? "Checking what is waiting." : rows.length === 0 ? "Nothing is waiting for you." : summary}
-      />
+    <section className="today-workspace">
+      <header className="today-header">
+        <div className="today-heading-line">
+          <h1>Today</h1>
+          <p className="today-date">{date}</p>
+        </div>
+        <p className="today-summary" role="status">{loading ? "Loading items requiring attention..." : rows.length === 0 && !failed ? "No items requiring attention." : <><span className="today-total"><strong>{rows.length}</strong> {rows.length === 1 ? "item" : "items"} requiring attention</span><span aria-hidden="true" className="today-summary-divider">/</span><span className={cx("today-approval-total", toDecide > 0 && "today-approval-total--pending")}><strong>{toDecide}</strong> pending {toDecide === 1 ? "approval" : "approvals"}</span></>}</p>
+      </header>
       {failed && (
         <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           Some of this list could not be loaded.
@@ -192,11 +199,10 @@ export function TodayPage() {
         </div>
       )}
       {kinds.length > 1 && (
-        <div role="group" aria-label="Filter" className="mb-3 flex flex-wrap gap-2">
+        <div role="group" aria-label="Filter" className="today-filters">
           {(["All", ...kinds] as const).map((k) => (
-            <button key={k} type="button" aria-pressed={k === current} onClick={() => setTab(k)}
-              className={cx("min-h-11 rounded-full border px-4 text-sm font-semibold md:min-h-9", k === current ? "border-brand-600 bg-brand-600 text-white" : "border-ink-300 bg-white text-ink-700 hover:bg-ink-50")}>
-              {k} {k === "All" ? rows.length : rows.filter((r) => r.kind === k).length}
+            <button key={k} type="button" aria-pressed={k === current} onClick={() => setTab(k)}>
+              {KIND_LABELS[k]} <span className={cx("today-filter-count", k === "Approvals" && "today-filter-count--approvals")}>{k === "All" ? rows.length : rows.filter((r) => r.kind === k).length}</span>
             </button>
           ))}
         </div>
@@ -209,25 +215,24 @@ export function TodayPage() {
         const items = shown.filter((r) => r.group === group.key);
         if (items.length === 0) return null;
         return (
-          <section key={group.key} aria-label={group.label} className="mb-5">
-            <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-ink-600">{group.label} · {items.length}</h2>
-            <Card className="overflow-hidden">
-              <ul className="divide-y divide-line">
-                {items.map((row) => (
-                  <li key={row.key} aria-label={row.title} className="relative flex flex-wrap items-center gap-x-4 gap-y-2 py-3 pr-3 sm:flex-nowrap">
-                    <span aria-hidden="true" className={cx("w-1 self-stretch rounded-r", group.mark)} />
-                    {/* The title's link covers its text; on a phone, a row with nothing to decide is one big link. */}
-                    <span className={cx("min-w-0 flex-1", hasDecision(row) ? "relative" : "sm:relative")}>
-                      <Link to={row.to} className="block font-semibold text-ink-900 after:absolute after:inset-0 hover:underline">{row.title}</Link>
-                      {row.detail && <span className="block text-[13px] text-ink-600">{row.detail}</span>}
-                    </span>
-                    {row.amount && <span className="shrink-0 font-semibold tabular-nums text-ink-900">{row.amount}</span>}
-                    {!hasDecision(row) && <ChevronRight aria-hidden="true" size={18} className="shrink-0 text-ink-500 sm:hidden" />}
-                    <span className={cx("flex shrink-0 justify-end gap-2 max-sm:w-full max-sm:pl-5 sm:min-w-[14rem]", !hasDecision(row) && "max-sm:hidden")}>{buttons(row)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+          <section key={group.key} aria-label={group.label} className={`today-group today-group--${group.key}`}>
+            <div className="today-group-heading">
+              <h2><span className="today-priority-dot" aria-hidden="true" />{group.label}<span className="today-group-count">{items.length}</span></h2>
+              <p>{group.description}</p>
+            </div>
+            <ul className="today-list">
+              {items.map((row) => (
+                <li key={row.key} aria-label={row.title} className="today-row">
+                  <div className="today-item">
+                    <span className="today-category">{KIND_LABELS[row.kind]}</span>
+                    <Link to={row.to} className="today-title">{row.title}</Link>
+                    {row.detail && <span className="today-detail">{row.detail}</span>}
+                  </div>
+                  <div className="today-value">{row.amount}</div>
+                  <div className={cx("today-actions", hasDecision(row) && "today-actions--decision")}>{buttons(row)}</div>
+                </li>
+              ))}
+            </ul>
           </section>
         );
       })}

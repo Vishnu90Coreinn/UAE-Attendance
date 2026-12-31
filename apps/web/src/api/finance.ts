@@ -192,6 +192,7 @@ export interface FinEntryList {
   /** Exact counts across the date/search filters, before paging. Summary totals ignore the selected workflow view. */
   matchingCount?: number;
   missingDocumentCount?: number;
+  voidedCount?: number;
 }
 
 export interface FinEntryFilter {
@@ -203,6 +204,7 @@ export interface FinEntryFilter {
   max?: number;
   q?: string;
   includeVoided?: boolean;
+  missingDocuments?: boolean;
   payeeId?: number;
   status?: "Active" | "Pending" | "Voided";
   page?: number;

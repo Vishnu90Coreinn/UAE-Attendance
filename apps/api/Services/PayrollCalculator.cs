@@ -39,7 +39,8 @@ public static class PayrollCalculator
     /// <summary>
     /// The fixed monthly salary less a day's share (salary / 30) for every day that is not paid: absent, unpaid leave, or not yet
     /// approved. Sundays and listed public holidays are paid rest days and never deducted. A full month is the same salary whether it has 28, 30 or 31
-    /// days. Days before the join date are unpaid, and days after <paramref name="lastCountedDay"/> are not deducted yet.
+    /// days. Every day before the join date is unpaid, but a joiner is never paid less than one day's share for each day
+    /// actually worked or on paid leave. Days after <paramref name="lastCountedDay"/> are not deducted yet.
     /// </summary>
     public static (decimal Basic, decimal Deduction) MonthlyBasic(decimal monthlySalary, DateOnly monthStart, DateOnly? joinDate,
         DateOnly lastCountedDay, IReadOnlyDictionary<DateOnly, (string Status, decimal BasicHours)> approved,
@@ -50,16 +51,21 @@ public static class PayrollCalculator
         if (first > monthEnd) return (0m, 0m);
 
         var unpaid = first.DayNumber - monthStart.DayNumber;
+        var worked = 0;
         for (var day = first; day <= monthEnd && day <= lastCountedDay; day = day.AddDays(1))
         {
+            var recorded = approved.TryGetValue(day, out var record);
+            var notPaid = !recorded || record.Status == "Absent" || (LeaveEntitlements.IsLeave(record.Status) && record.BasicHours <= 0);
+            if (!notPaid) worked++;
             if (day.DayOfWeek == DayOfWeek.Sunday || holidays?.Contains(day) == true) continue;
-            if (!approved.TryGetValue(day, out var record)
-                || record.Status == "Absent"
-                || (LeaveEntitlements.IsLeave(record.Status) && record.BasicHours <= 0)) unpaid++;
+            if (notPaid) unpaid++;
         }
 
-        var deduction = Math.Min(monthlySalary, decimal.Round(monthlySalary * unpaid / DaysPerMonth, 2, MidpointRounding.AwayFromZero));
-        return (monthlySalary - deduction, deduction);
+        decimal Share(int days) => Math.Min(monthlySalary, decimal.Round(monthlySalary * days / DaysPerMonth, 2, MidpointRounding.AwayFromZero));
+        var basic = monthlySalary - Share(unpaid);
+        // In a 31-day month the days before joining can use up all 30 paid days, including days the joiner worked.
+        if (first > monthStart) basic = Math.Max(basic, Share(worked));
+        return (basic, monthlySalary - basic);
     }
 
     public static PayrollTotals MonthSummary(IEnumerable<DailyPay> dailyPay,

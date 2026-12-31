@@ -82,7 +82,7 @@ public sealed record FinEntryResponse(
     int? TaxTypeId = null, decimal TaxRate = 0m, decimal TaxAmount = 0m, bool TaxInclusive = true, int? InvoiceId = null, int? BillId = null, decimal RecoverableTaxPercent = 100m, int? ClientId = null, int? AdvanceWorkerId = null, bool IsSalary = false, string? NoReceiptReason = null, bool NoVatChosen = false);
 
 /// <summary>The filtered expenses, newest first, with their total. Voided rows are listed only when asked for and never counted in the total.</summary>
-public sealed record FinEntryList(IReadOnlyList<FinEntryResponse> Items, decimal Total, int Count, bool Truncated, int PendingCount = 0, decimal PendingTotal = 0m, int MatchingCount = 0, int MissingDocumentCount = 0);
+public sealed record FinEntryList(IReadOnlyList<FinEntryResponse> Items, decimal Total, int Count, bool Truncated, int PendingCount = 0, decimal PendingTotal = 0m, int MatchingCount = 0, int MissingDocumentCount = 0, int VoidedCount = 0);
 
 /// <summary>Multipart form: the fields plus the receipt files.</summary>
 public sealed class FinExpenseForm
