@@ -198,11 +198,18 @@ describe("a replaced token", () => {
   });
 });
 
+// "signedIn" is on screen before the effect that listens for a return to the app has run, so wait for the listener itself.
+async function returningIsWatched(listen: { mock: { calls: unknown[][] } }) {
+  await waitFor(() => expect(listen.mock.calls.some(([type]) => type === "focus")).toBe(true));
+}
+
 it("refreshes permissions and phone visibility when returning to the app", async () => {
+  const listen = vi.spyOn(window, "addEventListener");
   localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");
   renderProvider();
   await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
   vi.mocked(authApi.getMe).mockResolvedValue({...admin, permissions:["workers.view"], hiddenOnPhone:["my-expenses"]});
+  await returningIsWatched(listen);
   await act(async()=>{ window.dispatchEvent(new Event("focus")); });
   expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
 });
@@ -232,10 +239,12 @@ it("picks up external role changes within 30 seconds while visible", async () =>
   expect(screen.getByTestId("access")).toHaveTextContent("my-expenses");
 });
 it("does not restore an old session when a refresh finishes after logout", async () => {
+  const listen = vi.spyOn(window, "addEventListener");
   localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
   await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
   let finish!:(user:authApi.CurrentUser)=>void;
   vi.mocked(authApi.getMe).mockReturnValue(new Promise(resolve=>{finish=resolve;}));
+  await returningIsWatched(listen);
   await act(async()=>{window.dispatchEvent(new Event("focus"));});
   expect(authApi.getMe).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByText("logout"));
@@ -244,11 +253,13 @@ it("does not restore an old session when a refresh finishes after logout", async
 });
 
 it("queues a fresh read when a role save overlaps an older refresh", async () => {
+  const listen = vi.spyOn(window, "addEventListener");
   localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");renderProvider();
   await waitFor(()=>expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
   let finish!:(user:authApi.CurrentUser)=>void;
   vi.mocked(authApi.getMe).mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}))
     .mockResolvedValueOnce({...admin,permissions:[],hiddenOnPhone:["my-expenses"]});
+  await returningIsWatched(listen);
   await act(async()=>{window.dispatchEvent(new Event("focus"));});
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(null,{status:204})));
   let saved=false;
@@ -261,12 +272,14 @@ it("queues a fresh read when a role save overlaps an older refresh", async () =>
 });
 
 it("keeps the same user object when a refresh finds nothing changed", async () => {
+  const listen = vi.spyOn(window, "addEventListener");
   localStorage.setItem(TOKEN_STORAGE_KEY,"stored-tok");
   vi.mocked(authApi.getMe).mockImplementation(async()=>({...admin}));
   const seen = new Set<unknown>();
   function Watch() { const { user } = useAuth(); if (user) seen.add(user); return null; }
   render(<AuthProvider><Watch /></AuthProvider>);
   await waitFor(()=>expect(seen.size).toBe(1));
+  await returningIsWatched(listen);
   await act(async()=>{ window.dispatchEvent(new Event("focus")); });
   expect(authApi.getMe).toHaveBeenCalledTimes(2);
   expect(seen.size).toBe(1);
