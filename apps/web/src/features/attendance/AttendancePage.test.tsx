@@ -91,14 +91,12 @@ it("shows a loading state", () => {
   render(<AttendancePage />);
   expect(screen.getByText("Loading attendance...")).toBeInTheDocument();
 });
-it("starts unrecorded with zero pay and disabled hours; settings supply the shift note", async () => {
+it("starts unrecorded with zero pay and disabled hours without a shift banner", async () => {
   await loaded();
   expect(within(screen.getByRole("radiogroup", { name: "Status for Ahmed Khan" })).queryByRole("radio", { checked: true })).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Basic hours for Ahmed Khan")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Overtime hours for Ahmed Khan")).toBeDisabled();
-  expect(screen.getByText(/Standard Shift: 06:00 AM/)).toHaveTextContent(
-    "Overtime Rate: 2.22 AED/hr",
-  );
+  expect(screen.queryByText(/Standard Shift/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save day" })).toBeDisabled();
 });
 it("offers Annual, Sick and Emergency Leave and lets the server decide the paid hours", async () => {
@@ -224,14 +222,12 @@ it("a Viewer sees the day's attendance and pay but cannot record or save it", as
   for (const box of screen.queryAllByRole("spinbutton")) expect(box).toBeDisabled();
 });
 
-it("a Manager sees the Total Pay column and the overtime rate in the shift note", async () => {
+it("a Manager sees the Total Pay column without a shift banner", async () => {
   await loaded();
   expect(
     screen.getByRole("columnheader", { name: "Total Pay (AED)" }),
   ).toBeInTheDocument();
-  expect(screen.getByText(/Standard Shift/)).toHaveTextContent(
-    "Overtime Rate: 2.22 AED/hr",
-  );
+  expect(screen.queryByText(/Standard Shift/)).not.toBeInTheDocument();
 });
 it("a Supervisor records attendance without any pay column, overtime rate or live pay preview", async () => {
   signInAs("Supervisor");
@@ -254,9 +250,7 @@ it("a Supervisor records attendance without any pay column, overtime rate or liv
     "Overtime Hours",
     "Approval",
   ]);
-  expect(screen.getByText(/Standard Shift: 06:00 AM/)).not.toHaveTextContent(
-    /Overtime Rate|AED/,
-  );
+  expect(screen.queryByText(/Standard Shift/)).not.toBeInTheDocument();
   await setStatus(user, "Ahmed Khan", "Present");
   fireEvent.change(screen.getByLabelText("Overtime hours for Ahmed Khan"), {
     target: { value: "2" },
