@@ -81,7 +81,11 @@ public sealed class BackupRunner(IServiceScopeFactory scopes, IConfiguration con
     private async Task RunAsync(string folder, string contents, string actor, bool scheduled, DateTime started)
     {
         // The name carries UAE time, which is what the people reading the list use.
-        var name = $"{Prefix(scheduled)}{contents.ToLowerInvariant()}_{started.AddHours(4):yyyy-MM-dd_HHmmss}.zip";
+        // A second one within the same second takes the next free second, keeping the format that pruning reads.
+        string NameAt(DateTime at) => $"{Prefix(scheduled)}{contents.ToLowerInvariant()}_{at.AddHours(4):yyyy-MM-dd_HHmmss}.zip";
+        var stamp = started;
+        while (File.Exists(Path.Combine(folder, NameAt(stamp)))) stamp = stamp.AddSeconds(1);
+        var name = NameAt(stamp);
         var zip = Path.Combine(folder, name);
         var partial = zip + ".partial";
         var database = Path.Combine(folder, Path.GetFileNameWithoutExtension(name) + ".bak.tmp");
