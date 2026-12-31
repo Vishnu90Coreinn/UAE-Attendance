@@ -106,6 +106,19 @@ public class BackupRunTests(BackupRunFixture api) : IClassFixture<BackupRunFixtu
         Assert.Equal(HttpStatusCode.Forbidden, (await api.SendAsync(HttpMethod.Put, "/api/backups/settings", Settings(), token)).StatusCode);
     }
 
+    [Fact]
+    public async Task TwoBackupsInTheSameSecond_BothSucceed()
+    {
+        var token = await AdminAsync();
+
+        var first = await RunAsync(token, "Database");
+        var second = await RunAsync(token, "Database");
+        var third = await RunAsync(token, "Database");
+
+        Assert.Equal(3, new[] { first, second, third }.Distinct().Count());
+        Assert.All(new[] { first, second, third }, name => Assert.True(File.Exists(Path.Combine(api.Folder, name))));
+    }
+
     private static object Settings(string? folder = null, int keep = 5, string time = "02:00") =>
         new { folder, scheduleEnabled = true, frequency = "Daily", dayOfWeek = 0, time, contents = "Full", keep };
 
