@@ -14,6 +14,8 @@ import { ApiError } from "../../api/client";
 import { getPayrollSettings } from "../../api/settings";
 import { useAuth } from "../../contexts/AuthContext";
 import { AttendancePage } from "./AttendancePage";
+import { AppToaster } from "../../ui";
+beforeEach(() => { render(<AppToaster />); });
 
 /** Picks a status with the segmented control; leave types use the Leave segment and its type list. "" clears the entry. */
 async function setStatus(user: ReturnType<typeof userEvent.setup>, worker: string, status: string) {
