@@ -102,6 +102,30 @@ public class AttendanceFinalisedSnapshotPayTests(ApiFixture api) : IClassFixture
     }
 
     [Fact]
+    public async Task FinalisedDay_PaysAPublicHoliday_ButNothingBeforeTheJoiningDate()
+    {
+        var admin = await TestWorkers.SignInAsync(api, Roles.Administrator);
+        var employed = await TestWorkers.CreateAsync(api.ConnectionString, hourlyRate: 15m);
+        var joiner = await TestWorkers.CreateAsync(api.ConnectionString, hourlyRate: 15m);
+        var holiday = new DateOnly(2019, 7, 3); // Wednesday
+        var sunday = new DateOnly(2019, 7, 7);
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            db.PublicHolidays.Add(new() { Date = holiday, Name = "Test Holiday" });
+            await db.SaveChangesAsync();
+            await db.Workers.Where(w => w.Id == joiner.Id).ExecuteUpdateAsync(s => s.SetProperty(w => w.JoinDate, new DateOnly(2019, 7, 15)));
+        }
+        await FinaliseAsync("2019-07", admin.Token);
+
+        foreach (var date in new[] { holiday, sunday })
+        {
+            var day = await TestWorkers.ReadJsonAsync(await api.GetAsync($"/api/attendance?date={date:yyyy-MM-dd}", admin.Token));
+            Assert.Equal(120m, RowFor(day, employed.Id).GetProperty("dailyPay").GetProperty("totalPay").GetDecimal());
+            Assert.Equal(0m, RowFor(day, joiner.Id).GetProperty("dailyPay").GetProperty("totalPay").GetDecimal());
+        }
+    }
+
+    [Fact]
     public async Task FinalisedDay_WritesStillConflict_ForHrStaff()
     {
         var admin = await TestWorkers.SignInAsync(api, Roles.Administrator);

@@ -182,8 +182,10 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
                 return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, w.HourlyRate, w.OvertimeRate, w.OvertimeRate ?? settings.OvertimeRatePerHour, w.IsActive),
                     record, PayrollCalculator.DailyPay(null, 0, 0, 0, 0));
             return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, snap.HourlyRate, snap.OvertimeRate, snap.OvertimeRate, w.IsActive),
-                record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0,
-                    snap.MonthlySalary > 0 ? PayrollCalculator.ExactHourlyFor(snap.MonthlySalary) : snap.HourlyRate, snap.OvertimeRate, null, sunday));
+                // As in the report, nothing is earned before the joining date and a public holiday is a paid rest day.
+                record, w.JoinDate > date ? PayrollCalculator.DailyPay(null, 0, 0, 0, 0)
+                    : PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0,
+                        snap.MonthlySalary > 0 ? PayrollCalculator.ExactHourlyFor(snap.MonthlySalary) : snap.HourlyRate, snap.OvertimeRate, null, sunday || holiday is not null));
         }).ToList(), records.Values.Count(r => r.ApprovalStatus == ApprovalStatuses.Submitted), holiday);
     }
 
