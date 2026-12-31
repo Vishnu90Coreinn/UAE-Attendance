@@ -29,7 +29,7 @@ public sealed class WageRedactor(IHttpContextAccessor httpContext)
 
     public AttendanceDayResponse Apply(AttendanceDayResponse day) =>
         HidesWages
-            ? day with { Rows = day.Rows.Select(row => row with { Worker = Apply(row.Worker), DailyPay = null }).ToList() }
+            ? day with { Rows = day.Rows.Select(row => row with { Worker = Apply(row.Worker), DailyPay = null, BasicRate = null }).ToList() }
             : day;
 
     public PayrollSettingsResponse Apply(PayrollSettingsResponse settings) =>

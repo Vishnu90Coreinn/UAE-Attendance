@@ -7,7 +7,7 @@ export interface Worker {
   designation: string;
   /** AED per hour; null for Supervisors, who never see wages. */
   hourlyRate: number | null;
-  /** AED per month, paid in full for a 30-day month; null for Supervisors. */
+  /** AED per month, paid in full for a full month; null for Supervisors. */
   monthlySalary?: number | null;
   /** The worker's own overtime rate in AED per hour; null means the company rate applies (or hidden from Supervisors). */
   overtimeRate: number | null;

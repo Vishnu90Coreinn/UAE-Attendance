@@ -16,7 +16,8 @@ public sealed class AttendanceRequest
 public sealed record AttendanceRecordResponse(string Status, decimal BasicHours, decimal OvertimeHours,
     string ApprovalStatus, string? RejectionReason);
 /// <summary><paramref name="ApprovedLeave"/> is the leave type when an approved leave request covers this day; such rows are locked.</summary>
-public sealed record AttendanceRowResponse(WorkerResponse Worker, AttendanceRecordResponse? Record, DailyPay? DailyPay, string? ApprovedLeave = null);
+/// <remarks><paramref name="BasicRate"/> is the unrounded rate per basic hour, sent for open days paid by calendar days.</remarks>
+public sealed record AttendanceRowResponse(WorkerResponse Worker, AttendanceRecordResponse? Record, DailyPay? DailyPay, string? ApprovedLeave = null, decimal? BasicRate = null);
 public sealed record AttendanceDayResponse(DateOnly Date, bool IsFinalised, List<AttendanceRowResponse> Rows, int PendingCount = 0, string? Holiday = null);
 
 public sealed class ApproveAttendanceRequest
