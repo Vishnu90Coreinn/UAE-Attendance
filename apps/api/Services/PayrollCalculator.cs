@@ -7,13 +7,21 @@ public sealed record DailyPay(decimal BasicPay, decimal OvertimePay, decimal Tot
 /// <summary>Money is rounded independently for each daily component, before aggregation.</summary>
 public static class PayrollCalculator
 {
-    /// <summary>A month is always paid as 30 days of 8 hours, so the hourly rate is the monthly salary / 240.</summary>
+    /// <summary>The nominal month (30 days of 8 hours) behind the hourly rate shown for a worker: monthly salary / 240.</summary>
     public const decimal HoursPerMonth = 240m;
     public const int DaysPerMonth = 30;
     public const decimal ShiftHours = 8m;
+    /// <summary>Months from this one on are paid by their calendar days; earlier months keep the 30-day basis.</summary>
+    public static readonly DateOnly CalendarDaysFrom = new(2027, 1, 1);
+
+    /// <summary>The number of days the monthly salary is divided by for the month that <paramref name="day"/> is in.</summary>
+    public static int PayDaysIn(DateOnly day) => day >= CalendarDaysFrom ? DateTime.DaysInMonth(day.Year, day.Month) : DaysPerMonth;
 
     /// <summary>The exact (unrounded) rate behind a monthly salary; only displayed figures are rounded.</summary>
     public static decimal ExactHourlyFor(decimal monthlySalary) => monthlySalary / HoursPerMonth;
+
+    /// <summary>The exact rate at which one worked hour of <paramref name="day"/> is paid out of the salary.</summary>
+    public static decimal ExactHourlyFor(decimal monthlySalary, DateOnly day) => monthlySalary / (PayDaysIn(day) * ShiftHours);
 
     public static decimal HourlyFor(decimal monthlySalary) => decimal.Round(ExactHourlyFor(monthlySalary), 2, MidpointRounding.AwayFromZero);
 
@@ -37,8 +45,9 @@ public static class PayrollCalculator
         return new(basic, overtime, basic + overtime, 1);
     }
     /// <summary>
-    /// The fixed monthly salary less a day's share (salary / 30) for every day that is not paid: absent, unpaid leave, or not yet
-    /// approved. Sundays and listed public holidays are paid rest days and never deducted. A full month is the same salary whether it has 28, 30 or 31
+    /// The fixed monthly salary less a day's share for every day that is not paid: absent, unpaid leave, or not yet
+    /// approved. A day's share is the salary over the month's calendar days from <see cref="CalendarDaysFrom"/>, and salary / 30
+    /// before it. Sundays and listed public holidays are paid rest days and never deducted. A full month is the same salary whether it has 28, 30 or 31
     /// days. Every day before the join date is unpaid, but a joiner is never paid less than one day's share for each day
     /// actually worked or on paid leave. Days after <paramref name="lastCountedDay"/> are not deducted yet.
     /// </summary>
@@ -61,9 +70,10 @@ public static class PayrollCalculator
             if (notPaid) unpaid++;
         }
 
-        decimal Share(int days) => Math.Min(monthlySalary, decimal.Round(monthlySalary * days / DaysPerMonth, 2, MidpointRounding.AwayFromZero));
+        var payDays = PayDaysIn(monthStart);
+        decimal Share(int days) => Math.Min(monthlySalary, decimal.Round(monthlySalary * days / payDays, 2, MidpointRounding.AwayFromZero));
         var basic = monthlySalary - Share(unpaid);
-        // In a 31-day month the days before joining can use up all 30 paid days, including days the joiner worked.
+        // On the 30-day basis, the days before joining can use up a 31-day month's pay, including days the joiner worked.
         if (first > monthStart) basic = Math.Max(basic, Share(worked));
         return (basic, monthlySalary - basic);
     }

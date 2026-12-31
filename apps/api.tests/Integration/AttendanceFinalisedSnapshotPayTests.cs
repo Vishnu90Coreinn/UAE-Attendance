@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using HrPayroll.Api.Auth;
+using HrPayroll.Api.Services;
+using Microsoft.AspNetCore.Http;
 using HrPayroll.Api.Tests.Helpers;
 using Microsoft.EntityFrameworkCore;
 
@@ -123,6 +125,27 @@ public class AttendanceFinalisedSnapshotPayTests(ApiFixture api) : IClassFixture
             Assert.Equal(120m, RowFor(day, employed.Id).GetProperty("dailyPay").GetProperty("totalPay").GetDecimal());
             Assert.Equal(0m, RowFor(day, joiner.Id).GetProperty("dailyPay").GetProperty("totalPay").GetDecimal());
         }
+    }
+
+    private sealed class In2027 : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2027, 2, 10, 8, 0, 0, TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task OpenDayFrom2027_PaysTheCalendarDayShare_AndSaysTheExactRate()
+    {
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString, hourlyRate: 10m); // 2400 a month
+        var date = new DateOnly(2027, 2, 3);
+        await SeedAsync(worker.Id, date, 8, 0);
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        var service = new AttendanceService(db, new AuditLogger(db, new HttpContextAccessor()), new In2027(), new PayrollPeriodLock(), new HttpContextAccessor());
+
+        var result = await service.GetAsync("2027-02-03", default);
+
+        var row = result.Day!.Rows.Single(r => r.Worker.Id == worker.Id);
+        Assert.Equal(85.71m, row.DailyPay!.BasicPay); // 2400 / 28
+        Assert.Equal(2400m / 224m, row.BasicRate);
     }
 
     [Fact]

@@ -83,12 +83,16 @@ export function previewPay(
   const hourlyRate = row.worker.hourlyRate;
   const overtimeRate = row.worker.overtimeRate ?? companyRate;
   if (hourlyRate === null || overtimeRate === null) return null;
-  return dailyPay(
+  const pay = dailyPay(
     form.status,
     Number(form.basicHours),
     Number(form.overtimeHours),
     hourlyRate,
     overtimeRate,
     null,
-  ).totalPay;
+  );
+  // The hourly rate is rounded to two decimals; an exact rate from the server gives the server's basic pay.
+  if (row.basicRate == null || !pay.daysWorked) return pay.totalPay;
+  const basic = Math.round(Number(form.basicHours) * row.basicRate * 100) / 100;
+  return Math.round((basic + pay.overtimePay) * 100) / 100;
 }

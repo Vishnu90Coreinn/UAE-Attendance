@@ -118,6 +118,40 @@ public class MonthlySalaryTests
         Assert.Equal(53.33m, deduction);
     }
 
+    // From January 2027 a day is the salary over the days in that month.
+    [Theory]
+    [InlineData(1, 51.61)] // 31 days
+    [InlineData(2, 57.14)] // 28 days
+    [InlineData(4, 53.33)] // 30 days
+    public void From2027_AnAbsentDay_CostsOneCalendarDay(int month, decimal expected)
+    {
+        var absent = new DateOnly(2027, month, 12);
+        var days = FullMonth(2027, month, absent);
+        days[absent] = ("Absent", 0m);
+        var (basic, deduction) = PayrollCalculator.MonthlyBasic(1600m, new(2027, month, 1), null, new(2028, 1, 1), days);
+        Assert.Equal(expected, deduction);
+        Assert.Equal(1600m - expected, basic);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void From2027_AFullMonth_StillPaysTheWholeSalary(int month) =>
+        Assert.Equal(1600m, PayrollCalculator.MonthlyBasic(1600m, new(2027, month, 1), null, new(2028, 1, 1), FullMonth(2027, month)).Basic);
+
+    [Theory]
+    [InlineData(1, 4, 1445.16)] // 28 of 31 days
+    [InlineData(2, 28, 57.14)] // one day of 28
+    public void From2027_AJoinerIsPaidTheCalendarDaysEmployed(int month, int joinDay, decimal expected) =>
+        Assert.Equal(expected, PayrollCalculator.MonthlyBasic(1600m, new(2027, month, 1), new DateOnly(2027, month, joinDay), new(2028, 1, 1), FullMonth(2027, month)).Basic);
+
+    [Theory]
+    [InlineData(2026, 12, 53.33)]
+    [InlineData(2027, 1, 51.61)]
+    [InlineData(2027, 2, 57.14)]
+    public void TheDailyShift_FollowsTheSameBasis(int year, int month, decimal expected) =>
+        Assert.Equal(expected, PayrollCalculator.DailyPay("Present", 8, 0, PayrollCalculator.ExactHourlyFor(1600m, new(year, month, 5)), 3m).BasicPay);
+
     [Fact]
     public void ARestDayEarnsOneShift_ForAnyStatus()
     {

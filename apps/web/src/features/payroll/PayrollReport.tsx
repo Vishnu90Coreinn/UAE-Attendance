@@ -17,18 +17,23 @@ function salaryOf(line: PayrollLine): number {
   return line.monthlySalary || line.basicPay + (line.absenceDeduction ?? 0);
 }
 
-/** A day is a thirtieth of the salary, as the server works it out. */
-function unpaidDays(line: PayrollLine): number {
-  const salary = salaryOf(line);
-  return salary ? Math.round(((line.absenceDeduction ?? 0) / salary) * DAYS_PER_MONTH) : 0;
+/** As on the server: the month's calendar days from January 2027, thirty before that. */
+function payDaysIn(period: string): number {
+  const [year, month] = period.split("-").map(Number);
+  return year >= 2027 ? new Date(year, month, 0).getDate() : DAYS_PER_MONTH;
 }
 
-function sums(lines: PayrollLine[]) {
+function unpaidDays(line: PayrollLine, period: string): number {
+  const salary = salaryOf(line);
+  return salary ? Math.round(((line.absenceDeduction ?? 0) / salary) * payDaysIn(period)) : 0;
+}
+
+function sums(lines: PayrollLine[], period: string) {
   return lines.reduce(
     (total, line) => ({
       salary: total.salary + salaryOf(line),
       absence: total.absence + (line.absenceDeduction ?? 0),
-      unpaid: total.unpaid + unpaidDays(line),
+      unpaid: total.unpaid + unpaidDays(line, period),
     }),
     { salary: 0, absence: 0, unpaid: 0 },
   );
@@ -41,7 +46,7 @@ function amount(value: number, sign: string, tone: string) {
 
 /** How the month's salaries become the net payable, read left to right. */
 export function PayrollSummaryStrip({ report }: { report: Report }) {
-  const { salary, absence, unpaid } = sums(report.lines);
+  const { salary, absence, unpaid } = sums(report.lines, report.period);
   const workers = report.lines.length;
   const steps = [
     { label: "Monthly salaries", value: money.format(salary), note: `${workers} ${workers === 1 ? "worker" : "workers"}`, tone: "text-ink-900" },
@@ -81,7 +86,7 @@ export function PayrollReport({
   payslipBusy?: boolean;
 }) {
   const showPayslips = !!onPayslip;
-  const total = sums(report.lines);
+  const total = sums(report.lines, report.period);
   return (
     <article
       id="payroll-report"
@@ -149,7 +154,7 @@ export function PayrollReport({
           <tbody className="block divide-y divide-line md:table-row-group print:!table-row-group">
             {report.lines.length ? (
               report.lines.map((line) => {
-                const unpaid = unpaidDays(line);
+                const unpaid = unpaidDays(line, report.period);
                 return (
                   <tr key={line.workerId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 hover:bg-brand-50/40 md:table-row md:p-0 print:!table-row">
                     <th scope="row" className="col-start-1 row-start-1 row-span-2 break-words text-left font-semibold text-ink-900 md:table-cell md:px-3 md:py-3 md:pl-4 print:!table-cell">

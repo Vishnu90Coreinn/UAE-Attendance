@@ -410,3 +410,10 @@ it("explains the pay: unpaid days and their cost, from the salary to the net", a
   expect(strip).toHaveTextContent("2,041.76");
   expect(within(screen.getByRole("table")).getAllByText("−616.00")).toHaveLength(2);
 });
+
+it("counts unpaid days by the calendar days of the month from 2027", async () => {
+  const line = { ...report.lines[0], monthlySalary: 1600, absenceDeduction: 800, basicPay: 800, netPay: 800 };
+  vi.mocked(api.getPayroll).mockResolvedValue({ ...report, period: "2027-02", lines: [line] });
+  await loaded();
+  expect(screen.getByLabelText("How the net payable is made up")).toHaveTextContent("14 days");
+});
