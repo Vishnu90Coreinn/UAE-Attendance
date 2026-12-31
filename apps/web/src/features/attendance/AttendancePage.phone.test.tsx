@@ -7,6 +7,8 @@ import { getPayrollSettings } from "../../api/settings";
 import { useAuth } from "../../contexts/AuthContext";
 import { mockViewport, restoreViewport } from "../../test-viewport";
 import { AttendancePage } from "./AttendancePage";
+import { AppToaster } from "../../ui";
+beforeEach(() => { render(<AppToaster />); });
 
 vi.mock("../../api/attendance");
 vi.mock("../../api/settings");

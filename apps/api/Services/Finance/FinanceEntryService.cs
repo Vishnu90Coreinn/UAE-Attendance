@@ -503,6 +503,15 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         }
     }
 
+    public async Task<FinResult<FinEntryResponse>> AddSalaryProofAsync(int id, IReadOnlyList<IFormFile> files, CancellationToken ct)
+    {
+        if (!await db.FinEntries.AnyAsync(e => e.Id == id && e.Kind == FinEntryKinds.Expense && e.IsSalary, ct))
+            return FinResult<FinEntryResponse>.NotFound("The salary expense was not found.");
+        var added = await AddFilesAsync(id, files, ct);
+        if (added.Status != 200) return new(added.Status, Errors: added.Errors, Title: added.Title);
+        return await GetAsync(FinEntryKinds.Expense, id, ct);
+    }
+
     /// <summary>Adds papers to an active entry after it was recorded (a signed voucher, a WPS report).</summary>
     public async Task<FinResult<bool>> AddFilesAsync(int entryId, IReadOnlyList<IFormFile> files, CancellationToken ct)
     {
@@ -513,10 +522,12 @@ public sealed class FinanceEntryService(AppDbContext db, IAuditLogger audit, IHt
         if (await db.FinAttachments.CountAsync(a => a.EntryId == entryId, ct) + files.Count > ReceiptFile.MaxFiles)
             return FinResult<bool>.Invalid("files", $"Attach at most {ReceiptFile.MaxFiles} files.");
 
+        var maxBytes = entry.IsSalary ? 10 * 1024 * 1024 : ReceiptFile.MaxBytes;
+        var maxMegabytes = entry.IsSalary ? 10 : 5;
         var incoming = new List<(string Name, byte[] Bytes, string ContentType, string Extension)>();
         foreach (var file in files)
         {
-            if (file.Length == 0 || file.Length > ReceiptFile.MaxBytes) return FinResult<bool>.Invalid("files", $"{file.FileName}: each file must be larger than 0 and at most 5 MB.");
+            if (file.Length == 0 || file.Length > maxBytes) return FinResult<bool>.Invalid("files", $"{file.FileName}: each file must be larger than 0 and at most {maxMegabytes} MB.");
             await using var stream = file.OpenReadStream();
             var bytes = new byte[file.Length];
             await stream.ReadExactlyAsync(bytes, ct);

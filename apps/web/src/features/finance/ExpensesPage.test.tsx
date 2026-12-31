@@ -498,3 +498,17 @@ it("opens phone filters in a sheet and closes them with Show results", async () 
   await user.click(within(sheet).getByRole("button", { name: "Show results" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("attaches salary payment proof without correcting the expense", async () => {
+  const salary = entry({ isSalary: true, attachments: [] });
+  vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [salary], total: salary.amount, count: 1, truncated: false });
+  vi.mocked(financeApi.attachSalaryPaymentProof).mockResolvedValue({ ...salary, attachments: [{ id: 99, fileName: "bank-proof.pdf", contentType: "application/pdf", sizeBytes: 10 }] });
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "View details for EXP-000001" }));
+  const file = new File(["%PDF-1.4 test"], "bank-proof.pdf", { type: "application/pdf" });
+  await user.upload(screen.getByLabelText("Attach payment proof"), file);
+  await user.click(screen.getByRole("button", { name: "Attach proof" }));
+  await waitFor(() => expect(financeApi.attachSalaryPaymentProof).toHaveBeenCalledWith(1, [file]));
+  expect(await screen.findByText("bank-proof.pdf")).toBeInTheDocument();
+});

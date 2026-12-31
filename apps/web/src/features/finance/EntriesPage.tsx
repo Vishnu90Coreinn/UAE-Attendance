@@ -558,7 +558,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
         />
       )}
       {viewing && <ReceiptDialog title={`${income ? "Attachment" : "Receipt"} · ${viewing.party}`} files={viewing.attachments} variant={variant} onClose={() => setViewing(null)} />}
-      {details && <EntryDetails entry={details} compact={!desktop} onClose={() => setDetails(null)} onReceipt={() => { setViewing(details); setDetails(null); }} />}
+      {details && <EntryDetails entry={details} onUpdated={canCorrect ? (updated) => { setDetails(updated); load(); } : undefined} compact={!desktop} onClose={() => setDetails(null)} onReceipt={() => { setViewing(details); setDetails(null); }} />}
     </section>
   );
 }

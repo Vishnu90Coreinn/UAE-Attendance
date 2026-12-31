@@ -346,6 +346,12 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [RequirePermission(Permissions.Finance.ExpensesView)]
     public async Task<IActionResult> Expense(int id, CancellationToken ct) => Map(await entries.GetAsync(FinEntryKinds.Expense, id, ct));
 
+    [HttpPost("expenses/{id:int}/payment-proof")]
+    [RequirePermission(Permissions.Finance.ExpensesEdit)]
+    [RequestSizeLimit(60_000_000)]
+    public async Task<IActionResult> AddSalaryProof(int id, [FromForm] List<IFormFile>? files, CancellationToken ct) =>
+        Map(await entries.AddSalaryProofAsync(id, files ?? [], ct));
+
     [HttpPost("expenses")]
     [RequirePermission(Permissions.Finance.ExpensesCreate)]
     [RequestSizeLimit(30_000_000)]

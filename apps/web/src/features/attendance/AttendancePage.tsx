@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ExportMenu, LoadingState, PageHeader, RowMenu, buttonClass } from "../../ui";
+import { ExportMenu, LoadingState, RowMenu, buttonClass, notify } from "../../ui";
 import { Check, CheckCheck, ChevronLeft, ChevronRight, Copy, FileSpreadsheet, FileText, Save } from "lucide-react";
 import {
   approveAttendance,
@@ -22,12 +22,10 @@ import {
   ActionFailure,
   LoadError,
   primaryButtonClass,
-  SuccessRegion,
 } from "../workers/WorkersFeedback";
 import { saveBlob } from "../payroll/downloadPdf";
 import { AttendanceList } from "./AttendanceList";
 import { AttendanceCards } from "./AttendanceCards";
-import { PhoneToast } from "../../components/PhoneToast";
 import { PAGE_GAP, phoneButton } from "../../components/phoneUi";
 import { PhoneHeader, PhoneSaveBar, PhoneSummary } from "./AttendancePhoneChrome";
 import type { AttendanceFilter } from "./attendanceFilter";
@@ -48,6 +46,8 @@ import {
   validateHours,
   type AttendanceForm,
 } from "./attendanceForm";
+
+import "./attendance.css";
 
 function today(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -87,7 +87,7 @@ export function AttendancePage({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const setSuccess = (message: string | null) => { if (message) notify.success(message); };
   const [pending, setPending] = useState(false);
   const [nextDate, setNextDate] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"pdf" | "excel" | null>(null);
@@ -371,6 +371,13 @@ export function AttendancePage({
     ? { label: "Waiting for approval", days: summary?.submitted ?? [] }
     : { label: "Sent back for correction", days: summary?.rejected ?? [] };
 
+  const daySummary = !loading && !loadError && day ? (
+    <section aria-label="Attendance totals" className="attendance-totals">
+      <div className="attendance-totals-heading"><span>{formatDisplayDate(date)} · {forms.length} workers</span><span>{dirty ? "Includes unsaved changes" : "Saved attendance"}</span></div>
+      <dl>{[{ label: "Present", value: present, tone: "present" }, { label: "Absent", value: absent, tone: "absent" }, { label: "On leave", value: onLeave, tone: "leave" }, { label: "Not recorded", value: notRecorded, tone: "unmarked" }].map((item) => <div key={item.label} className={`attendance-total--${item.tone}`}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+    </section>
+  ) : null;
+
   const dialogs = (
     <>
       <RejectDialog
@@ -407,7 +414,7 @@ export function AttendancePage({
     const useList = !isManager && !showPay;
 
     return (
-      <section className="min-w-0 space-y-4">
+      <section className="attendance-workspace min-w-0 space-y-4">
         {guardNavigation && <UnsavedChangesGuard dirty={dirty} pending={pending} />}
         <PhoneHeader
           date={date}
@@ -430,6 +437,7 @@ export function AttendancePage({
           }
         />
 
+        {daySummary}
         {error && <ActionFailure message={error} />}
         {loading ? (
           <LoadingState label="Loading attendance..." rows={8} />
@@ -548,18 +556,17 @@ export function AttendancePage({
             onSave={save}
           />
         )}
-        <PhoneToast message={success} lift={unsaved > 0 || undo !== null} onDone={() => setSuccess(null)} />
         {dialogs}
       </section>
     );
   }
 
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="attendance-workspace min-w-0 space-y-4">
       {guardNavigation && (
         <UnsavedChangesGuard dirty={dirty} pending={pending} />
       )}
-      <PageHeader title="Daily Attendance" description="Record daily status and hours, then save the day." />
+      <div className="attendance-topbar"><header className="attendance-heading"><h1>Daily Attendance</h1></header>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className={isDesktop ? "" : "w-full"}>
           <label
@@ -599,8 +606,10 @@ export function AttendancePage({
           </div>
         </div>
       </div>
+      </div>
+      {daySummary}
       {attention.days.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="attendance-attention rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <p className="font-medium">{attention.label}</p>
           <ul className="mt-2 flex flex-wrap gap-2">
             {attention.days.map((item) => (
@@ -618,21 +627,7 @@ export function AttendancePage({
           </ul>
         </div>
       )}
-      {settings && (
-        <p className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-          Standard Shift: {settings.shiftDescription} (
-          {settings.maxBasicHoursPerDay} Basic Hours Max)
-          {showPay && settings.overtimeRatePerHour !== null && (
-            <> • Overtime Rate: {settings.overtimeRatePerHour.toFixed(2)} AED/hr</>
-          )}
-          <span className="mt-1 block">
-            {showPay
-              ? "Worker overtime overrides apply where set. Not recorded means no pay."
-              : "Not recorded means no hours are counted."}
-          </span>
-        </p>
-      )}
-      <SuccessRegion message={success} />
+
       {error && <ActionFailure message={error} />}
       {loading ? (
         <LoadingState label="Loading attendance..." rows={8} />
@@ -678,14 +673,14 @@ export function AttendancePage({
               </div>
             )}
             {day.rows.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3 text-sm">
+              <div className="attendance-actions flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white px-4 py-3 text-sm">
                 {!isDesktop && (
                   <p className="font-medium text-ink-800">
                     {present} present · {absent} absent · {onLeave} on leave · {notRecorded} not recorded
                     {totalPay !== null && <span className="block font-semibold tabular-nums text-ink-900 sm:inline sm:before:content-['_·_']">{totalPay.toFixed(2)} AED</span>}
                   </p>
                 )}
-                {isDesktop && <p className="text-ink-600">Press P, A or L on a worker; the arrow keys move between workers.</p>}
+                {isDesktop && <span className="attendance-keyboard" title="Press P, A or L on a worker; use arrow keys to move between workers.">Keyboard: P / A / L</span>}
                 <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                   {canMarkAll && (
                     <button
