@@ -1,7 +1,8 @@
 import { Check, Paperclip, Trash2, X } from "lucide-react";
 import { Pager, RowMenu, SortTh, StatusBadge, usePaging, useSort, type RowMenuItem } from "../../ui";
 import type { LeaveRequest } from "../../api/leave";
-import { formatDisplayDate } from "../../utils/date";
+import { formatRange } from "./leaveDates";
+import { dubaiDate } from "../dashboard/helpers";
 
 /** What the signed-in user may do with leave requests. */
 export interface LeaveRights {
@@ -62,9 +63,9 @@ export function LeaveTable({
     status: (r) => r.status,
   });
   const paging = usePaging(sorted);
-  const sortable: Record<string, string> = { Worker: "worker", "Leave Type": "type", "Start Date": "start", "End Date": "end", Days: "days", Status: "status" };
+  const sortable: Record<string, string> = { Worker: "worker", "Leave Type": "type", "Dates": "start", Days: "days", Status: "status" };
   return (
-    <div className="max-w-full rounded-lg border-line md:overflow-x-auto md:border md:bg-white md:shadow-sm">
+    <div className="max-w-full rounded-lg border-line md:overflow-x-auto md:border md:bg-white ">
       <table className="block w-full text-left text-sm md:table md:max-2xl:[&_td]:px-2 md:max-2xl:[&_th]:px-2">
         <caption className="sr-only">Leave requests</caption>
         <thead className="sr-only border-b border-line bg-ink-50/80 text-[0.6875rem] uppercase tracking-wider text-ink-500 md:not-sr-only md:table-header-group">
@@ -72,11 +73,9 @@ export function LeaveTable({
             {[
               "Worker",
               "Leave Type",
-              "Start Date",
-              "End Date",
+              "Dates",
               "Days",
               "Status",
-              "Photo",
               ...(showActions ? ["Actions"] : []),
             ].map((label) =>
               sortable[label] ? (
@@ -101,7 +100,7 @@ export function LeaveTable({
                 className={`${cellClass} break-words text-left font-medium max-md:justify-start max-md:text-base max-md:font-semibold max-md:before:hidden md:max-w-64`}
               >
                 <span className="text-left">
-                  {row.workerName}
+                  <span className="inline-flex items-center gap-2">{row.workerName}{row.hasAttachment && <button type="button" disabled={busy} onClick={() => onViewPhoto(row)} aria-label={`View photo for ${row.workerName} starting ${row.startDate}`} className="leave-attachment"><Paperclip aria-hidden="true" size={14} /></button>}</span>
                   <span className="block text-xs font-normal text-ink-600">
                     {row.workerCode}
                     {!row.workerIsActive && " · Inactive"}
@@ -114,39 +113,15 @@ export function LeaveTable({
               >
                 {row.leaveType}
               </td>
-              <td
-                data-label="Start"
-                className={`${cellClass} tabular-nums md:whitespace-nowrap`}
-              >
-                {formatDisplayDate(row.startDate)}
+              <td data-label="Dates" className={`${cellClass} tabular-nums md:whitespace-nowrap`}>
+                {formatRange(row.startDate, row.endDate)}
+                {row.status === "Pending" && row.endDate < dubaiDate() && <span className="leave-overdue-label">Dates passed</span>}
               </td>
-              <td
-                data-label="End"
-                className={`${cellClass} tabular-nums md:whitespace-nowrap`}
-              >
-                {formatDisplayDate(row.endDate)}
-              </td>
-              <td data-label="Days" className={`${cellClass} tabular-nums`}>
+              <td data-label="Days" className={`${cellClass} tabular-nums font-semibold`}>
                 {row.days}
               </td>
               <td data-label="Status" className={cellClass}>
                 <StatusBadge tone={statusTone[row.status]} variant="soft">{row.status}</StatusBadge>
-              </td>
-              <td data-label="Photo" className={`${cellClass} md:max-2xl:hidden`}>
-                {row.hasAttachment ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onViewPhoto(row)}
-                    className={`${actionClass} max-md:flex-none`}
-                    aria-label={`View photo for ${row.workerName} starting ${row.startDate}`}
-                  >
-                    <Paperclip aria-hidden="true" size={16} />
-                    View
-                  </button>
-                ) : (
-                  <span className="text-ink-500">None</span>
-                )}
               </td>
               {showActions && (
                 <td className="px-4 py-2 md:sticky md:right-0 md:table-cell md:bg-white md:px-3 md:shadow-[-8px_0_8px_-8px_rgb(19_38_42/0.12)]">
@@ -157,7 +132,7 @@ export function LeaveTable({
                         type="button"
                         disabled={busy}
                         onClick={() => onApprove(row)}
-                        className={`${actionClass} text-green-800`}
+                        className={`${actionClass} leave-approve`}
                         aria-label={`Approve leave for ${row.workerName} starting ${row.startDate}`}
                       >
                         <Check aria-hidden="true" size={16} />
@@ -169,7 +144,7 @@ export function LeaveTable({
                         type="button"
                         disabled={busy}
                         onClick={() => onReject(row)}
-                        className={`${actionClass} text-red-700`}
+                        className={`${actionClass} leave-reject`}
                         aria-label={`Reject leave for ${row.workerName} starting ${row.startDate}`}
                       >
                         <X aria-hidden="true" size={16} />

@@ -326,9 +326,9 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     public async Task<IActionResult> Expenses(
         [FromQuery] string? from, [FromQuery] string? to, [FromQuery] int? categoryId, [FromQuery] int? accountId,
         [FromQuery] decimal? min, [FromQuery] decimal? max, [FromQuery] string? q, [FromQuery] bool includeVoided, [FromQuery] int? payeeId,
-        [FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? sortBy, [FromQuery] string? sortDirection, CancellationToken ct) =>
+        [FromQuery] string? status, [FromQuery] int? page, [FromQuery] int? pageSize, [FromQuery] string? sortBy, [FromQuery] string? sortDirection, [FromQuery] bool missingDocuments, CancellationToken ct) =>
         await ListEntriesAsync(FinEntryKinds.Expense, new FinEntryFilter(from, to, categoryId, accountId, min, max, q, includeVoided, null, payeeId,
-            Status: status, Page: page, PageSize: pageSize ?? 50, SortBy: sortBy, SortDirection: sortDirection), ct);
+            Status: status, Page: page, PageSize: pageSize ?? 50, SortBy: sortBy, SortDirection: sortDirection, MissingDocuments: missingDocuments), ct);
 
     private async Task<IActionResult> ListEntriesAsync(string kind, FinEntryFilter filter, CancellationToken ct)
     {

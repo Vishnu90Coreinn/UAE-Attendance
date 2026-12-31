@@ -302,7 +302,7 @@ describe("App", () => {
     });
     renderAt("/today");
 
-    expect(await screen.findByRole("listitem", { name: "Attendance for Mon 19 Oct to approve" }, { timeout: 10000 })).toBeInTheDocument();
+    expect(await screen.findByRole("listitem", { name: "Attendance awaiting approval" }, { timeout: 10000 })).toBeInTheDocument();
   }, 20000);
 
   it("opens the Worker Directory at the root for a Supervisor, who has no dashboard", async () => {

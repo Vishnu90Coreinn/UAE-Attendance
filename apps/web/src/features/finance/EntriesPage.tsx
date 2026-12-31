@@ -7,7 +7,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { can } from "../../permissions";
 import { useIsDesktop } from "../../utils/useIsDesktop";
 import { useUrlSearch } from "../../utils/useUrlSearch";
-import { Arrive, Button, buttonClass, Card, EmptyState, IconButton, LoadingState, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify } from "../../ui";
+import { Arrive, Button, buttonClass, Card, EmptyState, RowMenu, LoadingState, Select, SortTh, StatusBadge, Table, TableScroll, THead, Th, TRow, Td, cx, notify } from "../../ui";
 import { TextField } from "../../components/TextField";
 import { ActionFailure, LoadError } from "../workers/WorkersFeedback";
 import { EntryDialog } from "./EntryDialog";
@@ -91,12 +91,14 @@ function EntryMeta({ entry, locked, compact = false }: { entry: FinEntry; locked
 }
 
 function EntryActions({ entry, canCorrect, canVoid, onCorrect, onVoid }: { entry: FinEntry; canCorrect: boolean; canVoid: boolean; onCorrect: () => void; onVoid: () => void }) {
-  return (
-    <span className="flex flex-wrap gap-1">
-      {canCorrect && <Button size="sm" variant="ghost" icon={Pencil} className="text-ink-600" onClick={onCorrect} aria-label={`Correct ${entry.entryNo}`}>Correct</Button>}
-      {canVoid && <Button size="sm" variant="ghost" icon={Ban} className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={onVoid} aria-label={`Void ${entry.entryNo}`}>Void</Button>}
-    </span>
-  );
+  if (entry.kind === "Income") return <span className="flex gap-1">
+    {canCorrect && <Button size="sm" variant="ghost" icon={Pencil} aria-label={`Correct ${entry.entryNo}`} onClick={onCorrect}>Correct</Button>}
+    {canVoid && <Button size="sm" variant="ghost" icon={Ban} aria-label={`Void ${entry.entryNo}`} onClick={onVoid}>Void</Button>}
+  </span>;
+  return <RowMenu label={`More actions for ${entry.entryNo}`} items={[
+    ...(canCorrect ? [{ label: `Correct ${entry.entryNo}`, icon: Pencil, onSelect: onCorrect }] : []),
+    ...(canVoid ? [{ label: `Void ${entry.entryNo}`, icon: Ban, danger: true, onSelect: onVoid }] : []),
+  ]} />;
 }
 
 /** A staff member's expense waiting for a Manager: approve it into the books, or reject it with a reason. Outlined, not
@@ -105,8 +107,8 @@ function EntryActions({ entry, canCorrect, canVoid, onCorrect, onVoid }: { entry
 function ReviewActions({ entry, onApprove, onReject, busy }: { entry: FinEntry; onApprove: () => void; onReject: () => void; busy: boolean }) {
   return (
     <span className="flex flex-wrap gap-1">
-      <Button size="sm" variant="secondary" icon={Check} className="border-green-300 text-success hover:border-green-400 hover:bg-green-50" disabled={busy} onClick={onApprove} aria-label={`Approve ${entry.entryNo}`}>Approve</Button>
-      <Button size="sm" variant="secondary" icon={X} className="border-red-300 text-red-700 hover:border-red-400 hover:bg-red-50" disabled={busy} onClick={onReject} aria-label={`Reject ${entry.entryNo}`}>Reject</Button>
+      <Button size="sm" icon={Check} className="expense-approve" disabled={busy} onClick={onApprove} aria-label={`Approve ${entry.entryNo}`}>Approve</Button>
+      <Button size="sm" variant="secondary" icon={X} className="expense-reject" disabled={busy} onClick={onReject} aria-label={`Reject ${entry.entryNo}`}>Reject</Button>
     </span>
   );
 }
@@ -121,12 +123,7 @@ function RowTools({ entry, canAct, canCorrect, canVoid, onCorrect, onVoid }: { e
           <Printer aria-hidden="true" size={16} />
         </Link>
       )}
-      {canAct && (
-        <>
-          {canCorrect && <IconButton icon={Pencil} label={`Correct ${entry.entryNo}`} onClick={onCorrect} />}
-          {canVoid && <IconButton icon={Ban} label={`Void ${entry.entryNo}`} tone="danger" onClick={onVoid} />}
-        </>
-      )}
+      {canAct && <EntryActions entry={entry} canCorrect={canCorrect} canVoid={canVoid} onCorrect={onCorrect} onVoid={onVoid} />}
     </span>
   );
 }
@@ -187,6 +184,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   const [max, setMax] = useState("");
   const [search, setSearch] = useState(() => params.get("q") ?? "");   // the VAT page links here with the entry number
   const [query, setQuery] = useState(() => params.get("q") ?? "");
+  const [missingDocuments, setMissingDocuments] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [lists, setLists] = useState<{ accounts: FinAccount[]; categories: FinCategory[] } | null>(null);
   const [fetchedResult, setResult] = useState<FinEntryList | null>(null);
@@ -210,6 +208,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
 
   // A record picked in the top bar: search for it across all dates and accounts.
   useUrlSearch((q) => {
+    setMissingDocuments(false);
     setSearch(q);
     setQuery(q);
     setPreset("all");
@@ -245,12 +244,13 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     () => ({
       from: from || undefined, to: to || undefined, categoryId: categoryId ? Number(categoryId) : undefined, accountId: accountId ? Number(accountId) : undefined,
       min: minValue ?? undefined, max: maxValue ?? undefined, q: query.trim() || undefined,
+      missingDocuments: missingDocuments || undefined,
       status: view === "pending" ? "Pending" as const : view === "voided" ? "Voided" as const : undefined, page, pageSize: 50, sortBy: entrySort?.key, sortDirection: entrySort?.dir,
     }),
-    [from, to, categoryId, accountId, minValue, maxValue, query, income, view, page, entrySort],
+    [from, to, categoryId, accountId, minValue, maxValue, query, income, view, page, entrySort, missingDocuments],
   );
 
-  useEffect(() => setPage(1), [from, to, categoryId, accountId, minValue, maxValue, query, view, entrySort]);
+  useEffect(() => setPage(1), [from, to, categoryId, accountId, minValue, maxValue, query, view, entrySort, missingDocuments]);
 
   // A tab, page or filter change must never display records from the previous query.
   const result = loadedFilter === filter ? fetchedResult : null;
@@ -333,19 +333,20 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
     finally { setExporting(false); }
   }
 
-  const filtered = Boolean(categoryId || accountId || min || max || query.trim());
+  const filtered = Boolean(categoryId || accountId || min || max || query.trim() || missingDocuments);
   const periodLabel = preset === "all" && !from && !to ? "All time" : from && to ? `${formatDay(from)} to ${formatDay(to)}` : from ? `From ${formatDay(from)}` : to ? `Until ${formatDay(to)}` : "All time";
   const activeAccounts = lists?.accounts.filter((a) => a.isActive) ?? [];
   const activeCategories = lists?.categories.filter((c) => c.isActive) ?? [];
   const variant = desktop ? "center" : "sheet";
   const chips: FilterChip[] = [
+    ...(missingDocuments ? [{ label: "Missing documents", clear: () => setMissingDocuments(false) }] : []),
     ...(categoryId ? [{ label: `Category: ${lists?.categories.find(c => c.id === Number(categoryId))?.name ?? categoryId}`, clear: () => setCategoryId("") }] : []),
     ...(accountId ? [{ label: `Account: ${lists?.accounts.find(a => a.id === Number(accountId))?.name ?? accountId}`, clear: () => setAccountId("") }] : []),
     ...(min ? [{ label: `From AED ${min}`, clear: () => setMin("") }] : []),
     ...(max ? [{ label: `Up to AED ${max}`, clear: () => setMax("") }] : []),
     ...(query.trim() ? [{ label: `Search: ${query.trim()}`, clear: () => { setSearch(""); setQuery(""); } }] : []),
   ];
-  function clearFilters() { setCategoryId(""); setAccountId(""); setMin(""); setMax(""); setSearch(""); setQuery(""); }
+  function clearFilters() { setMissingDocuments(false); setCategoryId(""); setAccountId(""); setMin(""); setMax(""); setSearch(""); setQuery(""); }
   const matchingCount = result?.matchingCount ?? result?.items.length ?? 0;
   const pages = Math.max(1, Math.ceil(matchingCount / 50));
 
@@ -367,8 +368,9 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
   );
 
   return (
-    <section className="space-y-4">
+    <section className={cx("space-y-4", !income && "expenses-page")}>
       <EntryWorkspace
+        onMissingDocuments={() => { setMissingDocuments(v => !v); setView("all"); setPage(1); }} missingDocuments={missingDocuments}
         income={income} result={result} period={periodLabel} preset={preset} onPeriod={choose} view={view}
         onView={next => { setView(next); setPage(1); }} layout={layout} onLayout={chooseLayout} showLayoutToggle={desktop} search={search} onSearch={setSearch}
         filtersOpen={showFilters} onFilters={() => setShowFilters(v => !v)} filters={filters} chips={chips} clearFilters={clearFilters}
@@ -387,7 +389,7 @@ export function EntriesPage({ kind }: { kind: FinEntryKind }) {
             icon={ReceiptText}
             title={!income && view === "pending" ? "No expenses awaiting approval" : view === "voided" ? income ? "No voided income" : "No voided expenses" : filtered || preset !== "all" ? (income ? "No income matches" : "No expenses match") : income ? "No income yet" : "No expenses yet"}
             description={view !== "all" ? "No records in this view for the selected period and filters." : filtered || preset !== "all" ? "Try another period or clear the filters." : canAdd ? (income ? "Record the first income received." : "Record the first expense with its receipt.") : `A Manager records ${noun}. It will appear here.`}
-            action={canAdd && !filtered && preset === "all" && lists ? <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button> : undefined}
+            action={view !== "all" ? <Button variant="secondary" onClick={() => setView("all")}>View all {income ? "income" : "expenses"}</Button> : canAdd && !filtered && preset === "all" && lists ? <Button icon={Plus} onClick={() => setAdding(true)}>{income ? "Add income" : "Add expense"}</Button> : undefined}
           />
         </Card>
       )}

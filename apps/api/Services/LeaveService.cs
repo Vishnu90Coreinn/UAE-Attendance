@@ -72,7 +72,7 @@ public sealed class LeaveService(AppDbContext db, IAuditLogger audit, TimeProvid
     /// Decides (<paramref name="status"/> given) or deletes (null) a request. <paramref name="canDeleteAny"/> is true for a Manager or
     /// the Administrator; anyone else (a supervisor) may delete only a Pending request they created themselves.
     /// </summary>
-    public async Task<LeaveResult> ChangeAsync(int id, string? status, string actor, bool canDeleteAny, CancellationToken ct)
+    public async Task<LeaveResult> ChangeAsync(int id, string? status, string actor, bool canDeleteAny, CancellationToken ct, string? reason = null)
     {
         var workerId = await db.LeaveRequests.AsNoTracking().Where(x => x.Id == id).Select(x => (int?)x.WorkerId).SingleOrDefaultAsync(ct);
         if (workerId is null) return new(404);
@@ -104,7 +104,7 @@ public sealed class LeaveService(AppDbContext db, IAuditLogger audit, TimeProvid
                 leave.Status = status;
                 leave.DecidedBy = actor;
                 leave.DecidedUtc = time.GetUtcNow().UtcDateTime;
-                Audit(status == "Approved" ? "LeaveApproved" : "LeaveRejected", leave, actor, previousStatus);
+                Audit(status == "Approved" ? "LeaveApproved" : "LeaveRejected", leave, actor, previousStatus, reason: reason?.Trim());
             }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -127,10 +127,10 @@ public sealed class LeaveService(AppDbContext db, IAuditLogger audit, TimeProvid
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) < 0) throw new LeaveConflictException();
     }
 
-    private void Audit(string action, LeaveRequest l, string actor, string? previousStatus = null, bool hasAttachment = false) => audit.Write(action, actor, nameof(LeaveRequest), l.Id.ToString(CultureInfo.InvariantCulture),
+    private void Audit(string action, LeaveRequest l, string actor, string? previousStatus = null, bool hasAttachment = false, string? reason = null) => audit.Write(action, actor, nameof(LeaveRequest), l.Id.ToString(CultureInfo.InvariantCulture),
         new { requestId = l.Id, actor, workerId = l.WorkerId, workerCode = l.Worker.WorkerCode, workerName = l.Worker.FullName, leaveType = l.LeaveType,
             startDate = l.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), endDate = l.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), days = l.Days,
-            status = l.Status, previousStatus, createdBy = l.CreatedBy, createdUtc = l.CreatedUtc, decidedBy = l.DecidedBy, decidedUtc = l.DecidedUtc, hasAttachment });
+            status = l.Status, previousStatus, createdBy = l.CreatedBy, createdUtc = l.CreatedUtc, decidedBy = l.DecidedBy, decidedUtc = l.DecidedUtc, hasAttachment, reason });
     private static bool Parse(string? s, out DateOnly d) => DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
     private static LeaveResponse Response(LeaveRequest l, bool hasAttachment) => new(l.Id, l.WorkerId, l.Worker.WorkerCode, l.Worker.FullName, l.Worker.IsActive, l.LeaveType,
         l.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), l.Days, l.Status, l.CreatedBy,

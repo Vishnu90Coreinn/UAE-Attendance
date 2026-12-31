@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as leaveApi from "../../api/leave";
 import { LeaveBalances } from "./LeaveBalances";
@@ -46,4 +46,17 @@ it("shows nothing when there are no workers", async () => {
   render(<LeaveBalances />);
   await Promise.resolve();
   expect(screen.queryByText("Leave balances")).not.toBeInTheDocument();
+});
+
+it("keeps balances scoped to the selected worker and expands on demand", async () => {
+  vi.mocked(leaveApi.getLeaveBalances).mockResolvedValue([
+    { workerId: 1, workerCode: "W001", workerName: "Ahmed Khan", joinDate: "2025-01-01", balances: [] },
+    { workerId: 2, workerCode: "W002", workerName: "Bilal Raza", joinDate: "2025-01-01", balances: [] },
+  ]);
+  render(<LeaveBalances compact workerId={2} />);
+  const toggle = await screen.findByRole("button", { name: /Leave balances 1 worker/ });
+  expect(screen.queryByRole("table", { name: "Paid leave balances" })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("table", { name: "Paid leave balances" })).toHaveTextContent("Bilal Raza");
+  expect(screen.queryByText("Ahmed Khan")).not.toBeInTheDocument();
 });

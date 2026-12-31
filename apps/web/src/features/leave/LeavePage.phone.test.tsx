@@ -100,6 +100,8 @@ describe("Leave on a phone", () => {
 
     await user.click(screen.getByRole("button", { name: /^Approve leave for Ahmed Khan/ }));
 
+    expect(api.approveLeave).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("dialog", { name: "Approve leave request" })).getByRole("button", { name: "Approve" }));
     expect(api.approveLeave).toHaveBeenCalledWith(1);
     expect(await screen.findByText("Leave approved.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Reject leave for Ahmed Khan/ })).toBeInTheDocument();
@@ -127,7 +129,7 @@ describe("Leave on a phone", () => {
 
   it("narrows the list with the status chips and keeps every count", async () => {
     const user = await loaded();
-    expect(screen.getByRole("button", { name: /^All 3/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^All requests 3/ })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /^Approved/ }));
 
@@ -147,8 +149,7 @@ describe("Leave on a phone", () => {
   it("opens the monthly report from the header menu", async () => {
     const user = await loaded();
 
-    await user.click(screen.getByRole("button", { name: "More actions" }));
-    await user.click(screen.getByRole("menuitem", { name: "Monthly report" }));
+    await user.click(screen.getByRole("button", { name: "Monthly report" }));
 
     const sheet = await screen.findByRole("dialog", { name: "Monthly leave report" });
     expect(within(sheet).getByRole("button", { name: /^Export/ })).toBeInTheDocument();

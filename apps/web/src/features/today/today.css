@@ -1,0 +1,77 @@
+.today-workspace { min-width: 0; color: var(--color-ink-900, #182c30); }
+.today-header { display:flex; align-items:center; justify-content:space-between; gap:12px 24px; padding:0 0 8px; }
+.today-heading-line { display:flex; align-items:baseline; gap:14px; min-width:0; }
+.today-date { margin:0; font-size:12px; font-weight:500; color:var(--color-ink-600, #53676b); }
+.today-header h1 { margin:0; font-size:24px; line-height:1.3; font-weight:650; letter-spacing:-.65px; }
+.today-summary { margin:0; font-size:12px; color:var(--color-ink-600, #53676b); }
+.today-filters { display:flex; gap:24px; border-bottom:1px solid #d9e1e0; margin-bottom:17px; overflow-x:auto; }
+.today-filters button { display:inline-flex; align-items:center; gap:8px; flex-shrink:0; min-height:40px; padding:0 0 7px; border-bottom:2px solid transparent; font-size:13px; font-weight:500; color:#53676b; cursor:pointer; transition:color 150ms,border-color 150ms; }
+.today-filters button:hover { color:#125e61; }
+.today-filters button[aria-pressed="true"] { border-bottom-color:#125e61; color:#125e61; font-weight:650; }
+.today-filter-count { font-size:11px; font-variant-numeric:tabular-nums; color:#627578; }
+.today-group { margin-bottom:27px; }
+.today-group-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.today-group-heading h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:13px; font-weight:650; }
+.today-priority-dot { width:6px; height:6px; border-radius:50%; background:#81928f; }
+.today-group--late .today-priority-dot { background:#b84436; }
+.today-group--due .today-priority-dot { background:#b68529; }
+.today-group-count { font-size:11px; font-weight:500; color:#627578; }
+.today-group-heading p { margin:0; font-size:11px; color:#627578; }
+.today-list { margin:0; padding:0; list-style:none; border:1px solid #dce3e1; border-radius:5px; background:white; }
+.today-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,175px) 235px; align-items:center; gap:22px; padding:12px 19px; }
+.today-row + .today-row { border-top:1px solid #e5eae8; }
+.today-item { min-width:0; }
+.today-category { display:block; margin-bottom:3px; font-size:10px; font-weight:550; line-height:1.4; color:#667978; letter-spacing:.025em; }
+.today-title { display:table; max-width:100%; font-size:14px; line-height:1.5; font-weight:600; text-decoration:none; overflow-wrap:anywhere; }
+.today-title:hover { color:#125e61; text-decoration:underline; text-underline-offset:3px; }
+.today-detail { display:block; margin-top:3px; font-size:12px; line-height:1.55; color:#53676b; overflow-wrap:anywhere; }
+.today-value { text-align:right; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.2px; }
+.today-actions { display:flex; justify-content:flex-end; align-items:center; gap:8px; }
+.today-open { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:0 2px; font-size:12px; font-weight:600; color:#236367; white-space:nowrap; text-decoration:none; }
+.today-open:hover { text-decoration:underline; text-underline-offset:3px; }
+.today-actions .today-decision { border-radius:5px; font-size:12px; }
+.today-filters button:focus-visible,.today-title:focus-visible,.today-open:focus-visible { outline:2px solid #125e61; outline-offset:4px; border-radius:2px; }
+@media (max-width:1100px) {
+ .today-row { grid-template-columns:minmax(0,1fr) auto; gap:10px 20px; }
+ .today-value { grid-column:1; text-align:left; }
+ .today-value:empty { display:none; }
+ .today-actions { grid-column:2; grid-row:1 / span 2; }
+}
+@media (max-width:639px) {
+ .today-header { display:block; padding:0 0 5px; }
+ .today-heading-line { gap:10px; flex-wrap:wrap; }
+ .today-header h1 { font-size:23px; }
+ .today-date { font-size:11px; }
+ .today-summary { margin-top:4px; font-size:11px; line-height:1.5; }
+ .today-filters { gap:21px; margin-bottom:16px; }
+ .today-filters button { font-size:12px; }
+ .today-group { margin-bottom:23px; }
+ .today-group-heading p { display:none; }
+ .today-row { grid-template-columns:minmax(0,1fr); gap:7px; padding:15px; }
+ .today-value { grid-column:1; font-size:14px; }
+ .today-actions { grid-column:1; grid-row:auto; justify-content:flex-start; margin-top:3px; }
+ .today-open { min-height:44px; }
+ .today-actions--decision { justify-content:flex-end; padding-top:8px; border-top:1px solid #edf0ee; }
+ .today-actions--decision .today-open { margin-right:auto; }
+ .today-actions .today-decision { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { .today-filters button { transition:none; } }
+
+/* Counts carry the status; labels stay quiet. */
+.today-summary { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.today-total strong,.today-approval-total strong { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
+.today-total strong { color:#203c40; }
+.today-summary-divider { color:#a4b0af; margin:0 2px; }
+.today-approval-total--pending { color:#805615; }
+.today-approval-total--pending strong { color:#805615; }
+.today-filter-count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; border-radius:4px; background:#e8edeb; color:#425958; font-weight:650; line-height:1; }
+.today-filters button[aria-pressed="true"] .today-filter-count { background:#dbeceb; color:#145d60; }
+.today-filter-count--approvals,.today-filters button[aria-pressed="true"] .today-filter-count--approvals { background:#f4e9cf; color:#805615; }
+.today-group-count { display:inline-flex; align-items:center; justify-content:center; min-width:23px; height:22px; padding:0 6px; border-radius:4px; background:#e8edeb; color:#4c6360; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+.today-group--late .today-group-count { background:#f9e7e3; color:#a13629; }
+.today-group--late .today-group-heading h2 { color:#96392f; }
+.today-group--due .today-group-count { background:#f4e9cf; color:#805615; }
+@media (max-width:639px) {
+ .today-summary { gap:5px; }
+ .today-total strong,.today-approval-total strong { font-size:13px; }
+}

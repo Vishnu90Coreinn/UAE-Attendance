@@ -57,8 +57,8 @@ export function getLeaveAttachment(id: number): Promise<Blob> {
 export function approveLeave(id: number): Promise<LeaveRequest> {
   return apiPost(`/api/leave/${id}/approve`, undefined);
 }
-export function rejectLeave(id: number): Promise<LeaveRequest> {
-  return apiPost(`/api/leave/${id}/reject`, undefined);
+export function rejectLeave(id: number, reason?: string): Promise<LeaveRequest> {
+  return apiPost(`/api/leave/${id}/reject`, reason ? { reason } : undefined);
 }
 export function deleteLeave(id: number): Promise<void> {
   return apiDelete(`/api/leave/${id}`);

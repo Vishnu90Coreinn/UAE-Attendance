@@ -348,7 +348,8 @@ it("voids an expense only with a reason, then reloads", async () => {
   vi.mocked(financeApi.voidFinEntry).mockResolvedValue(entry({ status: "Voided", voidReason: "Entered twice" }));
   const user = userEvent.setup();
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
-  await user.click(await screen.findByRole("button", { name: "Void EXP-000001" }));
+  await user.click(await screen.findByRole("button", { name: "More actions for EXP-000001" }));
+  await user.click(screen.getByRole("menuitem", { name: "Void EXP-000001" }));
   const dialog = await screen.findByRole("dialog");
 
   await user.click(within(dialog).getByRole("button", { name: "Void" }));
@@ -366,7 +367,8 @@ it("shows the server's reason in the dialog when a void is refused", async () =>
   vi.mocked(financeApi.voidFinEntry).mockRejectedValue(new ApiError(409, "November 2026 is locked (by manager1 on 24 Nov 2026)."));
   const user = userEvent.setup();
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
-  await user.click(await screen.findByRole("button", { name: "Void EXP-000001" }));
+  await user.click(await screen.findByRole("button", { name: "More actions for EXP-000001" }));
+  await user.click(screen.getByRole("menuitem", { name: "Void EXP-000001" }));
   const dialog = await screen.findByRole("dialog");
   await user.type(within(dialog).getByLabelText("Reason"), "Wrong");
   await user.click(within(dialog).getByRole("button", { name: "Void" }));
@@ -378,7 +380,8 @@ it("corrects an expense: the form opens filled in, receipts can be kept, and the
   vi.mocked(financeApi.correctFinEntry).mockResolvedValue(entry({ id: 12, entryNo: "EXP-000012", amount: 480, replacesEntryId: 1, replacesEntryNo: "EXP-000001" }));
   const user = userEvent.setup();
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
-  await user.click(await screen.findByRole("button", { name: "Correct EXP-000001" }));
+  await user.click(await screen.findByRole("button", { name: "More actions for EXP-000001" }));
+  await user.click(screen.getByRole("menuitem", { name: "Correct EXP-000001" }));
   const dialog = await screen.findByRole("dialog");
 
   expect(within(dialog).getByLabelText("Amount (AED)")).toHaveValue("475.65");
@@ -396,7 +399,8 @@ it("corrects an expense: the form opens filled in, receipts can be kept, and the
 it("refuses a correction that would leave the expense with no receipt", async () => {
   const user = userEvent.setup();
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
-  await user.click(await screen.findByRole("button", { name: "Correct EXP-000001" }));
+  await user.click(await screen.findByRole("button", { name: "More actions for EXP-000001" }));
+  await user.click(screen.getByRole("menuitem", { name: "Correct EXP-000001" }));
   const dialog = await screen.findByRole("dialog");
 
   await user.click(within(dialog).getByLabelText(/Keep permit\.pdf/));
@@ -472,4 +476,25 @@ it("saves an expense with no receipt only with a reason, and starts its VAT as n
   await user.click(within(dialog).getByRole("button", { name: "Save expense" }));
 
   await waitFor(() => expect(financeApi.createFinEntry).toHaveBeenCalledWith("Expense", expect.objectContaining({ noReceiptReason: "Cash fare, none given", files: [], recoverableTaxPercent: 0 })));
+});
+
+it("filters missing documents on the server and resets to the first page", async () => {
+  vi.mocked(financeApi.listFinEntries).mockResolvedValue({ items: [entry()], total: 475.65, count: 1, truncated: false, missingDocumentCount: 17 });
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("button", { name: "Filter missing documents" }));
+  await waitFor(() => expect(financeApi.listFinEntries).toHaveBeenLastCalledWith("Expense", expect.objectContaining({ missingDocuments: true, page: 1 })));
+  expect(screen.getByRole("button", { name: "Remove Missing documents filter" })).toBeInTheDocument();
+});
+
+it("opens phone filters in a sheet and closes them with Show results", async () => {
+  vi.mocked(useIsDesktop).mockReturnValue(false);
+  const user = userEvent.setup();
+  render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
+  await screen.findByText("Royal Palm Business Center");
+  await user.click(screen.getByRole("button", { name: "Filters" }));
+  const sheet = screen.getByRole("dialog", { name: "Expense filters" });
+  expect(within(sheet).getByLabelText("Category")).toBeInTheDocument();
+  await user.click(within(sheet).getByRole("button", { name: "Show results" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

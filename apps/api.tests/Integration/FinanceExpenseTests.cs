@@ -204,6 +204,15 @@ public class FinanceExpenseTests(ReceiptsFixture api) : IClassFixture<ReceiptsFi
         var voided = await ListAsync($"?accountId={account}&status=Voided&page=1&pageSize=50");
         Assert.Equal(1, voided.GetProperty("matchingCount").GetInt32());
         Assert.Equal("Voided", voided.GetProperty("items")[0].GetProperty("status").GetString());
+        Assert.Equal(1, voided.GetProperty("voidedCount").GetInt32());
+        var token = await ManagerAsync();
+        Assert.Equal(HttpStatusCode.Created, (await PostAsync(Form(account, amount: 25m, files: [("r.pdf", Pdf)]), token)).StatusCode);
+        var missing = await ListAsync($"?accountId={account}&missingDocuments=true&page=1&pageSize=1");
+        Assert.Equal(3, missing.GetProperty("matchingCount").GetInt32());
+        Assert.Equal(400m, missing.GetProperty("total").GetDecimal());
+        Assert.Equal(50m, missing.GetProperty("pendingTotal").GetDecimal());
+        Assert.Empty(missing.GetProperty("items")[0].GetProperty("attachments").EnumerateArray());
+
     }
 
     [Theory]
