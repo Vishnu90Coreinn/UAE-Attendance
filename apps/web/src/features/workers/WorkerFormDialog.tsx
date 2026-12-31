@@ -390,7 +390,7 @@ function WorkerForm({ worker, hidePay, firstFieldRef, onClose, onSaved }: FormPr
         <legend className="mb-3 text-sm font-semibold uppercase tracking-wide text-teal-800">Pay</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Base hourly rate (AED)" type="text" inputMode="decimal" autoComplete="off" {...field("hourlyRate")} />
-          <TextField label="Monthly salary (AED)" type="text" inputMode="decimal" autoComplete="off" hint="Paid in full for a 30-day month. Fills from the hourly rate (x 240, to the nearest 10); edit it if different." {...field("monthlySalary")} />
+          <TextField label="Monthly salary (AED)" type="text" inputMode="decimal" autoComplete="off" hint="Paid in full for a full month. Fills from the hourly rate (x 240, to the nearest 10); edit it if different." {...field("monthlySalary")} />
           <TextField
             label="Overtime rate (AED/hr) - optional"
             type="text"

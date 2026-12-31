@@ -25,6 +25,8 @@ export interface AttendanceRow {
   record: AttendanceRecord | null;
   /** Null for Supervisors, who never see pay. */
   dailyPay: DailyPay | null;
+  /** The unrounded rate per basic hour, for open days paid by the month's calendar days. */
+  basicRate?: number | null;
   /** The leave type when approved leave covers this day; the day is then filled in and locked. */
   approvedLeave?: string | null;
 }

@@ -9,7 +9,7 @@ public class Worker
     public decimal HourlyRate { get; set; }
 
     /// <summary>
-    /// The fixed monthly salary, paid in full for a 30-day month whatever the calendar length. <see cref="HourlyRate"/> is
+    /// The fixed monthly salary, paid in full for a full month whatever its length. <see cref="HourlyRate"/> is
     /// derived from it (salary / 240). 0 means none was recorded, so the rate x 240 is used instead.
     /// </summary>
     public decimal MonthlySalary { get; set; }

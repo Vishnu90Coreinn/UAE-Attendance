@@ -176,7 +176,8 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
             var record = a is null ? null : new AttendanceRecordResponse(a.Status, a.BasicHours, a.OvertimeHours, a.ApprovalStatus, a.RejectionReason);
             if (!finalised)
                 return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, w.HourlyRate, w.OvertimeRate, w.OvertimeRate ?? settings.OvertimeRatePerHour, w.IsActive, MonthlySalary: w.EffectiveSalary),
-                    record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0, PayrollCalculator.ExactHourlyFor(w.EffectiveSalary), settings.OvertimeRatePerHour, w.OvertimeRate, sunday || holiday is not null));
+                    record, PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0, PayrollCalculator.ExactHourlyFor(w.EffectiveSalary, date), settings.OvertimeRatePerHour, w.OvertimeRate, sunday || holiday is not null),
+                    BasicRate: date >= PayrollCalculator.CalendarDaysFrom ? PayrollCalculator.ExactHourlyFor(w.EffectiveSalary, date) : null);
             // No snapshot row: never invent pay from live rates; keep the record visible with zero pay.
             if (!frozen.TryGetValue(w.Id, out var snap))
                 return new AttendanceRowResponse(new(w.Id, w.WorkerCode, w.FullName, w.Designation, w.HourlyRate, w.OvertimeRate, w.OvertimeRate ?? settings.OvertimeRatePerHour, w.IsActive),
@@ -185,7 +186,7 @@ public sealed class AttendanceService(AppDbContext db, IAuditLogger audit, TimeP
                 // As in the report, nothing is earned before the joining date and a public holiday is a paid rest day.
                 record, w.JoinDate > date ? PayrollCalculator.DailyPay(null, 0, 0, 0, 0)
                     : PayrollCalculator.DailyPay(a?.Status, a?.BasicHours ?? 0, a?.OvertimeHours ?? 0,
-                        snap.MonthlySalary > 0 ? PayrollCalculator.ExactHourlyFor(snap.MonthlySalary) : snap.HourlyRate, snap.OvertimeRate, null, sunday || holiday is not null));
+                        snap.MonthlySalary > 0 ? PayrollCalculator.ExactHourlyFor(snap.MonthlySalary, date) : snap.HourlyRate, snap.OvertimeRate, null, sunday || holiday is not null));
         }).ToList(), records.Values.Count(r => r.ApprovalStatus == ApprovalStatuses.Submitted), holiday);
     }
 
