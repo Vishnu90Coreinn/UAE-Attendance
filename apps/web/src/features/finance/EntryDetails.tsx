@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { attachSalaryPaymentProof } from "../../api/finance";
+import { ApiError } from "../../api/client";
+import { notify } from "../../ui";
 import { ArrowUpRight, CalendarDays, Check, Clock3, FileText, Paperclip, Printer } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Dialog } from "../../components/Dialog";
@@ -11,6 +15,7 @@ interface Props {
   onClose: () => void;
   onReceipt: () => void;
   compact: boolean;
+  onUpdated?: (entry: FinEntry) => void;
 }
 
 function localTime(iso: string) {
@@ -21,7 +26,11 @@ const sectionTitle = "text-sm font-semibold text-ink-900";
 const fieldGrid = "grid grid-cols-1 gap-x-6 gap-y-4 min-[380px]:grid-cols-2 [&_dt]:text-xs [&_dt]:text-ink-500 [&_dd]:mt-1 [&_dd]:text-sm [&_dd]:font-medium [&_dd]:text-ink-800";
 
 /** Payment details with fixed document actions, a readable overview and an explicit record history. */
-export function EntryDetails({ entry, onClose, onReceipt, compact }: Props) {
+export function EntryDetails({ entry, onClose, onReceipt, compact, onUpdated }: Props) {
+  const [uploadVersion, setUploadVersion] = useState(0);
+  const [proofFiles, setProofFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const income = entry.kind === "Income";
   const pending = entry.status === "Pending";
   const voided = entry.status === "Voided";
@@ -90,6 +99,12 @@ export function EntryDetails({ entry, onClose, onReceipt, compact }: Props) {
 
         <section aria-label="Supporting documents" className="border-t border-line pt-5">
           <div className="flex items-center justify-between gap-2"><h3 className={sectionTitle}>Supporting documents</h3><span className="text-xs tabular-nums text-ink-500">{documentCount} {documentCount === 1 ? "file" : "files"}</span></div>
+          {entry.isSalary && entry.status === "Active" && onUpdated && <div className="mt-3 rounded-md border border-line p-3">
+            <label className="block text-sm font-medium">Attach payment proof<input key={uploadVersion} type="file" multiple accept="application/pdf,image/jpeg,image/png" disabled={uploading} className="mt-2 block w-full text-xs" onChange={e => setProofFiles(Array.from(e.target.files ?? []))} /></label>
+            <p className="mt-2 text-xs text-ink-600">Bank statement or WPS report · PDF, JPEG or PNG · Up to 10 MB per file. Added to this expense without changing the payment.</p>
+            {uploadError && <p role="alert" className="mt-2 text-sm text-red-700">{uploadError}</p>}
+            <Button size="sm" className="mt-3" disabled={uploading || !proofFiles.length} onClick={async () => { setUploading(true); setUploadError(null); try { const updated = await attachSalaryPaymentProof(entry.id, proofFiles); onUpdated(updated); setProofFiles([]); setUploadVersion(v => v + 1); notify.success("Payment proof attached to " + entry.entryNo); } catch(e) { setUploadError(e instanceof ApiError ? e.message : "Upload failed. Please try again."); } finally { setUploading(false); } }}>{uploading ? "Uploading..." : "Attach proof"}</Button>
+          </div>}
           {documentCount > 0 ? <ul className="mt-3 space-y-2">
             {entry.attachments.map(file => <li key={file.id} className="flex min-w-0 items-center gap-3 rounded-lg bg-ink-50 px-3 py-3">
               <FileText aria-hidden="true" size={20} className="shrink-0 text-brand-700" />

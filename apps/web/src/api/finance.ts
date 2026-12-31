@@ -1559,3 +1559,9 @@ export function downloadBankStatement(id: number): Promise<Blob> {
 export function deleteBankStatement(id: number): Promise<void> {
   return apiDelete(`/api/finance/statements/${id}`);
 }
+
+export function attachSalaryPaymentProof(id: number, files: File[]): Promise<FinEntry> {
+  const form = new FormData();
+  files.forEach(file => form.append("files", file));
+  return apiPostForm<FinEntry>(`/api/finance/expenses/${id}/payment-proof`, form);
+}

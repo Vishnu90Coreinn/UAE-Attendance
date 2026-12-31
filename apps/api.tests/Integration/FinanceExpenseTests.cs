@@ -176,6 +176,38 @@ public class FinanceExpenseTests(ReceiptsFixture api) : IClassFixture<ReceiptsFi
         Assert.True((await ErrorsOf(await PostAsync(Form(open, date: TestFinance.Today.AddDays(-20), files: [("r.pdf", Pdf)]), token))).TryGetProperty("entryDate", out _));
     }
 
+    [Fact]
+    public async Task Salary_payment_proof_keeps_original_expense_and_amount()
+    {
+        var account = await AccountIdAsync();
+        var entry = await TestFinance.AddEntryAsync(api.ConnectionString, account, FinEntryKinds.Expense, 1250m);
+        await using var db = TestUsers.NewContext(api.ConnectionString);
+        var saved = await db.FinEntries.SingleAsync(e => e.Id == entry.Id);
+        saved.IsSalary = true;
+        await db.SaveChangesAsync();
+        var before = await db.FinEntries.CountAsync();
+        using var oversized = new MultipartFormDataContent();
+        oversized.Add(new ByteArrayContent(new byte[10 * 1024 * 1024 + 1]), "files", "too-large.pdf");
+        using var oversizedRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/finance/expenses/{entry.Id}/payment-proof") { Content = oversized };
+        oversizedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await ManagerAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await api.Client.SendAsync(oversizedRequest)).StatusCode);
+        var proof = new byte[10 * 1024 * 1024];
+        Pdf.CopyTo(proof, 0);
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(proof), "files", "bank-proof.pdf");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/finance/expenses/{entry.Id}/payment-proof") { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await ManagerAsync());
+        var result = await api.Client.SendAsync(request);
+        Assert.True(result.StatusCode == HttpStatusCode.OK, await result.Content.ReadAsStringAsync());
+        await db.Entry(saved).ReloadAsync();
+        Assert.Equal(entry.EntryNo, saved.EntryNo);
+        Assert.Equal(1250m, saved.Amount);
+        Assert.Equal(FinStatuses.Active, saved.Status);
+        Assert.Null(saved.ReplacesEntryId);
+        Assert.Equal(before, await db.FinEntries.CountAsync());
+        Assert.Single(await db.FinAttachments.Where(a => a.EntryId == entry.Id).ToListAsync());
+    }
+
     // --- list and filters -----------------------------------------------------------------------------------
 
     [Fact]
