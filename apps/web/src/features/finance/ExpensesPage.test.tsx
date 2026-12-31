@@ -507,6 +507,7 @@ it("attaches salary payment proof without correcting the expense", async () => {
   render(<MemoryRouter><ExpensesPage /></MemoryRouter>);
   await user.click(await screen.findByRole("button", { name: "View details for EXP-000001" }));
   const file = new File(["%PDF-1.4 test"], "bank-proof.pdf", { type: "application/pdf" });
+  expect(screen.queryByRole("button", { name: "Attach proof" })).not.toBeInTheDocument();
   await user.upload(screen.getByLabelText("Attach payment proof"), file);
   await user.click(screen.getByRole("button", { name: "Attach proof" }));
   await waitFor(() => expect(financeApi.attachSalaryPaymentProof).toHaveBeenCalledWith(1, [file]));
