@@ -65,11 +65,13 @@ public class LeaveEntitlementTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Balances_ShowAllowanceUsedAndRemaining()
     {
         var (_, token) = await TestWorkers.SignInAsync(api, Roles.Manager);
-        var worker = await WorkerAsync(new DateOnly(2020, 1, 1));
+        // The sick-leave year runs from the join date's anniversary. It began yesterday here, so both days fall in it
+        // and neither is in the future, whatever day of the year the test runs.
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var year = today.Year;
-        await SaveAsync(token, worker.Id, $"{year}-01-02", "Sick Leave");
-        await SaveAsync(token, worker.Id, $"{year}-01-03", "Sick Leave");
+        var yesterday = today.AddDays(-1);
+        var worker = await WorkerAsync(yesterday.AddYears(-6));
+        await SaveAsync(token, worker.Id, $"{yesterday:yyyy-MM-dd}", "Sick Leave");
+        await SaveAsync(token, worker.Id, $"{today:yyyy-MM-dd}", "Sick Leave");
         var json = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/leave/balances", token));
         var mine = json.EnumerateArray().First(w => w.GetProperty("workerId").GetInt32() == worker.Id);
         var sick = mine.GetProperty("balances").EnumerateArray().First(b => b.GetProperty("leaveType").GetString() == "Sick Leave");
