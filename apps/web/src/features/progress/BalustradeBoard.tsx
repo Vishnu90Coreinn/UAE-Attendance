@@ -38,6 +38,8 @@ const sameFloor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const floorLabel = (floor: string) => (/^\d+[a-z]?$/i.test(floor.trim()) ? `Floor ${floor.trim()}` : floor);
 const metresText = (m: number) => m.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 const done = (a: SiteApartment) => a.glassInstalled >= a.glassTotal;
+/** The apartment's metres for the glass that is in, shared evenly by panel: the same sum a progress claim bills. */
+const installedMetres = (a: SiteApartment) => Math.round(a.metres * (a.glassTotal > 0 ? Math.min(1, a.glassInstalled / a.glassTotal) : 1) * 1000) / 1000;
 const sum = (items: SiteApartment[], of: (a: SiteApartment) => number) => items.reduce((s, a) => s + of(a), 0);
 /** More panels than this and the tiles give way to a progress bar: a row of 80 squares says nothing. */
 const MAX_TILES = 40;
@@ -83,7 +85,7 @@ export function BalustradeBoard({
     <Card className="overflow-hidden p-0">
       <dl aria-label="Project totals" className="grid grid-cols-2 gap-px border-b border-line bg-line lg:grid-cols-4">
         <Stat label="Glass installed" value={String(sum(apartments, (a) => a.glassInstalled))} of={String(sum(apartments, (a) => a.glassTotal))} />
-        <Stat label="Running metres (LM)" value={metresText(sum(apartments, (a) => a.metres))} />
+        <Stat label="Installed metres (LM)" value={metresText(sum(apartments, installedMetres))} of={metresText(sum(apartments, (a) => a.metres))} />
         <Stat label="Floors completed" value={String(floors.filter((f) => f.completion === "Completed").length)} of={String(floors.length)} />
         <Stat label="WIR approved" value={String(approved)} of={String(floors.length)} />
       </dl>
@@ -142,7 +144,7 @@ export function BalustradeBoard({
                         {complete && <Check aria-hidden="true" size={14} />}
                         {complete ? "All glass in" : `${items.filter(done).length} of ${items.length} apartments done`}
                       </span>
-                      <span className="text-sm tabular-nums text-ink-600 md:ml-auto">{inGlass} of {glass} glass · {metresText(sum(items, (a) => a.metres))} LM</span>
+                      <span className="text-sm tabular-nums text-ink-600 md:ml-auto">{inGlass} of {glass} glass · {metresText(sum(items, installedMetres))} of {metresText(sum(items, (a) => a.metres))} LM</span>
                     </>
                   )}
                   {!isOpen && <span className="w-full pl-8 text-xs text-ink-600 md:hidden">{completionLabel(f.completion)} · {alignmentLabel(f.alignment)} · {wirLabel(f.wirStatus)}</span>}
@@ -310,7 +312,7 @@ function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRe
             </div>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {editable && !full && (
               <>
                 <button type="button" aria-label={`${label}: remove one glass`} disabled={a.glassInstalled === 0} onClick={() => install(a.glassInstalled - 1)}
@@ -327,7 +329,9 @@ function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRe
               <button type="button" aria-label={`${label}: undo, remove one glass`} onClick={() => install(a.glassInstalled - 1)}
                 className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-sm text-ink-700 hover:bg-ink-50 md:h-10"><Minus aria-hidden="true" size={16} />Undo</button>
             )}
-            <span className="ml-auto text-xs tabular-nums text-ink-500">{metresText(a.metres)} LM</span>
+            <span className="ml-auto whitespace-nowrap text-xs tabular-nums text-ink-500">
+              <span className="text-sm font-semibold text-ink-900">{metresText(installedMetres(a))}</span> of {metresText(a.metres)} LM
+            </span>
           </div>
         </>
       )}

@@ -26,11 +26,19 @@ describe("BalustradeBoard", () => {
     setup([apt("1", 20), apt("2", 5)]);
     const block = screen.getByRole("region", { name: "Floor 25" });
     expect(within(block).getByText("1 of 2 apartments done")).toBeInTheDocument();
-    expect(within(block).getByText("25 of 40 glass · 19.04 LM")).toBeInTheDocument();
+    expect(within(block).getByText("25 of 40 glass · 11.9 of 19.04 LM")).toBeInTheDocument();
     for (const status of ["alignment", "completion", "WIR status"]) expect(within(block).getByRole("combobox", { name: `Floor 25 ${status}` })).toBeInTheDocument();
     expect(screen.queryByText("Apt 1")).not.toBeInTheDocument();
     openFloor("Floor 25");
     expect(within(block).getByText("Apt 1")).toBeInTheDocument();
+  });
+
+  it("shows the metres of the glass that is in, for one panel of eight", () => {
+    setup([apt("4", 1, 23.882, "25", 8)]);
+    openFloor("Floor 25");
+    expect(screen.getByText("1 of 8 glass · 2.985 of 23.882 LM")).toBeInTheDocument();
+    // The project total and the apartment card.
+    expect(screen.getAllByText("2.985")).toHaveLength(2);
   });
 
   it("changes a floor's status on the floor itself", () => {
