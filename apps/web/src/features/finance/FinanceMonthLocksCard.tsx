@@ -57,7 +57,8 @@ export function FinanceMonthLocksCard() {
     }
   }
 
-  const months = recentMonths();
+  // Older months that were ever locked stay listed: one of them still locked holds the books, and must be reachable.
+  const months = [...new Set([...recentMonths(), ...(locks ?? []).map((l) => l.month)])].sort().reverse();
   const lockedNow = new Set((locks ?? []).filter((l) => l.isLocked).map((l) => l.month));
   const newestLocked = months.find((m) => lockedNow.has(m));
   // An open month with a locked month after it: something can still change behind the lock, which is almost always a mistake.
