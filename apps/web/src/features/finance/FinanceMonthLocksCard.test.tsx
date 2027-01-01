@@ -87,3 +87,10 @@ it("warns when a month is open although a later one is locked", async () => {
   expect(await screen.findByText(/Locked up to /)).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(/still open although .* is locked/);
 });
+
+it("keeps a locked month older than a year listed, so it can be unlocked", async () => {
+  vi.mocked(financeApi.listFinMonthLocks).mockResolvedValue([{ month: "2020-01", isLocked: true, lockedBy: "manager1", lockedUtc: "2020-02-01T08:00:00Z", unlockedBy: null, unlockedUtc: null, unlockReason: null }]);
+  render(<FinanceMonthLocksCard />);
+
+  expect(await screen.findByRole("button", { name: "Unlock January 2020" })).toBeInTheDocument();
+});
