@@ -89,12 +89,13 @@ describe("BalustradeBoard", () => {
     openFloor("Floor 25");
     editApartment("1");
     fireEvent.change(screen.getByLabelText(/apartment 1, glass total/), { target: { value: "10" } });
-    expect(onChange).toHaveBeenLastCalledWith([apt("1", 10, 9.52, "25", 10), apt("2", 0)]);
+    // The panel length stays, so half the glass is half the metres.
+    expect(onChange).toHaveBeenLastCalledWith([apt("1", 10, 4.76, "25", 10), apt("2", 0)]);
     editApartment("2");
-    const metres = screen.getByLabelText(/apartment 2, running metres/);
-    fireEvent.change(metres, { target: { value: "23.8824" } });
+    const metres = screen.getByLabelText(/apartment 2, LM per glass/);
+    fireEvent.change(metres, { target: { value: "1.171" } });
     fireEvent.blur(metres);
-    expect(onChange).toHaveBeenLastCalledWith([apt("1", 12), apt("2", 0, 23.882)]);
+    expect(onChange).toHaveBeenLastCalledWith([apt("1", 12), apt("2", 0, 23.42)]);
     fireEvent.click(screen.getByRole("button", { name: /Remove Floor 25, apartment 2/ }));
     expect(onChange).toHaveBeenLastCalledWith([apt("1", 12)]);
   });
@@ -106,9 +107,10 @@ describe("BalustradeBoard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add apartment" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Apartment 1 is already on this floor.");
     fireEvent.change(screen.getByLabelText("Apartment no."), { target: { value: "4&5" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Metres (LM)" }), { target: { value: "23.8824" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "LM per glass" }), { target: { value: "1.171" } });
+    expect(screen.getByText("20 glass = 23.42 LM")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add apartment" }));
-    expect(onChange).toHaveBeenCalledWith([apt("1", 0), { floor: "25", apartment: "4&5", glassTotal: 20, glassInstalled: 0, metres: 23.882 }]);
+    expect(onChange).toHaveBeenCalledWith([apt("1", 0), { floor: "25", apartment: "4&5", glassTotal: 20, glassInstalled: 0, metres: 23.42 }]);
   });
 
   it("copies the apartments of one floor to an empty floor with nothing installed", () => {
