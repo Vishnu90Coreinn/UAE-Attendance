@@ -230,6 +230,7 @@ GET /api/progress-lpos/{id}/claims                          -           yes     
 GET /api/progress-lpos/{id}/floors                          -           yes         yes         -           yes         yes         -           -           yes         -
 GET /api/push/config                                        -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/push/subscribe                                    -           yes         yes         yes         yes         yes         yes         yes         yes         yes
+POST /api/push/test                                         -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 POST /api/push/unsubscribe                                  -           yes         yes         yes         yes         yes         yes         yes         yes         yes
 GET /api/roles                                              -           yes         yes         -           -           -           -           -           -           -
 POST /api/roles                                             -           yes         yes         -           -           -           -           -           -           -
