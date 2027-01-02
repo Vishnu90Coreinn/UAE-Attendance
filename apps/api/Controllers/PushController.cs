@@ -18,7 +18,7 @@ public sealed record PushUnsubscribeRequest(string? Endpoint);
 [ApiController]
 [Route("api/push")]
 [Authorize]
-public sealed class PushController(AppDbContext db, IOptions<PushOptions> options, TimeProvider time) : ControllerBase
+public sealed class PushController(AppDbContext db, IOptions<PushOptions> options, TimeProvider time, IPushSender sender) : ControllerBase
 {
     [HttpGet("config")]
     public IActionResult Config() => Ok(new { enabled = options.Value.IsConfigured, publicKey = options.Value.IsConfigured ? options.Value.PublicKey : "" });
@@ -47,6 +47,18 @@ public sealed class PushController(AppDbContext db, IOptions<PushOptions> option
         device.Auth = request.Keys.Auth!;
         await db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>Sends one message to the caller's own device and says whether the push service took it.</summary>
+    [HttpPost("test")]
+    public async Task<IActionResult> Test(PushUnsubscribeRequest request, CancellationToken ct)
+    {
+        var endpoint = request.Endpoint?.Trim() ?? "";
+        var userId = CurrentUserId();
+        var device = await db.PushDevices.AsNoTracking().SingleOrDefaultAsync(d => d.Endpoint == endpoint && d.UserId == userId, ct);
+        if (device is null) return Ok(new { sent = false, message = "This phone is not registered. Turn notifications off and on again." });
+        var problem = await sender.TrySendAsync(device, new("Test notification", "Notifications are working on this device.", "/"), ct);
+        return Ok(new { sent = problem is null, message = problem ?? "Test sent. If nothing appears within a minute, check the phone's notification settings for this app." });
     }
 
     [HttpPost("unsubscribe")]

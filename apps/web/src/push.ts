@@ -1,4 +1,4 @@
-import { getPushConfig, registerPushDevice, removePushDevice } from "./api/push";
+import { getPushConfig, registerPushDevice, removePushDevice, testPushDevice } from "./api/push";
 
 /** Phone notifications need a service worker, the Push API and permission; iPhones only offer them to an installed app. */
 export function pushSupported(): boolean {
@@ -73,6 +73,14 @@ export async function enablePush(username: string): Promise<PushState> {
     // Not essential.
   }
   return "on";
+}
+
+/** Asks the server to push to this device and reports what the push service answered. */
+export async function sendTestPush(): Promise<{ sent: boolean; message: string }> {
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return { sent: false, message: "This phone is not registered. Turn notifications off and on again." };
+  return testPushDevice(subscription.endpoint);
 }
 
 export async function disablePush(username: string): Promise<PushState> {

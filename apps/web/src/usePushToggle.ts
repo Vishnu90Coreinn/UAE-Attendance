@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { disablePush, enablePush, pushSupported, readPushState, type PushState } from "./push";
+import { disablePush, enablePush, pushSupported, readPushState, sendTestPush, type PushState } from "./push";
+import { notify } from "./ui/notify";
 
 /** The "Turn on / off notifications" switch shared by the desktop account menu and the phone's account sheet. */
 export function usePushToggle(username: string | undefined) {
@@ -29,6 +30,16 @@ export function usePushToggle(username: string | undefined) {
     }
   }, [username, state]);
 
+  const test = useCallback(async () => {
+    try {
+      const result = await sendTestPush();
+      if (result.sent) notify.success(result.message);
+      else notify.error(result.message);
+    } catch {
+      notify.error("The test could not be sent. Check your connection and try again.");
+    }
+  }, []);
+
   const label = state === "on" ? "Turn off notifications" : state === "blocked" ? "Notifications blocked in browser" : "Turn on notifications";
-  return { state, busy, toggle, label, visible: state !== "unavailable" };
+  return { state, busy, toggle, test, label, visible: state !== "unavailable" };
 }

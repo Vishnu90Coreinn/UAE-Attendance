@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Bell, BellOff, ChevronDown, KeyRound, LogOut } from "lucide-react";
+import { Bell, BellOff, BellRing, ChevronDown, KeyRound, LogOut } from "lucide-react";
 import type { CurrentUser } from "../api/auth";
 import { cx } from "../ui";
 import { roleLabel } from "../permissions";
@@ -90,6 +90,12 @@ export function AccountMenu({ user, onChangePassword, onSignOut }: AccountMenuPr
               >
                 {push.state === "on" ? <BellOff aria-hidden="true" size={16} /> : <Bell aria-hidden="true" size={16} />}
                 {push.label}
+              </button>
+            )}
+            {push.state === "on" && (
+              <button type="button" role="menuitem" className={itemClass} onClick={() => choose(() => void push.test())}>
+                <BellRing aria-hidden="true" size={16} />
+                Send test notification
               </button>
             )}
             <button type="button" role="menuitem" className={itemClass} onClick={() => choose(onSignOut)}>

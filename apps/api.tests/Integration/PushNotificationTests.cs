@@ -16,6 +16,13 @@ public sealed class RecordingPushSender : IPushSender
     public static readonly ConcurrentQueue<(string Endpoint, PushMessage Message)> Sent = new();
     public bool IsConfigured => true;
     public void Send(PushDevice device, PushMessage message) => Sent.Enqueue((device.Endpoint, message));
+
+    public Task<string?> TrySendAsync(PushDevice device, PushMessage message, CancellationToken ct = default)
+    {
+        if (device.Endpoint.Contains("refused")) return Task.FromResult<string?>("Refused by the push service (400).");
+        Send(device, message);
+        return Task.FromResult<string?>(null);
+    }
 }
 
 public sealed class PushApiFixture : ApiFixture
@@ -146,6 +153,29 @@ public class PushNotificationTests(PushApiFixture api) : IClassFixture<PushApiFi
         Assert.Equal("Expense added", told.Title);
         Assert.Contains("AED 125.50", told.Body);
         Assert.Empty(SentTo(hr.Endpoint));
+    }
+
+    [Fact]
+    public async Task TestNotification_GoesOnlyToTheCallersOwnDevice_AndReportsARefusal()
+    {
+        var manager = await SubscribedAsync(Roles.Manager);
+        var other = await SubscribedAsync(Roles.Supervisor);
+        async Task<(bool Sent, string Message)> TestAsync(string endpoint, string token)
+        {
+            var body = await TestWorkers.ReadJsonAsync(await api.SendAsync(HttpMethod.Post, "/api/push/test", new { endpoint }, token));
+            return (body.GetProperty("sent").GetBoolean(), body.GetProperty("message").GetString()!);
+        }
+
+        Assert.True((await TestAsync(manager.Endpoint, manager.Token)).Sent);
+        Assert.Equal("Test notification", Assert.Single(SentTo(manager.Endpoint)).Title);
+        Assert.False((await TestAsync(manager.Endpoint, other.Token)).Sent);
+        Assert.Single(SentTo(manager.Endpoint));
+
+        var refused = $"https://push.example.com/refused/{Guid.NewGuid():N}";
+        Assert.Equal(HttpStatusCode.NoContent, (await api.SendAsync(HttpMethod.Post, "/api/push/subscribe", Subscription(refused), manager.Token)).StatusCode);
+        var result = await TestAsync(refused, manager.Token);
+        Assert.False(result.Sent);
+        Assert.Contains("400", result.Message);
     }
 
     [Fact]
