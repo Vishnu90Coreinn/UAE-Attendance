@@ -1,6 +1,6 @@
 import { BrandLogo } from "./BrandLogo";
 import { useState, type ReactNode } from "react";
-import { Bell, BellOff, CircleUserRound, Ellipsis, KeyRound, LogOut } from "lucide-react";
+import { Bell, BellOff, BellRing, CircleUserRound, Ellipsis, KeyRound, LogOut } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { CurrentUser } from "../api/auth";
 import { roleLabel } from "../permissions";
@@ -188,6 +188,19 @@ export function PhoneShell({ companyName, user, attendanceAttention, onChangePas
                 >
                   {push.state === "on" ? <BellOff aria-hidden="true" size={20} /> : <Bell aria-hidden="true" size={20} />}
                   {push.label}
+                </button>
+              )}
+              {push.state === "on" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    void push.test();
+                  }}
+                  className={`${sheetRowClass} text-ink-800 hover:bg-ink-100`}
+                >
+                  <BellRing aria-hidden="true" size={20} />
+                  Send test notification
                 </button>
               )}
               <button

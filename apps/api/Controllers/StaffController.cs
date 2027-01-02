@@ -1,4 +1,6 @@
 using HrPayroll.Api.Auth;
+using HrPayroll.Api.Data.Entities;
+using System.Globalization;
 using HrPayroll.Api.Dtos;
 using HrPayroll.Api.Services;
 using HrPayroll.Api.Services.Push;
@@ -39,7 +41,18 @@ public sealed class StaffController(
 
     [HttpPost("me/punch")]
     [Authorize(Policy = Policies.AnyUser)]
-    public async Task<IActionResult> Punch(PunchRequest request, CancellationToken ct) => Map(await attendance.PunchAsync(UserId, request, ct));
+    public async Task<IActionResult> Punch(PunchRequest request, CancellationToken ct)
+    {
+        var result = await attendance.PunchAsync(UserId, request, ct);
+        // The sign-in is still accepted; whoever looks after staff attendance hears at once that it was away from the office.
+        if (result is { Status: 200, Value: { } me } && me.Punches.MaxBy(p => p.Id) is { OutsideOffice: true } punch)
+        {
+            var where = punch.DistanceMeters is { } metres ? string.Create(CultureInfo.InvariantCulture, $"{metres:N0} m away") : "location not shared";
+            await push.NotifyPermissionAsync(Permissions.StaffAttendance.Edit,
+                new(punch.Kind == PunchKinds.In ? "Signed in outside office" : "Signed out outside office", $"{me.Name}: {punch.Time[..5]}, {where}", "/staff"), UserId, ct);
+        }
+        return Map(result);
+    }
 
     [HttpGet("me/days")]
     [Authorize(Policy = Policies.AnyUser)]
