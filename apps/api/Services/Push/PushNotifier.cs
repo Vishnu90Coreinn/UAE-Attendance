@@ -53,7 +53,13 @@ public sealed class WebPushSender(IOptions<PushOptions> options, IServiceScopeFa
             var subscription = new WebPush.PushSubscription(endpoint, device.P256dh, device.Auth);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
-            await Client.SendNotificationAsync(subscription, payload, new VapidDetails(settings.Subject, settings.PublicKey, settings.PrivateKey), timeout.Token);
+            // Without "high", Android holds the message while the phone is idle, and an approval request waits with it.
+            var send = new Dictionary<string, object>
+            {
+                ["vapidDetails"] = new VapidDetails(settings.Subject, settings.PublicKey, settings.PrivateKey),
+                ["headers"] = new Dictionary<string, object> { ["Urgency"] = "high" },
+            };
+            await Client.SendNotificationAsync(subscription, payload, send, timeout.Token);
             return null;
         }
         catch (WebPushException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.NotFound)
