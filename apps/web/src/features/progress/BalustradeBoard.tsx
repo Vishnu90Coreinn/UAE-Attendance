@@ -38,6 +38,12 @@ const sameFloor = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const floorLabel = (floor: string) => (/^\d+[a-z]?$/i.test(floor.trim()) ? `Floor ${floor.trim()}` : floor);
 const metresText = (m: number) => m.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 3 });
 const done = (a: SiteApartment) => a.glassInstalled >= a.glassTotal;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+/** The client's sheet gives the length of one panel; an apartment is stored with the total of its panels. */
+const perGlass = (a: SiteApartment) => (a.glassTotal > 0 ? Math.round((a.metres / a.glassTotal) * 1e6) / 1e6 : 0);
+const flatMetres = (each: number, glass: number) => round3(Math.max(0, each) * glass);
+/** The apartment's metres for the glass that is in, shared evenly by panel: the same sum a progress claim bills. */
+const installedMetres = (a: SiteApartment) => Math.round(a.metres * (a.glassTotal > 0 ? Math.min(1, a.glassInstalled / a.glassTotal) : 1) * 1000) / 1000;
 const sum = (items: SiteApartment[], of: (a: SiteApartment) => number) => items.reduce((s, a) => s + of(a), 0);
 /** More panels than this and the tiles give way to a progress bar: a row of 80 squares says nothing. */
 const MAX_TILES = 40;
@@ -83,7 +89,7 @@ export function BalustradeBoard({
     <Card className="overflow-hidden p-0">
       <dl aria-label="Project totals" className="grid grid-cols-2 gap-px border-b border-line bg-line lg:grid-cols-4">
         <Stat label="Glass installed" value={String(sum(apartments, (a) => a.glassInstalled))} of={String(sum(apartments, (a) => a.glassTotal))} />
-        <Stat label="Running metres (LM)" value={metresText(sum(apartments, (a) => a.metres))} />
+        <Stat label="Installed metres (LM)" value={metresText(sum(apartments, installedMetres))} of={metresText(sum(apartments, (a) => a.metres))} />
         <Stat label="Floors completed" value={String(floors.filter((f) => f.completion === "Completed").length)} of={String(floors.length)} />
         <Stat label="WIR approved" value={String(approved)} of={String(floors.length)} />
       </dl>
@@ -142,7 +148,7 @@ export function BalustradeBoard({
                         {complete && <Check aria-hidden="true" size={14} />}
                         {complete ? "All glass in" : `${items.filter(done).length} of ${items.length} apartments done`}
                       </span>
-                      <span className="text-sm tabular-nums text-ink-600 md:ml-auto">{inGlass} of {glass} glass · {metresText(sum(items, (a) => a.metres))} LM</span>
+                      <span className="text-sm tabular-nums text-ink-600 md:ml-auto">{inGlass} of {glass} glass · {metresText(sum(items, installedMetres))} of {metresText(sum(items, (a) => a.metres))} LM</span>
                     </>
                   )}
                   {!isOpen && <span className="w-full pl-8 text-xs text-ink-600 md:hidden">{completionLabel(f.completion)} · {alignmentLabel(f.alignment)} · {wirLabel(f.wirStatus)}</span>}
@@ -247,7 +253,7 @@ function AddFloor({ taken, onAdd }: { taken: string[]; onAdd: (name: string) => 
 /**
  * One apartment: a square for every glass panel. Tap a square to fill up to it (tap the last filled one again to take it back),
  * or use the buttons underneath, which are also the keyboard route and the comfortable target on a phone. The pencil opens its
- * glass count and metres for those who set apartments up.
+ * glass count and LM per glass for those who set apartments up.
  */
 function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRemove }: {
   floor: string; apartment: SiteApartment; editable: boolean; canSetup: boolean; onChange: (patch: Partial<SiteApartment>) => void; onRemove: () => void;
@@ -276,15 +282,16 @@ function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRe
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-xs font-medium text-ink-700">Glass Nos
               <input type="number" min={1} max={99999} inputMode="numeric" aria-label={`${label}, glass total`} value={a.glassTotal} onFocus={(e) => e.target.select()}
-                onChange={(e) => { const n = Math.max(1, Math.min(99999, Math.trunc(Number(e.target.value) || 1))); onChange({ glassTotal: n, glassInstalled: Math.min(a.glassInstalled, n) }); }}
+                onChange={(e) => { const n = Math.max(1, Math.min(99999, Math.trunc(Number(e.target.value) || 1))); onChange({ glassTotal: n, glassInstalled: Math.min(a.glassInstalled, n), metres: flatMetres(perGlass(a), n) }); }}
                 className={cx(FIELD, "mt-1")} />
             </label>
-            <label className="block text-xs font-medium text-ink-700">Metres (LM)
-              <input type="text" inputMode="decimal" aria-label={`${label}, running metres`} key={a.metres} defaultValue={a.metres === 0 ? "" : a.metres} placeholder="0"
-                onBlur={(e) => { const next = Math.max(0, Math.round((Number(e.target.value) || 0) * 1000) / 1000); if (next !== a.metres) onChange({ metres: next }); }}
+            <label className="block text-xs font-medium text-ink-700">LM per glass
+              <input type="text" inputMode="decimal" aria-label={`${label}, LM per glass`} key={a.metres} defaultValue={a.metres === 0 ? "" : perGlass(a)} placeholder="0"
+                onBlur={(e) => { const next = flatMetres(Number(e.target.value) || 0, a.glassTotal); if (next !== a.metres) onChange({ metres: next }); }}
                 className={cx(FIELD, "mt-1")} />
             </label>
           </div>
+          <p className="text-xs tabular-nums text-ink-600">{a.glassTotal} glass = {metresText(a.metres)} LM</p>
           <div className="flex justify-between gap-2">
             <Button variant="ghost" size="sm" icon={Trash2} className="text-danger!" aria-label={`Remove ${label}`} onClick={onRemove}>Remove</Button>
             <Button variant="secondary" size="sm" onClick={() => setSetup(false)}>Done</Button>
@@ -310,7 +317,7 @@ function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRe
             </div>
           )}
 
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {editable && !full && (
               <>
                 <button type="button" aria-label={`${label}: remove one glass`} disabled={a.glassInstalled === 0} onClick={() => install(a.glassInstalled - 1)}
@@ -327,7 +334,9 @@ function ApartmentCard({ floor, apartment: a, editable, canSetup, onChange, onRe
               <button type="button" aria-label={`${label}: undo, remove one glass`} onClick={() => install(a.glassInstalled - 1)}
                 className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-sm text-ink-700 hover:bg-ink-50 md:h-10"><Minus aria-hidden="true" size={16} />Undo</button>
             )}
-            <span className="ml-auto text-xs tabular-nums text-ink-500">{metresText(a.metres)} LM</span>
+            <span className="ml-auto whitespace-nowrap text-xs tabular-nums text-ink-500">
+              <span className="text-sm font-semibold text-ink-900">{metresText(installedMetres(a))}</span> of {metresText(a.metres)} LM
+            </span>
           </div>
         </>
       )}
@@ -350,14 +359,14 @@ function AddApartment({ floor, apartments, sources, count, onChange }: {
     event.preventDefault();
     const name = number.trim();
     const n = Math.trunc(Number(glass));
-    const m = Math.round((Number(metres) || 0) * 1000) / 1000;
+    const each = Number(metres) || 0;
     if (name === "") return setError("Enter the apartment number.");
     if (name.length > 20) return setError("The apartment number can be 20 characters at most.");
     if (apartments.some((a) => sameFloor(a.floor, floor) && sameFloor(a.apartment, name))) return setError(`Apartment ${name} is already on this floor.`);
     if (!Number.isFinite(n) || n < 1) return setError("Enter how many glass panels the apartment has.");
-    if (m < 0) return setError("Metres can't be negative.");
+    if (each < 0) return setError("Metres can't be negative.");
     setError(null);
-    onChange([...apartments, { floor, apartment: name, glassTotal: n, glassInstalled: 0, metres: m }]);
+    onChange([...apartments, { floor, apartment: name, glassTotal: n, glassInstalled: 0, metres: flatMetres(each, n) }]);
     setNumber("");
     setMetres("");
     numberField.current?.focus();
@@ -389,11 +398,14 @@ function AddApartment({ floor, apartments, sources, count, onChange }: {
         <label className="block text-xs font-medium text-ink-700">Glass Nos
           <input aria-label="Glass Nos" type="number" min={1} value={glass} onChange={(e) => setGlass(e.target.value)} className={cx(FIELD, "mt-1")} />
         </label>
-        <label className="block text-xs font-medium text-ink-700">Metres (LM)
-          <input aria-label="Metres (LM)" type="text" inputMode="decimal" value={metres} onChange={(e) => setMetres(e.target.value)} placeholder="23.882" className={cx(FIELD, "mt-1")} />
+        <label className="block text-xs font-medium text-ink-700">LM per glass
+          <input aria-label="LM per glass" type="text" inputMode="decimal" value={metres} onChange={(e) => setMetres(e.target.value)} placeholder="1.171" className={cx(FIELD, "mt-1")} />
         </label>
         <Button type="submit" variant="secondary" icon={Plus} className="col-span-2 sm:col-span-1 sm:justify-self-start">Add apartment</Button>
       </form>
+      {Number(metres) > 0 && Number(glass) >= 1 && (
+        <p className="mt-2 text-xs tabular-nums text-ink-600">{Math.trunc(Number(glass))} glass = {metresText(flatMetres(Number(metres), Math.trunc(Number(glass))))} LM</p>
+      )}
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
