@@ -149,6 +149,37 @@ public class PushNotificationTests(PushApiFixture api) : IClassFixture<PushApiFi
     }
 
     [Fact]
+    public async Task StaffSubmittingFromMyExpenses_TellsTheManager()
+    {
+        var manager = await SubscribedAsync(Roles.Manager);
+        var hr = await SubscribedAsync(Roles.HR);
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            (await db.Users.SingleAsync(u => u.Id == hr.User.Id)).CanSubmitExpenses = true;
+            await db.SaveChangesAsync();
+        }
+        var account = await TestWorkers.ReadJsonAsync(await api.SendAsync(HttpMethod.Post, "/api/finance/accounts",
+            new { name = $"Staff {Guid.NewGuid():N}", kind = "Cash", openingBalance = 1000m, openingDate = "2025-01-01", staffCanUse = true }, manager.Token));
+        var categories = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/finance/categories", manager.Token));
+        var categoryId = categories.EnumerateArray().First(c => c.GetProperty("kind").GetString() == "Expense").GetProperty("id").GetInt32();
+
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent("2025-03-10"), "entryDate" }, { new StringContent(categoryId.ToString()), "categoryId" },
+            { new StringContent("Push Supplier"), "party" }, { new StringContent(account.GetProperty("id").GetInt32().ToString()), "accountId" },
+            { new StringContent("80.00"), "amount" }, { new StringContent("Cash fare"), "noReceiptReason" },
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/finance/my/expenses") { Content = form };
+        request.Headers.Authorization = new("Bearer", hr.Token);
+        var saved = await api.Client.SendAsync(request);
+        Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
+
+        var told = Assert.Single(SentTo(manager.Endpoint));
+        Assert.Equal("Expense waiting for approval", told.Title);
+        Assert.Empty(SentTo(hr.Endpoint));
+    }
+
+    [Fact]
     public async Task SigningInAwayFromTheOffice_IsAccepted_AndTellsTheManager()
     {
         var manager = await SubscribedAsync(Roles.Manager);
