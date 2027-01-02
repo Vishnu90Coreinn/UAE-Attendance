@@ -116,6 +116,68 @@ public class PushNotificationTests(PushApiFixture api) : IClassFixture<PushApiFi
     }
 
     [Fact]
+    public async Task HrAddingAnExpenseFromFinance_TellsTheManager_ButAManagersOwnDoesNot()
+    {
+        var manager = await SubscribedAsync(Roles.Manager);
+        var hr = await SubscribedAsync(Roles.HR);
+        var account = await TestWorkers.ReadJsonAsync(await api.SendAsync(HttpMethod.Post, "/api/finance/accounts",
+            new { name = $"Push {Guid.NewGuid():N}", kind = "Cash", openingBalance = 1000m, openingDate = "2025-01-01" }, manager.Token));
+        var categories = await TestWorkers.ReadJsonAsync(await api.GetAsync("/api/finance/categories", manager.Token));
+        var categoryId = categories.EnumerateArray().First(c => c.GetProperty("kind").GetString() == "Expense").GetProperty("id").GetInt32();
+
+        async Task AddAsync(string token)
+        {
+            using var form = new MultipartFormDataContent
+            {
+                { new StringContent("2025-03-10"), "entryDate" }, { new StringContent(categoryId.ToString()), "categoryId" },
+                { new StringContent("Push Supplier"), "party" }, { new StringContent(account.GetProperty("id").GetInt32().ToString()), "accountId" },
+                { new StringContent("125.50"), "amount" }, { new StringContent("Cash fare"), "noReceiptReason" },
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/finance/expenses") { Content = form };
+            request.Headers.Authorization = new("Bearer", token);
+            var saved = await api.Client.SendAsync(request);
+            Assert.True(saved.StatusCode == HttpStatusCode.Created, await saved.Content.ReadAsStringAsync());
+        }
+
+        await AddAsync(manager.Token);
+        Assert.Empty(SentTo(manager.Endpoint));
+        await AddAsync(hr.Token);
+        var told = Assert.Single(SentTo(manager.Endpoint));
+        Assert.Equal("Expense added", told.Title);
+        Assert.Contains("AED 125.50", told.Body);
+        Assert.Empty(SentTo(hr.Endpoint));
+    }
+
+    [Fact]
+    public async Task SigningInAwayFromTheOffice_IsAccepted_AndTellsTheManager()
+    {
+        var manager = await SubscribedAsync(Roles.Manager);
+        var employee = await SubscribedAsync(Roles.Employee);
+        var worker = await TestWorkers.CreateAsync(api.ConnectionString, fullName: "Away Person");
+        await using (var db = TestUsers.NewContext(api.ConnectionString))
+        {
+            var row = await db.Workers.SingleAsync(w => w.Id == worker.Id);
+            row.Category = WorkerCategories.Employee;
+            row.UserId = employee.User.Id;
+            row.JoinDate = new DateOnly(2020, 1, 1);
+            await db.SaveChangesAsync();
+        }
+        var settings = new { shiftStart = "09:00", shiftEnd = "17:00", lateGraceMinutes = 15, earlyGraceMinutes = 15, weeklyOff = 0,
+            officeLatitude = 25.2048, officeLongitude = 55.2708, officeRadiusMeters = 200 };
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Put, "/api/staff/settings", settings, manager.Token)).StatusCode);
+
+        var punch = new { selfieBase64 = Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]), latitude = 25.2176, longitude = 55.2708 };
+        Assert.Equal(HttpStatusCode.OK, (await api.SendAsync(HttpMethod.Post, "/api/staff/me/punch", punch, employee.Token)).StatusCode);
+
+        var told = Assert.Single(SentTo(manager.Endpoint));
+        Assert.Equal("Signed in outside office", told.Title);
+        Assert.StartsWith("Away Person: ", told.Body);
+        Assert.Contains("m away", told.Body);
+        Assert.Equal("/staff", told.Url);
+        Assert.Empty(SentTo(employee.Endpoint));
+    }
+
+    [Fact]
     public async Task SupervisorSubmittingAttendance_NotifiesManagers_ButAManagersOwnSaveDoesNot()
     {
         var manager = await SubscribedAsync(Roles.Manager);

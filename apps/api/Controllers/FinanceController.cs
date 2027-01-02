@@ -13,7 +13,7 @@ namespace HrPayroll.Api.Controllers;
 [ApiController]
 [ServiceFilter(typeof(LedgerSyncFilter))]
 [Route("api/finance")]
-public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat, IPushNotifier push) : ControllerBase
+public sealed class FinanceController(FinanceAccountService accounts, FinanceCategoryService categories, FinanceTransferService transfers, FinanceEntryService entries, FinancePeriodService periods, FinanceDashboardService dashboard, FinanceReportService reports, FinanceReportExportService reportExports, FinancePartnerService partners, FinancePayeeService payees, FinanceChequeService cheques, FinanceSubmitterService submitters, FinanceImportService imports, FinanceVatService vat, IPushNotifier push, IHttpContextAccessor http) : ControllerBase
 {
     private IActionResult Map<T>(FinResult<T> result) => result.Status switch
     {
@@ -50,8 +50,18 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
         if (file is null || file.Length == 0) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["file"] = ["Choose the Excel file."] }));
         if (file.Length > FinanceImportService.MaxBytes) return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["file"] = ["The file is larger than 5 MB."] }));
         await using var stream = file.OpenReadStream();
-        return Map(await imports.RunAsync(k, stream, commit, ct));
+        var result = await imports.RunAsync(k, stream, commit, ct);
+        // One message for the whole file: a phone is not buzzed once a row.
+        if (commit && k == FinEntryKinds.Expense && !DecidesExpenses && result is { Value: { Imported: > 0 } imported })
+            await TellApproversAsync("Expenses imported", $"{User.Identity?.Name}: {imported.Imported} expenses, AED {imported.ReadyTotal:N2}", ct);
+        return Map(result);
     }
+
+    /// <summary>Managers and the Administrator run the money, so their own entries are not news to each other.</summary>
+    private bool DecidesExpenses => User.IsInRole(Roles.Manager) || User.IsInRole(Roles.Administrator);
+
+    private Task TellApproversAsync(string title, string body, CancellationToken ct) =>
+        push.NotifyPermissionAsync(Permissions.Finance.ExpensesApprove, new(title, body, "/finance/expenses"), FinanceRules.UserId(http), ct);
 
     // --- staff who may submit expenses, and approving what they submit ----------------------------------------
 
@@ -355,8 +365,14 @@ public sealed class FinanceController(FinanceAccountService accounts, FinanceCat
     [HttpPost("expenses")]
     [RequirePermission(Permissions.Finance.ExpensesCreate)]
     [RequestSizeLimit(30_000_000)]
-    public async Task<IActionResult> CreateExpense([FromForm] FinExpenseForm? form, CancellationToken ct) =>
-        Map(await entries.CreateAsync(FinEntryKinds.Expense, form ?? new(), ct));
+    public async Task<IActionResult> CreateExpense([FromForm] FinExpenseForm? form, CancellationToken ct)
+    {
+        var result = await entries.CreateAsync(FinEntryKinds.Expense, form ?? new(), ct);
+        // Saved straight into the books, so nothing waits for a decision; a Manager is still told what was added.
+        if (!DecidesExpenses && result is { Status: 201, Value: { } e })
+            await TellApproversAsync("Expense added", $"{e.CreatedBy}: {e.Party}, AED {e.Amount:N2} ({e.EntryNo})", ct);
+        return Map(result);
+    }
 
     [HttpPut("expenses/{id:int}")]
     [RequirePermission(Permissions.Finance.ExpensesEdit)]
