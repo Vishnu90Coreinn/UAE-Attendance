@@ -26,6 +26,8 @@ public interface IPushSender
 {
     bool IsConfigured { get; }
     void Send(PushDevice device, PushMessage message);
+    /// <summary>Delivers and waits for the push service's answer: null when it accepted the message, else why it did not.</summary>
+    Task<string?> TrySendAsync(PushDevice device, PushMessage message, CancellationToken ct = default);
 }
 
 /// <summary>Sends through the browser vendors' push services. Delivery is fire-and-forget so a slow push service never delays a request.</summary>
@@ -37,29 +39,49 @@ public sealed class WebPushSender(IOptions<PushOptions> options, IServiceScopeFa
     public void Send(PushDevice device, PushMessage message)
     {
         if (!IsConfigured) return;
+        _ = Task.Run(() => TrySendAsync(device, message));
+    }
+
+    public async Task<string?> TrySendAsync(PushDevice device, PushMessage message, CancellationToken ct = default)
+    {
+        if (!IsConfigured) return "Notifications are not set up on the server.";
         var settings = options.Value;
         var payload = JsonSerializer.Serialize(new { title = message.Title, body = message.Body, url = message.Url });
         var endpoint = device.Endpoint;
-        var subscription = new WebPush.PushSubscription(device.Endpoint, device.P256dh, device.Auth);
-        _ = Task.Run(async () =>
+        try
         {
-            try
+            var subscription = new WebPush.PushSubscription(endpoint, device.P256dh, device.Auth);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            // Without "high", Android holds the message while the phone is idle, and an approval request waits with it.
+            var send = new Dictionary<string, object>
             {
-                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-                await Client.SendNotificationAsync(subscription, payload, new VapidDetails(settings.Subject, settings.PublicKey, settings.PrivateKey), timeout.Token);
-            }
-            catch (WebPushException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.NotFound)
-            {
-                // The phone uninstalled the app or revoked permission: forget the subscription.
-                await using var scope = scopes.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-                await db.PushDevices.Where(d => d.Endpoint == endpoint).ExecuteDeleteAsync();
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Push delivery failed.");
-            }
-        });
+                ["vapidDetails"] = new VapidDetails(settings.Subject, settings.PublicKey, settings.PrivateKey),
+                ["headers"] = new Dictionary<string, object> { ["Urgency"] = "high" },
+            };
+            await Client.SendNotificationAsync(subscription, payload, send, timeout.Token);
+            return null;
+        }
+        catch (WebPushException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Gone or System.Net.HttpStatusCode.NotFound)
+        {
+            // The phone uninstalled the app or revoked permission: forget the subscription.
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await db.PushDevices.Where(d => d.Endpoint == endpoint).ExecuteDeleteAsync(CancellationToken.None);
+            return "This phone's registration has expired. Turn notifications off and on again.";
+        }
+        catch (WebPushException ex)
+        {
+            logger.LogWarning(ex, "Push delivery failed.");
+            // The push service usually says why in the body, for example {"reason":"BadJwtToken"}.
+            var reason = ex.HttpResponseMessage is { } response ? (await response.Content.ReadAsStringAsync(CancellationToken.None)).Trim() : "";
+            return $"The phone's push service refused it ({(int)ex.StatusCode}{(reason.Length > 0 ? ": " + reason[..Math.Min(reason.Length, 200)] : "")}).";
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Push delivery failed.");
+            return "The server could not reach the phone's push service.";
+        }
     }
 }
 
